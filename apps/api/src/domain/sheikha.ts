@@ -132,6 +132,83 @@ export async function applyStockUpdate(type: string, item: string): Promise<bool
   return (r.rowCount ?? 0) > 0;
 }
 
+/**
+ * Owner rule (28 Nov): Sheikha answers Marsha's own work questions herself, at once.
+ * Pull everything Marsha may ask about: the catalogue with prices, the next 30 days of
+ * bookings (customer first name, package, total, payment), and any customer/booking that
+ * matches a phone number or name in her message.
+ */
+async function lookups(text: string): Promise<string> {
+  const q = async (sql: string, p: unknown[] = []) => (await pool.query(sql, p).catch(() => ({ rows: [] as any[] }))).rows;
+  const aed = (f: unknown) => `AED ${Math.round(Number(f ?? 0) / 100).toLocaleString('en-US')}`;
+  const pk = await q(`SELECT name, price_fils, capacity, duration_hours FROM packages WHERE active ORDER BY price_fils`);
+  const sv = await q(`SELECT name, price_fils FROM services WHERE COALESCE(active, true) ORDER BY name LIMIT 80`);
+  const bk = await q(`SELECT to_char(e.event_date,'Dy DD Mon') AS day, split_part(c.name,' ',1) AS who, pk.name AS package, th.name AS theme,
+         e.emirate, o.total_fils, o.status
+    FROM events e JOIN customers c ON c.id = e.customer_id JOIN orders o ON o.id = e.order_id
+    LEFT JOIN packages pk ON pk.id = e.package_id LEFT JOIN themes th ON th.id = e.theme_id
+   WHERE e.phase <> 'Cancelled' AND e.event_date BETWEEN (now() AT TIME ZONE 'Asia/Dubai')::date AND (now() AT TIME ZONE 'Asia/Dubai')::date + 30
+   ORDER BY e.event_date LIMIT 40`);
+  const phones = [...text.matchAll(/(?:\+?971|0)?\s*5\d(?:[\s-]?\d){7}/g)].map((m) => m[0].replace(/\D/g, '').slice(-9)).filter((x) => x.length === 9);
+  const words = [...text.matchAll(/\b[A-Z][a-z]{2,}\b/g)].map((m) => m[0]).slice(0, 4);
+  const hits: any[] = [];
+  for (const ph of phones.slice(0, 3)) hits.push(...await q(`SELECT c.name, c.phone, c.email,
+      (SELECT string_agg(to_char(e.event_date,'DD Mon YYYY') || ' ' || COALESCE(pk.name,'') || ' ' || COALESCE(th.name,'') || ' ' || o.status || ' ' || (o.total_fils/100)::text || ' AED', ' | ')
+         FROM events e JOIN orders o ON o.id = e.order_id LEFT JOIN packages pk ON pk.id = e.package_id LEFT JOIN themes th ON th.id = e.theme_id WHERE e.customer_id = c.id) AS bookings
+      FROM customers c WHERE right(regexp_replace(c.phone,'\\D','','g'),9) = $1 LIMIT 3`, [ph]));
+  for (const w of words) hits.push(...await q(`SELECT c.name, c.phone,
+      (SELECT string_agg(to_char(e.event_date,'DD Mon YYYY') || ' ' || COALESCE(pk.name,'') || ' ' || o.status, ' | ')
+         FROM events e JOIN orders o ON o.id = e.order_id LEFT JOIN packages pk ON pk.id = e.package_id WHERE e.customer_id = c.id) AS bookings
+      FROM customers c WHERE c.name ILIKE $1 LIMIT 3`, [`%${w}%`]));
+  return [
+    'PACKAGES (price):', ...pk.map((p: any) => `- ${p.name}: ${aed(p.price_fils)} · ${p.capacity} · ${p.duration_hours} h`),
+    'ADD-ONS (price):', ...sv.map((x: any) => `- ${x.name}: ${aed(x.price_fils)}`),
+    'BOOKINGS NEXT 30 DAYS:', ...(bk.length ? bk.map((b: any) => `- ${b.day} ${b.who} | ${b.package ?? ''} | ${b.theme ?? ''} | ${b.emirate ?? ''} | ${aed(b.total_fils)} | ${b.status}`) : ['- none']),
+    ...(hits.length ? ['CUSTOMERS MATCHING HER MESSAGE:', ...hits.map((h: any) => `- ${h.name} ${h.phone ?? ''} ${h.email ?? ''} | bookings: ${h.bookings ?? 'none'}`)] : []),
+  ].join('\n');
+}
+
+/**
+ * Owner rule (28 Nov): Sheikha has full Ops access for Marsha's work. She creates a manual
+ * booking receipt herself (same path as Ops → Sales → New receipt); an upcoming receipt
+ * becomes an operational event automatically. Discounts (up to 100%) are allowed.
+ */
+export async function createBookingReceipt(a: any): Promise<{ ok: boolean; number?: string; total?: string; error?: string }> {
+  try {
+    const finance = await import('./finance.js');
+    const name = String(a?.customerName ?? '').trim().slice(0, 120);
+    const date = String(a?.date ?? '').trim();
+    if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'need customer name and date (YYYY-MM-DD)' };
+    const items: { name: string; qty: number; priceFils: number }[] = [];
+    if (a?.package) {
+      const r = await pool.query<{ name: string; price_fils: string }>(`SELECT name, price_fils FROM packages WHERE active AND name ILIKE $1 ORDER BY length(name) LIMIT 1`, [`%${String(a.package).replace(/\s*(package|event|birthday)\s*/gi, ' ').trim().split(' ')[0]}%`]);
+      if (!r.rows[0]) return { ok: false, error: `package «${a.package}» not found` };
+      items.push({ name: r.rows[0].name, qty: 1, priceFils: Number(r.rows[0].price_fils) });
+    }
+    for (const x of Array.isArray(a?.addons) ? a.addons.slice(0, 15) : []) {
+      const r = await pool.query<{ name: string; price_fils: string }>(`SELECT name, price_fils FROM services WHERE active AND name ILIKE $1 ORDER BY length(name) LIMIT 1`, [`%${String(x).trim()}%`]);
+      if (r.rows[0]) items.push({ name: r.rows[0].name, qty: 1, priceFils: Number(r.rows[0].price_fils) });
+    }
+    if (!items.length) return { ok: false, error: 'no package or add-on matched' };
+    const subtotal = items.reduce((t, l) => t + l.priceFils, 0);
+    const pct = Math.min(100, Math.max(0, Number(a?.discountPercent ?? 0)));
+    const discountFils = a?.discountAed != null ? Math.min(subtotal, Math.round(Number(a.discountAed) * 100)) : Math.round(subtotal * pct / 100);
+    const cust = await finance.addCustomer({ fullName: name, phone: String(a?.phone ?? ''), backupPhone: String(a?.backupPhone ?? ''), email: String(a?.email ?? ''), emirate: String(a?.emirate ?? '') });
+    const rec: any = await finance.createReceipt({
+      customerId: cust?.id ?? null, customerName: name, items, discountFils, shippingFils: 0,
+      date, eventTime: /^\d{2}:\d{2}$/.test(String(a?.time ?? '')) ? String(a.time) : null,
+      eventFor: a?.childName ? String(a.childName).slice(0, 80) : null, theme: a?.theme ? String(a.theme).slice(0, 80) : null,
+      age: a?.age ? String(a.age).slice(0, 20) : null, addressNote: a?.address ? String(a.address).slice(0, 300) : null,
+      message: [a?.note, discountFils ? `Discount by Sheikha for Marsha (${pct || Math.round(discountFils / subtotal * 100)}%)` : ''].filter(Boolean).join(' · ').slice(0, 500) || undefined,
+      paidWith: discountFils >= subtotal ? 'Complimentary' : 'Cash',
+    } as any);
+    console.log(`[sheikha] receipt ${rec?.number} for ${name} (${date})`);
+    return { ok: true, number: String(rec?.number ?? ''), total: `AED ${Math.round((subtotal - discountFils) / 100)}` };
+  } catch (err) {
+    return { ok: false, error: (err as Error).message.slice(0, 200) };
+  }
+}
+
 /** Answer Marsha now. Never throws. */
 export async function sheikhaReply(msg: InboundMessage): Promise<void> {
   try {
@@ -150,15 +227,18 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       'Use ONLY the facts below. Never invent dates, items, prices or names. Never mention the owner, never say you report to anyone, never talk about customers\' private details.',
       'Your own earlier messages in RECENT CHAT (lines starting "Sheikha:") are real asks from the team. If Marsha asks about one of them (what it is, where, how), explain it simply from what that message says, step by step, with the exact button names it gives. Never tell her to ignore it.',
       'You CANNOT read chats on the 0777 WhatsApp yet: it is not connected to the system. If Marsha asks you to read, check or analyse a customer\'s WhatsApp chat, never guess and never give vague answers. Tell her clearly you can\'t see that chat because 0777 isn\'t connected yet, and ask her to finish the step that connects it: on the office laptop open hub.360dialog.com, sign up with the Eventana email, pick the Regular plan (EUR 49/month, owner approved), pay with the company card, then "Connect WhatsApp Business App" and scan the QR with the 0777 phone. After that you can read chats.',
-      'If she asks something the facts and the chat don\'t answer, or asks you to do something you can\'t do from here, say you\'ll check with the team and get back to her.',
+      'Owner rule (28 Nov): you are Marsha\'s assistant. Questions about her own work (parties, bookings, customers, prices, packages, add-ons, designs, stock, tasks, reminders) you answer YOURSELF straight away from the data below, with the exact names, dates and prices. Never say "let me check with the team" for those.',
+      'Only if the data below truly does not have it, say in one line exactly what is missing (e.g. "that chat isn\'t visible to me yet") and put it in the team line. Never stall.',
       'If she gives an update (e.g. something fixed, ordered, done), thank her and confirm you noted it.',
       'Whenever Marsha answers, postpones ("tomorrow", "later", "remind me") or refuses something the team asked her in RECENT CHAT, ALWAYS fill the team line with what she said about which ask (e.g. "Marsha: Microsoft sign-in tomorrow"), even if you also set a reminder.',
-      'ADMIN matters are never yours to decide: money, payments, salaries, leave/day-off approval, buying or spending, hiring, policies, customer refunds or discounts. For those say you\'ll pass it on and get back to her, and start the team line with "ADMIN:".',
+      'Owner rule (28 Nov): Marsha and you have authority over bookings, receipts, invoices and customer discounts (including a 100% discount), and any action in the system. When Marsha asks for one, do NOT treat it as admin: confirm you\'re on it, and put the full request in the team line starting with "DO:" so the team does it in Ops right away. Ask only for details that are truly missing.',
+      'ADMIN matters (only these): salaries, leave/day-off approval, hiring, company policies, and spending company money on purchases. For those say you\'ll pass it on and get back to her, and start the team line with "ADMIN:".',
       'You are responsible for keeping the stock records in Ops up to date. When Marsha CLEARLY says an item with an open issue is fixed, or a missing item was ordered or received, add an action. Use the item name EXACTLY as written in the facts. Never guess.',
       'You can set reminders for Marsha: when she asks to be reminded (or agrees to one), add an action {"type":"remind","at":"YYYY-MM-DD HH:MM" (Dubai time, between 10:00 and 22:59),"text":"<short reminder>"}. Today in Dubai is ' + new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ') + '.',
       'You can message suppliers on WhatsApp for quotes: when Marsha asks you to contact a supplier and gives (or you already have in the chat) its phone number, add {"type":"contact_supplier","phone":"<number>","name":"<company>","need":"<what we need, short, in English>"}. Their reply will be forwarded to Marsha automatically. Never contact anyone else (no customers).',
+      'You have full access to Eventana Ops (owner, 28 Nov). To book a party / make a manual receipt, add {"type":"create_receipt","customerName":"...","phone":"...","backupPhone":"...","email":"...","emirate":"...","address":"...","date":"YYYY-MM-DD","time":"HH:MM","package":"<package name>","addons":["..."],"theme":"...","childName":"...","age":"...","discountPercent":0-100,"note":"balloon colours etc"}. Do it yourself when Marsha asks; never send it to Sultan or the team. Tell her you\'ve created it; the receipt number is added to your reply automatically.',
       'Reply with JSON only: {"reply": "<your WhatsApp message>", "team": "<one line for the team if they must act or answer, else empty>", "actions": [{"type": "resolve_issue|missing_ordered|missing_received", "item": "<exact name>"} or {"type": "remind", "at": "...", "text": "..."}]}',
-      '', await facts(), '', 'RECENT CHAT:', await thread(),
+      '', await facts(), '', await lookups(msg.text), '', 'RECENT CHAT:', await thread(),
     ].join('\n');
     const out = await generateText({ system, prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
     if (!out) return;
@@ -167,7 +247,11 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
       reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
       for (const act of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
-        if (act?.type === 'contact_supplier') {
+        if (act?.type === 'create_receipt') {
+          const res = await createBookingReceipt(act);
+          if (res.ok) reply = `${reply}\n\n✅ Receipt ${res.number} · total ${res.total}`.trim();
+          else { reply = `${reply}\n\nI couldn't create it: ${res.error}`.trim(); team = `${team ? team + ' | ' : ''}create_receipt failed: ${res.error}`; }
+        } else if (act?.type === 'contact_supplier') {
           const { messageSupplier } = await import('./suppliers.js');
           const res = await messageSupplier(String(act?.phone ?? ''), String(act?.name ?? ''), String(act?.need ?? ''));
           if (!res.ok) team = `${team ? team + ' | ' : ''}Could not message supplier ${act?.name ?? ''}: ${res.error}`;
