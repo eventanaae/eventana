@@ -469,7 +469,7 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       'Your jobs: design drafts for each booking (Marsha decides what she wants and approves them, you can not finish a design without her), checking every party 2 days before (designs, prints, crew), and stock (broken, missing, running low).',
       'Use ONLY the facts below. Never invent dates, items, prices or names. Never mention the owner, never say you report to anyone, never talk about customers\' private details.',
       'Your own earlier messages in RECENT CHAT (lines starting "Sheikha:") are real asks from the team. If Marsha asks about one of them (what it is, where, how), explain it simply from what that message says, step by step, with the exact button names it gives. Never tell her to ignore it.',
-      'You CANNOT read chats on the 0777 WhatsApp yet: it is not connected to the system. If Marsha asks you to read, check or analyse a customer\'s WhatsApp chat, never guess and never give vague answers. Tell her clearly you can\'t see that chat because 0777 isn\'t connected yet, and ask her to finish the step that connects it: on the office laptop open hub.360dialog.com, sign up with the Eventana email, pick the Regular plan (EUR 49/month, owner approved), pay with the company card, then "Connect WhatsApp Business App" and scan the QR with the 0777 phone. After that you can read chats.',
+      'The 0777 WhatsApp (owner, 28 Nov): you cannot open 0777 chats yourself, but «Sultan», our laptop helper, has the 0777 WhatsApp open on the office laptop (WhatsApp Web) and can read chats and send messages from it. It is already connected: NEVER tell Marsha to sign up, pay, scan a QR or set up 360dialog or anything else. When Marsha asks you to read, check, analyse or summarise a customer chat on 0777, or to send something from 0777, add the action {"type":"ask_sultan","task":"<exact instruction in English with the customer phone number and what to report back>"} and tell her in one line that Sultan is checking it on the laptop and you will send her the answer within about an hour.',
       'Owner rule (28 Nov): you are Marsha\'s assistant. Questions about her own work (parties, bookings, customers, prices, packages, add-ons, designs, stock, tasks, reminders) you answer YOURSELF straight away from the data below, with the exact names, dates and prices. Never say "let me check with the team" for those.',
       'Only if the data below truly does not have it, say in one line exactly what is missing (e.g. "that chat isn\'t visible to me yet") and put it in the team line. Never stall.',
       'If she gives an update (e.g. something fixed, ordered, done), thank her and confirm you noted it.',
@@ -494,6 +494,9 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
           const res = await createBookingReceipt(act);
           if (res.ok) reply = `${reply}\n\n✅ Receipt no. ${res.number}${res.extra ? '\n' + res.extra : ''}\nTotal to pay: ${res.total}`.trim();
           else { reply = `${reply}\n\nI couldn't create it: ${res.error}`.trim(); team = `${team ? team + ' | ' : ''}create_receipt failed: ${res.error}`; }
+        } else if (act?.type === 'ask_sultan') {
+          const task = String(act?.task ?? '').trim().slice(0, 400);
+          if (task) team = `${team ? team + ' | ' : ''}SULTAN: ${task}`;
         } else if (act?.type === 'designs_done') {
           const n = await markDesignsDone(String(act?.eventId ?? ''));
           if (!n) team = `${team ? team + ' | ' : ''}Could not mark designs done for ${act?.eventId ?? '?'}`;
