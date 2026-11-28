@@ -151,6 +151,14 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // Finish a booking end to end (owner, 28 Nov): event + confirmation email/WhatsApp + crew.
+  // Preview of tomorrow's brief to Marsha (sent automatically at 22:00 Dubai).
+  app.get('/api/team/tomorrow', async (request, reply) => {
+    const hdr = request.headers['x-report-key'];
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { tomorrowBrief } = await import('../domain/sheikha.js');
+    return tomorrowBrief();
+  });
+
   app.post('/api/team/receipt/finish', async (request, reply) => {
     const hdr = request.headers['x-report-key'];
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

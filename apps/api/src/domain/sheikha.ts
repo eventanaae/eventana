@@ -73,6 +73,75 @@ export async function sweepSheikhaReminders(): Promise<void> {
   }
 }
 
+/**
+ * Owner rule (28 Nov): every night at 22:00 Dubai, Sheikha WhatsApps Marsha tomorrow's
+ * parties, one neat block each (time, emirate, theme, child, package/order, crew), says how
+ * many there are, flags any party with no crew, and asks if she needs help. Sent once a day.
+ * On Tuesday (Marsha's day off) it only goes out if there are parties tomorrow.
+ */
+export async function tomorrowBrief(): Promise<{ count: number; text: string }> {
+  const ev = await pool.query<any>(`
+    SELECT e.id, e.start_time AS time, e.emirate, COALESCE(th.name, CASE WHEN e.custom_theme THEN 'Custom' END) AS theme,
+           pk.name AS package, e.location_note, r.event_for, r.age, r.line_items,
+           (SELECT string_agg(COALESCE(split_part(tm.name,' ',1), es.part_time_name), ', ' ORDER BY es.slot)
+              FROM event_staff es LEFT JOIN team_members tm ON tm.id = es.assignee_id
+             WHERE es.event_id = e.id AND (es.assignee_id IS NOT NULL OR es.part_time_name IS NOT NULL)) AS crew,
+           (SELECT string_agg(s.label, ', ') FROM event_services s WHERE s.event_id = e.id) AS services
+      FROM events e
+      LEFT JOIN themes th ON th.id = e.theme_id
+      LEFT JOIN packages pk ON pk.id = e.package_id
+      LEFT JOIN LATERAL (SELECT event_for, age, line_items FROM finance_receipts fr WHERE fr.event_id = e.id ORDER BY fr.id DESC LIMIT 1) r ON true
+     WHERE e.phase <> 'Cancelled' AND NOT COALESCE(e.date_tbd,false)
+       AND e.event_date = (now() AT TIME ZONE 'Asia/Dubai')::date + 1
+     ORDER BY e.start_time`);
+  const rows = ev.rows;
+  const day = new Date(Date.now() + 28 * 3600 * 1000).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  if (!rows.length) return { count: 0, text: `Hi Marsha 🌙 No parties tomorrow (${day}). Enjoy the quiet day! Need help with anything? 😊` };
+  const n = rows.length;
+  const head = `Hi Marsha 🌙 Tomorrow (${day}) we have ${n === 1 ? '1 party' : `${n} parties`}:`;
+  const blocks = rows.map((r: any, i: number) => {
+    let order = r.package ?? '';
+    if (!order) {
+      const items = Array.isArray(r.line_items) ? r.line_items.map((l: any) => l?.name).filter(Boolean) : [];
+      order = (items.length ? items : String(r.services ?? '').split(', ').filter(Boolean)).slice(0, 6).join(', ');
+    }
+    const kid = r.event_for ? `${r.event_for}${r.age ? ` (${r.age})` : ''}` : 'not given';
+    const lines = [
+      `${n > 1 ? `${i + 1}️⃣ ` : ''}🎉 ${r.id}`,
+      `🕒 ${String(r.time ?? '').slice(0, 5)} · 📍 ${r.emirate ?? '?'}`,
+      `🎨 Theme: ${r.theme ?? 'not set'}`,
+      `👶 Name: ${kid}`,
+      `📦 Order: ${order || 'not set'}`,
+      r.crew ? `👥 Crew: ${r.crew}` : '👥 Crew: none yet ⚠️ Want me to put someone on it? Just tell me who.',
+    ];
+    return lines.join('\n');
+  });
+  return { count: n, text: [head, ...blocks, 'Need help with anything for tomorrow? 😊'].join('\n\n') };
+}
+
+/** Sweep hook: at 22:00–22:59 Dubai, send tomorrow's brief once. */
+export async function sweepTomorrowBrief(): Promise<void> {
+  try {
+    const now = new Date(Date.now() + 4 * 3600 * 1000);
+    if (now.getUTCHours() !== 22) return;
+    const sent = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'out' AND right(phone, 9) = '564500777'
+        AND body LIKE 'Hi Marsha 🌙%' AND created_at > now() - interval '20 hours' LIMIT 1`);
+    if (sent.rows.length) return;
+    const brief = await tomorrowBrief();
+    if (now.getUTCDay() === 2 && brief.count === 0) return; // Tuesday off: only if there are parties tomorrow
+    const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = '564500777'
+        AND created_at > now() - interval '23 hours' LIMIT 1`);
+    const { sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
+    const res = open24.rows.length
+      ? await sendWhatsAppText({ to: COMPANY, body: brief.text, fromStaff: true, allowCompanyPhone: true })
+      : await sendWhatsAppTemplate({ to: COMPANY, name: 'staff_notify', language: 'en', params: ['Marsha', 'Tomorrow\'s parties 🌙', brief.text.replace(/^Hi Marsha 🌙 /, '').replace(/\s*\n+\s*/g, ' • ').slice(0, 900)], fromStaff: true, allowCompanyPhone: true });
+    if (res.ok) await recordOutboundMessage({ phone: COMPANY, body: brief.text, messageId: res.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+    else console.error('[sheikha] tomorrow brief failed:', res.error ?? 'unknown');
+  } catch (err) {
+    console.error('[sheikha] tomorrow brief failed:', (err as Error).message);
+  }
+}
+
 export async function facts(): Promise<string> {
   const q = async (sql: string) => (await pool.query(sql).catch(() => ({ rows: [] as any[] }))).rows;
   const parties = await q(`
