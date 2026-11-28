@@ -203,7 +203,8 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
       paidWith: discountFils >= subtotal ? 'Complimentary' : 'Cash',
     } as any);
     console.log(`[sheikha] receipt ${rec?.number} for ${name} (${date})`);
-    return { ok: true, number: String(rec?.number ?? ''), total: `AED ${Math.round((subtotal - discountFils) / 100)}` };
+    const aed = (f: number) => `AED ${Math.round(f / 100).toLocaleString('en-US')}`;
+    return { ok: true, number: String(rec?.number ?? ''), total: `${aed(subtotal - discountFils)} (price ${aed(subtotal)}${discountFils ? `, discount ${aed(discountFils)}` : ''})` };
   } catch (err) {
     return { ok: false, error: (err as Error).message.slice(0, 200) };
   }
@@ -249,7 +250,7 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       for (const act of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
         if (act?.type === 'create_receipt') {
           const res = await createBookingReceipt(act);
-          if (res.ok) reply = `${reply}\n\n✅ Receipt ${res.number} · total ${res.total}`.trim();
+          if (res.ok) reply = `${reply}\n\n✅ Receipt no. ${res.number}\nTotal to pay: ${res.total}`.trim();
           else { reply = `${reply}\n\nI couldn't create it: ${res.error}`.trim(); team = `${team ? team + ' | ' : ''}create_receipt failed: ${res.error}`; }
         } else if (act?.type === 'contact_supplier') {
           const { messageSupplier } = await import('./suppliers.js');
