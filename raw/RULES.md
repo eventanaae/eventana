@@ -1,7 +1,7 @@
 # Eventana team rules (owner decisions, newest wins). Synced to the API (/api/team/rules) after every change.
 
 ## CURRENT STATE (28 Nov 2026, evening) — read this first, it overrides older lines below
-- 0777 WhatsApp: connected through Sultan on the office laptop (WhatsApp Web, Linked Devices). 360dialog is CANCELLED: never ask anyone to sign up, pay or scan a QR for it. To read or send on 0777, ask Sultan (sultan_inbox.md); Sheikha uses the ask_sultan action.
+- 0777 WhatsApp (28 Nov, 21:45): the OWNER linked 0777 to 360dialog herself in COEXISTENCE mode (phone app keeps working, last 6 months of chats shared). Nothing more to sign up, pay or scan: never ask Marsha or the owner for that again. Still to do (Sultan/Dhiab): API key in a secure form + the API reading/sending through 360dialog. Until that is live, 0777 chats are read/sent through Sultan on the laptop (ask_sultan).
 - 4077: notifications-only number. No sales bot; customers are pointed to 0777. Customer messages never go from 4077.
 - Sheikha (Marsha's assistant) has full Ops access: creates bookings/receipts, fixes booking details (update_booking), discounts up to 100%, marks designs done. She does it herself; she never sends it to the team as «DO:».
 - Daily to Marsha: 11:00 parties with designs not done; 22:00 tomorrow's parties (time, emirate, theme, child, order, crew).
