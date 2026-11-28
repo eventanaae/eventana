@@ -35,12 +35,47 @@ function keyOk(raw: string | undefined): boolean {
   if (given) {
     const h = createHash('sha256').update(given).digest('hex');
     if (OFFICE_KEY_SHA256S.some((k) => safeEqual(h, k))) return true;
+    for (const k of learnedKeyShas) if (safeEqual(h, k)) return true;
   }
   return (!!envKey && envKey.length >= 24 && safeEqual(given, envKey))
     || (!!given && safeEqual(createHash('sha256').update(given).digest('hex'), REPORT_KEY_SHA256));
 }
 
+/**
+ * Keys "learned" from the cloud proxy (28 Nov). The owner saved the office key as a network
+ * secret, but the proxy injects a value we can't see and that isn't the original key. A session
+ * holding the real key calls POST /api/team/keys/learn with BOTH headers: x-office-key (real,
+ * proves who it is) and x-report-key (rewritten by the proxy to the saved secret). Only the
+ * SHA-256 of the proxy value is stored, so background sessions that send x-report-key work too.
+ */
+let learnedKeyShas = new Set<string>();
+async function loadLearnedKeys(): Promise<void> {
+  try {
+    await pool.query(`CREATE TABLE IF NOT EXISTS ai_team_keys (sha text PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now())`);
+    const r = await pool.query<{ sha: string }>(`SELECT sha FROM ai_team_keys`);
+    learnedKeyShas = new Set(r.rows.map((x) => x.sha));
+  } catch { /* table missing or DB down: only the built-in keys work */ }
+}
+
 export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
+  await loadLearnedKeys();
+
+  app.post('/api/team/keys/learn', async (request, reply) => {
+    const office = request.headers['x-office-key'];
+    const o = (Array.isArray(office) ? office[0] : office)?.trim();
+    // Only a built-in office key may teach a new one (never a learned one).
+    if (!o || !OFFICE_KEY_SHA256S.some((k) => safeEqual(createHash('sha256').update(o).digest('hex'), k))) {
+      return reply.code(401).send({ error: 'unauthorized' });
+    }
+    const rk = request.headers['x-report-key'];
+    const v = (Array.isArray(rk) ? rk[0] : rk)?.trim().replace(/^(bearer|token|key|apikey|api-key)\s+/i, '').replace(/^["']|["']$/g, '').trim();
+    if (!v || v.length < 24) return reply.code(400).send({ error: 'x-report-key missing or too short (min 24 chars)' });
+    const sha = createHash('sha256').update(v).digest('hex');
+    await pool.query(`CREATE TABLE IF NOT EXISTS ai_team_keys (sha text PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now())`);
+    await pool.query(`INSERT INTO ai_team_keys (sha) VALUES ($1) ON CONFLICT DO NOTHING`, [sha]);
+    learnedKeyShas.add(sha);
+    return { ok: true, learned: learnedKeyShas.size };
+  });
   /**
    * POST /api/team/notify  { to: "Marsha", headline, details }  (header x-report-key)
    * Lets the AI team send a short ENGLISH work message to ONE active internal team
