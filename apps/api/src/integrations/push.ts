@@ -215,9 +215,20 @@ export async function deliverStaffWhatsApp(headline: string, details: string, me
     `NOT EXISTS (SELECT 1 FROM leave_requests l
                   WHERE l.member_id = team_members.id AND l.status = 'approved'
                     AND l.start_date <= CURRENT_DATE AND l.end_date >= CURRENT_DATE)`;
+  // Owner rule (28 Nov): NO WhatsApp to the owner at all. Anything meant for her goes
+  // to Shamma's daily meeting digest instead; a broadcast to "everyone" skips her.
+  const notOwner = `COALESCE(access_level,'') <> 'owner'`;
+  if (memberId) {
+    const who = await pool.query<{ role: string }>(`SELECT COALESCE(access_level,'') AS role FROM team_members WHERE id = $1`, [memberId]).catch(() => ({ rows: [] as { role: string }[] }));
+    if (who.rows[0]?.role === 'owner') {
+      const { queueOwnerDigest } = await import('../domain/ownerTasks.js');
+      await queueOwnerDigest(headline || 'Update', details || '').catch(() => {});
+      return;
+    }
+  }
   const { rows } = memberId
     ? await pool.query<{ name: string | null; phone: string | null }>(`SELECT name, phone FROM team_members WHERE id = $1 AND active AND ${notOnLeave}`, [memberId])
-    : await pool.query<{ name: string | null; phone: string | null }>(`SELECT name, phone FROM team_members WHERE active AND phone IS NOT NULL AND phone <> '' AND ${notOnLeave}`);
+    : await pool.query<{ name: string | null; phone: string | null }>(`SELECT name, phone FROM team_members WHERE active AND ${notOwner} AND phone IS NOT NULL AND phone <> '' AND ${notOnLeave}`);
   const { sendWhatsAppTemplate } = await import('./whatsapp.js');
   const seen = new Set<string>();
   for (const r of rows) {
