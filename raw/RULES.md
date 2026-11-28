@@ -35,6 +35,7 @@
   7. Standard cost per package: the owner doesn't know the costs → Khalifa builds them from Ops data (expenses, crew pay, consumables) and proposes them; treat as estimates until verified.
   8. Customer chats: keep all of them, forever (unchanged).
   9. Ad budget: the owner allows raising it per the ads expert's (Hamdan's) evidence-based recommendation. Hamdan decides within his documented criteria (measured cost per booking, operations capacity confirmed by Marsha/Sheikha) and Shamma informs the owner in one line before the change takes effect.
+- RASHID = MEETINGS, NOT FILES (owner, 29 Nov): Rashid never sends the owner Word files or reports. His weekly (Thursday) and monthly (4th) reviews are presented as a MEETING in Shamma's 5:30 meeting (short Gulf-Arabic points, office floor + WhatsApp). The detailed reports stay inside the Eventana system only.
 - Every new owner decision is added here AND synced to the API the same minute.
 
 # Eventana marketing rules (durable copy — container gets wiped)
