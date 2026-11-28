@@ -60,6 +60,12 @@ WhatsApp), field team Dindo, Diana, Gloria, Jane.
 10. Before any new AI scene: state the cost and show a still (costs are pre-approved,
    but she wants to see the direction).
 
+## Always the latest information (owner rule, 28 Nov)
+- We keep changing how we work, so **nobody works from old information**.
+- `raw/RULES.md` on `stories-media` is the single source: its «CURRENT STATE» section at the top wins over anything older, including what's written in skills or code.
+- Every new owner decision (in any chat, on WhatsApp, at the meeting) is written into `raw/RULES.md` the same minute, AND posted to `POST /api/team/rules` so Sheikha and Shamma on WhatsApp have it at once. Sheikha's hourly task re-syncs it.
+- Before acting, every agent re-reads `raw/RULES.md`. If a skill, prompt or code says something older, follow RULES.md and fix the old text.
+
 ## No waiting loops (owner rule, 27 Nov)
 - **Do the work.** Never ask another agent and then sit waiting.
   - If the answer is in the repo, the data, the logs or `raw/RULES.md`, find it yourself and carry on.
