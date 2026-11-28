@@ -1,7 +1,9 @@
 # Eventana team rules (owner decisions, newest wins). Synced to the API (/api/team/rules) after every change.
 
 ## CURRENT STATE (28 Nov 2026, evening) — read this first, it overrides older lines below
-- 0777 WhatsApp (28 Nov, 21:45): the OWNER linked 0777 to 360dialog herself in COEXISTENCE mode (phone app keeps working, last 6 months of chats shared). Nothing more to sign up, pay or scan: never ask Marsha or the owner for that again. Still to do (Sultan/Dhiab): API key in a secure form + the API reading/sending through 360dialog. Until that is live, 0777 chats are read/sent through Sultan on the laptop (ask_sultan).
+- 0777 WhatsApp: LIVE through 360dialog (coexistence, phone app keeps working). API key saved, webhook on, customer messages and 1,482 history messages reach the system (checked 28 Nov 22:17, the owner's own test message arrived). Never ask Marsha or the owner for any 360dialog step again.
+- Website/app changes (owner, 28 Nov 22:20, overrides every older «موافقة» rule): NO approval needed. The team fixes, merges and deploys straight away, after type-check + API unit tests pass, then tells the owner what changed (Shamma on WhatsApp). Customer messages, ad budget increases and theme changes keep their own rules.
+- No codes (owner, 28 Nov): never ask the owner for keys, codes or secure forms again. Tasks that would need a new key stay in the old chat's background tasks instead.
 - 4077: notifications-only number. No sales bot; customers are pointed to 0777. Customer messages never go from 4077.
 - Sheikha (Marsha's assistant) has full Ops access: creates bookings/receipts, fixes booking details (update_booking), discounts up to 100%, marks designs done. She does it herself; she never sends it to the team as «DO:».
 - Daily to Marsha: 11:00 parties with designs not done; 22:00 tomorrow's parties (time, emirate, theme, child, order, crew).
