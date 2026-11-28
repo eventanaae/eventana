@@ -129,7 +129,7 @@ const short = (s: string | null | undefined, n: number) => {
 };
 
 /** Shamma → owner, short. Same channel rules as /api/team/notify. Returns true if sent. */
-async function sendOwner(headline: string, details: string): Promise<boolean> {
+export async function sendOwner(headline: string, details: string): Promise<boolean> {
   const h = dubaiHour();
   if (h < 9 || h >= 23) return false;
   const { sendWhatsAppText, sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
@@ -173,42 +173,34 @@ async function notifyResult(_id: number): Promise<boolean> {
   return false; // results are sent in the daily digest (sweepOwnerTasks), never one by one
 }
 
+/**
+ * Owner rule (29 Nov, latest): NO WhatsApp to the owner at all — only the daily 5:30 MEETING on
+ * the office floor, with everything in it; she answers Shamma there. So the API never pushes:
+ * it keeps the digest, and Shamma's 17:25 meeting task reads it (GET /api/team/owner-digest),
+ * presents it on the office floor, then marks it presented (POST /api/team/owner-digest/presented).
+ */
+export async function ownerDigest(): Promise<{ news: { id: number; headline: string; details: string; at: string }[];
+  done: OwnerTask[]; stuck: OwnerTask[]; late: OwnerTask[]; openCount: number }> {
+  await ensureTable(); await ensureDigest();
+  const news = await pool.query<{ id: number; headline: string; details: string; at: string }>(
+    `SELECT id, headline, details, to_char(created_at AT TIME ZONE 'Asia/Dubai','YYYY-MM-DD HH24:MI') AS at
+       FROM ai_owner_digest WHERE sent_at IS NULL ORDER BY id LIMIT 100`);
+  const results = await pool.query<OwnerTask>(`SELECT * FROM ai_owner_tasks
+      WHERE result_notified_at IS NULL AND status IN ('done','blocked','failed') ORDER BY id LIMIT 100`);
+  const late = await pool.query<OwnerTask>(`SELECT * FROM ai_owner_tasks
+      WHERE status IN ('assigned','in_progress') AND (due_at < now() OR updated_at < now() - interval '24 hours') ORDER BY id LIMIT 50`);
+  const open = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ai_owner_tasks WHERE status IN ('assigned','in_progress','blocked')`);
+  return { news: news.rows, done: results.rows.filter((t) => t.status === 'done'),
+    stuck: results.rows.filter((t) => t.status !== 'done'), late: late.rows, openCount: open.rows[0]?.n ?? 0 };
+}
+
+/** After the meeting showed them: mark these news lines and task results as presented. */
+export async function markDigestPresented(newsIds: number[], taskIds: number[]): Promise<void> {
+  await ensureTable(); await ensureDigest();
+  if (newsIds.length) await pool.query(`UPDATE ai_owner_digest SET sent_at = now() WHERE id = ANY($1)`, [newsIds]);
+  if (taskIds.length) await pool.query(`UPDATE ai_owner_tasks SET result_notified_at = now(), late_notified_at = now() WHERE id = ANY($1)`, [taskIds]);
+}
+
 export async function sweepOwnerTasks(): Promise<void> {
-  try {
-    await ensureTable(); await ensureDigest();
-    const now = new Date(Date.now() + 4 * 3600 * 1000);
-    const h = now.getUTCHours(), m = now.getUTCMinutes();
-    if (h < 17 || (h === 17 && m < 45) || h >= 23) return;
-    // Once a day: skip if a digest already went out today (Dubai).
-    const sentToday = await pool.query(`SELECT 1 FROM ai_team_notify_log WHERE to_name = 'Sheem' AND headline = 'شمّا: تحديث اليوم'
-        AND (created_at AT TIME ZONE 'Asia/Dubai')::date = (now() AT TIME ZONE 'Asia/Dubai')::date LIMIT 1`);
-    if (sentToday.rows.length) return;
-
-    const news = await pool.query<{ id: number; headline: string; details: string }>(
-      `SELECT id, headline, details FROM ai_owner_digest WHERE sent_at IS NULL ORDER BY id LIMIT 40`);
-    const results = await pool.query<OwnerTask>(`SELECT * FROM ai_owner_tasks
-        WHERE result_notified_at IS NULL AND status IN ('done','blocked','failed') ORDER BY id LIMIT 30`);
-    const late = await pool.query<OwnerTask>(`SELECT * FROM ai_owner_tasks
-        WHERE status IN ('assigned','in_progress') AND (due_at < now() OR updated_at < now() - interval '24 hours')
-          AND (late_notified_at IS NULL OR late_notified_at < now() - interval '24 hours') ORDER BY id LIMIT 10`);
-    const open = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ai_owner_tasks WHERE status IN ('assigned','in_progress','blocked')`);
-    if (!news.rows.length && !results.rows.length && !late.rows.length) return;
-
-    const lines: string[] = [];
-    for (const n of news.rows) lines.push(`• ${short(n.headline, 60)}${n.details ? ': ' + short(n.details, 300) : ''}`);
-    const done = results.rows.filter((t) => t.status === 'done');
-    const stuck = results.rows.filter((t) => t.status !== 'done');
-    if (done.length) lines.push('', `✅ خلصت (${done.length}):`, ...done.map((t) => `- ${t.id}: ${short(t.title, 55)}${t.outcome ? ' — ' + short(t.outcome, 120) : ''}`));
-    if (stuck.length) lines.push('', `⚠️ متوقفة (${stuck.length}):`, ...stuck.map((t) => `- ${t.id}: ${short(t.title, 55)} — ${short(t.issue, 120) || 'بدون سبب'}`));
-    if (late.rows.length) lines.push('', `⏳ متأخرة (${late.rows.length}):`, ...late.rows.map((t) => `- ${t.id}: ${short(t.title, 55)} (${t.assignee})`));
-    lines.push('', `مهامج المفتوحة: ${open.rows[0]?.n ?? 0}`);
-    const body = lines.join('\n').slice(0, 3500);
-    const ok = await sendOwner('شمّا: تحديث اليوم', body);
-    if (!ok) return;
-    if (news.rows.length) await pool.query(`UPDATE ai_owner_digest SET sent_at = now() WHERE id = ANY($1)`, [news.rows.map((r) => r.id)]);
-    if (results.rows.length) await pool.query(`UPDATE ai_owner_tasks SET result_notified_at = now() WHERE id = ANY($1)`, [results.rows.map((r) => r.id)]);
-    if (late.rows.length) await pool.query(`UPDATE ai_owner_tasks SET late_notified_at = now() WHERE id = ANY($1)`, [late.rows.map((r) => r.id)]);
-  } catch (err) {
-    console.error('[owner-tasks] digest failed:', (err as Error).message);
-  }
+  // Nothing is pushed to the owner (meeting only). Kept as a hook for future maintenance.
 }

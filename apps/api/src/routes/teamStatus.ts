@@ -328,6 +328,23 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return { job: r.rows[0] };
   });
 
+  // The owner's meeting digest (owner rule 29 Nov: meeting only, no WhatsApp).
+  app.get('/api/team/owner-digest', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { ownerDigest } = await import('../domain/ownerTasks.js');
+    return ownerDigest();
+  });
+  app.post('/api/team/owner-digest/presented', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { newsIds?: unknown; taskIds?: unknown };
+    const ids = (x: unknown) => (Array.isArray(x) ? x.map(Number).filter((n) => Number.isInteger(n) && n > 0) : []);
+    const { markDigestPresented } = await import('../domain/ownerTasks.js');
+    await markDigestPresented(ids(b.newsIds), ids(b.taskIds));
+    return { ok: true };
+  });
+
   app.post('/api/team/receipt/finish', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
@@ -346,11 +363,11 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (!to || !headline || !details) return reply.code(400).send({ error: 'to, headline and details are required' });
     // Shamma -> the owner «شيم» on her own WhatsApp (owner, 28 Nov).
     if (['sheem', 'owner', 'شيم'].includes(to.toLowerCase())) {
-      // Owner rule (29 Nov): no messages during the day unless she asks — everything joins
-      // Shamma's one daily WhatsApp digest (sent after the 5:30 meeting).
+      // Owner rule (29 Nov): no WhatsApp to the owner — everything waits for the 5:30 meeting
+      // on the office floor (Shamma reads GET /api/team/owner-digest).
       const { queueOwnerDigest } = await import('../domain/ownerTasks.js');
       await queueOwnerDigest(headline, details);
-      return { ok: true, to: 'Sheem', via: 'daily-digest', queued: true };
+      return { ok: true, to: 'Sheem', via: 'meeting', queued: true };
     }
     if (false as boolean) {
       const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
