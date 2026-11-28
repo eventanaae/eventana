@@ -1,11 +1,11 @@
 /**
- * Owner, 28 Nov: «يوصلهم الأغراض الناقصة اللي رفعوها في السستم كل يوم ثلاث، وإذا
- * اشتروا الأغراض أو لا، وتسألهم أسكره في السستم؟»
+ * Owner, 28 Nov: «يوصلهم الأغراض الناقصة اللي رفعوها في السستم … وإذا اشتروا الأغراض
+ * أو لا، وتسألهم أسكره في السستم؟» — then: «لا مب يوم الثلاث يوم الاثنين».
  *
- * Every day at 15:00 Dubai, Sheikha WhatsApps each team member the open missing
+ * Every MONDAY at 12:00 Dubai, Sheikha WhatsApps each team member the open missing
  * items they reported or were assigned, numbered, and asks which ones they bought.
  * Their reply closes those items (status 'received'). No reply = nothing changes;
- * tomorrow's 15:00 message asks again with whatever is still open.
+ * next Monday's message asks again with whatever is still open.
  *
  * Skips: members on their weekly day off or approved leave (deliverStaffWhatsApp
  * also skips leave), members with no phone, members with nothing open.
@@ -64,14 +64,14 @@ async function openItemsFor(memberId: string, name: string): Promise<Item[]> {
   return r.rows;
 }
 
-/** 15:00–15:59 Dubai, once per member per day. */
+/** Monday 12:00–12:59 Dubai, once per member per day. */
 export async function sweepMissingItemsCheck(): Promise<number> {
   const { rows: nowRows } = await pool.query<{ hr: number; dow: number; day: string }>(
     `SELECT extract(hour from now() AT TIME ZONE 'Asia/Dubai')::int AS hr,
             extract(dow from now() AT TIME ZONE 'Asia/Dubai')::int AS dow,
             to_char((now() AT TIME ZONE 'Asia/Dubai')::date,'YYYY-MM-DD') AS day`);
   const { hr, dow, day } = nowRows[0] ?? { hr: -1, dow: -1, day: '' };
-  if (hr !== 15) return 0;
+  if (dow !== 1 || hr !== 12) return 0; // Monday noon (owner, 28 Nov)
   await ensureTable();
   const members = await pool.query<{ id: string; name: string; phone: string }>(
     `SELECT id, name, phone FROM team_members
@@ -106,7 +106,7 @@ async function reply(phone: string, body: string): Promise<void> {
 }
 
 /**
- * A team member replying to the 15:00 check (within 30 hours). Returns true when the
+ * A team member replying to the Monday check (within 30 hours). Returns true when the
  * message was handled here, so it never reaches the customer bot.
  */
 export async function missingCheckInbound(msg: InboundMessage): Promise<boolean> {
@@ -140,8 +140,8 @@ export async function missingCheckInbound(msg: InboundMessage): Promise<boolean>
   const closedNames = closeIds.map((id) => byId.get(id)!.item);
   const stillOpen = ids.length - closeIds.length;
   const body = closedNames.length
-    ? `Done ✅ Closed in the system:\n${closedNames.map((n) => `• ${n}`).join('\n')}${stillOpen ? `\n\n${stillOpen} item(s) still open, I'll check with you again tomorrow at 3.` : ''}`
-    : `Noted 👍 Nothing closed. I'll check with you again tomorrow at 3.`;
+    ? `Done ✅ Closed in the system:\n${closedNames.map((n) => `• ${n}`).join('\n')}${stillOpen ? `\n\n${stillOpen} item(s) still open, I'll check with you again next Monday.` : ''}`
+    : `Noted 👍 Nothing closed. I'll check with you again next Monday.`;
   await reply(msg.phone, body);
   console.log(`[missing-check] reply from member check ${check.id}: closed ${closeIds.length}`);
   return true;

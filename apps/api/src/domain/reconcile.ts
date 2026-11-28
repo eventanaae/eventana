@@ -377,7 +377,7 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
     })
     .catch((err) => console.error('[team-reminder] failed:', err));
 
-  // Daily 15:00 Dubai: Sheikha asks each member which of their open missing items
+  // Monday 12:00 Dubai: Sheikha asks each member which of their open missing items
   // they bought, and closes the ones they confirm (owner, 28 Nov).
   await import('./missingCheck.js')
     .then(({ sweepMissingItemsCheck }) => sweepMissingItemsCheck())

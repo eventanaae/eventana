@@ -176,7 +176,7 @@ export async function webhookRoutes(app: FastifyInstance) {
             const { supplierName, forwardSupplierReply } = await import('../domain/suppliers.js');
             const sup = await supplierName(msg.phone);
             if (sup) { await forwardSupplierReply(msg, sup); return; }
-            // A team member answering Sheikha's 15:00 missing-items check (owner, 28 Nov).
+            // A team member answering Sheikha's Monday missing-items check (owner, 28 Nov).
             const { missingCheckInbound } = await import('../domain/missingCheck.js');
             if (await missingCheckInbound(msg)) return;
             // Notifications-only number (owner, 28 Nov): no sales bot here, just point to 0777.
