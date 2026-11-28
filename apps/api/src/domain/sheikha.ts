@@ -168,6 +168,47 @@ async function lookups(text: string): Promise<string> {
   ].join('\n');
 }
 
+/**
+ * Owner rule (28 Nov): Sheikha has full Ops access for Marsha's work. She creates a manual
+ * booking receipt herself (same path as Ops → Sales → New receipt); an upcoming receipt
+ * becomes an operational event automatically. Discounts (up to 100%) are allowed.
+ */
+export async function createBookingReceipt(a: any): Promise<{ ok: boolean; number?: string; total?: string; error?: string }> {
+  try {
+    const finance = await import('./finance.js');
+    const name = String(a?.customerName ?? '').trim().slice(0, 120);
+    const date = String(a?.date ?? '').trim();
+    if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'need customer name and date (YYYY-MM-DD)' };
+    const items: { name: string; qty: number; priceFils: number }[] = [];
+    if (a?.package) {
+      const r = await pool.query<{ name: string; price_fils: string }>(`SELECT name, price_fils FROM packages WHERE active AND name ILIKE $1 ORDER BY length(name) LIMIT 1`, [`%${String(a.package).replace(/\s*(package|event|birthday)\s*/gi, ' ').trim().split(' ')[0]}%`]);
+      if (!r.rows[0]) return { ok: false, error: `package «${a.package}» not found` };
+      items.push({ name: r.rows[0].name, qty: 1, priceFils: Number(r.rows[0].price_fils) });
+    }
+    for (const x of Array.isArray(a?.addons) ? a.addons.slice(0, 15) : []) {
+      const r = await pool.query<{ name: string; price_fils: string }>(`SELECT name, price_fils FROM services WHERE active AND name ILIKE $1 ORDER BY length(name) LIMIT 1`, [`%${String(x).trim()}%`]);
+      if (r.rows[0]) items.push({ name: r.rows[0].name, qty: 1, priceFils: Number(r.rows[0].price_fils) });
+    }
+    if (!items.length) return { ok: false, error: 'no package or add-on matched' };
+    const subtotal = items.reduce((t, l) => t + l.priceFils, 0);
+    const pct = Math.min(100, Math.max(0, Number(a?.discountPercent ?? 0)));
+    const discountFils = a?.discountAed != null ? Math.min(subtotal, Math.round(Number(a.discountAed) * 100)) : Math.round(subtotal * pct / 100);
+    const cust = await finance.addCustomer({ fullName: name, phone: String(a?.phone ?? ''), backupPhone: String(a?.backupPhone ?? ''), email: String(a?.email ?? ''), emirate: String(a?.emirate ?? '') });
+    const rec: any = await finance.createReceipt({
+      customerId: cust?.id ?? null, customerName: name, items, discountFils, shippingFils: 0,
+      date, eventTime: /^\d{2}:\d{2}$/.test(String(a?.time ?? '')) ? String(a.time) : null,
+      eventFor: a?.childName ? String(a.childName).slice(0, 80) : null, theme: a?.theme ? String(a.theme).slice(0, 80) : null,
+      age: a?.age ? String(a.age).slice(0, 20) : null, addressNote: a?.address ? String(a.address).slice(0, 300) : null,
+      message: [a?.note, discountFils ? `Discount by Sheikha for Marsha (${pct || Math.round(discountFils / subtotal * 100)}%)` : ''].filter(Boolean).join(' · ').slice(0, 500) || undefined,
+      paidWith: discountFils >= subtotal ? 'Complimentary' : 'Cash',
+    } as any);
+    console.log(`[sheikha] receipt ${rec?.number} for ${name} (${date})`);
+    return { ok: true, number: String(rec?.number ?? ''), total: `AED ${Math.round((subtotal - discountFils) / 100)}` };
+  } catch (err) {
+    return { ok: false, error: (err as Error).message.slice(0, 200) };
+  }
+}
+
 /** Answer Marsha now. Never throws. */
 export async function sheikhaReply(msg: InboundMessage): Promise<void> {
   try {
@@ -195,6 +236,7 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       'You are responsible for keeping the stock records in Ops up to date. When Marsha CLEARLY says an item with an open issue is fixed, or a missing item was ordered or received, add an action. Use the item name EXACTLY as written in the facts. Never guess.',
       'You can set reminders for Marsha: when she asks to be reminded (or agrees to one), add an action {"type":"remind","at":"YYYY-MM-DD HH:MM" (Dubai time, between 10:00 and 22:59),"text":"<short reminder>"}. Today in Dubai is ' + new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ') + '.',
       'You can message suppliers on WhatsApp for quotes: when Marsha asks you to contact a supplier and gives (or you already have in the chat) its phone number, add {"type":"contact_supplier","phone":"<number>","name":"<company>","need":"<what we need, short, in English>"}. Their reply will be forwarded to Marsha automatically. Never contact anyone else (no customers).',
+      'You have full access to Eventana Ops (owner, 28 Nov). To book a party / make a manual receipt, add {"type":"create_receipt","customerName":"...","phone":"...","backupPhone":"...","email":"...","emirate":"...","address":"...","date":"YYYY-MM-DD","time":"HH:MM","package":"<package name>","addons":["..."],"theme":"...","childName":"...","age":"...","discountPercent":0-100,"note":"balloon colours etc"}. Do it yourself when Marsha asks; never send it to Sultan or the team. Tell her you\'ve created it; the receipt number is added to your reply automatically.',
       'Reply with JSON only: {"reply": "<your WhatsApp message>", "team": "<one line for the team if they must act or answer, else empty>", "actions": [{"type": "resolve_issue|missing_ordered|missing_received", "item": "<exact name>"} or {"type": "remind", "at": "...", "text": "..."}]}',
       '', await facts(), '', await lookups(msg.text), '', 'RECENT CHAT:', await thread(),
     ].join('\n');
@@ -205,7 +247,11 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
       reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
       for (const act of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
-        if (act?.type === 'contact_supplier') {
+        if (act?.type === 'create_receipt') {
+          const res = await createBookingReceipt(act);
+          if (res.ok) reply = `${reply}\n\n✅ Receipt ${res.number} · total ${res.total}`.trim();
+          else { reply = `${reply}\n\nI couldn't create it: ${res.error}`.trim(); team = `${team ? team + ' | ' : ''}create_receipt failed: ${res.error}`; }
+        } else if (act?.type === 'contact_supplier') {
           const { messageSupplier } = await import('./suppliers.js');
           const res = await messageSupplier(String(act?.phone ?? ''), String(act?.name ?? ''), String(act?.need ?? ''));
           if (!res.ok) team = `${team ? team + ' | ' : ''}Could not message supplier ${act?.name ?? ''}: ${res.error}`;
