@@ -167,6 +167,24 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return updateBooking(request.body ?? {});
   });
 
+  // Latest team rules (raw/RULES.md): the team pushes every change here so Sheikha and
+  // Shamma never work from old information (owner, 28 Nov).
+  app.get('/api/team/rules', async (request, reply) => {
+    const hdr = request.headers['x-report-key'];
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const r = await pool.query(`SELECT text, updated_at FROM ai_team_rules WHERE id = 1`);
+    return r.rows[0] ?? { text: '', updated_at: null };
+  });
+  app.post('/api/team/rules', async (request, reply) => {
+    const hdr = request.headers['x-report-key'];
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const text = String((request.body as { text?: unknown } | null)?.text ?? '').slice(0, 20000);
+    if (!text.trim()) return reply.code(400).send({ error: 'text required' });
+    await pool.query(`INSERT INTO ai_team_rules (id, text, updated_at) VALUES (1, $1, now())
+        ON CONFLICT (id) DO UPDATE SET text = EXCLUDED.text, updated_at = now()`, [text]);
+    return { ok: true, chars: text.length };
+  });
+
   app.post('/api/team/receipt/finish', async (request, reply) => {
     const hdr = request.headers['x-report-key'];
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

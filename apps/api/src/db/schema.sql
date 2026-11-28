@@ -2061,3 +2061,12 @@ CREATE TABLE IF NOT EXISTS ai_suppliers (
   last_sent_at TIMESTAMPTZ,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Owner rule (28 Nov): the AI team always works from the LATEST rules and updates.
+-- One row holds the current team rules (raw/RULES.md, synced by the team); Sheikha and
+-- Shamma read it on every reply, so a new decision reaches them at once.
+CREATE TABLE IF NOT EXISTS ai_team_rules (
+  id         INT PRIMARY KEY DEFAULT 1,
+  text       TEXT NOT NULL DEFAULT '',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

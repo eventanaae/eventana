@@ -25,7 +25,7 @@ export async function ownerInbound(msg: InboundMessage): Promise<void> {
     if (!msg.text.trim()) return;
     let reply = '', team = '';
     if (anthropicEnabled()) {
-      const { facts } = await import('./sheikha.js');
+      const { facts, teamRules } = await import('./sheikha.js');
       const month = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM events WHERE phase <> 'Cancelled'
           AND (created_at AT TIME ZONE 'Asia/Dubai')::date >= date_trunc('month', (now() AT TIME ZONE 'Asia/Dubai'))::date`).catch(() => ({ rows: [{ n: 0 }] }));
       const system = [
@@ -35,7 +35,7 @@ export async function ownerInbound(msg: InboundMessage): Promise<void> {
         'إذا طلبت شي ينسوى (تعديل، رسالة، تصميم، إعلان، أي شغل): قولي «وصل، الفريق بيسويه وأخبرج» واكتبي الطلب في خانة team بجملة وحدة.',
         'لا تطلبين منها شي إلا إذا ضروري، ولا تكثرين أسئلة.',
         'رجّعي JSON بس: {"reply":"<رسالتج لها>","team":"<الطلب للفريق أو فاضي>"}',
-        '', `حجوزات هالشهر: ${month.rows[0]?.n ?? 0}`, await facts(), '', 'آخر المحادثة:', await chat(),
+        '', await teamRules(), '', `حجوزات هالشهر: ${month.rows[0]?.n ?? 0}`, await facts(), '', 'آخر المحادثة:', await chat(),
       ].join('\n');
       const out = await generateText({ system, prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}`, maxTokens: 600 });
       if (out) {
