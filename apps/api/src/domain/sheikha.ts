@@ -223,39 +223,104 @@ export async function finishBooking(receiptId: number, contact: { phone?: string
  * booking receipt herself (same path as Ops → Sales → New receipt); an upcoming receipt
  * becomes an operational event automatically. Discounts (up to 100%) are allowed.
  */
-export async function createBookingReceipt(a: any): Promise<{ ok: boolean; number?: string; total?: string; error?: string; extra?: string }> {
+/** Pull coordinates out of a Google Maps link (…@25.1,55.2… / ?q=25.1,55.2 / ll=…). Short links have none. */
+function coordsFromLink(link: string): { lat: number; lng: number } | null {
+  const m = String(link ?? '').match(/(?:@|[?&](?:q|ll|query|destination)=)(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/);
+  if (!m) return null;
+  const lat = Number(m[1]), lng = Number(m[2]);
+  return lat > 22 && lat < 27 && lng > 51 && lng < 57 ? { lat, lng } : null;
+}
+
+/** Save the party's map pin (link and, when the link carries them, the coordinates) on its event. */
+export async function setEventLocation(eventId: string, mapLink: string): Promise<boolean> {
+  const link = String(mapLink ?? '').trim().slice(0, 300);
+  if (!eventId || !/^https?:\/\//.test(link)) return false;
+  const c = coordsFromLink(link);
+  const r = await pool.query(`UPDATE events SET
+      map_lat = COALESCE($2, map_lat), map_lng = COALESCE($3, map_lng),
+      location_note = CASE WHEN COALESCE(location_note,'') LIKE '%' || $4 || '%' THEN location_note
+                           ELSE trim(both ' ·' FROM COALESCE(location_note,'') || ' · Map: ' || $4) END
+    WHERE id = $1`, [eventId, c?.lat ?? null, c?.lng ?? null, link]).catch(() => ({ rowCount: 0 }));
+  return (r.rowCount ?? 0) > 0;
+}
+
+/**
+ * Owner rule (28 Nov): Sheikha has full Ops access for Marsha's work. She creates a manual
+ * booking receipt herself (same path as Ops → Sales → New receipt); an upcoming receipt
+ * becomes an operational event automatically. Discounts (up to 100%) are allowed.
+ * Owner rule (28 Nov, later): her reply spells out the package and price, the delivery fee
+ * for the emirate (or that it is free), the discount, the total, and anything still missing
+ * (map pin, time, phone, email, theme…) so Marsha can send it.
+ */
+export async function createBookingReceipt(a: any): Promise<{ ok: boolean; number?: string; total?: string; error?: string; extra?: string; eventId?: string | null }> {
   try {
     const finance = await import('./finance.js');
+    const { loadConfig } = await import('./settings.js');
+    const aed = (f: number) => `AED ${Math.round(f / 100).toLocaleString('en-US')}`;
     const name = String(a?.customerName ?? '').trim().slice(0, 120);
     const date = String(a?.date ?? '').trim();
-    if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'need customer name and date (YYYY-MM-DD)' };
+    if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'I still need the customer name and the party date' };
     const items: { name: string; qty: number; priceFils: number }[] = [];
     if (a?.package) {
       const r = await pool.query<{ name: string; price_fils: string }>(`SELECT name, price_fils FROM packages WHERE active AND name ILIKE $1 ORDER BY length(name) LIMIT 1`, [`%${String(a.package).replace(/\s*(package|event|birthday)\s*/gi, ' ').trim().split(' ')[0]}%`]);
       if (!r.rows[0]) return { ok: false, error: `package «${a.package}» not found` };
       items.push({ name: r.rows[0].name, qty: 1, priceFils: Number(r.rows[0].price_fils) });
     }
+    const notFound: string[] = [];
     for (const x of Array.isArray(a?.addons) ? a.addons.slice(0, 15) : []) {
       const r = await pool.query<{ name: string; price_fils: string }>(`SELECT name, price_fils FROM services WHERE active AND name ILIKE $1 ORDER BY length(name) LIMIT 1`, [`%${String(x).trim()}%`]);
       if (r.rows[0]) items.push({ name: r.rows[0].name, qty: 1, priceFils: Number(r.rows[0].price_fils) });
+      else notFound.push(String(x));
     }
     if (!items.length) return { ok: false, error: 'no package or add-on matched' };
     const subtotal = items.reduce((t, l) => t + l.priceFils, 0);
     const pct = Math.min(100, Math.max(0, Number(a?.discountPercent ?? 0)));
     const discountFils = a?.discountAed != null ? Math.min(subtotal, Math.round(Number(a.discountAed) * 100)) : Math.round(subtotal * pct / 100);
-    const cust = await finance.addCustomer({ fullName: name, phone: String(a?.phone ?? ''), backupPhone: String(a?.backupPhone ?? ''), email: String(a?.email ?? ''), emirate: String(a?.emirate ?? '') });
+
+    // Delivery fee from the live zones (same table the website uses).
+    const emirate = finance.normalizeEmirate(String(a?.emirate ?? '') + ' ' + String(a?.address ?? ''));
+    let zoneFee: number | null = null;
+    if (emirate) {
+      const cfg = await loadConfig();
+      const z = cfg.zones.find((x) => x.zoneName === emirate) ?? cfg.zones.find((x) => x.emirate === (emirate as any));
+      zoneFee = z && z.available && z.feeFils != null ? z.feeFils : null;
+    }
+    const freeDelivery = a?.freeDelivery === true || (a?.freeDelivery == null && discountFils >= subtotal);
+    const shippingFils = freeDelivery ? 0 : (zoneFee ?? 0);
+
+    const cust = await finance.addCustomer({ fullName: name, phone: String(a?.phone ?? ''), backupPhone: String(a?.backupPhone ?? ''), email: String(a?.email ?? ''), emirate: emirate ?? String(a?.emirate ?? '') });
     const rec: any = await finance.createReceipt({
-      customerId: cust?.id ?? null, customerName: name, items, discountFils, shippingFils: 0,
+      customerId: cust?.id ?? null, customerName: name, items, discountFils, shippingFils,
       date, eventTime: /^\d{2}:\d{2}$/.test(String(a?.time ?? '')) ? String(a.time) : null,
       eventFor: a?.childName ? String(a.childName).slice(0, 80) : null, theme: a?.theme ? String(a.theme).slice(0, 80) : null,
       age: a?.age ? String(a.age).slice(0, 20) : null, addressNote: a?.address ? String(a.address).slice(0, 300) : null,
-      message: [a?.note, discountFils ? `Discount by Sheikha for Marsha (${pct || Math.round(discountFils / subtotal * 100)}%)` : ''].filter(Boolean).join(' · ').slice(0, 500) || undefined,
-      paidWith: discountFils >= subtotal ? 'Complimentary' : 'Cash',
+      message: [a?.note, discountFils ? `Discount by Sheikha for Marsha (${pct || Math.round(discountFils / subtotal * 100)}%)` : '', freeDelivery && zoneFee ? 'Free delivery' : ''].filter(Boolean).join(' · ').slice(0, 500) || undefined,
+      paidWith: discountFils >= subtotal && shippingFils === 0 ? 'Complimentary' : 'Cash',
     } as any);
     console.log(`[sheikha] receipt ${rec?.number} for ${name} (${date})`);
-    const aed = (f: number) => `AED ${Math.round(f / 100).toLocaleString('en-US')}`;
     const done = await finishBooking(Number(rec?.id), { phone: String(a?.phone ?? ''), email: String(a?.email ?? '') });
-    return { ok: true, number: String(rec?.number ?? ''), total: `${aed(subtotal - discountFils)} (price ${aed(subtotal)}${discountFils ? `, discount ${aed(discountFils)}` : ''})`, extra: done.summary };
+    const pinSaved = done.eventId && a?.mapLink ? await setEventLocation(done.eventId, String(a.mapLink)) : false;
+
+    const lines: string[] = [];
+    for (const l of items) lines.push(`${l === items[0] && a?.package ? 'Package' : 'Add-on'}: ${l.name} ${aed(l.priceFils)}`);
+    if (!emirate) lines.push('Delivery: not added yet (which emirate/area?)');
+    else if (zoneFee == null) lines.push(`Delivery (${emirate}): no fee set for this area, tell me the amount`);
+    else lines.push(`Delivery (${emirate}): ${freeDelivery ? `free (normally ${aed(zoneFee)})` : aed(zoneFee)}`);
+    if (discountFils) lines.push(`Discount: ${aed(discountFils)}${pct ? ` (${pct}%)` : ''}`);
+
+    const missing: string[] = [];
+    if (!pinSaved) missing.push('the location pin on the map');
+    if (!a?.address) missing.push('the address');
+    if (!/^\d{2}:\d{2}$/.test(String(a?.time ?? ''))) missing.push('the party time');
+    if (String(a?.phone ?? '').replace(/\D/g, '').length < 9) missing.push("the customer's mobile");
+    if (!/@/.test(String(a?.email ?? ''))) missing.push("the customer's email");
+    if (!a?.theme) missing.push('the theme');
+    if (!a?.childName) missing.push("the child's name");
+    if (notFound.length) missing.push(`which add-on you mean by: ${notFound.join(', ')}`);
+    if (emirate && zoneFee == null && !freeDelivery) missing.push('the delivery fee');
+
+    const extra = [lines.join('\n'), done.summary, missing.length ? `❓ Still need: ${missing.join(', ')}. Send them and I'll add them.` : ''].filter(Boolean).join('\n');
+    return { ok: true, number: String(rec?.number ?? ''), total: aed(subtotal - discountFils + shippingFils), extra, eventId: done.eventId };
   } catch (err) {
     return { ok: false, error: (err as Error).message.slice(0, 200) };
   }
@@ -288,7 +353,7 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       'You are responsible for keeping the stock records in Ops up to date. When Marsha CLEARLY says an item with an open issue is fixed, or a missing item was ordered or received, add an action. Use the item name EXACTLY as written in the facts. Never guess.',
       'You can set reminders for Marsha: when she asks to be reminded (or agrees to one), add an action {"type":"remind","at":"YYYY-MM-DD HH:MM" (Dubai time, between 10:00 and 22:59),"text":"<short reminder>"}. Today in Dubai is ' + new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ') + '.',
       'You can message suppliers on WhatsApp for quotes: when Marsha asks you to contact a supplier and gives (or you already have in the chat) its phone number, add {"type":"contact_supplier","phone":"<number>","name":"<company>","need":"<what we need, short, in English>"}. Their reply will be forwarded to Marsha automatically. Never contact anyone else (no customers).',
-      'You have full access to Eventana Ops (owner, 28 Nov). To book a party / make a manual receipt, add {"type":"create_receipt","customerName":"...","phone":"...","backupPhone":"...","email":"...","emirate":"...","address":"...","date":"YYYY-MM-DD","time":"HH:MM","package":"<package name>","addons":["..."],"theme":"...","childName":"...","age":"...","discountPercent":0-100,"note":"balloon colours etc"}. Always include the customer\'s phone and email (from her message or the chat) so the confirmation can go out. Do it yourself when Marsha asks; never send it to Sultan or the team. After it, the customer is sent the confirmation by email + WhatsApp and you ask Marsha about the crew automatically. Tell her you\'ve created it; the receipt number is added to your reply automatically.',
+      'You have full access to Eventana Ops (owner, 28 Nov). To book a party / make a manual receipt, add {"type":"create_receipt","customerName":"...","phone":"...","backupPhone":"...","email":"...","emirate":"...","address":"...","date":"YYYY-MM-DD","time":"HH:MM","package":"<package name>","addons":["..."],"theme":"...","childName":"...","age":"...","discountPercent":0-100,"freeDelivery":true|false,"mapLink":"<Google Maps link if she sent one>","note":"balloon colours etc"}. Always include the customer\'s phone and email (from her message or the chat) so the confirmation can go out. Do it yourself when Marsha asks; never send it to Sultan or the team. After it, the customer is sent the confirmation by email + WhatsApp and you ask Marsha about the crew automatically. Tell her you\'ve created it; the receipt number, package, price, delivery fee, discount, total and anything still missing are added to your reply automatically, so do not repeat them. When she later sends a map pin for a booking, add {"type":"set_location","receipt":"<receipt no.>","mapLink":"<link>"}.',
       'Reply with JSON only: {"reply": "<your WhatsApp message>", "team": "<one line for the team if they must act or answer, else empty>", "actions": [{"type": "resolve_issue|missing_ordered|missing_received", "item": "<exact name>"} or {"type": "remind", "at": "...", "text": "..."}]}',
       '', await facts(), '', await lookups(msg.text), '', 'RECENT CHAT:', await thread(),
     ].join('\n');
@@ -301,8 +366,12 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       for (const act of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
         if (act?.type === 'create_receipt') {
           const res = await createBookingReceipt(act);
-          if (res.ok) reply = `${reply}\n\n✅ Receipt no. ${res.number}\nTotal to pay: ${res.total}${res.extra ? '\n' + res.extra : ''}`.trim();
+          if (res.ok) reply = `${reply}\n\n✅ Receipt no. ${res.number}${res.extra ? '\n' + res.extra : ''}\nTotal to pay: ${res.total}`.trim();
           else { reply = `${reply}\n\nI couldn't create it: ${res.error}`.trim(); team = `${team ? team + ' | ' : ''}create_receipt failed: ${res.error}`; }
+        } else if (act?.type === 'set_location') {
+          const ev = await pool.query<{ event_id: string | null }>(`SELECT event_id FROM finance_receipts WHERE number::text = $1`, [String(act?.receipt ?? '').replace(/\D/g, '')]).catch(() => ({ rows: [] as { event_id: string | null }[] }));
+          const evId = ev.rows[0]?.event_id ?? (/^EV-/.test(String(act?.eventId ?? '')) ? String(act.eventId) : '');
+          if (!(evId && await setEventLocation(evId, String(act?.mapLink ?? '')))) team = `${team ? team + ' | ' : ''}Could not save map pin for ${act?.receipt ?? act?.eventId ?? '?'}`;
         } else if (act?.type === 'contact_supplier') {
           const { messageSupplier } = await import('./suppliers.js');
           const res = await messageSupplier(String(act?.phone ?? ''), String(act?.name ?? ''), String(act?.need ?? ''));
