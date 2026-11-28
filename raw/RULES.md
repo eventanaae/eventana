@@ -16,6 +16,8 @@
 - ONE chat for the owner (owner, 28 Nov 22:20): she talks ONLY to «إيفنتانا · المحادثة الرئيسية» (session_01VSJY6NhHxGUyYKmApRBSGX). It does the laptop work itself when the laptop is on (no more orders to Sultan's laptop chat for her), and runs everything else from the cloud. Scheduled tasks run as background sessions she never opens; their results go to the memory files, the main chat reports them, and Shamma tells her on WhatsApp. Never ask her to open or type in any other chat.
 - API key header (28 Nov, 22:36): every call to eventana-api.onrender.com/api/team/* uses header `x-office-key: $(cat /root/.office_sync_key)`. Any task prompt that still says x-report-key: use x-office-key instead (the proxy overwrites x-report-key).
 - Memory (owner, 28 Nov): every task and agent keeps its memory in the repo files (RULES.md, daily logs, its own files), never only in a chat. Start by reading them, end by writing back and pushing.
+- «قولوا لي» (owner, 28 Nov 22:45): when the owner says «قولوا لي / خبروني», it means «شمّا» tells her on WhatsApp (POST /api/team/notify to:"Sheem", short Gulf Arabic), not in a chat.
+- Hessa's learning (owner, 28 Nov 22:45): the moment Hessa finishes learning from the 0777 chats («LEARNED: ready for Hessa»), Shamma tells the owner on WhatsApp right away, with what Hessa learned in 3–5 short lines (top questions + our best answers, what closes a booking, what loses one) and that the full summary is in raw/office/hessa_playbook.md. The owner will review what she learned.
 - Every new owner decision is added here AND synced to the API the same minute.
 
 # Eventana marketing rules (durable copy — container gets wiped)
