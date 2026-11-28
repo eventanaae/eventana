@@ -258,7 +258,7 @@ export interface SendResult {
  * messaging customers by accident — the mode check lives here rather than
  * only at the caller for exactly that reason.
  */
-export async function sendWhatsAppText(args: {
+async function sendWhatsAppTextRaw(args: {
   to: string;
   body: string;
   /** Set true for a staff-initiated send, which the mode gate doesn't block. */
@@ -310,7 +310,7 @@ export async function sendWhatsAppText(args: {
  * {{1}}, {{2}}… in order; each must be a non-empty single line (Meta rejects
  * empty or multi-line parameters).
  */
-export async function sendWhatsAppTemplate(args: {
+async function sendWhatsAppTemplateRaw(args: {
   to: string;
   name: string;
   language?: string;
@@ -361,4 +361,42 @@ export async function sendWhatsAppTemplate(args: {
   } catch (err) {
     return { ok: false, error: (err as Error).message.slice(0, 300) };
   }
+}
+
+// ---------------------------------------------------------------------------
+// Owner, 28 Nov: «اباك تجيك على كل النوتفسكيشن اللي توصلهم» — the AI team reviews
+// every WhatsApp that reaches the crew. Every send to an active team member's
+// number (template or text, sent or failed) is logged in staff_wa_log, read by
+// GET /api/team/staff-notifications. Customers and suppliers are never logged here.
+// ---------------------------------------------------------------------------
+let staffLogReady = false;
+async function logIfTeam(to: string, kind: string, text: string, res: SendResult): Promise<void> {
+  try {
+    const p9 = String(to ?? '').replace(/\D/g, '').slice(-9);
+    if (p9.length !== 9) return;
+    const m = await pool.query<{ name: string }>(
+      `SELECT name FROM team_members WHERE active AND right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) = $1 LIMIT 1`, [p9]);
+    const name = m.rows[0]?.name;
+    if (!name) return;
+    if (!staffLogReady) {
+      await pool.query(`CREATE TABLE IF NOT EXISTS staff_wa_log (
+        id BIGSERIAL PRIMARY KEY, member TEXT NOT NULL, kind TEXT, body TEXT,
+        ok BOOLEAN NOT NULL, error TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+      staffLogReady = true;
+    }
+    await pool.query(`INSERT INTO staff_wa_log (member, kind, body, ok, error) VALUES ($1,$2,$3,$4,$5)`,
+      [String(name).split(' ')[0], kind, String(text ?? '').slice(0, 2000), res.ok, res.ok ? null : String(res.error ?? 'failed').slice(0, 300)]);
+  } catch { /* logging must never block a send */ }
+}
+
+export async function sendWhatsAppText(args: Parameters<typeof sendWhatsAppTextRaw>[0]): Promise<SendResult> {
+  const res = await sendWhatsAppTextRaw(args);
+  await logIfTeam(args.to, 'text', args.body, res);
+  return res;
+}
+
+export async function sendWhatsAppTemplate(args: Parameters<typeof sendWhatsAppTemplateRaw>[0]): Promise<SendResult> {
+  const res = await sendWhatsAppTemplateRaw(args);
+  await logIfTeam(args.to, `template:${args.name}`, (args.params ?? []).join(' | '), res);
+  return res;
 }
