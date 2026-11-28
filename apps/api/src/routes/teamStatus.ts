@@ -24,6 +24,8 @@ const OFFICE_KEY_SHA256S: readonly string[] = [
   '4fd25487f73b44496dc95f2fb7d171e486c2a6f84386025c4713d7add61bf379',
 ];
 
+// x-office-key (28 Nov): the same key in a header the network proxy never rewrites. The proxy
+// swaps x-report-key for a saved secret that doesn't match, so the team sends x-office-key.
 function keyOk(raw: string | undefined): boolean {
   // Tolerate a key saved with stray spaces/newlines, quotes or a scheme word in front
   // (e.g. "Bearer <key>") by the network proxy's secret form.
@@ -47,7 +49,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
    */
   /** GET /api/team/replies — the last 30 WhatsApp messages Marsha sent back from the company phone. */
   app.get('/api/team/replies', async (request, reply) => {
-    const hdr = request.headers['x-report-key'];
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const r = await pool.query(
       `SELECT body, to_char(created_at AT TIME ZONE 'Asia/Dubai','YYYY-MM-DD HH24:MI') AS at
@@ -64,7 +66,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
 
   /** POST /api/team/requests/close { id } — the team finished one of Marsha's requests. */
   app.post('/api/team/requests/close', async (request, reply) => {
-    const hdr = request.headers['x-report-key'];
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const id = Number((request.body as { id?: unknown } | undefined)?.id);
     if (!Number.isInteger(id)) return reply.code(400).send({ error: 'id required' });
@@ -74,7 +76,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
 
   /** POST /api/team/stock { type: resolve_issue|missing_ordered|missing_received, item } — Sheikha's stock updates. */
   app.post('/api/team/stock', async (request, reply) => {
-    const hdr = request.headers['x-report-key'];
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const b = (request.body ?? {}) as { type?: unknown; item?: unknown };
     const { applyStockUpdate } = await import('../domain/sheikha.js');
@@ -83,7 +85,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
 
   /** GET /api/team/marsha-tasks — Marsha's open Ops tasks, for Sheikha's schedule. */
   app.get('/api/team/marsha-tasks', async (request, reply) => {
-    const hdr = request.headers['x-report-key'];
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const { marshaTasks } = await import('../domain/sheikha.js');
     return { tasks: await marshaTasks() };
@@ -91,7 +93,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
 
   /** POST /api/team/remind { at: "YYYY-MM-DD HH:MM" (Dubai), text } — a reminder Sheikha sends Marsha. */
   app.post('/api/team/remind', async (request, reply) => {
-    const hdr = request.headers['x-report-key'];
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const b = (request.body ?? {}) as { at?: unknown; text?: unknown; replace?: unknown };
     // replace: drop unsent reminders whose text contains this word first (to move a reminder).
@@ -109,7 +111,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
    * stamped as Sheikha's cleanup. Future parties and tasks without a party are untouched.
    */
   app.post('/api/team/close-past-tasks', async (request, reply) => {
-    const hdr = request.headers['x-report-key'];
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const dry = (request.body as { dryRun?: unknown } | undefined)?.dryRun !== false;
     const where = `pt.status <> 'completed' AND pt.event_id = e.id
@@ -124,7 +126,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
 
   /** POST /api/team/supplier-template — submit/check the Meta template for supplier inquiries. */
   app.post('/api/team/supplier-template', async (request, reply) => {
-    const hdr = request.headers['x-report-key'];
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const { ensureSupplierTemplate } = await import('../domain/suppliers.js');
     return ensureSupplierTemplate();
@@ -132,7 +134,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
 
   /** POST /api/team/supplier-message { phone, name, need } — Sheikha opens a chat with a supplier (owner-approved, 10/day). */
   app.post('/api/team/supplier-message', async (request, reply) => {
-    const hdr = request.headers['x-report-key'];
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const b = (request.body ?? {}) as { phone?: unknown; name?: unknown; need?: unknown };
     const { messageSupplier } = await import('../domain/suppliers.js');
@@ -141,7 +143,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
 
   /** GET /api/team/meta-status — read-only: Meta business verification + number status (for coexistence). */
   app.get('/api/team/meta-status', async (request, reply) => {
-    const hdr = request.headers['x-report-key'];
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const { config: cfg } = await import('../config.js');
     const tok = cfg.whatsapp.accessToken, waba = process.env.WHATSAPP_WABA_ID;
@@ -160,7 +162,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   // Finish a booking end to end (owner, 28 Nov): event + confirmation email/WhatsApp + crew.
   // Preview of tomorrow's brief to Marsha (sent automatically at 22:00 Dubai).
   app.get('/api/team/tomorrow', async (request, reply) => {
-    const hdr = request.headers['x-report-key'];
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const { tomorrowBrief, designsBrief } = await import('../domain/sheikha.js');
     return { tomorrow: await tomorrowBrief(), designs: await designsBrief() };
@@ -168,7 +170,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
 
   // The team fixes a booking's details (same as Sheikha's update_booking action).
   app.post('/api/team/booking/update', async (request, reply) => {
-    const hdr = request.headers['x-report-key'];
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const { updateBooking } = await import('../domain/sheikha.js');
     return updateBooking(request.body ?? {});
@@ -177,13 +179,13 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   // Latest team rules (raw/RULES.md): the team pushes every change here so Sheikha and
   // Shamma never work from old information (owner, 28 Nov).
   app.get('/api/team/rules', async (request, reply) => {
-    const hdr = request.headers['x-report-key'];
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const r = await pool.query(`SELECT text, updated_at FROM ai_team_rules WHERE id = 1`);
     return r.rows[0] ?? { text: '', updated_at: null };
   });
   app.post('/api/team/rules', async (request, reply) => {
-    const hdr = request.headers['x-report-key'];
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const text = String((request.body as { text?: unknown } | null)?.text ?? '').slice(0, 20000);
     if (!text.trim()) return reply.code(400).send({ error: 'text required' });
@@ -193,7 +195,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/api/team/receipt/finish', async (request, reply) => {
-    const hdr = request.headers['x-report-key'];
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const b = (request.body ?? {}) as { number?: unknown; phone?: unknown; email?: unknown };
     const r = await pool.query<{ id: number }>(`SELECT id FROM finance_receipts WHERE number::text = $1 LIMIT 1`, [String(b.number ?? '')]);
@@ -203,7 +205,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/api/team/notify', async (request, reply) => {
-    const hdr = request.headers['x-report-key'];
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const b = (request.body ?? {}) as { to?: unknown; headline?: unknown; details?: unknown };
     const to = String(b.to ?? '').trim(), headline = String(b.headline ?? '').trim().slice(0, 60), details = String(b.details ?? '').trim().slice(0, 600);
@@ -270,7 +272,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get('/api/team/status', async (request, reply) => {
-    const hdr = request.headers['x-report-key'];
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
 
     const today = new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 10); // Dubai, no DST
