@@ -83,7 +83,7 @@ export async function tomorrowBrief(): Promise<{ count: number; text: string }> 
   const ev = await pool.query<any>(`
     SELECT e.id, e.start_time AS time, e.emirate, COALESCE(th.name, CASE WHEN e.custom_theme THEN 'Custom' END) AS theme,
            pk.name AS package, e.location_note, r.event_for, r.age, r.line_items,
-           (SELECT string_agg(COALESCE(split_part(tm.name,' ',1), es.part_time_name), ', ' ORDER BY es.slot)
+           (SELECT string_agg(DISTINCT COALESCE(split_part(tm.name,' ',1), es.part_time_name), ', ')
               FROM event_staff es LEFT JOIN team_members tm ON tm.id = es.assignee_id
              WHERE es.event_id = e.id AND (es.assignee_id IS NOT NULL OR es.part_time_name IS NOT NULL)) AS crew,
            (SELECT string_agg(s.label, ', ') FROM event_services s WHERE s.event_id = e.id) AS services
