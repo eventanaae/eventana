@@ -443,6 +443,26 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return buildBusinessSummary(Number.isFinite(m) ? m : 12);
   });
 
+  /**
+   * GET /api/team/staff-notifications?days=7 — owner, 28 Nov: the AI team reviews every
+   * WhatsApp that reaches the crew. Per active member: whether a phone is on file (never
+   * the number itself), plus each logged send (kind, text, sent/failed) in the window.
+   */
+  app.get('/api/team/staff-notifications', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const d = Math.min(Math.max(Number((request.query as { days?: string } | undefined)?.days ?? 7) || 7, 1), 60);
+    const members = (await pool.query(
+      `SELECT split_part(name,' ',1) AS name, COALESCE(access_level,'') AS role,
+              (phone IS NOT NULL AND length(regexp_replace(phone,'\\D','','g')) >= 9) AS has_phone, weekly_day_off
+         FROM team_members WHERE active AND COALESCE(access_level,'') <> 'owner' ORDER BY name`)).rows;
+    const log = (await pool.query(
+      `SELECT member, kind, body, ok, error, to_char(created_at AT TIME ZONE 'Asia/Dubai','YYYY-MM-DD HH24:MI') AS at
+         FROM staff_wa_log WHERE created_at > now() - make_interval(days => $1) ORDER BY created_at DESC LIMIT 500`, [d])
+      .catch(() => ({ rows: [] as any[] }))).rows;
+    return { days: d, members, sent: log.filter((r: any) => r.ok).length, failed: log.filter((r: any) => !r.ok).length, log };
+  });
+
   app.get('/api/team/status', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

@@ -377,6 +377,12 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
     })
     .catch((err) => console.error('[team-reminder] failed:', err));
 
+  // Monday 12:00 Dubai: Sheikha asks each member which of their open missing items
+  // they bought, and closes the ones they confirm (owner, 28 Nov).
+  await import('./missingCheck.js')
+    .then(({ sweepMissingItemsCheck }) => sweepMissingItemsCheck())
+    .catch((err) => console.error('[missing-check] failed:', err));
+
   // Deliver any staff WhatsApps deferred overnight (night guard 10:00–23:00 Dubai).
   await import('../integrations/push.js')
     .then(({ sweepStaffWaQueue }) => sweepStaffWaQueue())
