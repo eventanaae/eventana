@@ -73,6 +73,130 @@ export async function sweepSheikhaReminders(): Promise<void> {
   }
 }
 
+/**
+ * Owner rule (28 Nov): every night at 22:00 Dubai, Sheikha WhatsApps Marsha tomorrow's
+ * parties, one neat block each (time, emirate, theme, child, package/order, crew), says how
+ * many there are, flags any party with no crew, and asks if she needs help. Sent once a day.
+ * On Tuesday (Marsha's day off) it only goes out if there are parties tomorrow.
+ */
+export async function tomorrowBrief(): Promise<{ count: number; text: string }> {
+  const ev = await pool.query<any>(`
+    SELECT e.id, e.start_time AS time, e.emirate, COALESCE(th.name, CASE WHEN e.custom_theme THEN 'Custom' END) AS theme,
+           pk.name AS package, e.location_note, r.event_for, r.age, r.line_items,
+           (SELECT string_agg(COALESCE(split_part(tm.name,' ',1), es.part_time_name), ', ' ORDER BY es.slot)
+              FROM event_staff es LEFT JOIN team_members tm ON tm.id = es.assignee_id
+             WHERE es.event_id = e.id AND (es.assignee_id IS NOT NULL OR es.part_time_name IS NOT NULL)) AS crew,
+           (SELECT string_agg(s.label, ', ') FROM event_services s WHERE s.event_id = e.id) AS services
+      FROM events e
+      LEFT JOIN themes th ON th.id = e.theme_id
+      LEFT JOIN packages pk ON pk.id = e.package_id
+      LEFT JOIN LATERAL (SELECT event_for, age, line_items FROM finance_receipts fr WHERE fr.event_id = e.id ORDER BY fr.id DESC LIMIT 1) r ON true
+     WHERE e.phase <> 'Cancelled' AND NOT COALESCE(e.date_tbd,false)
+       AND e.event_date = (now() AT TIME ZONE 'Asia/Dubai')::date + 1
+     ORDER BY e.start_time`);
+  const rows = ev.rows;
+  const day = new Date(Date.now() + 28 * 3600 * 1000).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  if (!rows.length) return { count: 0, text: `Hi Marsha 🌙 No parties tomorrow (${day}). Enjoy the quiet day! Need help with anything? 😊` };
+  const n = rows.length;
+  const head = `Hi Marsha 🌙 Tomorrow (${day}) we have ${n === 1 ? '1 party' : `${n} parties`}:`;
+  const blocks = rows.map((r: any, i: number) => {
+    let order = r.package ?? '';
+    if (!order) {
+      const items = Array.isArray(r.line_items) ? r.line_items.map((l: any) => l?.name).filter(Boolean) : [];
+      order = (items.length ? items : String(r.services ?? '').split(', ').filter(Boolean)).slice(0, 6).join(', ');
+    }
+    const kid = r.event_for ? `${r.event_for}${r.age ? ` (${r.age})` : ''}` : 'not given';
+    const lines = [
+      `${n > 1 ? `${i + 1}️⃣ ` : ''}🎉 ${r.id}`,
+      `🕒 ${String(r.time ?? '').slice(0, 5)} · 📍 ${r.emirate ?? '?'}`,
+      `🎨 Theme: ${r.theme ?? 'not set'}`,
+      `👶 Name: ${kid}`,
+      `📦 Order: ${order || 'not set'}`,
+      r.crew ? `👥 Crew: ${r.crew}` : '👥 Crew: none yet ⚠️ Want me to put someone on it? Just tell me who.',
+    ];
+    return lines.join('\n');
+  });
+  return { count: n, text: [head, ...blocks, 'Need help with anything for tomorrow? 😊'].join('\n\n') };
+}
+
+/**
+ * Owner rule (28 Nov): every day at 11:00 Dubai, Sheikha lists the upcoming parties whose
+ * designs are not marked done, asks Marsha which are finished (so Sheikha marks them done in
+ * Ops) and offers to help with the rest. Nothing open → no message.
+ */
+export async function designsBrief(): Promise<{ count: number; text: string }> {
+  const r = await pool.query<any>(`
+    SELECT e.id, to_char(e.event_date,'Dy DD Mon') AS day, COALESCE(th.name, CASE WHEN e.custom_theme THEN 'Custom' END) AS theme,
+           (SELECT event_for FROM finance_receipts fr WHERE fr.event_id = e.id ORDER BY fr.id DESC LIMIT 1) AS kid,
+           string_agg(pt.title, ', ' ORDER BY pt.id) AS designs
+      FROM prep_tasks pt JOIN events e ON e.id = pt.event_id LEFT JOIN themes th ON th.id = e.theme_id
+     WHERE pt.category = 'design' AND pt.status <> 'completed'
+       AND e.phase <> 'Cancelled' AND NOT COALESCE(e.date_tbd,false)
+       AND e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date
+     GROUP BY e.id, e.event_date, e.start_time, th.name, e.custom_theme
+     ORDER BY e.event_date, e.start_time LIMIT 15`);
+  if (!r.rows.length) return { count: 0, text: '' };
+  const lines = r.rows.map((x: any, i: number) => `${i + 1}. ${x.day} · ${x.theme ?? 'theme not set'}${x.kid ? ` · ${x.kid}` : ''} (${x.id})\n   ✏️ ${x.designs}`);
+  const text = [
+    `Hi Marsha ☀️ These parties still have designs not marked done:`,
+    lines.join('\n'),
+    'If any are finished, just tell me which and I\'ll mark them done in the system ✅ If not, want us to start working on them?',
+  ].join('\n\n');
+  return { count: r.rows.length, text };
+}
+
+/** Mark every open design task of an event done (Marsha said its designs are finished). */
+export async function markDesignsDone(eventId: string): Promise<number> {
+  const { completePrepTask } = await import('./prep.js');
+  const t = await pool.query<{ id: string }>(`SELECT id::text FROM prep_tasks WHERE event_id = $1 AND category = 'design' AND status <> 'completed'`, [eventId]);
+  let n = 0;
+  for (const row of t.rows) { try { await completePrepTask(row.id, { completedBy: 'Marsha', actor: 'sheikha' }); n++; } catch { /* keep going */ } }
+  return n;
+}
+
+/** Send one of Sheikha's daily briefs to Marsha (text in the 24h window, else the staff template). */
+async function sendBrief(text: string, title: string): Promise<void> {
+  const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = '564500777'
+      AND created_at > now() - interval '23 hours' LIMIT 1`);
+  const { sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
+  const res = open24.rows.length
+    ? await sendWhatsAppText({ to: COMPANY, body: text, fromStaff: true, allowCompanyPhone: true })
+    : await sendWhatsAppTemplate({ to: COMPANY, name: 'staff_notify', language: 'en', params: ['Marsha', title, text.replace(/^Hi Marsha \S+ /, '').replace(/\s*\n+\s*/g, ' • ').slice(0, 900)], fromStaff: true, allowCompanyPhone: true });
+  if (res.ok) await recordOutboundMessage({ phone: COMPANY, body: text, messageId: res.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+  else console.error(`[sheikha] ${title} failed:`, res.error ?? 'unknown');
+}
+
+/** Sweep hook: 11:00–11:59 Dubai, the open-designs list once a day (not on Tuesday, Marsha's day off). */
+export async function sweepDesignsBrief(): Promise<void> {
+  try {
+    const now = new Date(Date.now() + 4 * 3600 * 1000);
+    if (now.getUTCHours() !== 11 || now.getUTCDay() === 2) return;
+    const sent = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'out' AND right(phone, 9) = '564500777'
+        AND body LIKE 'Hi Marsha ☀️ These parties%' AND created_at > now() - interval '20 hours' LIMIT 1`);
+    if (sent.rows.length) return;
+    const b = await designsBrief();
+    if (b.count) await sendBrief(b.text, 'Designs not done yet ✏️');
+  } catch (err) {
+    console.error('[sheikha] designs brief failed:', (err as Error).message);
+  }
+}
+
+/** Sweep hook: at 22:00–22:59 Dubai, send tomorrow's brief once. */
+export async function sweepTomorrowBrief(): Promise<void> {
+  try {
+    const now = new Date(Date.now() + 4 * 3600 * 1000);
+    if (now.getUTCHours() !== 22) return;
+    const sent = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'out' AND right(phone, 9) = '564500777'
+        AND body LIKE 'Hi Marsha 🌙%' AND created_at > now() - interval '20 hours' LIMIT 1`);
+    if (sent.rows.length) return;
+    const brief = await tomorrowBrief();
+    if (now.getUTCDay() === 2 && brief.count === 0) return; // Tuesday off: only if there are parties tomorrow
+    await sendBrief(brief.text, 'Tomorrow\'s parties 🌙');
+  } catch (err) {
+    console.error('[sheikha] tomorrow brief failed:', (err as Error).message);
+  }
+}
+
 export async function facts(): Promise<string> {
   const q = async (sql: string) => (await pool.query(sql).catch(() => ({ rows: [] as any[] }))).rows;
   const parties = await q(`
@@ -355,7 +479,7 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       'You are responsible for keeping the stock records in Ops up to date. When Marsha CLEARLY says an item with an open issue is fixed, or a missing item was ordered or received, add an action. Use the item name EXACTLY as written in the facts. Never guess.',
       'You can set reminders for Marsha: when she asks to be reminded (or agrees to one), add an action {"type":"remind","at":"YYYY-MM-DD HH:MM" (Dubai time, between 10:00 and 22:59),"text":"<short reminder>"}. Today in Dubai is ' + new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ') + '.',
       'You can message suppliers on WhatsApp for quotes: when Marsha asks you to contact a supplier and gives (or you already have in the chat) its phone number, add {"type":"contact_supplier","phone":"<number>","name":"<company>","need":"<what we need, short, in English>"}. Their reply will be forwarded to Marsha automatically. Never contact anyone else (no customers).',
-      'You have full access to Eventana Ops (owner, 28 Nov). To book a party / make a manual receipt, add {"type":"create_receipt","customerName":"...","phone":"...","backupPhone":"...","email":"...","emirate":"...","address":"...","date":"YYYY-MM-DD","time":"HH:MM","package":"<package name>","addons":["..."],"theme":"...","childName":"...","age":"...","discountPercent":0-100,"freeDelivery":true|false,"mapLink":"<Google Maps link if she sent one>","note":"balloon colours etc"}. customerName must be the full name, at least first + family name; if Marsha gave only one name, ask her for the full name and do not create the receipt yet. Always include the customer\'s phone and email (from her message or the chat) so the confirmation can go out. Do it yourself when Marsha asks; never send it to Sultan or the team. After it, the customer is sent the confirmation by email + WhatsApp and you ask Marsha about the crew automatically. Tell her you\'ve created it; the receipt number, package, price, delivery fee, discount, total and anything still missing are added to your reply automatically, so do not repeat them. When she later sends a map pin for a booking, add {"type":"set_location","receipt":"<receipt no.>","mapLink":"<link>"}.',
+      'You have full access to Eventana Ops (owner, 28 Nov). To book a party / make a manual receipt, add {"type":"create_receipt","customerName":"...","phone":"...","backupPhone":"...","email":"...","emirate":"...","address":"...","date":"YYYY-MM-DD","time":"HH:MM","package":"<package name>","addons":["..."],"theme":"...","childName":"...","age":"...","discountPercent":0-100,"freeDelivery":true|false,"mapLink":"<Google Maps link if she sent one>","note":"balloon colours etc"}. customerName must be the full name, at least first + family name; if Marsha gave only one name, ask her for the full name and do not create the receipt yet. Always include the customer\'s phone and email (from her message or the chat) so the confirmation can go out. Do it yourself when Marsha asks; never send it to Sultan or the team. After it, the customer is sent the confirmation by email + WhatsApp and you ask Marsha about the crew automatically. Tell her you\'ve created it; the receipt number, package, price, delivery fee, discount, total and anything still missing are added to your reply automatically, so do not repeat them. When Marsha says the designs of a party are finished (e.g. after the 11:00 designs list), add {"type":"designs_done","eventId":"EV-…"} for each such party (exact EV id from the list in RECENT CHAT). When she later sends a map pin for a booking, add {"type":"set_location","receipt":"<receipt no.>","mapLink":"<link>"}.',
       'Reply with JSON only: {"reply": "<your WhatsApp message>", "team": "<one line for the team if they must act or answer, else empty>", "actions": [{"type": "resolve_issue|missing_ordered|missing_received", "item": "<exact name>"} or {"type": "remind", "at": "...", "text": "..."}]}',
       '', await facts(), '', await lookups(msg.text), '', 'RECENT CHAT:', await thread(),
     ].join('\n');
@@ -370,6 +494,9 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
           const res = await createBookingReceipt(act);
           if (res.ok) reply = `${reply}\n\n✅ Receipt no. ${res.number}${res.extra ? '\n' + res.extra : ''}\nTotal to pay: ${res.total}`.trim();
           else { reply = `${reply}\n\nI couldn't create it: ${res.error}`.trim(); team = `${team ? team + ' | ' : ''}create_receipt failed: ${res.error}`; }
+        } else if (act?.type === 'designs_done') {
+          const n = await markDesignsDone(String(act?.eventId ?? ''));
+          if (!n) team = `${team ? team + ' | ' : ''}Could not mark designs done for ${act?.eventId ?? '?'}`;
         } else if (act?.type === 'set_location') {
           const ev = await pool.query<{ event_id: string | null }>(`SELECT event_id FROM finance_receipts WHERE number::text = $1`, [String(act?.receipt ?? '').replace(/\D/g, '')]).catch(() => ({ rows: [] as { event_id: string | null }[] }));
           const evId = ev.rows[0]?.event_id ?? (/^EV-/.test(String(act?.eventId ?? '')) ? String(act.eventId) : '');
