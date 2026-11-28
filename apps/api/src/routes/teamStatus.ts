@@ -346,6 +346,13 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (!to || !headline || !details) return reply.code(400).send({ error: 'to, headline and details are required' });
     // Shamma -> the owner «شيم» on her own WhatsApp (owner, 28 Nov).
     if (['sheem', 'owner', 'شيم'].includes(to.toLowerCase())) {
+      // Owner rule (29 Nov): no messages during the day unless she asks — everything joins
+      // Shamma's one daily WhatsApp digest (sent after the 5:30 meeting).
+      const { queueOwnerDigest } = await import('../domain/ownerTasks.js');
+      await queueOwnerDigest(headline, details);
+      return { ok: true, to: 'Sheem', via: 'daily-digest', queued: true };
+    }
+    if (false as boolean) {
       const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
       if (h < 9 || h >= 23) return reply.code(409).send({ error: 'owner messages only 09:00-23:00 Dubai' });
       const sentO = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ai_team_notify_log WHERE to_name = 'Sheem' AND created_at > now() - interval '1 day'`);
