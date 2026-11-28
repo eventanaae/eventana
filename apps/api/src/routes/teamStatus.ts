@@ -229,6 +229,48 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true, chars: text.length };
   });
 
+  /**
+   * Owner task protocol (owner, 28 Nov): every owner request is a tracked task with ONE
+   * responsible employee; results and delays reach the owner from Shamma automatically.
+   * GET  /api/team/tasks?open=1&assignee=…   POST /api/team/tasks {title, detail?, assignee?, dueHours?, source?}
+   * POST /api/team/tasks/:id {status: in_progress|done|blocked|failed|cancelled, outcome?, issue?, assignee?, dueHours?}
+   */
+  app.get('/api/team/tasks', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const q = (request.query ?? {}) as { open?: string; assignee?: string };
+    const { listTasks } = await import('../domain/ownerTasks.js');
+    return { tasks: await listTasks({ open: q.open === '1' || q.open === 'true', assignee: q.assignee || undefined }) };
+  });
+  app.post('/api/team/tasks', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { title?: unknown; detail?: unknown; assignee?: unknown; department?: unknown; dueHours?: unknown; source?: unknown };
+    const title = String(b.title ?? '').trim();
+    if (!title) return reply.code(400).send({ error: 'title required' });
+    const { createTask } = await import('../domain/ownerTasks.js');
+    const task = await createTask({ title, detail: b.detail == null ? null : String(b.detail), source: String(b.source ?? 'chat'),
+      assignee: b.assignee == null ? undefined : String(b.assignee), department: b.department == null ? undefined : String(b.department),
+      dueHours: b.dueHours == null ? undefined : Number(b.dueHours) });
+    return { task };
+  });
+  app.post('/api/team/tasks/:id', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const id = Number((request.params as { id?: string }).id);
+    if (!Number.isInteger(id) || id <= 0) return reply.code(400).send({ error: 'bad id' });
+    const b = (request.body ?? {}) as { status?: string; outcome?: string; issue?: string; assignee?: string; dueHours?: number };
+    const { updateTask } = await import('../domain/ownerTasks.js');
+    try {
+      const r = await updateTask(id, { status: b.status as never, outcome: b.outcome, issue: b.issue, assignee: b.assignee,
+        dueHours: b.dueHours == null ? undefined : Number(b.dueHours) });
+      if (!r.task) return reply.code(404).send({ error: 'not found' });
+      return r;
+    } catch (err) {
+      return reply.code(400).send({ error: (err as Error).message });
+    }
+  });
+
   app.post('/api/team/receipt/finish', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
