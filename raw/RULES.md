@@ -9,6 +9,8 @@
 - Hessa: learning from the 0777 chats first (raw/office/hessa_playbook.md); then follows up customers herself from 0777; never assumes, asks Marsha.
 - Azure voices «eventana-voices» exist (UAE North, Free F0); key not set yet.
 - Cloud library: raw/library/ (430 files, no legal/ID papers).
+- Reminders for Marsha: at EXACTLY the time she says («by 11 am» = 11:00). Sheikha never picks another time.
+- New themes: Sheikha may add a missing theme to Ops (hidden on the website until it has photos), e.g. Cinderella.
 - Every new owner decision is added here AND synced to the API the same minute.
 
 # Eventana marketing rules (durable copy — container gets wiped)
