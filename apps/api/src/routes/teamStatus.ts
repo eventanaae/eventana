@@ -150,6 +150,17 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
+  // Finish a booking end to end (owner, 28 Nov): event + confirmation email/WhatsApp + crew.
+  app.post('/api/team/receipt/finish', async (request, reply) => {
+    const hdr = request.headers['x-report-key'];
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { number?: unknown; phone?: unknown; email?: unknown };
+    const r = await pool.query<{ id: number }>(`SELECT id FROM finance_receipts WHERE number::text = $1 LIMIT 1`, [String(b.number ?? '')]);
+    if (!r.rows[0]) return reply.code(404).send({ error: 'receipt not found' });
+    const { finishBooking } = await import('../domain/sheikha.js');
+    return finishBooking(r.rows[0].id, { phone: String(b.phone ?? ''), email: String(b.email ?? '') });
+  });
+
   app.post('/api/team/notify', async (request, reply) => {
     const hdr = request.headers['x-report-key'];
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

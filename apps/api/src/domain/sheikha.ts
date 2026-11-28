@@ -169,11 +169,61 @@ async function lookups(text: string): Promise<string> {
 }
 
 /**
+ * Owner rule (28 Nov): a booking Sheikha makes is finished end to end: the receipt shows as
+ * an event, the customer gets the confirmation by email AND WhatsApp, and Marsha is told the
+ * crew so she can change it. Idempotent: the lifecycle never sends the same message twice.
+ */
+export async function finishBooking(receiptId: number, contact: { phone?: string; email?: string }): Promise<{ eventId: string | null; summary: string }> {
+  const lines: string[] = [];
+  let eventId: string | null = null;
+  try {
+    const finance = await import('./finance.js');
+    eventId = await finance.ensureEventForReceipt(receiptId);
+    if (!eventId) {
+      const r = await pool.query<{ event_id: string | null }>(`SELECT event_id FROM finance_receipts WHERE id = $1`, [receiptId]);
+      eventId = r.rows[0]?.event_id ?? null;
+    }
+    if (!eventId) return { eventId: null, summary: '⚠️ The event did not show in the schedule yet. I\'ll flag it to the team.' };
+    lines.push(`📅 On the schedule as ${eventId}`);
+    // Make sure the event's customer can be reached (the receipt path may not carry it).
+    const phone = String(contact.phone ?? '').replace(/\D/g, '');
+    const email = String(contact.email ?? '').trim();
+    if (phone.length >= 9 || /@/.test(email)) {
+      await pool.query(`UPDATE customers c SET
+          phone = CASE WHEN $2 <> '' AND (c.phone IS NULL OR c.phone = '' OR c.phone = '00000000') THEN $2 ELSE c.phone END,
+          email = CASE WHEN $3 <> '' AND (c.email IS NULL OR c.email = '') THEN $3 ELSE c.email END
+        FROM events e WHERE e.id = $1 AND c.id = e.customer_id`,
+        [eventId, phone.length >= 9 ? (phone.length === 9 ? '971' + phone : phone.startsWith('0') ? '971' + phone.slice(1) : phone) : '', /@/.test(email) ? email : '']).catch(() => {});
+    }
+    const { enqueueBookingLifecycle } = await import('./lifecycle.js');
+    const lc = await enqueueBookingLifecycle(eventId);
+    if (lc.scheduled.includes('booking_confirmation')) {
+      const { deliverPendingNotifications } = await import('./notify.js');
+      const out = await deliverPendingNotifications();
+      lines.push(`📧 Confirmation sent (email ${out.emails ? '✓' : '–'}, WhatsApp ${out.whatsapps ? '✓' : '–'})`);
+    } else if (lc.skipped) {
+      lines.push(`⚠️ Couldn't send the confirmation: ${lc.skipped}. Send me the customer's phone/email and I'll send it.`);
+    } else {
+      lines.push('📧 Confirmation already sent before');
+    }
+    // Crew is auto-assigned in the background; give it a moment, then report.
+    await new Promise((r) => setTimeout(r, 4000));
+    const crew = await pool.query<{ name: string }>(`SELECT COALESCE(split_part(tm.name,' ',1), es.part_time_name, es.role) AS name
+        FROM event_staff es LEFT JOIN team_members tm ON tm.id = es.assignee_id WHERE es.event_id = $1 ORDER BY es.slot`, [eventId]).catch(() => ({ rows: [] as { name: string }[] }));
+    const names = crew.rows.map((x) => x.name).filter(Boolean);
+    lines.push(names.length ? `👥 Crew so far: ${names.join(', ')}. Want me to change anyone?` : '👥 No crew assigned yet. Who should I put on it?');
+  } catch (err) {
+    lines.push(`⚠️ ${(err as Error).message.slice(0, 120)}`);
+  }
+  return { eventId, summary: lines.join('\n') };
+}
+
+/**
  * Owner rule (28 Nov): Sheikha has full Ops access for Marsha's work. She creates a manual
  * booking receipt herself (same path as Ops → Sales → New receipt); an upcoming receipt
  * becomes an operational event automatically. Discounts (up to 100%) are allowed.
  */
-export async function createBookingReceipt(a: any): Promise<{ ok: boolean; number?: string; total?: string; error?: string }> {
+export async function createBookingReceipt(a: any): Promise<{ ok: boolean; number?: string; total?: string; error?: string; extra?: string }> {
   try {
     const finance = await import('./finance.js');
     const name = String(a?.customerName ?? '').trim().slice(0, 120);
@@ -204,7 +254,8 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
     } as any);
     console.log(`[sheikha] receipt ${rec?.number} for ${name} (${date})`);
     const aed = (f: number) => `AED ${Math.round(f / 100).toLocaleString('en-US')}`;
-    return { ok: true, number: String(rec?.number ?? ''), total: `${aed(subtotal - discountFils)} (price ${aed(subtotal)}${discountFils ? `, discount ${aed(discountFils)}` : ''})` };
+    const done = await finishBooking(Number(rec?.id), { phone: String(a?.phone ?? ''), email: String(a?.email ?? '') });
+    return { ok: true, number: String(rec?.number ?? ''), total: `${aed(subtotal - discountFils)} (price ${aed(subtotal)}${discountFils ? `, discount ${aed(discountFils)}` : ''})`, extra: done.summary };
   } catch (err) {
     return { ok: false, error: (err as Error).message.slice(0, 200) };
   }
@@ -237,7 +288,7 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       'You are responsible for keeping the stock records in Ops up to date. When Marsha CLEARLY says an item with an open issue is fixed, or a missing item was ordered or received, add an action. Use the item name EXACTLY as written in the facts. Never guess.',
       'You can set reminders for Marsha: when she asks to be reminded (or agrees to one), add an action {"type":"remind","at":"YYYY-MM-DD HH:MM" (Dubai time, between 10:00 and 22:59),"text":"<short reminder>"}. Today in Dubai is ' + new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ') + '.',
       'You can message suppliers on WhatsApp for quotes: when Marsha asks you to contact a supplier and gives (or you already have in the chat) its phone number, add {"type":"contact_supplier","phone":"<number>","name":"<company>","need":"<what we need, short, in English>"}. Their reply will be forwarded to Marsha automatically. Never contact anyone else (no customers).',
-      'You have full access to Eventana Ops (owner, 28 Nov). To book a party / make a manual receipt, add {"type":"create_receipt","customerName":"...","phone":"...","backupPhone":"...","email":"...","emirate":"...","address":"...","date":"YYYY-MM-DD","time":"HH:MM","package":"<package name>","addons":["..."],"theme":"...","childName":"...","age":"...","discountPercent":0-100,"note":"balloon colours etc"}. Do it yourself when Marsha asks; never send it to Sultan or the team. Tell her you\'ve created it; the receipt number is added to your reply automatically.',
+      'You have full access to Eventana Ops (owner, 28 Nov). To book a party / make a manual receipt, add {"type":"create_receipt","customerName":"...","phone":"...","backupPhone":"...","email":"...","emirate":"...","address":"...","date":"YYYY-MM-DD","time":"HH:MM","package":"<package name>","addons":["..."],"theme":"...","childName":"...","age":"...","discountPercent":0-100,"note":"balloon colours etc"}. Always include the customer\'s phone and email (from her message or the chat) so the confirmation can go out. Do it yourself when Marsha asks; never send it to Sultan or the team. After it, the customer is sent the confirmation by email + WhatsApp and you ask Marsha about the crew automatically. Tell her you\'ve created it; the receipt number is added to your reply automatically.',
       'Reply with JSON only: {"reply": "<your WhatsApp message>", "team": "<one line for the team if they must act or answer, else empty>", "actions": [{"type": "resolve_issue|missing_ordered|missing_received", "item": "<exact name>"} or {"type": "remind", "at": "...", "text": "..."}]}',
       '', await facts(), '', await lookups(msg.text), '', 'RECENT CHAT:', await thread(),
     ].join('\n');
@@ -250,7 +301,7 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       for (const act of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
         if (act?.type === 'create_receipt') {
           const res = await createBookingReceipt(act);
-          if (res.ok) reply = `${reply}\n\n✅ Receipt no. ${res.number}\nTotal to pay: ${res.total}`.trim();
+          if (res.ok) reply = `${reply}\n\n✅ Receipt no. ${res.number}\nTotal to pay: ${res.total}${res.extra ? '\n' + res.extra : ''}`.trim();
           else { reply = `${reply}\n\nI couldn't create it: ${res.error}`.trim(); team = `${team ? team + ' | ' : ''}create_receipt failed: ${res.error}`; }
         } else if (act?.type === 'contact_supplier') {
           const { messageSupplier } = await import('./suppliers.js');
