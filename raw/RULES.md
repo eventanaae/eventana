@@ -28,3 +28,4 @@ OWNER (26 Nov): does not want to use the chat; talks to Shamma inside the Eventa
 - Authority (owner, 28 Nov): Marsha and Sheikha may do bookings, receipts, invoices and customer discounts (incl. 100%) and any action in the system. Not admin. Only salaries, leave, hiring, policies and company purchases are admin.
 
 - (owner, 28 Nov) Every booking Sheikha makes: say package + price, delivery fee by emirate (or free), discount, total, and ask for anything missing (map pin, time, contact, theme, child name). Customer name must be full: first + family name.
+- (owner, 28 Nov) Every news for the owner (reel posted, stories posted, booking done, anything failed) goes to her on WhatsApp from «شمّا» via /api/team/notify to:"Sheem", short Gulf Arabic. Not in chat.
