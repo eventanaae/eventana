@@ -12,7 +12,7 @@ which and how to get it.
 - Ops finance: sales/receipts (`finance_receipts`, joined to events by EV-<number>),
   invoices, expenses (+ suppliers), bank inbox feeds, reconciliation emails
   (`domain/reconReport.js`, weekly + monthly), staff pay report (`staffPayReport.ts`).
-- QuickBooks connector (company info, P&L, balance sheet, sales by product/customer).
+- NO QuickBooks (owner, 29 Nov): Eventana Ops is the only financial system and book of record. Older QuickBooks-era rows already imported into Ops stay as history. Aggregates: `GET /api/team/business-summary`.
 - Ad spend history: Supermetrics `FA` account (see `eventana-ads`).
 - Bookings report: `/api/marketing/report` (key in the weekly-report task).
 

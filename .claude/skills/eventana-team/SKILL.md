@@ -12,6 +12,7 @@ Built from everything the owner said and everything that exists in the systems
 ## The roster
 | Agent (skill) | Job in one line | Talks to |
 |---|---|---|
+| **General Manager «راشد»** (`eventana-executive`) | Owner decision 29 Nov: the single accountable executive for business performance, planning, KPIs, reviews, the improvement register and corrective actions. Reports to the owner through Shamma. | All department leads, Shamma |
 | Secretary (`eventana-secretary`) | The ONLY agent that talks to the owner. One short update a day, approvals batched. | Owner, all agents |
 | Ads manager (`eventana-ads`) | Runs Meta/Instagram ads on numbers, inside the budget. | Content, Finance, Secretary |
 | Content writer & researcher (`eventana-content`) | Researches trends + our own numbers, then writes ideas, hooks, scripts, captions. | Production, Reviewer, Ads |
@@ -136,4 +137,4 @@ role needs it:
 | Instagram publishing | Production | reviewer PASS |
 | Emails to customers / companies | Follow-up, B2B | owner-approved templates |
 | Emails to Marsha | Marsha's design assistant | — |
-| QuickBooks | Finance (read only) | — |
+| (No QuickBooks: Eventana Ops is the only financial system, owner 29 Nov) | — | — |
