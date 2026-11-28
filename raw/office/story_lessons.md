@@ -8,3 +8,11 @@
 - Posting was spread 06:37 → 08:55 (S3 came 1.5 h after S2), which breaks the chain: post all 10 together at 10:00.
 - Lessons: (1) put the honest-price line by S2; (2) drop reply-asks, use one WhatsApp keyword at the end; (3) post the 10 in one go.
 - 28 Nov set kept as already built (the story toolkit and photos were wiped with the container, so no re-render tonight).
+
+## 28 Nov (Arabic, online booking in 3 steps) — reach by story 1→10
+78, 67, 65, 59, 59, 56, 52, 49, 49, 48 → completion 62% (48/78), up from 57% on 27 Nov.
+- Biggest loss at S1→S2 (S1 exits 12, swipe-away 9): the opening didn't hold 1 in 7 viewers. S2–S9 lost only 2–6 each.
+- Posted all 10 within 11 minutes (06:47→06:58 Dubai, ~2 h late): the chain held much better than 27 Nov's spread posting. Keep posting all 10 together.
+- Re-reads low (max 5 taps back on S10, 4 on S5/S6); replies 0, shares 0 again.
+- Lessons: (1) S1 needs a real-footage hook, not a text card; (2) keep one-batch posting at 10:00 sharp; (3) the last story (with the profile tag) got the most re-reads, so put the strongest offer line there.
+- 29 Nov set kept as already built (English); the story engine/photos are still not restored, so no re-render tonight.
