@@ -31,3 +31,4 @@ OWNER (26 Nov): does not want to use the chat; talks to Shamma inside the Eventa
 - (owner, 28 Nov) Every news for the owner (reel posted, stories posted, booking done, anything failed) goes to her on WhatsApp from «شمّا» via /api/team/notify to:"Sheem", short Gulf Arabic. Not in chat.
 - (owner, 28 Nov, «موافقة») Hessa replies to and follows up customers herself (WhatsApp via Sultan on 0777, Instagram comments via Windsor), max 1 msg/48h, max 3 follow-ups, stop on no, real prices only.
 - (owner, 28 Nov, «موافقة») Shamma sends «شغل التيم اليوم» on WhatsApp every night 21:07: one honest line per teammate (real result, stuck, or «ما سوى شي»).
+- (owner, 28 Nov) Hessa never assumes: anything unknown, unclear or new → she asks Marsha first (English, one ask at a time) and holds the customer reply until Marsha answers. Customer WhatsApp only from 0777, never 4077.
