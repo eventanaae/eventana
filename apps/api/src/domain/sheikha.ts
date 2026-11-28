@@ -347,6 +347,61 @@ export async function finishBooking(receiptId: number, contact: { phone?: string
  * booking receipt herself (same path as Ops → Sales → New receipt); an upcoming receipt
  * becomes an operational event automatically. Discounts (up to 100%) are allowed.
  */
+/**
+ * Owner rule (28 Nov): Sheikha has full Ops access, so she also fixes a booking herself when
+ * Marsha sends corrections (theme, child's name, age, time, address, map pin, contact, note).
+ * Edits the receipt (which keeps the event's time in step) and the linked event (theme,
+ * address). Money lines are never touched here.
+ */
+export async function updateBooking(a: any): Promise<{ ok: boolean; summary: string }> {
+  try {
+    const finance = await import('./finance.js');
+    const num = String(a?.receipt ?? '').replace(/\D/g, '');
+    const ev = String(a?.eventId ?? '').trim();
+    const q = await pool.query<any>(`SELECT * FROM finance_receipts WHERE ${num ? 'number::text = $1' : 'event_id = $1'} ORDER BY id DESC LIMIT 1`, [num || ev]);
+    const r = q.rows[0];
+    if (!r) return { ok: false, summary: `I couldn't find receipt ${num || ev}` };
+    const time = /^\d{2}:\d{2}$/.test(String(a?.time ?? '')) ? String(a.time) : null;
+    const theme = a?.theme ? String(a.theme).slice(0, 80) : null;
+    const address = a?.address ? String(a.address).slice(0, 300) : null;
+    const note = a?.note ? String(a.note).slice(0, 300) : null;
+    await finance.updateReceipt(Number(r.id), {
+      customerId: r.customer_id, customerName: r.customer_name, items: r.line_items ?? [],
+      discountFils: Number(r.discount_fils ?? 0), shippingFils: Number(r.shipping_fils ?? 0), paidWith: r.paid_with,
+      message: note ? [r.message, note].filter(Boolean).join(' · ').slice(0, 500) : r.message,
+      eventFor: a?.childName ? String(a.childName).slice(0, 80) : r.event_for,
+      theme: theme ?? r.theme, age: a?.age ? String(a.age).slice(0, 20) : r.age,
+      eventTime: time ?? r.event_time, addressNote: address ?? r.location_note,
+      celebrationType: r.celebration_type,
+    } as any);
+    const eventId: string | null = r.event_id ?? null;
+    const done: string[] = [];
+    if (eventId) {
+      if (theme) {
+        const th = await pool.query<{ id: string; name: string }>(`SELECT id, name FROM themes WHERE name ILIKE $1 ORDER BY length(name) LIMIT 1`, [`%${theme.trim()}%`]);
+        if (th.rows[0]) { await pool.query(`UPDATE events SET theme_id = $2, custom_theme = false WHERE id = $1`, [eventId, th.rows[0].id]); done.push(`theme ${th.rows[0].name}`); }
+        else done.push(`theme «${theme}» isn't in our theme list, saved on the receipt only`);
+      }
+      if (address) { await pool.query(`UPDATE events SET location_note = $2 WHERE id = $1`, [eventId, address]); done.push('address'); }
+      if (a?.mapLink && await setEventLocation(eventId, String(a.mapLink))) done.push('map pin');
+      const phone = String(a?.phone ?? '').replace(/\D/g, ''); const email = String(a?.email ?? '').trim();
+      if (phone.length >= 9 || /@/.test(email)) {
+        await pool.query(`UPDATE customers c SET phone = CASE WHEN $2 <> '' THEN $2 ELSE c.phone END, email = CASE WHEN $3 <> '' THEN $3 ELSE c.email END
+            FROM events e WHERE e.id = $1 AND c.id = e.customer_id`,
+          [eventId, phone.length >= 9 ? (phone.startsWith('0') ? '971' + phone.slice(1) : phone.length === 9 ? '971' + phone : phone) : '', /@/.test(email) ? email : '']).catch(() => {});
+        done.push('contact');
+      }
+    }
+    if (a?.childName) done.push(`name ${a.childName}`);
+    if (time) done.push(`time ${time}`);
+    if (note) done.push('note');
+    console.log(`[sheikha] booking ${r.number} updated: ${done.join(', ')}`);
+    return { ok: true, summary: `✏️ Updated receipt ${r.number}${eventId ? ` (${eventId})` : ''}: ${done.join(', ') || 'saved'}` };
+  } catch (err) {
+    return { ok: false, summary: `I couldn't update it: ${(err as Error).message.slice(0, 120)}` };
+  }
+}
+
 /** Pull coordinates out of a Google Maps link (…@25.1,55.2… / ?q=25.1,55.2 / ll=…). Short links have none. */
 function coordsFromLink(link: string): { lat: number; lng: number } | null {
   const m = String(link ?? '').match(/(?:@|[?&](?:q|ll|query|destination)=)(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/);
@@ -479,7 +534,7 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       'You are responsible for keeping the stock records in Ops up to date. When Marsha CLEARLY says an item with an open issue is fixed, or a missing item was ordered or received, add an action. Use the item name EXACTLY as written in the facts. Never guess.',
       'You can set reminders for Marsha: when she asks to be reminded (or agrees to one), add an action {"type":"remind","at":"YYYY-MM-DD HH:MM" (Dubai time, between 10:00 and 22:59),"text":"<short reminder>"}. Today in Dubai is ' + new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ') + '.',
       'You can message suppliers on WhatsApp for quotes: when Marsha asks you to contact a supplier and gives (or you already have in the chat) its phone number, add {"type":"contact_supplier","phone":"<number>","name":"<company>","need":"<what we need, short, in English>"}. Their reply will be forwarded to Marsha automatically. Never contact anyone else (no customers).',
-      'You have full access to Eventana Ops (owner, 28 Nov). To book a party / make a manual receipt, add {"type":"create_receipt","customerName":"...","phone":"...","backupPhone":"...","email":"...","emirate":"...","address":"...","date":"YYYY-MM-DD","time":"HH:MM","package":"<package name>","addons":["..."],"theme":"...","childName":"...","age":"...","discountPercent":0-100,"freeDelivery":true|false,"mapLink":"<Google Maps link if she sent one>","note":"balloon colours etc"}. customerName must be the full name, at least first + family name; if Marsha gave only one name, ask her for the full name and do not create the receipt yet. Always include the customer\'s phone and email (from her message or the chat) so the confirmation can go out. Do it yourself when Marsha asks; never send it to Sultan or the team. After it, the customer is sent the confirmation by email + WhatsApp and you ask Marsha about the crew automatically. Tell her you\'ve created it; the receipt number, package, price, delivery fee, discount, total and anything still missing are added to your reply automatically, so do not repeat them. When Marsha says the designs of a party are finished (e.g. after the 11:00 designs list), add {"type":"designs_done","eventId":"EV-…"} for each such party (exact EV id from the list in RECENT CHAT). When she later sends a map pin for a booking, add {"type":"set_location","receipt":"<receipt no.>","mapLink":"<link>"}.',
+      'You have full access to Eventana Ops (owner, 28 Nov). To book a party / make a manual receipt, add {"type":"create_receipt","customerName":"...","phone":"...","backupPhone":"...","email":"...","emirate":"...","address":"...","date":"YYYY-MM-DD","time":"HH:MM","package":"<package name>","addons":["..."],"theme":"...","childName":"...","age":"...","discountPercent":0-100,"freeDelivery":true|false,"mapLink":"<Google Maps link if she sent one>","note":"balloon colours etc"}. customerName must be the full name, at least first + family name; if Marsha gave only one name, ask her for the full name and do not create the receipt yet. Always include the customer\'s phone and email (from her message or the chat) so the confirmation can go out. Do it yourself when Marsha asks; never send it to Sultan or the team. After it, the customer is sent the confirmation by email + WhatsApp and you ask Marsha about the crew automatically. Tell her you\'ve created it; the receipt number, package, price, delivery fee, discount, total and anything still missing are added to your reply automatically, so do not repeat them. When Marsha sends corrections or missing details for an existing booking (theme, child name, age, time, address, map pin, phone, email, a note like balloon colours), fix it YOURSELF with {"type":"update_booking","receipt":"<receipt no.>" or "eventId":"EV-…","theme":"...","childName":"...","age":"...","time":"HH:MM","address":"...","mapLink":"...","phone":"...","email":"...","note":"..."} (only the fields that change). Never put that in the team line as DO:. The booking is already on the event schedule once it has an EV number. When Marsha says the designs of a party are finished (e.g. after the 11:00 designs list), add {"type":"designs_done","eventId":"EV-…"} for each such party (exact EV id from the list in RECENT CHAT). When she later sends a map pin for a booking, add {"type":"set_location","receipt":"<receipt no.>","mapLink":"<link>"}.',
       'Reply with JSON only: {"reply": "<your WhatsApp message>", "team": "<one line for the team if they must act or answer, else empty>", "actions": [{"type": "resolve_issue|missing_ordered|missing_received", "item": "<exact name>"} or {"type": "remind", "at": "...", "text": "..."}]}',
       '', await facts(), '', await lookups(msg.text), '', 'RECENT CHAT:', await thread(),
     ].join('\n');
@@ -494,6 +549,10 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
           const res = await createBookingReceipt(act);
           if (res.ok) reply = `${reply}\n\n✅ Receipt no. ${res.number}${res.extra ? '\n' + res.extra : ''}\nTotal to pay: ${res.total}`.trim();
           else { reply = `${reply}\n\nI couldn't create it: ${res.error}`.trim(); team = `${team ? team + ' | ' : ''}create_receipt failed: ${res.error}`; }
+        } else if (act?.type === 'update_booking') {
+          const res = await updateBooking(act);
+          reply = `${reply}\n\n${res.summary}`.trim();
+          if (!res.ok) team = `${team ? team + ' | ' : ''}update_booking failed: ${res.summary}`;
         } else if (act?.type === 'ask_sultan') {
           const task = String(act?.task ?? '').trim().slice(0, 400);
           if (task) team = `${team ? team + ' | ' : ''}SULTAN: ${task}`;

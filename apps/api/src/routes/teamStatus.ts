@@ -159,6 +159,14 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return { tomorrow: await tomorrowBrief(), designs: await designsBrief() };
   });
 
+  // The team fixes a booking's details (same as Sheikha's update_booking action).
+  app.post('/api/team/booking/update', async (request, reply) => {
+    const hdr = request.headers['x-report-key'];
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { updateBooking } = await import('../domain/sheikha.js');
+    return updateBooking(request.body ?? {});
+  });
+
   app.post('/api/team/receipt/finish', async (request, reply) => {
     const hdr = request.headers['x-report-key'];
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
