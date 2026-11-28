@@ -90,9 +90,13 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/team/remind', async (request, reply) => {
     const hdr = request.headers['x-report-key'];
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const b = (request.body ?? {}) as { at?: unknown; text?: unknown };
+    const b = (request.body ?? {}) as { at?: unknown; text?: unknown; replace?: unknown };
+    // replace: drop unsent reminders whose text contains this word first (to move a reminder).
+    let removed = 0;
+    const word = String(b.replace ?? '').trim();
+    if (word.length >= 3) removed = (await pool.query(`DELETE FROM ai_reminders WHERE sent_at IS NULL AND text ILIKE $1`, [`%${word}%`])).rowCount ?? 0;
     const { addReminder } = await import('../domain/sheikha.js');
-    return { ok: await addReminder(String(b.at ?? ''), String(b.text ?? '')) };
+    return { ok: await addReminder(String(b.at ?? ''), String(b.text ?? '')), removed };
   });
 
   /**
