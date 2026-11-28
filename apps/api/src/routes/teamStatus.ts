@@ -155,8 +155,8 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/team/tomorrow', async (request, reply) => {
     const hdr = request.headers['x-report-key'];
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const { tomorrowBrief } = await import('../domain/sheikha.js');
-    return tomorrowBrief();
+    const { tomorrowBrief, designsBrief } = await import('../domain/sheikha.js');
+    return { tomorrow: await tomorrowBrief(), designs: await designsBrief() };
   });
 
   app.post('/api/team/receipt/finish', async (request, reply) => {

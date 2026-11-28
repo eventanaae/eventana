@@ -384,7 +384,7 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
 
   // Sheikha's reminders to Marsha (AI team).
   await import('./sheikha.js')
-    .then(async ({ sweepSheikhaReminders, sweepTomorrowBrief }) => { await sweepSheikhaReminders(); await sweepTomorrowBrief(); })
+    .then(async ({ sweepSheikhaReminders, sweepTomorrowBrief, sweepDesignsBrief }) => { await sweepSheikhaReminders(); await sweepDesignsBrief(); await sweepTomorrowBrief(); })
     .catch((err) => console.error('[sheikha] sweep failed:', err));
 
   // Google Business Profile — reply to new reviews: 4–5★ get an automatic
