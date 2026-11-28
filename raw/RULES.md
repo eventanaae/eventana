@@ -1,6 +1,7 @@
 # Eventana team rules (owner decisions, newest wins). Synced to the API (/api/team/rules) after every change.
 
 ## CURRENT STATE (28 Nov 2026, evening) — read this first, it overrides older lines below
+- **MAIN RULE (owner, 28 Nov 23:20): EVERYTHING the owner reads is in simple Gulf Arabic — chat replies, WhatsApp, reports, files, summaries, file captions. Never English, even if her own request was written in English. Only Marsha and the field team get English. A report for an outside reviewer gets an Arabic version for the owner first.**
 - 0777 WhatsApp: LIVE through 360dialog (coexistence, phone app keeps working). API key saved, webhook on, customer messages and 1,482 history messages reach the system (checked 28 Nov 22:17, the owner's own test message arrived). Never ask Marsha or the owner for any 360dialog step again.
 - Website/app changes (owner, 28 Nov 22:20, overrides every older «موافقة» rule): NO approval needed. The team fixes, merges and deploys straight away, after type-check + API unit tests pass, then tells the owner what changed (Shamma on WhatsApp). Customer messages, ad budget increases and theme changes keep their own rules.
 - No codes (owner, 28 Nov): never ask the owner for keys, codes or secure forms again. Tasks that would need a new key stay in the old chat's background tasks instead.
