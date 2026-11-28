@@ -51,9 +51,16 @@ test.describe('Customer website — booking journey', () => {
     // strict-mode locator with 2+ matches made isVisible() throw → no colour was picked →
     // the button stayed "Choose a castle colour to continue" (red since 21 Nov).
     const continueBtn = page.getByRole('button', { name: /choose theme|continue/i }).first();
-    for (const colour of ['Lime', 'Cotton Candy', 'Snow', 'Pink', 'Blue']) {
-      const c = page.getByText(colour, { exact: true }).first();
-      if (await c.isVisible().catch(() => false)) { await c.click(); break; }
+    // Castle colour: click the first option card (data-testid), falling back to colour names
+    // for builds deployed before the test id existed.
+    const opt = page.getByTestId('castle-option').first();
+    if (await opt.isVisible().catch(() => false)) {
+      await opt.click();
+    } else {
+      for (const colour of ['Lime', 'Cotton Candy', 'Snow', 'Pink', 'Blue']) {
+        const c = page.getByText(colour, { exact: true }).first();
+        if (await c.isVisible().catch(() => false)) { await c.click(); break; }
+      }
     }
     await expect(continueBtn).toBeEnabled();
     await page.getByRole('button', { name: /choose theme/i }).first().click();
