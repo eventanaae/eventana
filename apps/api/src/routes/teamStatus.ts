@@ -271,6 +271,63 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     }
   });
 
+  /**
+   * Execution records (recovery plan Phase 0): every scheduled AI-team job reports its runs.
+   * POST /api/team/runs {job, scheduledFor?} → run;  POST /api/team/runs/:id {status, deliverables, evidence, error, blockers, qa, costUsd, model, inputTokens, outputTokens}
+   * GET /api/team/runs?hours=48&job=…   GET /api/team/runs/health?days=7   POST /api/team/jobs/:key {enabled?, escalate?}
+   */
+  const auth = (request: import('fastify').FastifyRequest) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    return keyOk(Array.isArray(hdr) ? hdr[0] : hdr);
+  };
+  app.post('/api/team/runs', async (request, reply) => {
+    if (!auth(request)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { job?: string; scheduledFor?: string };
+    if (!b.job) return reply.code(400).send({ error: 'job required' });
+    const { startRun } = await import('../domain/aiRuns.js');
+    try { return { run: await startRun(String(b.job), b.scheduledFor ?? null) }; }
+    catch (err) { return reply.code(400).send({ error: (err as Error).message }); }
+  });
+  app.post('/api/team/runs/:id', async (request, reply) => {
+    if (!auth(request)) return reply.code(401).send({ error: 'unauthorized' });
+    const id = Number((request.params as { id?: string }).id);
+    if (!Number.isInteger(id) || id <= 0) return reply.code(400).send({ error: 'bad id' });
+    const b = (request.body ?? {}) as Record<string, unknown>;
+    const { finishRun } = await import('../domain/aiRuns.js');
+    try {
+      const run = await finishRun(id, { status: String(b.status ?? ''), deliverables: b.deliverables, evidence: b.evidence,
+        error: b.error == null ? undefined : String(b.error), blockers: b.blockers == null ? undefined : String(b.blockers),
+        qa: b.qa == null ? undefined : String(b.qa), costUsd: b.costUsd == null ? undefined : Number(b.costUsd),
+        model: b.model == null ? undefined : String(b.model), inputTokens: b.inputTokens == null ? undefined : Number(b.inputTokens),
+        outputTokens: b.outputTokens == null ? undefined : Number(b.outputTokens) });
+      if (!run) return reply.code(404).send({ error: 'not found' });
+      return { run };
+    } catch (err) { return reply.code(400).send({ error: (err as Error).message }); }
+  });
+  app.get('/api/team/runs', async (request, reply) => {
+    if (!auth(request)) return reply.code(401).send({ error: 'unauthorized' });
+    const q = (request.query ?? {}) as { hours?: string; job?: string };
+    const { listRuns } = await import('../domain/aiRuns.js');
+    return { runs: await listRuns({ hours: q.hours ? Number(q.hours) : undefined, job: q.job || undefined }) };
+  });
+  app.get('/api/team/runs/health', async (request, reply) => {
+    if (!auth(request)) return reply.code(401).send({ error: 'unauthorized' });
+    const q = (request.query ?? {}) as { days?: string };
+    const { jobHealth } = await import('../domain/aiRuns.js');
+    return { jobs: await jobHealth(q.days ? Math.min(Math.max(Number(q.days), 1), 31) : 7) };
+  });
+  app.post('/api/team/jobs/:key', async (request, reply) => {
+    if (!auth(request)) return reply.code(401).send({ error: 'unauthorized' });
+    const key = String((request.params as { key?: string }).key ?? '');
+    const b = (request.body ?? {}) as { enabled?: boolean; escalate?: boolean };
+    const { ensureTables } = await import('../domain/aiRuns.js');
+    await ensureTables();
+    const r = await pool.query(`UPDATE ai_jobs SET enabled = COALESCE($2, enabled), escalate = COALESCE($3, escalate), updated_at = now()
+        WHERE key = $1 RETURNING key, enabled, escalate`, [key, typeof b.enabled === 'boolean' ? b.enabled : null, typeof b.escalate === 'boolean' ? b.escalate : null]);
+    if (!r.rows[0]) return reply.code(404).send({ error: 'not found' });
+    return { job: r.rows[0] };
+  });
+
   app.post('/api/team/receipt/finish', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

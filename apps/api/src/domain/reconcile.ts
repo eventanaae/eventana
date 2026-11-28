@@ -392,6 +392,11 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
     .then(({ sweepOwnerTasks }) => sweepOwnerTasks())
     .catch((err) => console.error('[owner-tasks] sweep failed:', err));
 
+  // AI-team execution records: missed slots and stuck runs (recovery plan Phase 0).
+  await import('./aiRuns.js')
+    .then(({ sweepAiRuns }) => sweepAiRuns())
+    .catch((err) => console.error('[ai-runs] sweep failed:', err));
+
   // Google Business Profile — reply to new reviews: 4–5★ get an automatic
   // thank-you (in the review's language); 1–3★ become a draft the owner
   // approves before it's posted. Throttled internally; runs only when
