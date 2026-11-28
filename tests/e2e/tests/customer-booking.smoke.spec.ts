@@ -47,11 +47,16 @@ test.describe('Customer website — booking journey', () => {
     // Some packages need a bouncy-castle colour before continuing.
     // Packages with a bouncy castle need a colour first (the continue button
     // stays disabled until one is picked). Pick whichever offered colour shows.
-    for (const colour of ['Lime', 'Snow', 'Pink', 'Blue']) {
-      const c = page.getByText(colour, { exact: true });
+    // `.first()`: the same colour name can appear more than once on the page, and a
+    // strict-mode locator with 2+ matches made isVisible() throw → no colour was picked →
+    // the button stayed "Choose a castle colour to continue" (red since 21 Nov).
+    const continueBtn = page.getByRole('button', { name: /choose theme|continue/i }).first();
+    for (const colour of ['Lime', 'Cotton Candy', 'Snow', 'Pink', 'Blue']) {
+      const c = page.getByText(colour, { exact: true }).first();
       if (await c.isVisible().catch(() => false)) { await c.click(); break; }
     }
-    await page.getByRole('button', { name: /theme/i }).first().click();
+    await expect(continueBtn).toBeEnabled();
+    await page.getByRole('button', { name: /choose theme/i }).first().click();
 
     await page.getByText('Barbie', { exact: true }).first().click();
     await page.getByRole('button', { name: /this theme/i }).click();
