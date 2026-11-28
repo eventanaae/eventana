@@ -26,3 +26,5 @@ OWNER (26 Nov): does not want to use the chat; talks to Shamma inside the Eventa
 - Naming teammates to Marsha (owner, 28 Nov): first time a name appears, add who they are and what they look after in a few words (list in raw/office/marsha_introduced.md, add the name after). After that only the name and what they need.
 - Shamma ↔ owner on WhatsApp (owner, 28 Nov): Shamma sends the 5:30 meeting summary to +971 56 606 9616 (only when something is important). The owner's WhatsApp messages queue for the team as «OWNER:» requests.
 - Authority (owner, 28 Nov): Marsha and Sheikha may do bookings, receipts, invoices and customer discounts (incl. 100%) and any action in the system. Not admin. Only salaries, leave, hiring, policies and company purchases are admin.
+
+- (owner, 28 Nov) Every booking Sheikha makes: say package + price, delivery fee by emirate (or free), discount, total, and ask for anything missing (map pin, time, contact, theme, child name). Customer name must be full: first + family name.
