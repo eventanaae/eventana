@@ -348,6 +348,20 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true, to: m.rows[0].name.split(' ')[0] };
   });
 
+  /**
+   * GET /api/team/business-summary?months=12 — read-only aggregate business numbers
+   * for management (revenue, bookings, expenses, staff pay, ad spend, leads, repeat
+   * customers) per Dubai month + totals, with definitions and data-quality caveats.
+   * SELECT-only; aggregates only — no customer names, phones, emails or addresses.
+   */
+  app.get('/api/team/business-summary', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const m = Number((request.query as { months?: string } | undefined)?.months ?? 12);
+    const { buildBusinessSummary } = await import('../domain/businessSummary.js');
+    return buildBusinessSummary(Number.isFinite(m) ? m : 12);
+  });
+
   app.get('/api/team/status', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
