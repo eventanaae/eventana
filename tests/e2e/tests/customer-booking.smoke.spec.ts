@@ -53,14 +53,14 @@ test.describe('Customer website — booking journey', () => {
     const continueBtn = page.getByRole('button', { name: /choose theme|continue/i }).first();
     // Castle colour: click the first option card (data-testid), falling back to colour names
     // for builds deployed before the test id existed.
+    // Wait for the package screen to render first: the old loop checked visibility
+    // immediately, before the colours existed (race → nothing clicked).
+    await page.getByRole('button', { name: /choose a castle colour|choose theme|continue/i }).first().waitFor();
     const opt = page.getByTestId('castle-option').first();
-    if (await opt.isVisible().catch(() => false)) {
+    if (await opt.count() > 0) {
       await opt.click();
-    } else {
-      for (const colour of ['Lime', 'Cotton Candy', 'Snow', 'Pink', 'Blue']) {
-        const c = page.getByText(colour, { exact: true }).first();
-        if (await c.isVisible().catch(() => false)) { await c.click(); break; }
-      }
+    } else if (await page.getByText(/castle colou?r/i).first().isVisible().catch(() => false)) {
+      await page.getByText('Lime', { exact: true }).first().click();
     }
     await expect(continueBtn).toBeEnabled();
     await page.getByRole('button', { name: /choose theme/i }).first().click();
@@ -104,7 +104,7 @@ test.describe('Customer website — booking journey', () => {
     // Add a food station (needs a kiosk colour), then return to checkout.
     await page.getByText('Corn Station').first().scrollIntoViewIfNeeded();
     // The "+" add control sits in the Corn Station row; add it, pick a colour, confirm.
-    await page.getByText('Corn Station').first().locator('xpath=ancestor::*[self::div][1]').getByRole('button').first().click();
+    await page.getByRole('button', { name: /^add corn station$/i }).first().click();
     const pink = page.getByRole('button', { name: 'pink', exact: true });
     if (await pink.isVisible().catch(() => false)) await pink.click();
     const addToParty = page.getByRole('button', { name: /add to my party/i });

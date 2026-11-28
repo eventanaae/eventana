@@ -155,6 +155,7 @@ export function Build({ catalogue, draft, update, quote, go, t, lang }: ScreenPr
                           )}
                         </div>
                         <button
+                          aria-label={`${selected ? (ar ? 'إزالة' : 'Remove') : (ar ? 'أضف' : 'Add')} ${svcName(s.id, s.name, ar)}`}
                           onClick={() => {
                             // Items that require a choice (kiosk colour, mascot
                             // character, castle colour) must go through the detail
