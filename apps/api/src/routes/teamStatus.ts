@@ -24,7 +24,10 @@ const OFFICE_KEY_SHA256S: readonly string[] = [
   '4fd25487f73b44496dc95f2fb7d171e486c2a6f84386025c4713d7add61bf379',
 ];
 
-function keyOk(given: string | undefined): boolean {
+function keyOk(raw: string | undefined): boolean {
+  // Tolerate a key saved with stray spaces/newlines, quotes or a scheme word in front
+  // (e.g. "Bearer <key>") by the network proxy's secret form.
+  const given = raw?.trim().replace(/^(bearer|token|key|apikey|api-key)\s+/i, '').replace(/^["']|["']$/g, '').trim();
   const envKey = process.env.MARKETING_REPORT_KEY;
   // A separate key only for the owner's virtual office sync (only its SHA-256 lives here).
   if (given) {
