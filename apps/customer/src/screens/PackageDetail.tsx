@@ -114,6 +114,9 @@ export function PackageDetail({ catalogue, draft, update, go, t, social, lang }:
                 return (
                   <div
                     key={cv.code}
+                    data-testid="castle-option"
+                    role="button"
+                    aria-pressed={active}
                     onClick={() => update({ castleVariant: cv.code })}
                     style={{
                       flex: 1, textAlign: 'center', borderRadius: 18, padding: '12px 4px', cursor: 'pointer',
