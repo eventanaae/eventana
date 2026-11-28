@@ -25,6 +25,16 @@
 - Instagram + Meta ads (owner, 28 Nov): run them from the main chat's connectors / Chrome where it's logged in. NO Windsor API-key form. Scheduled Instagram/ads jobs stay on the existing connector-based tasks until a cloud route exists without a new key.
 - Customer chats retention (owner, 28 Nov): keep ALL customer conversations, literally all, forever. Never delete chat history.
 - B2B outreach (owner, 28 Nov): ON. Use what already exists in the Eventana system; «مطر» runs it (owner-approved templates for first contact).
+- EXECUTIVE DECISIONS (owner, 29 Nov 00:30):
+  1. A NEW dedicated executive: «راشد», General Manager (مدير عام) — single accountable executive for business performance, planning, KPIs, management reviews, improvement register and corrective actions. Shamma stays Secretary (the only voice to the owner) and reports to the owner; Rashid works through Shamma for owner communication. Owner = Founder & CEO, final authority on strategy and money.
+  2. Operations lead = Marsha (human), Sheikha = her coordinator. Growth lead = Hamdan. Finance = Khalifa.
+  3. Refunds: Marsha and Sheikha may issue them (no owner approval needed).
+  4. Review calendar approved: weekly review every Thursday at the 5:30 slot; monthly review on the 4th; quarterly review in the first week of Mar/Jun/Sep/Dec.
+  5. Approved: manual bookings must reserve inventory (no double-booking) + every party gets a readiness check 2 days before.
+  6. There is NO QuickBooks. Eventana Ops is the ONLY financial system and book of record. Never depend on QuickBooks.
+  7. Standard cost per package: the owner doesn't know the costs → Khalifa builds them from Ops data (expenses, crew pay, consumables) and proposes them; treat as estimates until verified.
+  8. Customer chats: keep all of them, forever (unchanged).
+  9. Ad budget: the owner allows raising it per the ads expert's (Hamdan's) evidence-based recommendation. Hamdan decides within his documented criteria (measured cost per booking, operations capacity confirmed by Marsha/Sheikha) and Shamma informs the owner in one line before the change takes effect.
 - Every new owner decision is added here AND synced to the API the same minute.
 
 # Eventana marketing rules (durable copy — container gets wiped)
