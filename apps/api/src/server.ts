@@ -16,7 +16,19 @@ import { opsWriteRoutes } from './routes/opsWrite.js';
 
 export async function buildServer(): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: config.nodeEnv === 'test' ? false : { level: process.env.LOG_LEVEL ?? 'info' },
+    logger: config.nodeEnv === 'test' ? false : {
+      level: process.env.LOG_LEVEL ?? 'info',
+      // Security (28 Nov audit): never write secrets that travel in URLs to the logs —
+      // the 360dialog webhook token is part of its path, and some links carry ?token=/key=.
+      serializers: {
+        req(req: { method?: string; url?: string; hostname?: string; ip?: string }) {
+          const url = String(req.url ?? '')
+            .replace(/(\/api\/webhooks\/360dialog\/)[^/?#]+/i, '$1[redacted]')
+            .replace(/([?&](?:token|key|secret|signature|sig|access_token|api_key)=)[^&#]*/gi, '$1[redacted]');
+          return { method: req.method, url, host: req.hostname, remoteAddress: req.ip };
+        },
+      },
+    },
     // Providers sign the raw bytes; never reserialize before verifying.
     bodyLimit: 1_048_576,
   });

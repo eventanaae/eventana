@@ -7,3 +7,4 @@ dist/
 apps/*/dist/
 packages/*/dist/
 sd.csv
+.claude/settings.local.json
