@@ -197,9 +197,14 @@ export async function webhookRoutes(app: FastifyInstance) {
   app.post('/api/webhooks/360dialog/:token', async (request, reply) => {
     const { createHash } = await import('node:crypto');
     const token = String((request.params as { token?: string }).token ?? '');
-    const SHA = '0509b01edf4f111c8e9f5e9865ebdb9fa213a2fb2de8ef520d631ffbee8dff10';
+    // Accepted token hashes. Rotation (28 Nov audit: the old token was visible in request
+    // logs): add the new hash, point the 360dialog webhook at it, then drop the old one.
+    const SHAS = [
+      '0509b01edf4f111c8e9f5e9865ebdb9fa213a2fb2de8ef520d631ffbee8dff10', // old — remove after rotation
+      '5507b73a857a62e770b22d490f9b88bb1f40ec9d372edf4b8f029a0cd0c740dd', // new (28 Nov)
+    ];
     const got = createHash('sha256').update(token).digest('hex');
-    if (got.length !== SHA.length || !timingSafeEqual(Buffer.from(got), Buffer.from(SHA))) return reply.status(404).send({ error: 'not_found' });
+    if (!SHAS.some((h) => h.length === got.length && timingSafeEqual(Buffer.from(got), Buffer.from(h)))) return reply.status(404).send({ error: 'not_found' });
     const rawBody = typeof request.body === 'string' ? request.body : JSON.stringify(request.body);
     let body: unknown;
     try { body = JSON.parse(rawBody); } catch { return reply.status(400).send({ error: 'unparseable' }); }
