@@ -40,3 +40,10 @@ Every task prompt must START by reading the memory (git pull stories-media; raw/
 Not Eventana (leave alone): مذاكرتي reels 16:28 / 20:57 (fresh sessions already), كفو ونص weekly (another chat).
 
 Also running inside the API itself (no move needed): Sheikha's 11:00 open-designs list and 22:00 tomorrow's-parties brief to Marsha, Marsha reminders, booking lifecycle emails/WhatsApp.
+
+## Status from the main chat (28 Nov, 22:20 Dubai)
+- 0777 / 360dialog: DONE. API key saved on the Default environment (Network secret), webhook = our /api/webhooks/360dialog/<token> route, token SHA matches the code. Nothing left to link.
+- Office key: the new key is live in the API (PR #116). Saving it as a Network secret (host eventana-api.onrender.com, header x-report-key) was refused on the form the first time, so the owner needs to allow it once. Until then fresh-session tasks can't call the team API.
+- BLOCKER for the move: fresh-session tasks created from a chat get NO connectors (Windsor, Render, QuickBooks…), because the account doesn't allow the connectors setting. Tasks that need Windsor/Render/QuickBooks (stories, reel, Hamdan ×3, Hessa, Maitha, Dhiab, Shamma 21:07, Khalifa, Sultan gap audit) can only move if they're created from the claude.ai routines page, or they stay in the old chat.
+- So: NO old task was disabled. Everything still runs in the old chat (session_01RpnLCvGnFFjpdTAksJQmm8). Never archive it.
+- Can move once the office key is saved (no connector needed): Sheikha hourly, secretary 17:12 + 17:25, Majid, Sultan Meta check, 11 Dec Meta follow-up.
