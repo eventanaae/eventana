@@ -187,6 +187,42 @@ export async function webhookRoutes(app: FastifyInstance) {
     return reply;
   });
 
+  /**
+   * 360dialog (owner, 28 Nov): the main number +971 56 450 0777 is linked in COEXISTENCE
+   * mode through 360dialog. Its webhook posts Meta-format payloads here (360dialog doesn't
+   * sign them, so the path carries a secret token; only its SHA-256 is in code). We only
+   * LISTEN: record customer messages (ad attribution, Hessa's learning), app echoes and the
+   * 6-month chat history. Nothing is ever auto-replied on 0777.
+   */
+  app.post('/api/webhooks/360dialog/:token', async (request, reply) => {
+    const { createHash } = await import('node:crypto');
+    const token = String((request.params as { token?: string }).token ?? '');
+    const SHA = '0509b01edf4f111c8e9f5e9865ebdb9fa213a2fb2de8ef520d631ffbee8dff10';
+    const got = createHash('sha256').update(token).digest('hex');
+    if (got.length !== SHA.length || !timingSafeEqual(Buffer.from(got), Buffer.from(SHA))) return reply.status(404).send({ error: 'not_found' });
+    const rawBody = typeof request.body === 'string' ? request.body : JSON.stringify(request.body);
+    let body: unknown;
+    try { body = JSON.parse(rawBody); } catch { return reply.status(400).send({ error: 'unparseable' }); }
+    const messages = parseInbound(body);
+    reply.status(200).send({ received: messages.length });
+    setImmediate(() => {
+      void (async () => {
+        try {
+          const { syncCoexistence } = await import('../domain/whatsappSync.js');
+          const n = await syncCoexistence(body);
+          if (n) request.log.info(`[360dialog] synced ${n} echo/history messages`);
+          for (const msg of messages) {
+            const result = await recordInboundMessage(msg);
+            if (result) request.log.info({ lead: result.lead.phone, ad: result.lead.sourceAdId }, '[360dialog] 0777 inbound recorded');
+          }
+        } catch (err) {
+          request.log.error({ err }, '[360dialog] webhook processing failed');
+        }
+      })();
+    });
+    return reply;
+  });
+
   /* ---------------- Resend delivery events (marketing tracking) ---------- */
 
   /**
