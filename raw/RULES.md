@@ -1,3 +1,16 @@
+# Eventana team rules (owner decisions, newest wins). Synced to the API (/api/team/rules) after every change.
+
+## CURRENT STATE (28 Nov 2026, evening) — read this first, it overrides older lines below
+- 0777 WhatsApp: connected through Sultan on the office laptop (WhatsApp Web, Linked Devices). 360dialog is CANCELLED: never ask anyone to sign up, pay or scan a QR for it. To read or send on 0777, ask Sultan (sultan_inbox.md); Sheikha uses the ask_sultan action.
+- 4077: notifications-only number. No sales bot; customers are pointed to 0777. Customer messages never go from 4077.
+- Sheikha (Marsha's assistant) has full Ops access: creates bookings/receipts, fixes booking details (update_booking), discounts up to 100%, marks designs done. She does it herself; she never sends it to the team as «DO:».
+- Daily to Marsha: 11:00 parties with designs not done; 22:00 tomorrow's parties (time, emirate, theme, child, order, crew).
+- Daily to the owner on WhatsApp from Shamma: every news item, plus «شغل التيم اليوم» at 21:07.
+- Hessa: learning from the 0777 chats first (raw/office/hessa_playbook.md); then follows up customers herself from 0777; never assumes, asks Marsha.
+- Azure voices «eventana-voices» exist (UAE North, Free F0); key not set yet.
+- Cloud library: raw/library/ (430 files, no legal/ID papers).
+- Every new owner decision is added here AND synced to the API the same minute.
+
 # Eventana marketing rules (durable copy — container gets wiped)
 - RULE (owner 25 Nov): NEVER use the gender-reveal reel (DW02HDeCHXa, 542K) as a benchmark, example or "best reel". It was a collab with the celebrity Mashael Al Shehhi — its reach came from her fame, not our content. Remove it from every comparison.
 
@@ -18,7 +31,6 @@ OWNER (26 Nov): does not want to use the chat; talks to Shamma inside the Eventa
 
 - Marsha reads English only: never put any Arabic word in a message to her, not even «تم» (owner, 27 Nov). Ask her to type "done".
 
-- WhatsApp 0777 linking: owner approved the PAID partner route on 28 Nov («بسوي مال فلوس موافقه لين اتي الموافقة») until Meta verification comes. Partner: 360dialog Regular, EUR 49/month. Ads stay on 0777.
 - Messages to Marsha (owner, 28 Nov): SHORT, and always say which teammate needs it and why in a few words (e.g. "Majid, our video guy, needs…"). ONE task at a time: while Marsha has an open task from the team (e.g. Microsoft sign-in, 360dialog link), don't send a new one; queue it and send it only after she says the first is done. Urgent party problems are the only exception.
 - Majid (owner, 28 Nov): for now use the unused photos from the Themes folder on the office laptop desktop; no new clip requests to Marsha.
 - Cloud library (owner, 28 Nov): every non-sensitive Eventana file lives in the cloud at raw/library/ on the stories-media branch so the team never depends on the laptop. Passports, IDs, licence, contracts, invoices stay on the laptop only.
