@@ -11,6 +11,7 @@
 - Cloud library: raw/library/ (430 files, no legal/ID papers).
 - Reminders for Marsha: at EXACTLY the time she says («by 11 am» = 11:00). Sheikha never picks another time.
 - New themes: Sheikha may add a missing theme to Ops (hidden on the website until it has photos), e.g. Cinderella.
+- Memory (owner, 28 Nov): every task and agent keeps its memory in the repo files (RULES.md, daily logs, its own files), never only in a chat. Start by reading them, end by writing back and pushing.
 - Every new owner decision is added here AND synced to the API the same minute.
 
 # Eventana marketing rules (durable copy — container gets wiped)

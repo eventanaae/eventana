@@ -1,6 +1,9 @@
 # Every daily/weekly Eventana task (for the main chat) — 28 Nov 2026
 Owner (28 Nov, 22:10): «ابغي كل المهام اليومية تنتقل للمحادثة الأساسية». Below is every Eventana scheduled task. Each one's FULL prompt is stored on the account: read it with `get_trigger <id>` (exact text, nothing lost). They all still fire into the OLD chat (session_01RpnLCvGnFFjpdTAksJQmm8) today.
 
+## Memory rule (owner, 28 Nov): tasks live in memory, not in a chat
+Every task prompt must START by reading the memory (git pull stories-media; raw/RULES.md «CURRENT STATE»; yesterday's and today's raw/office/updates/; the agent's own files, e.g. stories lessons, ads baseline, hessa_playbook.md) and END by writing what it did and learned back into those files and pushing. No task may depend on anything kept only inside a chat.
+
 ## How to move them (do it in this order, nothing may be lost)
 1. A chat with computer access can't receive scheduled runs (persistent_session_requires_trusted_device). So recreate each one as a FRESH-SESSION task: `create_trigger` with the same name, schedule and prompt, `create_new_session_on_fire: true`.
 2. Fresh sessions don't have the office key (`/root/.office_sync_key` exists only in the old chat's container). First make a NEW office key: generate it in your container, add its SHA-256 to the accepted keys in `apps/api/src/routes/teamStatus.ts` (PR, merge), then save the key value as a Network secret on the Default environment (host `eventana-api.onrender.com`, header `x-report-key`) with `request_credential` — the owner pastes it there; it never goes in chat. In each prompt replace «header x-report-key from /root/.office_sync_key» with «send header x-report-key: x (the proxy adds the real key)».
