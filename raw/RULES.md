@@ -36,6 +36,7 @@
   8. Customer chats: keep all of them, forever (unchanged).
   9. Ad budget: the owner allows raising it per the ads expert's (Hamdan's) evidence-based recommendation. Hamdan decides within his documented criteria (measured cost per booking, operations capacity confirmed by Marsha/Sheikha) and Shamma informs the owner in one line before the change takes effect.
 - RASHID = MEETINGS, NOT FILES (owner, 29 Nov): Rashid never sends the owner Word files or reports. His weekly (Thursday) and monthly (4th) reviews are presented as a MEETING in Shamma's 5:30 meeting (short Gulf-Arabic points, office floor + WhatsApp). The detailed reports stay inside the Eventana system only.
+- ONE WHATSAPP A DAY (owner, 29 Nov 00:45): «شمّا تبلغني كل شي واتساب، مابا ازعاج الا لو طلبت منها». Everything for the owner (team news, task results, blocks, delays, meeting) goes into ONE WhatsApp digest from Shamma after the 5:30 meeting. No other messages during the day — unless the owner writes to Shamma herself (then Shamma answers at once). Never message her in chat or by file. The 21:07 nightly report is paused; its content goes into the meeting.
 - Every new owner decision is added here AND synced to the API the same minute.
 
 # Eventana marketing rules (durable copy — container gets wiped)
