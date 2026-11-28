@@ -45,6 +45,7 @@ export const JOBS: JobDef[] = [
   { key: 'rashid_daily', employee: 'راشد', title: 'متابعة المدير العام اليومية', schedule: { type: 'daily', times: ['19:37'] }, graceMin: 120 },
   { key: 'rashid_weekly', employee: 'راشد', title: 'المراجعة الأسبوعية (الخميس)', schedule: { type: 'weekly', dow: 4, time: '16:43' }, graceMin: 120 },
   { key: 'rashid_monthly', employee: 'راشد', title: 'المراجعة الشهرية (يوم ٤)', schedule: { type: 'monthly', dom: 4, time: '11:13' }, graceMin: 240 },
+  { key: 'training_weekly', employee: 'شمّا', title: 'التدريب الأسبوعي للتيم', schedule: { type: 'weekly', dow: 5, time: '15:17' }, graceMin: 180, timeoutMin: 180 },
   { key: 'shamma_2107', employee: 'شمّا', title: 'شغل التيم اليوم', schedule: { type: 'daily', times: ['21:07'] }, graceMin: 60 },
 ];
 
