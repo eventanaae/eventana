@@ -378,6 +378,14 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
     })
     .catch((err) => console.error('[team-reminder] failed:', err));
 
+  // The owner's yearly reminders (birthdays): 3 days before and on the day.
+  await import('./ownerReminders.js').then(async ({ addYearlyReminder, sweepOwnerReminders }) => {
+    // Owner, 29 Nov (tasks 44 and 45): seed her two birthdays once.
+    await addYearlyReminder(8, 31, 'عيد ميلاد (٣١ أغسطس)').catch(() => {});
+    await addYearlyReminder(2, 12, 'عيد ميلاد سمير (١٢ فبراير)').catch(() => {});
+    await sweepOwnerReminders();
+  }).catch((err) => console.error('[owner-reminders] failed:', err));
+
   // Monday 12:00 Dubai: Sheikha asks each member which of their open missing items
   // they bought, and closes the ones they confirm (owner, 28 Nov).
   await import('./missingCheck.js')

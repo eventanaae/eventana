@@ -22,11 +22,15 @@ async function chat(): Promise<string> {
 }
 
 async function openTasksText(): Promise<string> {
+  // Owner, 29 Nov: «لازم تعطيني ابديت عن كل شي طلبته». Every order from the last 14 days, done or not.
   try {
-    const { listTasks } = await import('./ownerTasks.js');
-    const t = await listTasks({ open: true });
-    return t.length ? t.slice(0, 15).map((x) => `- ${x.id}: ${x.title} · ${x.assignee} · ${x.status}${x.issue ? ' · ' + x.issue : ''} · موعدها ${x.due_at}`).join('\n') : '- ما في مهام مفتوحة';
-  } catch { return '- (ما قدرت أقرا المهام)'; }
+    const r = await pool.query<{ id: number; title: string; assignee: string; status: string; outcome: string | null; issue: string | null; at: string }>(
+      `SELECT id, title, assignee, status, outcome, issue, to_char(created_at AT TIME ZONE 'Asia/Dubai','DD Mon') AS at
+         FROM ai_owner_tasks WHERE created_at > now() - interval '14 days' OR status IN ('assigned','in_progress','blocked')
+        ORDER BY id DESC LIMIT 60`);
+    const ar: Record<string, string> = { assigned: 'ما بدا', in_progress: 'شغالين عليه', blocked: 'متوقف', done: 'خلص', failed: 'فشل' };
+    return r.rows.length ? r.rows.map((x) => `- (${x.at}) ${x.title} · المسؤول ${x.assignee} · ${ar[x.status] ?? x.status}${x.outcome ? ' · النتيجة: ' + x.outcome : ''}${x.issue ? ' · المشكلة: ' + x.issue : ''}`).join('\n') : '- ما في طلبات';
+  } catch { return '- (ما قدرت أقرا الطلبات)'; }
 }
 
 /**
@@ -92,9 +96,11 @@ export async function ownerInbound(msg: InboundMessage): Promise<void> {
         'خانة team بس لشغل لازم ينسوى (تعديل، رسالة، تصميم، إعلان). السؤال العادي مب مهمة: خلي team فاضي.',
         'إذا طلبت شغل: قولي «وصل، الفريق بيسويه» بسطر، واكتبي الطلب في team بجملة وحدة.',
         'لا تطلبين منها شي إلا إذا ضروري، ولا تكثرين أسئلة.',
-        'رجّعي JSON بس: {"reply":"<رسالتج لها>","team":"<الطلب للفريق أو فاضي>"}',
+        'إنتي تنفذين بنفسج مب بس تتكلمين: إذا طلبت تذكير سنوي (عيد ميلاد، ذكرى) سويه على طول بـ actions: {"type":"yearly_reminder","month":1-12,"day":1-31,"text":"<عن شو>"} وقولي لها إنه انحفظ. ولا تحطينه في team.',
+        'رجّعي JSON بس: {"reply":"<رسالتج لها>","team":"<الطلب للفريق أو فاضي>","actions":[...]}',
         '', 'دليل نظام إيفنتانا (بالإنجليزي، للمعلومة بس):', OPS_GUIDE, '', await teamRules(), '', `حجوزات هالشهر: ${month.rows[0]?.n ?? 0}`, await facts(), '', await ownerLookups(msg.text), '',
-        'مهامها المفتوحة مع الفريق (إذا سألت عن مهمة، جاوبي من هني بالرقم والمسؤول والحالة):', await openTasksText(), '',
+        'كل طلباتها من التيم (آخر ١٤ يوم + المفتوحة):', await openTasksText(), '',
+        'إذا طلبت «ابديت» أو «شو صار» أو «وين وصلتوا» عن طلباتها: لا تعطينها أخبار عامة. عطيها طلباتها هي بالذات، كل طلب بسطر: شو طلبت، والحالة (خلص / شغالين / متوقف وليش)، والنتيجة. الأهم والمتوقف أول. بدون أرقام مهام.',
         'آخر المحادثة:', await chat(),
       ].join('\n');
       // Full read-only access to the whole database (owner, 29 Nov), on top of the ready-made picture above.
@@ -115,7 +121,15 @@ export async function ownerInbound(msg: InboundMessage): Promise<void> {
         runTool: async (_name, input) => runReadOnlySql(String(input?.sql ?? '')),
       }) ?? await generateText({ system, prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
       if (out) {
-        try { const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim(); }
+        try {
+          const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
+          for (const a of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
+            if (a?.type === 'yearly_reminder' && Number(a.month) >= 1 && Number(a.month) <= 12 && Number(a.day) >= 1 && Number(a.day) <= 31) {
+              const { addYearlyReminder } = await import('./ownerReminders.js');
+              await addYearlyReminder(Number(a.month), Number(a.day), String(a.text ?? 'تذكير')).catch(() => {});
+            }
+          }
+        }
         catch { const m = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(out); reply = m ? JSON.parse(`"${m[1]}"`) : ''; }
       }
     }
@@ -132,7 +146,7 @@ export async function ownerInbound(msg: InboundMessage): Promise<void> {
         void t;
       } catch (err) { console.error('[owner] task create failed:', (err as Error).message); }
     }
-    const r = await sendWhatsAppText({ to: OWNER_PHONE, body: reply.slice(0, 1200), fromStaff: true });
+    const r = await sendWhatsAppText({ to: OWNER_PHONE, body: reply.slice(0, 3500), fromStaff: true });
     if (r.ok) await recordOutboundMessage({ phone: OWNER_PHONE, body: reply, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
   } catch (err) {
     console.error('[owner] reply failed:', (err as Error).message);
