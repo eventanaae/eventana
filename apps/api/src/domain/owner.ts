@@ -97,7 +97,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         'إذا طلبت شغل: قولي «وصل، الفريق بيسويه» بسطر، واكتبي الطلب في team بجملة وحدة.',
         'لا تطلبين منها شي إلا إذا ضروري، ولا تكثرين أسئلة.',
         'إنتي تنفذين بنفسج مب بس تتكلمين: إذا طلبت تذكير سنوي (عيد ميلاد، ذكرى) سويه على طول بـ actions: {"type":"yearly_reminder","month":1-12,"day":1-31,"text":"<عن شو>"} وقولي لها إنه انحفظ. ولا تحطينه في team.',
-        'رسايل وتذكيرات لمارشا عن طريق شيخة (شيم، ٢٩ نوفمبر): إذا قالت «قولي لشيخة تذكر مارشا…» أو «خلي شيخة تقول لمارشا…» سويها إنتي على طول، مب مهمة للفريق (الوقت الحين في دبي: ' + new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ') + '): تذكير بوقت ← {"type":"remind_marsha","at":"YYYY-MM-DD HH:MM" (توقيت دبي، بين 10:00 و22:59؛ إذا قالت «باجر» بدون وقت خذي 10:30 الصبح),"text":"<التذكير بالإنجليزي، قصير>"}؛ رسالة الحين ← {"type":"tell_marsha","text":"<الرسالة بالإنجليزي>"}. وقولي لها بسطر شو انحط ومتى، وخلي team فاضي.',
+        'أي شي لمارشا (تذكير، رسالة، متابعة) عن طريق شيخة (شيم، ٢٩ نوفمبر): إنتي تقولين لشيخة، وشيخة هي اللي تحط التذكير أو تطرش الرسالة. لا تحطينه مهمة للفريق. أضيفي {"type":"ask_sheikha","text":"<طلب شيم كامل بكلامها، مع اليوم والوقت إذا قالته>"} وخلي team فاضي. رد شيخة ينضاف لرسالتج تلقائي، فاكتبي بس «قلت لشيخة».',
         'الصور (شيم، ٢٩ نوفمبر): تشوفين الصور اللي ترسلها شيم، تنعرض لج مع رسالتها. قولي بسطر شو فيها. إذا طلبت تضيفينها على إيصال: {"type":"attach_photo","receipt":"<رقم الإيصال أو EV-…>","photo":"P<من قائمة PHOTOS>"} (إذا توها مرسلتها خذي أحدث صورة منها). الفويس يوصلج مكتوب: «🎤 Voice note: "…"» هذا كلامها بالضبط، اشتغلي عليه مثل الرسالة المكتوبة. إذا وصل بس [voice note: open it on the phone] يعني ما انسمع، قولي لها بصراحة وخليها تكتبه.',
         'رجّعي JSON بس: {"reply":"<رسالتج لها>","team":"<الطلب للفريق أو فاضي>","actions":[...]}',
         '', 'دليل نظام إيفنتانا (بالإنجليزي، للمعلومة بس):', OPS_GUIDE, '', await teamRules(), '', `حجوزات هالشهر: ${month.rows[0]?.n ?? 0}`, await facts(), '', await ownerLookups(msg.text), '',
@@ -131,15 +131,10 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         try {
           const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
           for (const a of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
-            if (a?.type === 'remind_marsha' && a?.at && a?.text) {
-              const { addReminder } = await import('./sheikha.js');
-              const ok = await addReminder(String(a.at), String(a.text).slice(0, 300) + ' (Sheem asked)').catch(() => false);
-              if (!ok) reply = `${reply}\n\nما قدرت أحط التذكير، الوقت لازم يكون بين ١٠ الصبح و١١ بالليل.`.trim();
-              continue;
-            }
-            if (a?.type === 'tell_marsha' && a?.text) {
-              const { sendBrief } = await import('./sheikha.js');
-              await sendBrief(`${String(a.text).slice(0, 800)} (Sheem asked me to tell you)`, 'Message from Sheem 💌').catch(() => {});
+            if (a?.type === 'ask_sheikha' && a?.text) {
+              const { sheikhaFromShamma } = await import('./sheikha.js');
+              const r = await sheikhaFromShamma(String(a.text));
+              reply = `${reply}\n\nشيخة: ${r.answer}`.trim();
               continue;
             }
             if (a?.type === 'attach_photo') {
