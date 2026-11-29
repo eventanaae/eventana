@@ -584,6 +584,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       'REPLYING TO CUSTOMERS (owner, 29 Nov): you reply to a customer on 0777 ONLY when Marsha tells you to (e.g. "reply to 1773", "answer the chat ending 2341", "reply to Hind"). Then add {"type":"reply_customer","phone":"<full number or the digits she gave; look it up with query_db if she gave a name or the last digits>","hint":"<anything Marsha said about what to answer, else empty>"}. The exact message sent is shown to her automatically. Never reply to customers on your own.',
       'ASK THE CUSTOMER, NOT MARSHA (owner, 29 Nov): anything only the customer can give (full name, location pin, address, time, child name, age, email, phone, theme choice) you ask the CUSTOMER yourself with {"type":"message_customer","phone":"<customer mobile>","text":"<short natural message in the customer\'s language>"} and add a watch_customer so you finish when they answer. Ask Marsha only for company decisions (prices, discounts, new themes/services, policy).',
       'FOLLOW-UPS (owner, 29 Nov): when Marsha tells you to wait for a customer\'s answer and then do something (e.g. "once she replies, prepare the receipt"), add {"type":"watch_customer","phone":"<customer mobile>","task":"<exactly what to do when they reply>"}. The system wakes you the moment that customer writes on 0777, so you can finish the task yourself and tell Marsha. Never forget a pending customer.',
+      'CATALOG + RECEIPT EDITS (owner, 29 Nov): when Marsha clearly tells you to, do it yourself, never "send it to the team": change a service or add-on price {"type":"update_service_price","service":"<exact name from Ops>","priceAED":<number>}; rename a line on receipts {"type":"rename_receipt_lines","from":["<exact old line name>",...],"to":"<new name>"} (price, qty and payment stay the same, nothing is emailed). The result line is added to your reply automatically, so do not claim it before.',
       'MISSING ITEMS (owner, 29 Nov): when Marsha says something is finished, missing or needed and it is not already on the open missing list, add it yourself: {"type":"add_missing","item":"<name>","quantity":<n, default 1>,"supplier":"<if known>","note":"<if any>"}. It goes to the buyer (Jane) for the Tuesday shopping run. Never ask Marsha to add it in Ops herself.',
       'DATA BEATS CHAT: if RECENT CHAT and the data/query_db disagree (a time, price, status), the data is right. Say the data value.',
       'PHOTOS (owner, 29 Nov): you CAN see photos now. When Marsha sends a photo it is shown to you with her message: say in one short line what it is (e.g. "a bank transfer screenshot, AED 1,250 on 29 Nov"). To attach a photo to a sales receipt add {"type":"attach_photo","receipt":"<receipt no. or EV-… id>","photo":"P<ref from PHOTOS>"}; if she just sent it, use the newest P-ref from Marsha. Customer photos on 0777 are in PHOTOS too. Voice notes reach you as text: 🎤 Voice note: "…" is exactly what she said, so act on it like a typed message. If it only says [voice note: open it on the phone], you could not hear it: tell her plainly and ask her to type it.',
@@ -648,6 +649,27 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
           } else {
             reply = `${reply}\n\n(I can't message customers from 0777 yet; once 360dialog is signed in on the laptop I will ask them myself.)`.trim();
           }
+          continue;
+        }
+        if (act?.type === 'update_service_price' && act?.service && Number(act?.priceAED) > 0) {
+          const fils = Math.round(Number(act.priceAED) * 100);
+          const r = await pool.query<{ name: string; old: string }>(
+            `UPDATE services s SET price_fils = $2 FROM (SELECT id, price_fils AS old FROM services WHERE lower(trim(name)) = lower(trim($1)) LIMIT 1) o
+              WHERE s.id = o.id RETURNING s.name, (o.old / 100)::text AS old`, [String(act.service), fils]).catch(() => ({ rows: [] as any[] }));
+          reply = `${reply}\n\n${r.rows[0] ? `✅ Price updated in Ops: *${r.rows[0].name}* AED ${r.rows[0].old} → AED ${Number(act.priceAED).toLocaleString('en-US')}` : `I couldn't find a service called "${act.service}" in Ops.`}`.trim();
+          if (r.rows[0]) { const { loadConfig } = await import('./settings.js'); await loadConfig(pool, { fresh: true }).catch(() => {}); }
+          continue;
+        }
+        if (act?.type === 'rename_receipt_lines' && Array.isArray(act?.from) && String(act?.to ?? '').trim()) {
+          const from = (act.from as unknown[]).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
+          const to = String(act.to).trim().slice(0, 120);
+          const r = await pool.query<{ number: string }>(
+            `UPDATE finance_receipts SET line_items = (
+                SELECT jsonb_agg(CASE WHEN lower(trim(li->>'name')) = ANY($1) THEN jsonb_set(li, '{name}', to_jsonb($2::text)) ELSE li END)
+                  FROM jsonb_array_elements(line_items) li)
+              WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(line_items) li WHERE lower(trim(li->>'name')) = ANY($1))
+              RETURNING number::text`, [from, to]).catch(() => ({ rows: [] as any[] }));
+          reply = `${reply}\n\n✅ Renamed to *${to}* on ${r.rows.length} receipt(s)${r.rows.length ? `: ${r.rows.map((x) => x.number).join(', ')}` : ''}. Prices, quantities and payments unchanged, nothing sent to customers.`.trim();
           continue;
         }
         if (act?.type === 'add_missing' && String(act?.item ?? '').trim()) {
