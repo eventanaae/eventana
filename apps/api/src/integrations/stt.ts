@@ -31,21 +31,40 @@ export async function sttStatus(): Promise<{ key: 'ok' | 'missing' | 'wrong_form
 
 export async function sttReady(): Promise<boolean> { const c = await creds(); return Boolean(c.key && c.region); }
 
+/** Short-audio REST (works in every region, up to ~60 s per call). */
+async function shortAudio(bytes: Uint8Array, mime: string, key: string, region: string, lang: string): Promise<string | null> {
+  const ct = /ogg|opus/i.test(mime) ? 'audio/ogg; codecs=opus' : /wav/i.test(mime) ? 'audio/wav' : mime || 'audio/ogg; codecs=opus';
+  const r = await fetch(`https://${region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=${lang}&format=simple`, {
+    method: 'POST', headers: { 'Ocp-Apim-Subscription-Key': key, 'Content-Type': ct, Accept: 'application/json' },
+    body: Buffer.from(bytes), signal: AbortSignal.timeout(45000),
+  });
+  if (!r.ok) { console.error(`[stt] short ${lang} ${r.status}: ${(await r.text()).slice(0, 200)}`); return null; }
+  const j = (await r.json()) as { RecognitionStatus?: string; DisplayText?: string };
+  return j.RecognitionStatus === 'Success' && j.DisplayText?.trim() ? j.DisplayText.trim() : null;
+}
+
 /** Transcribe a WhatsApp voice note (ogg/opus). Gulf Arabic first, English too. */
 export async function transcribe(bytes: Uint8Array, mime: string): Promise<string | null> {
   const { key, region } = await creds();
   if (!key || !region) return null;
   try {
+    // Fast transcription (long notes, auto language) where the region has it…
     const form = new FormData();
     form.append('audio', new Blob([Buffer.from(bytes)], { type: mime || 'audio/ogg' }), 'voice.ogg');
     form.append('definition', JSON.stringify({ locales: ['ar-AE', 'en-US'] }));
     const r = await fetch(`https://${region}.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2024-11-15`, {
       method: 'POST', headers: { 'Ocp-Apim-Subscription-Key': key }, body: form, signal: AbortSignal.timeout(45000),
     });
-    if (!r.ok) { console.error(`[stt] azure ${r.status}: ${(await r.text()).slice(0, 200)}`); return null; }
-    const j = (await r.json()) as { combinedPhrases?: Array<{ text?: string }> };
-    const text = (j.combinedPhrases ?? []).map((p) => p.text ?? '').join(' ').trim();
-    return text || null;
+    if (r.ok) {
+      const j = (await r.json()) as { combinedPhrases?: Array<{ text?: string }> };
+      const text = (j.combinedPhrases ?? []).map((p) => p.text ?? '').join(' ').trim();
+      if (text) return text;
+    } else {
+      const err = (await r.text()).slice(0, 200);
+      // …otherwise (e.g. UAE North: "not supported in this region") the short-audio API.
+      if (!/not supported in this region/i.test(err)) console.error(`[stt] azure ${r.status}: ${err}`);
+    }
+    return (await shortAudio(bytes, mime, key, region, 'ar-AE')) ?? (await shortAudio(bytes, mime, key, region, 'en-US'));
   } catch (e) {
     console.error('[stt] failed:', (e as Error).message);
     return null;
