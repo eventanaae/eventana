@@ -6858,6 +6858,8 @@ const ITEMS_REQUIRED = {
       [id],
     );
     if (!rows[0]) return reply.status(409).send({ error: 'invalid_state', message: 'Only a draft can be submitted.' });
+    // Owner, 29 Nov: the owner sees and approves every campaign on WhatsApp.
+    void import('../domain/campaignApproval.js').then(({ notifyOwnerCampaign }) => notifyOwnerCampaign(id)).catch(() => {});
     return rows[0];
   });
 

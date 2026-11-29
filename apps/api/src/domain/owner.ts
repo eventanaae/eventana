@@ -121,6 +121,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         'أسئلة الفريق لشيم اللي للحين ما ردت عليها (رقم: السؤال). إذا رسالتها ترد على وحد منها، أضيفي {"type":"ask_answered","id":<الرقم>,"answer":"<ردها باختصار>"} وحطي الشغل المطلوب في team:',
         (await (await import('./ownerUpdate.js')).openOwnerAsks()).map((a) => `${a.id}: ${a.question}`).join('\n') || 'ولا سؤال مفتوح.', '',
         /(اعلان|إعلان|ميتا|حمدان|صرف|ads?)/i.test(msg.text) ? await (await import('./adsWeekly.js')).adsWeeklyText().catch(() => '') : '', '',
+        'حملات الإيميل اللي تنتظر موافقتها (رقم: العنوان). إذا قالت «موافقة على الحملة …» أو وافقت على وحدة منهم أضيفي {"type":"approve_campaign","id":<الرقم>}؛ وإذا رفضت أو طلبت تعديل {"type":"reject_campaign","id":<الرقم>,"reason":"<شو تبي يتغير>"}:', await (await import('./campaignApproval.js')).pendingCampaignsText(), '',
         'آخر المحادثة:', await chat(),
         // Owner, 29 Nov: the newest rules go LAST so they always win.
         '', await teamRules(),
@@ -158,6 +159,17 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
           const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
           for (const a of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
             if (dry) { dry.actions.push(a); continue; }
+            if ((a?.type === 'approve_campaign' || a?.type === 'reject_campaign') && Number(a?.id) > 0) {
+              const ca = await import('./campaignApproval.js');
+              if (a.type === 'approve_campaign') {
+                const r = await ca.approveCampaignByOwner(Number(a.id));
+                reply = `${reply}\n\n${r.ok ? (r.status === 'scheduled' ? `✅ انعتمدت الحملة ${a.id} وبتطلع في موعدها.` : `✅ انعتمدت الحملة ${a.id} وانطرشت.`) : `ما قدرت أعتمدها: ${r.error ?? r.status}`}`.trim();
+              } else {
+                const ok = await ca.rejectCampaignByOwner(Number(a.id), String(a.reason ?? ''));
+                reply = `${reply}\n\n${ok ? `↩️ رجعت الحملة ${a.id} للفريق بالتعديل اللي تبينه.` : 'ما لقيت الحملة.'}`.trim();
+              }
+              continue;
+            }
             if (a?.type === 'ask_answered' && Number(a?.id) > 0) {
               const { answerOwnerAsk } = await import('./ownerUpdate.js');
               await answerOwnerAsk(Number(a.id), String(a.answer ?? msg.text)).catch(() => {});
