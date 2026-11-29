@@ -8,11 +8,25 @@ import { config } from '../config.js';
 
 const strip = (h: string) => String(h ?? '').replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 
+/** 2–4 short ideas in Gulf Arabic: what the campaign is missing (offer, deadline, package, photo, link…). */
+async function campaignTips(subject: string, text: string): Promise<string> {
+  const pk = await pool.query<{ name: string; price: number }>(`SELECT name, price_fils / 100 AS price FROM packages WHERE active ORDER BY price_fils`).catch(() => ({ rows: [] as any[] }));
+  const { generateText } = await import('../integrations/anthropic.js');
+  const out = await generateText({
+    system: 'You are the marketing lead of Eventana, a kids-party company in the UAE. Review a draft email campaign for the owner and say what is missing or could sell more: a clear offer or deadline, the right package, a photo, a booking link, urgency, the occasion date, Arabic/English, etc. Answer in short Gulf Arabic bullets starting with "• ", 2 to 4 bullets, no intro. Only real gaps, nothing generic.',
+    prompt: `Packages we sell: ${pk.rows.map((p) => `${p.name} AED ${p.price}`).join(', ')}\n\nCampaign subject: ${subject}\n\nCampaign text: ${text.slice(0, 2500)}`,
+    maxTokens: 400, timeoutMs: 40000,
+  });
+  return String(out ?? '').trim().split('\n').filter((l) => l.trim().startsWith('•')).slice(0, 4).join('\n');
+}
+
 export async function notifyOwnerCampaign(id: number | string): Promise<void> {
   const r = await pool.query<{ id: string; subject: string; body_html: string; audience: string; scheduled_for: string | null }>(
     `SELECT id::text, subject, body_html, audience, scheduled_for FROM email_campaigns WHERE id = $1`, [id]);
   const c = r.rows[0];
   if (!c) return;
+  // Owner, 29 Nov: «لازم يعطيني ريكومنديشن إذا في شي نحن ناسين نحطه».
+  const tips = await campaignTips(c.subject, strip(c.body_html)).catch(() => '');
   const when = c.scheduled_for ? new Date(c.scheduled_for).toLocaleDateString('ar-AE', { timeZone: 'Asia/Dubai', weekday: 'long', day: 'numeric', month: 'long' }) : 'أول ما توافقين';
   const body = [
     `📣 حملة جاهزة تنتظر موافقتج (رقم ${c.id})`,
@@ -23,6 +37,7 @@ export async function notifyOwnerCampaign(id: number | string): Promise<void> {
     '',
     `📝 ${strip(c.body_html).slice(0, 500)}…`,
     '',
+    ...(tips ? ['💡 *اقتراحاتنا (شي ممكن ناسينه):*', tips, ''] : []),
     `👀 تشوفينها كاملة في أوبس (التسويق): ${config.publicDashboardUrl}`,
     '',
     `ردي «موافقة على الحملة ${c.id}»، أو قولي شو تبين يتغير.`,
