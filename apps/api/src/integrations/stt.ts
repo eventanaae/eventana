@@ -5,14 +5,21 @@
  * azure_speech_region), never through chat. Without them, voice notes stay
  * "[voice note]" and the assistants say plainly they can't listen yet.
  */
-let cache: { key: string | null; region: string | null } | null = null;
+// Read fresh each time (cheap), so a re-saved key works at once. A key with anything but
+// letters/digits (e.g. text pasted by mistake) is treated as missing.
 async function creds(): Promise<{ key: string | null; region: string | null }> {
-  if (cache?.key) return cache;
   const { getSecret } = await import('../domain/appSecrets.js');
-  const key = process.env.AZURE_SPEECH_KEY ?? await getSecret('azure_speech_key').catch(() => null);
-  const region = process.env.AZURE_SPEECH_REGION ?? await getSecret('azure_speech_region').catch(() => null);
-  cache = { key, region: (region ?? '').trim().toLowerCase().replace(/\s+/g, '') || null };
-  return cache;
+  const raw = String(process.env.AZURE_SPEECH_KEY ?? await getSecret('azure_speech_key').catch(() => null) ?? '').trim();
+  const region = String(process.env.AZURE_SPEECH_REGION ?? await getSecret('azure_speech_region').catch(() => null) ?? '').trim().toLowerCase().replace(/\s+/g, '');
+  return { key: /^[A-Za-z0-9]{20,100}$/.test(raw) ? raw : null, region: /^[a-z0-9]{3,30}$/.test(region) ? region : null };
+}
+
+/** Why voice isn't ready (no secret values, only what is wrong). */
+export async function sttStatus(): Promise<{ key: 'ok' | 'missing' | 'wrong_format'; region: string | null }> {
+  const { getSecret } = await import('../domain/appSecrets.js');
+  const raw = String(await getSecret('azure_speech_key').catch(() => null) ?? '').trim();
+  const c = await creds();
+  return { key: c.key ? 'ok' : raw ? 'wrong_format' : 'missing', region: c.region };
 }
 
 export async function sttReady(): Promise<boolean> { const c = await creds(); return Boolean(c.key && c.region); }

@@ -356,8 +356,8 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/team/stt/test', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const { sttReady, transcribe } = await import('../integrations/stt.js');
-    if (!(await sttReady())) return { ready: false };
+    const { sttReady, transcribe, sttStatus } = await import('../integrations/stt.js');
+    if (!(await sttReady())) return { ready: false, ...(await sttStatus()) };
     const m = await pool.query<{ wa_message_id: string; media_id: string; line: string }>(
       `SELECT wa_message_id, media_id, line FROM wa_media WHERE kind = 'audio' ORDER BY created_at DESC LIMIT 1`).catch(() => ({ rows: [] as any[] }));
     if (!m.rows[0]) return { ready: true, note: 'no voice note saved yet' };
