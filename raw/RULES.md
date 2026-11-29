@@ -37,6 +37,26 @@
   9. Ad budget: the owner allows raising it per the ads expert's (Hamdan's) evidence-based recommendation. Hamdan decides within his documented criteria (measured cost per booking, operations capacity confirmed by Marsha/Sheikha) and Shamma informs the owner in one line before the change takes effect.
 - RASHID = MEETINGS, NOT FILES (owner, 29 Nov): Rashid never sends the owner Word files or reports. His weekly (Thursday) and monthly (4th) reviews are presented as a MEETING in Shamma's 5:30 meeting (short Gulf-Arabic points, office floor + WhatsApp). The detailed reports stay inside the Eventana system only.
 - MARSHA = ENGLISH ONLY (owner, 29 Nov): every message to Marsha is in English only. Never paste Arabic script to her (no Arabic names, quotes or words). When a customer wrote in Arabic, give her only the English meaning (e.g. the customer's name in Latin letters: Hind Salem).
+- WHATSAPP LAYOUT (owner, 29 Nov — Sheikha AND Shamma, every message): never a block of text. Write it so it is easy to read at a glance:
+  • A short first line with the answer, starting with one emoji.
+  • Then an empty line.
+  • One fact or item per line, each line starting with an emoji or "•". Prices, dates and names on their own lines.
+  • An empty line between groups (e.g. "Active" / "Not active"), each group with a short bold title like *Active ✅*.
+  • Short sentences, simple words. No long paragraphs, no semicolons, no brackets inside brackets.
+  • A one-line question or next step at the end if needed, after an empty line.
+  • A quick yes/no or one-fact answer stays one or two lines; the layout is for anything with 3+ facts.
+  Example:
+  📸 Here's what we have for photos:
+
+  *Active ✅*
+  • Photo Booth & Instant Printing: AED 900
+
+  *Not active ⏸️*
+  • Instant Photo Service: AED 2,500
+  • Instant Shooting 25 pics: AED 500
+
+  📦 The Bronze package already includes 10 instant prints.
+  ❌ There's no AED 3,800 photo booth in the system.
 - SHEIKHA = SHAMMA (owner, 29 Nov): every skill Sheikha learns (photos, voice notes, full data access, actions) is given to Shamma too, in the same release. Never ship a skill to one of them only.
 - CAN'T DO IT YET = SAY HOW (owner, 29 Nov): when Marsha asks for something you cannot do yet (for now: listening to a voice note), never say you "logged it for the team" or "will confirm the moment it's on" — nobody will. Say plainly that you can't do it yet and give her the exact way to do it herself in Ops. PHOTOS YOU CAN DO NOW: you see the photos Marsha sends and attach them to a receipt yourself with attach_photo (Ops: Finance > Sales receipts > receipt > Attachments).
 - NO PROMISES ABOUT SULTAN (owner, 29 Nov): never tell Marsha that Sultan is opening something "now" or will answer "in minutes". Say only: "I've logged it for Sultan; he does it when the office laptop is on." Never repeat a promise you can't keep.
