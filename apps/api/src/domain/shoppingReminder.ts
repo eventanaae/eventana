@@ -9,6 +9,7 @@
  * The driver (Shan) doesn't report items, so he's skipped for the list reminder
  * (but still gets the day-off message). Dow via Postgres/getUTCDay: 0=Sun … 6=Sat.
  */
+import { BUYER_SQL } from './buyer.js';
 import { pool } from '../db/pool.js';
 import { staffWhatsApp } from '../integrations/push.js';
 
@@ -103,7 +104,7 @@ export async function sweepDriverShoppingList(): Promise<number> {
   );
   if (items.length === 0) return 0;
 
-  const drv = await pool.query<{ id: string }>(`SELECT id FROM team_members WHERE active AND access_level = 'driver' ORDER BY name`);
+  const drv = await pool.query<{ id: string }>(BUYER_SQL);
   if (!drv.rows.length) return 0;
 
   // Group by supplier + location so each stop is one block.

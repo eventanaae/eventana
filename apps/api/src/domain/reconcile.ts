@@ -11,6 +11,7 @@
  * a webhook — same audit trail, same idempotency, same Event ID rules.
  */
 import { config } from '../config.js';
+import { BUYER_SQL } from './buyer.js';
 import { pool } from '../db/pool.js';
 import { expireStaleHolds } from './inventory.js';
 import { recordPaymentEvent } from './orders.js';
@@ -91,7 +92,7 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
               b.id, b.name, 'requested'
          FROM consumables c
          LEFT JOIN LATERAL (
-           SELECT id, name FROM team_members WHERE access_level = 'driver' AND active ORDER BY name LIMIT 1
+           ${BUYER_SQL}
          ) b ON true
         WHERE c.active AND c.reorder_level > 0 AND c.on_hand <= c.reorder_level
           AND NOT EXISTS (
