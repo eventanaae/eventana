@@ -133,7 +133,7 @@ export async function ownerInbound(msg: InboundMessage): Promise<void> {
         catch { const m = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(out); reply = m ? JSON.parse(`"${m[1]}"`) : ''; }
       }
     }
-    if (!reply || reply.startsWith('{')) { reply = 'وصلت رسالتج، بخبر الفريق وأرجع لج 🌸'; team = team || msg.text.slice(0, 480); }
+    if (!reply || reply.startsWith('{')) { reply = 'شمّا متوقفة شوي بسبب مشكلة في النظام، وما قدرت أقرا رسالتج. الفريق عرف، وبرد عليج أول ما ترجع.'; team = team || msg.text.slice(0, 480); }
     // Owner task protocol (28 Nov): every request becomes a tracked task with one responsible
     // employee; Shamma tells her who has it, and the result/delay reaches her automatically.
     if (team) {
