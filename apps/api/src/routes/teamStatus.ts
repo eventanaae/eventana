@@ -352,6 +352,22 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     }
     return { ...dry, ms: Date.now() - t0 };
   });
+  // Voice check: is speech-to-text set up, and does it work on the latest real voice note?
+  app.post('/api/team/stt/test', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { sttReady, transcribe } = await import('../integrations/stt.js');
+    if (!(await sttReady())) return { ready: false };
+    const m = await pool.query<{ wa_message_id: string; media_id: string; line: string }>(
+      `SELECT wa_message_id, media_id, line FROM wa_media WHERE kind = 'audio' ORDER BY created_at DESC LIMIT 1`).catch(() => ({ rows: [] as any[] }));
+    if (!m.rows[0]) return { ready: true, note: 'no voice note saved yet' };
+    const { fetchMedia } = await import('../integrations/waMedia.js');
+    const a = await fetchMedia(m.rows[0].media_id, m.rows[0].line === '0777' ? '0777' : 'meta');
+    if (!a) return { ready: true, ok: false, error: 'could not download the voice note' };
+    const text = await transcribe(a.bytes, a.mime);
+    if (text) await pool.query(`UPDATE wa_media SET transcript = $2 WHERE wa_message_id = $1`, [m.rows[0].wa_message_id, text]).catch(() => {});
+    return { ready: true, ok: Boolean(text), chars: text?.length ?? 0, preview: text?.slice(0, 120) ?? null };
+  });
   // Preview Shamma's update for the owner (same text she sends).
   app.get('/api/team/owner-update', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
