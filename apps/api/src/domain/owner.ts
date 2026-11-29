@@ -3,6 +3,7 @@
  * +971 56 606 9616. Shamma answers at once in short Gulf Arabic from real Ops data; anything
  * the team must do is queued (openRequests, «OWNER:») for the AI team. Never the customer bot.
  */
+import { config } from '../config.js';
 import { pool } from '../db/pool.js';
 import { generateText, anthropicEnabled } from '../integrations/anthropic.js';
 import { sendWhatsAppText, type InboundMessage } from '../integrations/whatsapp.js';
@@ -104,7 +105,8 @@ export async function ownerInbound(msg: InboundMessage): Promise<void> {
         system: fullSystem,
         prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}`,
         maxTokens: 1200,
-        maxSteps: 8,
+        maxSteps: 4,
+        model: config.anthropic.chatModel,
         tools: [{
           name: 'query_db',
           description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database and get the rows as JSON (max 200 rows). Use it for anything not already in the system prompt.',

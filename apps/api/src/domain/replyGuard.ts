@@ -1,0 +1,40 @@
+/**
+ * Owner, 29 Nov: «الرد نفس الوقت». Safety net for Shamma (owner) and Sheikha (Marsha):
+ * every 60 s, if the latest message from the owner or the company phone is 45 s – 20 min
+ * old and nobody answered it (no agent message after it), answer it again, once.
+ * Covers replies lost to a server restart or a failed AI call.
+ */
+import { pool } from '../db/pool.js';
+
+let timer: NodeJS.Timeout | null = null;
+let busy = false;
+
+async function tick(): Promise<void> {
+  if (busy) return; busy = true;
+  try {
+    const r = await pool.query<{ phone: string; wa_message_id: string; body: string; who: string }>(
+      `WITH last_in AS (
+         SELECT DISTINCT ON (right(phone,9)) phone, wa_message_id, body, created_at, right(phone,9) AS p9
+           FROM whatsapp_messages WHERE direction = 'in' AND right(phone,9) IN ('564500777','566069616') AND COALESCE(body,'') <> ''
+          ORDER BY right(phone,9), created_at DESC)
+       SELECT l.phone, l.wa_message_id, l.body, CASE WHEN l.p9 = '566069616' THEN 'owner' ELSE 'marsha' END AS who
+         FROM last_in l
+        WHERE l.created_at BETWEEN now() - interval '20 minutes' AND now() - interval '45 seconds'
+          AND NOT EXISTS (SELECT 1 FROM whatsapp_messages o WHERE right(o.phone,9) = l.p9 AND o.direction = 'out' AND o.sent_by = 'agent' AND o.created_at > l.created_at)`);
+    for (const m of r.rows) {
+      const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`reply_retry_${m.wa_message_id}`]);
+      if (!once.rowCount) continue;
+      console.log(`[reply-guard] re-answering unanswered ${m.who} message`);
+      const msg = { phone: m.phone, name: null, messageId: `${m.wa_message_id}-retry`, text: m.body, timestamp: new Date() } as any;
+      if (m.who === 'owner') { const { ownerInbound } = await import('./owner.js'); await ownerInbound(msg); }
+      else { const { sheikhaReply } = await import('./sheikha.js'); await sheikhaReply(msg); }
+    }
+  } catch (e) { console.error('[reply-guard] failed:', (e as Error).message); }
+  finally { busy = false; }
+}
+
+export function startReplyGuard(): void {
+  if (timer) return;
+  timer = setInterval(() => { void tick(); }, 60_000);
+  timer.unref();
+}

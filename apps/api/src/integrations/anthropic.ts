@@ -71,16 +71,23 @@ export async function generateWithTools(args: {
   runTool: (name: string, input: any) => Promise<string>;
   maxTokens?: number;
   maxSteps?: number;
+  model?: string;
 }): Promise<string | null> {
   if (!config.anthropic.apiKey) return null;
+  const model = args.model ?? config.anthropic.model;
+  // Cache the big, stable system prompt (guide + rules + schema) so each step is fast.
+  const system = [{ type: 'text', text: args.system, cache_control: { type: 'ephemeral' } }];
   const messages: Array<{ role: 'user' | 'assistant'; content: unknown }> = [{ role: 'user', content: args.prompt }];
-  for (let step = 0; step < (args.maxSteps ?? 8); step++) {
+  const maxSteps = args.maxSteps ?? 8;
+  for (let step = 0; step <= maxSteps; step++) {
+    const last = step === maxSteps;
+    if (last) messages.push({ role: 'user', content: 'Answer now with your final message. No more tool calls.' });
     try {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
-        signal: AbortSignal.timeout(45000),
+        signal: AbortSignal.timeout(60000),
         method: 'POST',
         headers: { 'x-api-key': config.anthropic.apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model: config.anthropic.model, max_tokens: args.maxTokens ?? 1200, system: args.system, tools: args.tools, messages }),
+        body: JSON.stringify({ model, max_tokens: args.maxTokens ?? 1200, system, tools: args.tools, ...(last ? { tool_choice: { type: 'none' } } : {}), messages }),
       });
       if (!res.ok) { console.error(`[anthropic] tools ${res.status}: ${(await res.text()).slice(0, 200)}`); return null; }
       const json = (await res.json()) as { content?: Block[]; stop_reason?: string };

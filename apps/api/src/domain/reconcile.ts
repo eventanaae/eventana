@@ -484,6 +484,7 @@ export function startReconciliation(): void {
   // full interval before delivering queued emails or chasing stuck payments.
   setTimeout(() => { void runSweepGuarded('boot sweep'); }, 15_000).unref();
   timer = setInterval(() => { void runSweepGuarded('sweep'); }, config.reconcileIntervalMs);
+  void import('./replyGuard.js').then(({ startReplyGuard }) => startReplyGuard()).catch(() => {});
   // Never hold the process open just for the sweep.
   timer.unref();
 }

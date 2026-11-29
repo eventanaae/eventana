@@ -441,6 +441,8 @@ export const config = {
   anthropic: {
     apiKey: env.ANTHROPIC_API_KEY ?? null,
     model: env.ANTHROPIC_MODEL ?? 'claude-opus-5',
+    /** Owner, 29 Nov: WhatsApp replies must come at once, so chats use the fast model. */
+    chatModel: env.ANTHROPIC_CHAT_MODEL ?? 'claude-sonnet-5-5',
   },
 
   providers: {
