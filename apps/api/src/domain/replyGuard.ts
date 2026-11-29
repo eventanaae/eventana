@@ -15,7 +15,7 @@ async function tick(): Promise<void> {
     const r = await pool.query<{ phone: string; wa_message_id: string; body: string; who: string }>(
       `WITH last_in AS (
          SELECT DISTINCT ON (right(phone,9)) phone, wa_message_id, body, created_at, right(phone,9) AS p9
-           FROM whatsapp_messages WHERE direction = 'in' AND right(phone,9) IN ('564500777','566069616') AND COALESCE(body,'') <> ''
+           FROM whatsapp_messages WHERE direction = 'in' AND right(phone,9) IN ('564500777','566069616') AND COALESCE(body,'') <> '' AND COALESCE(line,'') <> '0777'
           ORDER BY right(phone,9), created_at DESC)
        SELECT l.phone, l.wa_message_id, l.body, CASE WHEN l.p9 = '566069616' THEN 'owner' ELSE 'marsha' END AS who
          FROM last_in l

@@ -238,7 +238,7 @@ export async function facts(): Promise<string> {
 
 async function thread(): Promise<string> {
   const r = await pool.query<{ direction: string; body: string }>(
-    `SELECT direction, body FROM whatsapp_messages WHERE right(phone, 9) = '564500777' AND COALESCE(body,'') <> ''
+    `SELECT direction, body FROM whatsapp_messages WHERE right(phone, 9) = '564500777' AND COALESCE(body,'') <> '' AND COALESCE(line,'') <> '0777'
       ORDER BY created_at DESC LIMIT 16`).catch(() => ({ rows: [] as { direction: string; body: string }[] }));
   return r.rows.reverse().map((m) => `${m.direction === 'in' ? 'Marsha' : 'Sheikha'}: ${m.body}`).join('\n');
 }

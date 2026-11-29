@@ -1122,6 +1122,9 @@ CREATE TABLE IF NOT EXISTS whatsapp_messages (
   sent_by      TEXT,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Which of our numbers the message belongs to: '0777' (main number, via 360dialog) or NULL (4077, Meta API). Owner, 29 Nov.
+ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS line TEXT;
+
 
 CREATE INDEX IF NOT EXISTS whatsapp_messages_phone_idx ON whatsapp_messages (phone, created_at);
 
