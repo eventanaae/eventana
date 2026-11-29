@@ -442,6 +442,11 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     await pool.query(`INSERT INTO ai_prompts (who, text) VALUES ($1,$2) ON CONFLICT (who) DO UPDATE SET text = EXCLUDED.text, updated_at = now()`, [who, text.slice(0, 60000)]);
     return { ok: true, who, chars: text.length };
   });
+  app.get('/api/team/waiting-customers', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    return { waiting: await (await import('../domain/waitingCustomers.js')).waitingCustomers() };
+  });
   // Preview Shamma's update for the owner (same text she sends).
   app.get('/api/team/owner-update', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);

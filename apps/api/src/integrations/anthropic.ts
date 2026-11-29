@@ -7,6 +7,25 @@
  */
 import { config } from '../config.js';
 
+/**
+ * Owner, 29 Nov (the credit ran out at 19:18 and everyone went silent): when the API says
+ * the credit is used up, tell the team at once (Marsha on WhatsApp, no AI needed) and put it
+ * in the owner's meeting digest. At most once every 6 hours.
+ */
+async function noteApiFailure(status: number, body: string): Promise<void> {
+  if (!/credit balance|billing|insufficient|quota/i.test(body)) return;
+  try {
+    const { pool } = await import('../db/pool.js');
+    const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`ai_credit_out_${Math.floor(Date.now() / 21_600_000)}`]);
+    if (!once.rowCount) return;
+    const { queueOwnerDigest } = await import('../domain/ownerTasks.js');
+    await queueOwnerDigest('رصيد الذكاء الاصطناعي خلص', 'شمّا وشيخة ما يقدرون يردون لين ينشحن الرصيد من صفحة الفواتير في Anthropic (console.anthropic.com).').catch(() => {});
+    const { pushToNamed } = await import('./push.js');
+    await pushToNamed('Marsha', '⚠️ Sheikha and Shamma are paused', 'The AI credit has run out, so Sheikha and Shamma cannot answer until it is topped up. Please tell Sheem. Handle anything urgent directly 🙏').catch(() => {});
+    console.error(`[anthropic] CREDIT OUT (${status}) — team told`);
+  } catch { /* never break the caller */ }
+}
+
 export function anthropicEnabled(): boolean {
   return Boolean(config.anthropic.apiKey);
 }
@@ -41,7 +60,9 @@ export async function generateText(args: {
       }),
     });
     if (!res.ok) {
-      console.error(`[anthropic] ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      const body = await res.text();
+      console.error(`[anthropic] ${res.status}: ${body.slice(0, 200)}`);
+      void noteApiFailure(res.status, body);
       return null;
     }
     const json = (await res.json()) as { content?: Array<{ type: string; text?: string }> };
@@ -99,7 +120,7 @@ export async function generateWithTools(args: {
         body: JSON.stringify({ model, max_tokens: args.maxTokens ?? 1200, system, tools,
           ...(last ? { tool_choice: args.finalTool ? { type: 'tool', name: args.finalTool.name } : { type: 'none' } } : {}), messages }),
       });
-      if (!res.ok) { console.error(`[anthropic] tools ${res.status}: ${(await res.text()).slice(0, 200)}`); return null; }
+      if (!res.ok) { const body = await res.text(); console.error(`[anthropic] tools ${res.status}: ${body.slice(0, 200)}`); void noteApiFailure(res.status, body); return null; }
       const json = (await res.json()) as { content?: Block[]; stop_reason?: string };
       const content = json.content ?? [];
       const uses = content.filter((b) => b.type === 'tool_use');
@@ -151,7 +172,7 @@ export async function generateStructured(args: {
         messages: [{ role: 'user', content: args.prompt }],
       }),
     });
-    if (!res.ok) { console.error(`[anthropic] structured ${res.status}: ${(await res.text()).slice(0, 300)}`); return null; }
+    if (!res.ok) { const body = await res.text(); console.error(`[anthropic] structured ${res.status}: ${body.slice(0, 300)}`); void noteApiFailure(res.status, body); return null; }
     const json = (await res.json()) as { content?: Block[] };
     const use = (json.content ?? []).find((b) => b.type === 'tool_use' && b.name === args.tool.name);
     return use && typeof use.input === 'object' ? (use.input as Record<string, unknown>) : null;
