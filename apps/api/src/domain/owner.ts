@@ -120,6 +120,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         await (await import('../integrations/waMedia.js')).recentPhotosText(), '',
         'أسئلة الفريق لشيم اللي للحين ما ردت عليها (رقم: السؤال). إذا رسالتها ترد على وحد منها، أضيفي {"type":"ask_answered","id":<الرقم>,"answer":"<ردها باختصار>"} وحطي الشغل المطلوب في team:',
         (await (await import('./ownerUpdate.js')).openOwnerAsks()).map((a) => `${a.id}: ${a.question}`).join('\n') || 'ولا سؤال مفتوح.', '',
+        /(اعلان|إعلان|ميتا|حمدان|صرف|ads?)/i.test(msg.text) ? await (await import('./adsWeekly.js')).adsWeeklyText().catch(() => '') : '', '',
         'آخر المحادثة:', await chat(),
         // Owner, 29 Nov: the newest rules go LAST so they always win.
         '', await teamRules(),

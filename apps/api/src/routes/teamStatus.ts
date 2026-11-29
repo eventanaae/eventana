@@ -459,6 +459,12 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const booked = await pool.query<{ n: number }>(`SELECT count(*)::int n FROM whatsapp_leads WHERE order_id IS NOT NULL`);
     return { events: ev.rows.length, linked, fromAds: ads.length, leadsBooked: booked.rows[0]?.n ?? 0 };
   });
+  app.get('/api/team/ads-weekly', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const m = await import('../domain/adsWeekly.js');
+    return { ...(await m.adsWeekly(7)), text: await m.adsWeeklyText() };
+  });
   // Preview Shamma's update for the owner (same text she sends).
   app.get('/api/team/owner-update', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);

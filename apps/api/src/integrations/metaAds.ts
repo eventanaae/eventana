@@ -18,6 +18,7 @@ export function metaAdsEnabled(): boolean {
 }
 
 export type AdInsight = {
+  adId?: string;
   ad: string;
   campaign: string;
   spendAed: number;
@@ -49,7 +50,7 @@ export async function fetchAdInsights(datePreset = 'this_month'): Promise<AdInsi
   const base = `https://graph.facebook.com/${config.meta.graphVersion}`;
   const token = config.meta.adsReadToken as string;
   const acct = config.meta.adAccountId as string;
-  const fields = 'ad_name,campaign_name,spend,impressions,clicks,actions';
+  const fields = 'ad_id,ad_name,campaign_name,spend,impressions,clicks,actions';
   const url = `${base}/act_${acct}/insights?level=ad&date_preset=${encodeURIComponent(datePreset)}&fields=${encodeURIComponent(fields)}&limit=100&access_token=${encodeURIComponent(token)}`;
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
@@ -62,6 +63,7 @@ export async function fetchAdInsights(datePreset = 'this_month'): Promise<AdInsi
       const spendAed = Math.round(Number(r.spend || 0));
       const conversations = conversationsOf(r.actions);
       return {
+        adId: r.ad_id ? String(r.ad_id) : undefined,
         ad: String(r.ad_name ?? '—'),
         campaign: String(r.campaign_name ?? '—'),
         spendAed,
