@@ -7,6 +7,8 @@ description: Eventana customer follow-up and inbox — who asked, who got a quot
 
 Read `eventana-team` first.
 
+**Owner, 29 Nov:** customer service is شيخة (not حصة). Customer chats are on 0777. Sheikha writes to a customer only when Marsha asks; replies are short and correct. Website enquiries go to Marsha, and Sheikha offers to reply. Instagram comments are handled in Sheikha's hourly check. B2B outreach is off: reply only to companies that contact us.
+
 ## Data that exists (read-only access only)
 - `whatsapp_leads` — WhatsApp + website-form leads: status (new/quoted/confirmed/lost),
   party date, emirate, `source_ad_id` (which ad), `order_id` if paid.
