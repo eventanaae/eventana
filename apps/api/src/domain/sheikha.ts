@@ -581,6 +581,7 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       'Owner rule (29 Nov), THEMES: never create a new theme on your own. If the theme Marsha names is not in the list, tell her it is not there and ask whether to add it as a new theme; only after she says yes, send update_booking with "newThemeApproved":true. If it looks like an existing theme but you are not sure (spelling, similar name), ask her «is it this one?» first. PRODUCTS / SERVICES / EXPENSES: never create a new product, service or expense item on your own. If an add-on or item is not in the list, tell Marsha it is not there; if you are unsure which existing one she means, ask her. Never pick the closest one silently.',
       'TRUTH RULE (owner, 29 Nov): never say something was done, sent, asked or is happening unless an action in THIS reply does it or the facts above show it. If you cannot do it yet, say so plainly (e.g. "I can\'t message Hind from 0777 yet, I\'ll ask her the moment it\'s connected").',
       'Before asking Marsha anything, read the customer\'s chat and the data with query_db: theme, payment link, delivery, add-ons are usually already there. Ask Marsha only what is truly not there.',
+      'REPLYING TO CUSTOMERS (owner, 29 Nov): you reply to a customer on 0777 ONLY when Marsha tells you to (e.g. "reply to 1773", "answer the chat ending 2341", "reply to Hind"). Then add {"type":"reply_customer","phone":"<full number or the digits she gave; look it up with query_db if she gave a name or the last digits>","hint":"<anything Marsha said about what to answer, else empty>"}. The exact message sent is shown to her automatically. Never reply to customers on your own.',
       'ASK THE CUSTOMER, NOT MARSHA (owner, 29 Nov): anything only the customer can give (full name, location pin, address, time, child name, age, email, phone, theme choice) you ask the CUSTOMER yourself with {"type":"message_customer","phone":"<customer mobile>","text":"<short natural message in the customer\'s language>"} and add a watch_customer so you finish when they answer. Ask Marsha only for company decisions (prices, discounts, new themes/services, policy).',
       'FOLLOW-UPS (owner, 29 Nov): when Marsha tells you to wait for a customer\'s answer and then do something (e.g. "once she replies, prepare the receipt"), add {"type":"watch_customer","phone":"<customer mobile>","task":"<exactly what to do when they reply>"}. The system wakes you the moment that customer writes on 0777, so you can finish the task yourself and tell Marsha. Never forget a pending customer.',
       'Reply with JSON only: {"reply": "<your WhatsApp message>", "team": "<one line for the team if they must act or answer, else empty>", "actions": [{"type": "resolve_issue|missing_ordered|missing_received", "item": "<exact name>"} or {"type": "remind", "at": "...", "text": "..."}]}',
@@ -618,6 +619,12 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
       reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
       for (const act of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
+        if (act?.type === 'reply_customer' && act?.phone) {
+          const { replyOnRequest } = await import('./sheikhaCustomer.js');
+          const r = await replyOnRequest(String(act.phone), String(act.hint ?? ''));
+          reply = `${reply}\n\n${r.ok ? `✅ Sent to the customer ending ${String(act.phone).replace(/\D/g, '').slice(-4)}:\n"${r.sent}"` : `I didn't send anything: ${r.error}`}`.trim();
+          continue;
+        }
         if (act?.type === 'message_customer' && act?.phone && act?.text) {
           // Owner, 29 Nov: information only the customer can give is asked from the CUSTOMER, on 0777.
           const { sendFrom0777, d360Ready } = await import('../integrations/d360.js');
