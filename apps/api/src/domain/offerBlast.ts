@@ -103,6 +103,12 @@ export async function sweepOfferBlast(): Promise<void> {
     `SELECT b.phone9, b.phone, b.name, b.lang FROM ai_offer_blast b
       WHERE b.status = 'pending'
         AND NOT EXISTS (SELECT 1 FROM customers c JOIN events e ON e.customer_id = c.id WHERE right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = b.phone9)
+        -- Audit 30 Nov: never in the middle of a live chat (Marsha may be negotiating right now), and never
+        -- on top of the offer Sheikha already sent by hand (the offer goes once). Live chats stay pending for a later batch.
+        AND NOT EXISTS (SELECT 1 FROM whatsapp_messages m WHERE right(m.phone, 9) = b.phone9 AND m.created_at > now() - interval '24 hours')
+        AND NOT EXISTS (SELECT 1 FROM whatsapp_messages o WHERE right(o.phone, 9) = b.phone9
+                         AND o.direction = 'out' AND o.sent_by = 'agent' AND o.created_at > '2026-11-29'
+                         AND o.body ~ '10 ?%')
       ORDER BY b.created_at LIMIT $1`, [Math.min(room, 25)]);
   if (!due.rowCount) return;
   let sent = 0, failed = 0;

@@ -39,3 +39,8 @@ The owner («شيم») gave inventory to شيخة, Marsha's assistant, who alrea
   
   Use `POST /api/team/stock`, or let your WhatsApp replies make the update automatically.
 - **Never** change stock quantities, delete anything, order from suppliers, or touch money.
+
+## Party readiness also covers crew (audit 30 Nov 2026)
+- **Two days before every party, also check crew:** at least one person in `event_staff` for the event. On 30 Nov, 8 of the 8 parties in the next 7 days had no crew assigned, including Tue 1 Dec (Abu Dhabi, Marsha's day off). A party with no crew 2 days ahead is a party at risk: tell Marsha in one line (on Monday for a Tuesday or Wednesday party, since Tuesday is her day off) and write it in the day's log for Rashid.
+- **One check, one message.** The API's daily 12:00 D-2 check and the 17:12 task both look at upcoming parties. Send Marsha one combined message, never two about the same party.
+- **KPI:** D-2 readiness = parties fully ready (designs, prints, crew, stock) at D-2 ÷ parties. Baseline: crew 0 of 8 (30 Nov). Target: 100%.

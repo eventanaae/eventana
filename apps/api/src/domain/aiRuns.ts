@@ -30,7 +30,9 @@ export const JOBS: JobDef[] = [
   { key: 'hamdan_daily', employee: 'حمدان', title: 'مراجعة الإعلانات اليومية', schedule: { type: 'daily', times: ['11:17'] }, graceMin: 120 },
   { key: 'hamdan_weekly', employee: 'حمدان', title: 'تقرير الإعلانات الأسبوعي', schedule: { type: 'weekly', dow: 4, time: '12:43' }, graceMin: 120 },
   { key: 'hamdan_monthly', employee: 'حمدان', title: 'خطة الإعلانات الشهرية', schedule: { type: 'monthly', dom: 1, time: '10:22' }, graceMin: 180 },
-  { key: 'hessa_daily', employee: 'حصة', title: 'متابعة الزباين', schedule: { type: 'daily', times: ['11:52'] }, graceMin: 120 },
+  // Owner, 29 Nov: customer service = Sheikha; Hessa is paused (her scheduled task was disabled 29 Nov).
+  // Kept (not deleted) so her run history stays readable; no slot is expected after 28 Nov.
+  { key: 'hessa_daily', employee: 'حصة', title: 'متابعة الزباين (متوقفة)', schedule: { type: 'daily', times: ['11:52'] }, graceMin: 120, until: '2026-11-28' },
   { key: 'majid_daily', employee: 'مايد', title: 'قائمة اللقطات', schedule: { type: 'daily', times: ['12:47'] }, graceMin: 120 },
   { key: 'dhiab_daily', employee: 'ذياب', title: 'فحص الموقع', schedule: { type: 'daily', times: ['09:23'] }, graceMin: 120 },
   { key: 'maitha_weekly', employee: 'ميثا', title: 'أفكار المحتوى الأسبوعية', schedule: { type: 'weekly', dow: 6, time: '13:17' }, graceMin: 180 },
@@ -79,6 +81,19 @@ export function ensureTables(): Promise<void> {
 }
 
 const DUBAI_MS = 4 * 3600 * 1000;
+/**
+ * End of a job's last day (`until`, a Dubai date) as a Dubai wall-clock instant in ms, or Infinity.
+ * pg returns DATE columns as a Date at UTC midnight, so `until + 'T23:59:59Z'` was an Invalid Date
+ * and the end date was never honoured (audit 30 Nov).
+ */
+export function untilEndMs(until: unknown): number {
+  if (until == null || until === '') return Infinity;
+  const day = until instanceof Date ? until.toISOString().slice(0, 10) : String(until).slice(0, 10);
+  const t = new Date(day + 'T23:59:59Z').getTime();
+  return Number.isFinite(t) ? t : Infinity;
+}
+/** Is this expected slot (a UTC instant) after the job's end date? Compared in Dubai time. */
+export const afterUntil = (slot: Date, until: unknown) => slot.getTime() + DUBAI_MS > untilEndMs(until);
 /** UTC Date for a Dubai wall-clock day (y,m,d) and "HH:MM". */
 function dubaiToUtc(y: number, m: number, d: number, hhmm: string): Date {
   const [h, mi] = hhmm.split(':').map(Number);
@@ -159,7 +174,9 @@ export async function jobHealth(days = 7) {
     const runs = await pool.query<{ status: string; n: number }>(`SELECT status, count(*)::int AS n FROM ai_runs
         WHERE job_key = $1 AND COALESCE(started_at, scheduled_for) >= $2 GROUP BY status`, [j.key, from]);
     const by = Object.fromEntries(runs.rows.map((r) => [r.status, r.n]));
-    const expected = expectedSlots(j.schedule, new Date(Math.max(from.getTime(), new Date(j.watch_from).getTime())), now).length;
+    // A job with an end date (`until`) expects no slot after that day (same rule as the watchdog below).
+    const expected = expectedSlots(j.schedule, new Date(Math.max(from.getTime(), new Date(j.watch_from).getTime())), now)
+      .filter((slot) => !afterUntil(slot, j.until)).length;
     out.push({ key: j.key, employee: j.employee, title: j.title, enabled: j.enabled, escalate: j.escalate, expected, runs: by,
       verified: by.succeeded ?? 0 });
   }
@@ -182,7 +199,7 @@ export async function sweepAiRuns(): Promise<void> {
       const hi = new Date(now - j.grace_min * 60_000);
       if (hi <= lo) continue;
       for (const slot of expectedSlots(j.schedule, lo, hi)) {
-        if (j.until && slot.getTime() - DUBAI_MS > new Date(j.until + 'T23:59:59Z').getTime()) continue;
+        if (afterUntil(slot, j.until)) continue;
         const near = await pool.query(`SELECT 1 FROM ai_runs WHERE job_key = $1 AND status <> 'missed'
             AND COALESCE(started_at, scheduled_for) BETWEEN $2::timestamptz - interval '30 minutes' AND $2::timestamptz + make_interval(mins => $3) LIMIT 1`,
           [j.key, slot, j.grace_min]);

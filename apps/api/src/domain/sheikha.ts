@@ -36,10 +36,37 @@ export async function marshaTasks(): Promise<Array<{ due: string | null; title: 
   return r.rows as any;
 }
 
+/** Reminder text reduced to its letters, without emoji or a "(you asked …)" note: "buystrawberries". */
+export function reminderKey(text: string): string {
+  return String(text ?? '').replace(/\([^)]*\)/g, ' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+}
+/** Same reminder when one key starts with the other (min 8 letters): "Buy strawberries 🍓" = "Buy strawberries (at 11)". */
+export function sameReminder(a: string, b: string): boolean {
+  const x = reminderKey(a), y = reminderKey(b);
+  if (x.length < 8 || y.length < 8) return x === y && x.length > 0;
+  return x.startsWith(y) || y.startsWith(x);
+}
+/** A pending reminder with the same text within 3 hours of `at` (Dubai "YYYY-MM-DD HH:MM"). Two asks far apart stay two reminders. */
+async function findNearbyReminder(at: string, text: string): Promise<string | null> {
+  const r = await pool.query<{ id: string; text: string }>(
+    `SELECT id, text FROM ai_reminders WHERE sent_at IS NULL
+        AND abs(extract(epoch FROM due_at - ($1::timestamp AT TIME ZONE 'Asia/Dubai'))) < 3 * 3600 ORDER BY id`, [at]);
+  return r.rows.find((x) => sameReminder(x.text, text))?.id ?? null;
+}
+
 /** Store a reminder for Marsha. `at` is Dubai local time "YYYY-MM-DD HH:MM". */
 export async function addReminder(at: string, text: string): Promise<boolean> {
   const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})$/.exec(String(at ?? '').trim());
   if (!m || !String(text ?? '').trim()) return false;
+  // Audit 30 Nov: "Buy strawberries" was stored twice for the same morning (10:30 and 11:00) and
+  // Marsha got both. The same reminder within 3 hours is moved to the newest time, not added again.
+  const dup = await findNearbyReminder(`${m[1]} ${m[2]}:${m[3]}`, String(text)).catch(() => null);
+  if (dup) {
+    const u = await pool.query(`UPDATE ai_reminders SET due_at = ($2::timestamp AT TIME ZONE 'Asia/Dubai'), text = $3
+        WHERE id = $1 AND sent_at IS NULL AND ($2::timestamp AT TIME ZONE 'Asia/Dubai') > now() - interval '5 minutes'`,
+      [dup, `${m[1]} ${m[2]}:${m[3]}`, String(text).slice(0, 500)]).catch(() => ({ rowCount: 0 }));
+    return (u.rowCount ?? 0) > 0;
+  }
   const r = await pool.query(
     `INSERT INTO ai_reminders (text, due_at) SELECT $1, ($2::timestamp AT TIME ZONE 'Asia/Dubai')
       WHERE ($2::timestamp AT TIME ZONE 'Asia/Dubai') > now() - interval '5 minutes'
@@ -686,7 +713,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
             }
             sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: r.ok, queuedAt });
             await new Promise((ok) => setTimeout(ok, 2500)); // space sends: 360dialog limits back-to-back messages
-            if (r.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by) VALUES ($1,$2,'out',$3,'agent') ON CONFLICT (wa_message_id) DO NOTHING`,
+            if (r.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
               [String(act.phone).replace(/\D/g, ''), r.messageId ?? `sheikha-${Date.now()}`, String(act.text)]).catch(() => {});
             else team = `${team ? team + ' | ' : ''}message_customer failed: ${r.error}`;
           } else {
