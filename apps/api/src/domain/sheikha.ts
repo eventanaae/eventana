@@ -774,7 +774,7 @@ export async function twoDayCheck(): Promise<{ count: number; text: string }> {
            (SELECT event_for FROM finance_receipts fr WHERE fr.event_id = e.id ORDER BY fr.id DESC LIMIT 1) AS kid,
            (SELECT 'EV-' || number FROM finance_receipts fr WHERE fr.event_id = e.id ORDER BY fr.id DESC LIMIT 1) AS ref,
            (SELECT string_agg(pt.title, ', ') FROM prep_tasks pt WHERE pt.event_id = e.id AND pt.category = 'design' AND pt.status <> 'completed') AS designs,
-           (SELECT count(*) FROM event_staff es WHERE es.event_id = e.id AND es.assignee_id IS NULL AND es.part_time_name IS NULL AND COALESCE(es.role,'') <> 'Design') AS open_slots,
+           (SELECT count(*) FROM event_staff es WHERE es.event_id = e.id AND es.assignee_id IS NULL AND es.part_time_name IS NULL AND COALESCE(es.role,'') NOT ILIKE 'design%' AND COALESCE(es.needs_design,false) = false) AS open_slots,
            (SELECT count(*) FROM event_staff es WHERE es.event_id = e.id AND (es.assignee_id IS NOT NULL OR es.part_time_name IS NOT NULL)) AS crew
       FROM events e LEFT JOIN themes th ON th.id = e.theme_id
      WHERE e.phase <> 'Cancelled' AND e.cancelled_at IS NULL AND NOT COALESCE(e.date_tbd,false)
