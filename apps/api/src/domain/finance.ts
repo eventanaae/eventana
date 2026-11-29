@@ -961,6 +961,9 @@ export async function ensureEventForReceipt(
   // the day-of crew. Best-effort and post-commit, so it appears in the prep list
   // and is distributed to staff without anyone pressing "Generate prep".
   if (newEventId) {
+    // Owner task 10: link the hand-made booking to the customer's WhatsApp chat and the ad it
+    // came from, and report the booking to Meta so the ads learn from it.
+    if (String(r.source ?? '') !== 'quickbooks') void import('./manualAttribution.js').then(({ attributeManualBooking }) => attributeManualBooking(newEventId!)).catch((e) => console.error('[manual-attr] failed:', (e as Error).message));
     // Owner task 8: reserve the party's equipment (castles, carts…) so nothing is double-booked.
     if (String(r.source ?? '') !== 'quickbooks') void import('./manualReserve.js').then(({ reserveForManualEvent }) => reserveForManualEvent(newEventId!)).catch((e) => console.error('[manual-reserve] failed:', (e as Error).message));
     void import('./prep.js').then(({ generatePrepTasks }) => generatePrepTasks(newEventId)).catch((e) => console.error('[prep] convert auto-generate failed:', (e as Error).message));

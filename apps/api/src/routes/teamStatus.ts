@@ -447,6 +447,18 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     return { waiting: await (await import('../domain/waitingCustomers.js')).waitingCustomers() };
   });
+  // Owner task 10: link hand-made bookings of the last 90 days to their WhatsApp chat + ad (no Meta report).
+  app.post('/api/team/attribution-backfill', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const ev = await pool.query<{ id: string }>(
+      `SELECT e.id FROM events e JOIN orders o ON o.id = e.order_id WHERE o.source = 'converted' AND e.created_at > now() - interval '90 days'`);
+    const { attributeManualBooking } = await import('../domain/manualAttribution.js');
+    let linked = 0; const ads: string[] = [];
+    for (const r of ev.rows) { const x = await attributeManualBooking(r.id, { reportToMeta: false }).catch(() => ({ linked: false, ad: null })); if (x.linked) linked++; if (x.ad) ads.push(r.id); }
+    const booked = await pool.query<{ n: number }>(`SELECT count(*)::int n FROM whatsapp_leads WHERE order_id IS NOT NULL`);
+    return { events: ev.rows.length, linked, fromAds: ads.length, leadsBooked: booked.rows[0]?.n ?? 0 };
+  });
   // Preview Shamma's update for the owner (same text she sends).
   app.get('/api/team/owner-update', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
