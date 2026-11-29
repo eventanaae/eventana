@@ -345,6 +345,21 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true };
   });
 
+  // Shamma's daily meeting, built here; a scheduled cloud session copies it to the office floor.
+  app.get('/api/team/meeting-today', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { buildMeeting } = await import('../domain/meeting.js');
+    return buildMeeting();
+  });
+  app.post('/api/team/meeting-replies', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const items = ((request.body ?? {}) as { items?: unknown }).items;
+    const { takeMeetingReplies } = await import('../domain/meeting.js');
+    return { created: await takeMeetingReplies(Array.isArray(items) ? items as any : []) };
+  });
+
   app.post('/api/team/receipt/finish', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
