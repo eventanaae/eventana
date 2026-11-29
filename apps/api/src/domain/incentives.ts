@@ -117,7 +117,7 @@ export async function recordGoodFeedbackRewards(params: {
        VALUES ($1,'push','good_feedback_broadcast', now(), $2)`,
       [params.eventId, JSON.stringify({ eventId: params.eventId, names, stars: params.stars, feedback: fb.slice(0, 300), amountFils: amount })],
     );
-    void pushToStaff('Great customer feedback! 🌟',
+    if (false as boolean) void pushToStaff('Great customer feedback! 🌟', // owner, 29 Nov: only the people included get it
       `${names} earned a reward for ${params.stars}★ feedback${fb ? `: "${fb.slice(0, 80)}"` : ''}.`,
       { eventId: params.eventId });
   }

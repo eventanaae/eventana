@@ -1193,8 +1193,8 @@ export async function eventRoutes(app: FastifyInstance) {
     );
     void import('../domain/eventContext.js')
       .then(({ staffEventBrief }) => staffEventBrief(eventId))
-      .then((b) => pushToStaff('New rating ⭐', `${parsed.data.stars}/5 · ${b.line}`, { eventId }))
-      .catch(() => pushToStaff('New rating ⭐', `${eventId} was rated ${parsed.data.stars}/5`, { eventId }));
+      .then(async (b) => (await import('../integrations/push.js')).pushToEventCrew(eventId, 'New rating ⭐', `${parsed.data.stars}/5 · ${b.line}`, { eventId: eventId }))
+      .catch(() => {});
     // Positive feedback earns the crew the "good feedback" reward (amount from
     // settings), recorded to their Achievements with a double-pay guard, and
     // announced to the whole team. Best-effort — never blocks the rating.
@@ -1272,7 +1272,8 @@ export async function eventRoutes(app: FastifyInstance) {
     );
     // Ping the crew so a customer message isn't invisible until someone opens
     // the event — the Event Leader is the one who should reply.
-    void pushToStaff('New message from customer 💬', parsed.data.body.slice(0, 90), { eventId });
+    // Owner, 29 Nov: to the party's leader on WhatsApp; their reply goes back to the customer in the app.
+    void import('../domain/staffRelay.js').then(({ notifyCustomerMessage }) => notifyCustomerMessage(eventId, parsed.data.body)).catch(() => {});
     return inserted.rows[0];
   });
 

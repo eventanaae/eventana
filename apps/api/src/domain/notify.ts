@@ -1632,7 +1632,8 @@ async function _deliverPendingNotifications(): Promise<{ emails: number; pushes:
           await pushToOwner('staff', memberId, 'You received a tip! 💐', `A ${formatAed(amt)} tip just arrived for you — thank you!`, data);
         } else {
           // A whole-team tip goes to everyone.
-          await pushToStaff('Team tip received 💐', `A tip of ${formatAed(amt)} just arrived for the team — thank you!`, data);
+          // Owner, 29 Nov: only the crew included in the tip.
+          if (data.eventId) { const { pushToEventCrew } = await import('../integrations/push.js'); await pushToEventCrew(data.eventId, 'Team tip received 💐', `A tip of ${formatAed(amt)} just arrived for the team — thank you!`, data); }
         }
         pushes++;
       }

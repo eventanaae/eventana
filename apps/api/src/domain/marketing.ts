@@ -535,7 +535,7 @@ export async function sweepScheduledCampaigns(): Promise<number> {
         const targets = (await pool.query<{ id: string }>(
           `SELECT id FROM team_members WHERE active AND (lower(name) = 'marsha' OR access_level = 'owner')`,
         )).rows;
-        for (const t of targets) {
+        for (const t of (false as boolean) ? targets : []) { // owner, 29 Nov: removed
           await pushToOwner('staff', t.id, '⚠️ A scheduled campaign failed to send',
             `A campaign didn't go out as scheduled. Open Marketing → Performance and tap Retry.`, {}).catch(() => {});
         }

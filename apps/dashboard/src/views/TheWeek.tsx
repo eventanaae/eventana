@@ -41,15 +41,15 @@ const DAYS: Array<{ name: string; tag?: string; tone: keyof typeof TONES; lines:
     '🚚 Pickup: Dindo & Jane from Al Barsha',
     '🏢 Team: office 4:00 PM → return 11:00 PM',
   ] },
-  { name: 'Tuesday', tag: 'No driver', tone: 'lavender', lines: [
+  { name: 'Tuesday', tag: 'Shopping day', tone: 'lavender', lines: [
     '👥 Working: Diana (at the office) · Jane — own transport',
+    '🛒 Jane buys & collects all missing items',
     '🏢 Team: office 4:00 PM → 11:00 PM',
   ] },
-  { name: 'Wednesday', tag: 'Shopping day', tone: 'sky', lines: [
+  { name: 'Wednesday', tone: 'sky', lines: [
     '🏠 Marsha works from home — no pickup',
     '🚚 Working: Dindo & Gloria — pickup Dindo from Al Barsha',
     '🏢 Team: office 4:00 PM → 11:00 PM',
-    '🛒 Purchase & collect all missing items',
   ] },
   { name: 'Thursday', tone: 'yellow', lines: [
     '🚚 Pickup: Marsha from Mall of the Emirates → Dindo & Jane from Al Barsha',

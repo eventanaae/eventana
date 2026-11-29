@@ -140,6 +140,28 @@ export async function pushToStaff(
   }
 }
 
+/**
+ * Owner, 29 Nov: ratings, team tips etc. go ONLY to the crew who worked that party,
+ * never the whole team. Falls back to nobody (not everyone) if no crew is assigned.
+ */
+export async function pushToEventCrew(eventId: string, title: string, body: string, data?: Record<string, string>): Promise<number> {
+  const { pool } = await import('../db/pool.js');
+  const r = await pool.query<{ id: string }>(
+    `SELECT DISTINCT assignee_id AS id FROM event_staff WHERE event_id = $1 AND assignee_id IS NOT NULL`, [eventId]).catch(() => ({ rows: [] as { id: string }[] }));
+  for (const m of r.rows) await pushToOwner('staff', m.id, title, body, data);
+  return r.rows.length;
+}
+
+/** The one person for a notification by first name (owner, 29 Nov routing). */
+export async function pushToNamed(firstName: string, title: string, body: string, data?: Record<string, string>): Promise<boolean> {
+  const { pool } = await import('../db/pool.js');
+  const r = await pool.query<{ id: string }>(
+    `SELECT id FROM team_members WHERE active AND lower(split_part(name,' ',1)) = lower($1) ORDER BY id LIMIT 1`, [firstName]).catch(() => ({ rows: [] as { id: string }[] }));
+  if (!r.rows[0]) return false;
+  await pushToOwner('staff', r.rows[0].id, title, body, data);
+  return true;
+}
+
 /** Push to a specific customer's devices, or a single staff member's. */
 export async function pushToOwner(
   ownerType: 'staff' | 'customer',

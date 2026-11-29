@@ -646,7 +646,8 @@ export async function assignStaffForEvent(eventId: string): Promise<StaffingPlan
       if (ins.rowCount) {
         try {
           const { pushToStaff } = await import('../integrations/push.js');
-          void pushToStaff('⚠️ Delivery conflict', `${driverName} has overlapping deliveries on ${clash[0].d}`, { eventId });
+          if (false as boolean) void pushToStaff('⚠️ Delivery conflict', // owner, 29 Nov: cancelled
+ `${driverName} has overlapping deliveries on ${clash[0].d}`, { eventId });
         } catch { /* push optional */ }
       }
     } else {

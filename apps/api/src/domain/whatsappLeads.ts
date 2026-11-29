@@ -358,12 +358,8 @@ export async function captureWebsiteLead(input: {
     // Push EVERY owner/manager (not just Marsha) so the owner is notified too.
     try {
       const { rows } = await pool.query<{ id: string }>(
-        `SELECT id FROM team_members WHERE active AND access_level IN ('owner','manager')`,
+        `SELECT id FROM team_members WHERE active AND lower(split_part(name,' ',1)) = 'marsha'`, // owner, 29 Nov: Marsha only
       );
-      const { pushToOwner } = await import('../integrations/push.js');
-      for (const r of rows) {
-        await pushToOwner('staff', r.id, '🌐 New website enquiry', summary).catch(() => {});
-      }
       // Owner's rule (2026-11-13): every website lead also lands on the owner's
       // and managers' WhatsApp with a one-tap link to chat with the customer.
       // Staff hours apply (10:00–23:00 Dubai) — a night lead is delivered at 10:00.
@@ -375,6 +371,7 @@ export async function captureWebsiteLead(input: {
         input.eventDate ? `Event: ${input.eventDate}` : '',
         input.message ? `“${input.message.trim().slice(0, 200)}”` : '',
         `Chat now: https://wa.me/${phone}`,
+        'Want me to reply to them from 0777? Just say yes, or tell me what to say. — Sheikha',
       ].filter(Boolean).join(' • ');
       for (const r of rows) {
         await staffWhatsApp('🌐 New website lead', bits, r.id, { force: true }).catch(() => {});

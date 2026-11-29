@@ -1,5 +1,5 @@
 /**
- * Team WhatsApps around the Wednesday shopping run + days off, via the staff
+ * Team WhatsApps around the Tuesday shopping run (moved from Wednesday, owner 29 Nov) + days off, via the staff
  * WhatsApp mirror (needs WHATSAPP_STAFF_NOTIFY on + staff_alert approved). Each
  * is deduped once per day and targeted to specific people:
  *   • The day BEFORE each person's day off, remind them to finalise the missing-
@@ -60,9 +60,11 @@ async function currentList(): Promise<{ text: string; count: number }> {
  * Skips the driver, who doesn't report items.
  */
 export async function sweepShoppingListReminders(): Promise<number> {
+  // Owner, 29 Nov: shopping moved to TUESDAY (Jane, the buyer, is off on Wednesday).
+  // Sunday → the Monday-off crew; Monday → the Tuesday-off crew (last chance).
   const { dow, hr } = await dubaiNow();
-  if ((dow !== 1 && dow !== 2) || hr < 10 || hr >= 12) return 0; // Mon/Tue, 10:00–11:59
-  const template = dow === 1 ? 'shop_reminder_mon' : 'shop_reminder_tue';
+  if ((dow !== 0 && dow !== 1) || hr < 10 || hr >= 12) return 0; // Sun/Mon, 10:00–11:59
+  const template = dow === 0 ? 'shop_reminder_sun' : 'shop_reminder_mon2';
   if (await sentToday(template)) return 0;
 
   const tomorrow = (dow + 1) % 7;
@@ -76,10 +78,10 @@ export async function sweepShoppingListReminders(): Promise<number> {
   if (rows.length === 0) return 0;
 
   const { text, count } = await currentList();
-  const title = dow === 1 ? '🛒 Update missing items before your day off' : '🛒 Last chance — we shop tomorrow';
-  const body = dow === 1
-    ? `Tomorrow is your day off 🌴\nIf anything's missing, please update it now — we buy everything on Wednesday.\n\nCurrent list:\n${text} 💛`
-    : `Please update the list today — tomorrow (Wednesday) is shopping day, there's no time left ⏳\n\nCurrent list:\n${text} 💛`;
+  const title = dow === 0 ? '🛒 Update missing items before your day off' : '🛒 Last chance — we shop tomorrow';
+  const body = dow === 0
+    ? `Tomorrow is your day off 🌴\nIf anything's missing, please update it now — we buy everything on Tuesday.\n\nCurrent list:\n${text} 💛`
+    : `Please update the list today — tomorrow (Tuesday) is shopping day, there's no time left ⏳\n\nCurrent list:\n${text} 💛`;
 
   for (const m of rows) await staffWhatsApp(title, body, m.id);
   await markSent(template, { members: rows.length, items: count });
@@ -94,7 +96,7 @@ export async function sweepShoppingListReminders(): Promise<number> {
  */
 export async function sweepDriverShoppingList(): Promise<number> {
   const { dow, hr } = await dubaiNow();
-  if (dow !== 3 || hr < 10 || hr >= 12) return 0; // Wednesday, 10:00–11:59 (staff hours start 10:00)
+  if (dow !== 2 || hr < 10 || hr >= 12) return 0; // Tuesday (owner, 29 Nov), 10:00–11:59 (staff hours start 10:00)
   if (await sentToday('driver_shopping_list')) return 0;
 
   const { rows: items } = await pool.query<{ item: string; quantity: number; supplier: string | null; location: string | null }>(

@@ -357,9 +357,7 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
     .catch((err) => console.error('[feedback-reminder] sweep failed:', err));
 
   // Once a day (10:00 Dubai), nudge owner + Marsha that today's story is ready to post.
-  await import('./storyReminder.js')
-    .then(({ sweepDailyStoryReminder }) => sweepDailyStoryReminder())
-    .catch((err) => console.error('[story-reminder] sweep failed:', err));
+  // Owner, 29 Nov: the daily story reminder is removed completely.
 
   // Wish every team member a happy birthday (once a year, on the day).
   await import('./staffBirthdays.js')
@@ -371,9 +369,12 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
   // each person's day off, a warm "enjoy your day off" message. Gated by the staff
   // WhatsApp switch.
   await import('./shoppingReminder.js')
-    .then(async ({ sweepShoppingListReminders, sweepDriverShoppingList, sweepDayOffMessage }) => {
-      await sweepShoppingListReminders();
-      await sweepDriverShoppingList();
+    .then(async ({ sweepDayOffMessage }) => {
+      // Owner, 29 Nov: shopping is Tuesday. Monday: Sheikha asks everyone what's missing and
+      // adds their answers; Tuesday: each responsible person gets their own list.
+      const relay = await import('./staffRelay.js');
+      await relay.sweepMondayShopping();
+      await relay.sweepTuesdayShoppingLists();
       await sweepDayOffMessage();
     })
     .catch((err) => console.error('[team-reminder] failed:', err));
@@ -388,9 +389,8 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
 
   // Monday 12:00 Dubai: Sheikha asks each member which of their open missing items
   // they bought, and closes the ones they confirm (owner, 28 Nov).
-  await import('./missingCheck.js')
-    .then(({ sweepMissingItemsCheck }) => sweepMissingItemsCheck())
-    .catch((err) => console.error('[missing-check] failed:', err));
+  // Owner, 29 Nov: «شو اشتريتو؟» paused until she decides (she didn't recognise it).
+  // await import('./missingCheck.js').then(({ sweepMissingItemsCheck }) => sweepMissingItemsCheck());
 
   // Deliver any staff WhatsApps deferred overnight (night guard 10:00–23:00 Dubai).
   await import('../integrations/push.js')

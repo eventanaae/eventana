@@ -536,7 +536,7 @@ export async function refreshPrepAssignmentAlert(eventId: string, date: string):
     const mgrs = await pool.query<{ id: string }>(
       `SELECT id FROM team_members WHERE active AND access_level IN ('owner','manager')`);
     const body = `${titles.length} prep task(s) for the ${date} event need someone assigned — open the event and pick who does them.`;
-    for (const m of mgrs.rows) void pushToOwner('staff', m.id, '⚠️ Prep needs assigning', body, { eventId });
+    void mgrs; void body; void pushToOwner; // owner, 29 Nov: no 'prep needs assigning' message (the Home bell still shows it)
   } catch (err) {
     console.error('[prep] assignment alert refresh failed:', (err as Error).message);
   }
@@ -742,7 +742,7 @@ export async function addExtraPrepTask(
        VALUES ($1,'ops_alert','extra_added', now(), $2)`,
       [eventId, JSON.stringify({ eventId, date, label: name })]).catch(() => {});
     const { pushToOwner } = await import('../integrations/push.js');
-    const mgrs = await pool.query<{ id: string }>(`SELECT id FROM team_members WHERE active AND access_level IN ('owner','manager')`);
+    const mgrs = await pool.query<{ id: string }>(`SELECT id FROM team_members WHERE active AND lower(split_part(name,' ',1)) = 'marsha'`); // owner, 29 Nov: Marsha only
     for (const m of mgrs.rows) void pushToOwner('staff', m.id, '➕ Customer extra', `${name} added to the ${date ?? ''} event — a prep task was created & assigned.`, { eventId });
   } else {
     await refreshPrepAssignmentAlert(eventId, date ?? '');
@@ -890,10 +890,10 @@ export async function createManualTask(opts: {
   if (opts.notify !== false) {
     const { pushToOwner } = await import('../integrations/push.js');
     const due = opts.dueDate ? ` · Deadline ${opts.dueDate}` : '';
-    for (const m of members) {
-      await pushToOwner('staff', m, '📌 New task assigned to you', `${title}${due}`, { taskId: String(taskId), manual: 'true' })
-        .catch(() => {});
-    }
+    // Owner, 29 Nov: new tasks are announced to Marsha only.
+    const who = (await pool.query<{ name: string }>(`SELECT name FROM team_members WHERE id = ANY($1)`, [members]).catch(() => ({ rows: [] as { name: string }[] }))).rows.map((r) => r.name).join(', ');
+    const { pushToNamed } = await import('../integrations/push.js');
+    await pushToNamed('Marsha', '📌 New task assigned', `${title}${due}${who ? ` · for ${who}` : ''}`, { taskId: String(taskId), manual: 'true' }).catch(() => {});
   }
   return { id: String(taskId) };
 }

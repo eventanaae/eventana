@@ -672,7 +672,7 @@ export async function confirmBooking(
     const who = String((cart as unknown as { eventFor?: string }).eventFor ?? '').trim();
     const body = `${who ? `${who}'s party — ` : ''}${what} · ${cart.eventDate}`;
     for (const m of mgrs.rows) {
-      void pushToOwner('staff', m.id, '🎉 New booking!', body, { eventId }).catch(() => {});
+      void m; void body; // owner, 29 Nov: a new booking no longer pings the team
     }
   } catch (e) {
     console.error('[confirm] new-booking push failed (non-fatal):', (e as Error).message);
@@ -834,7 +834,7 @@ async function applyAddonOrder(db: PoolClient, order: any, rules: PricingRules):
       console.error(`[addon] extended hours on ${eventId} over-book asset(s): ${codes.join(', ')}`);
       try {
         const { pushToOwner } = await import('../integrations/push.js');
-        const mgrs = await db.query<{ id: string }>(`SELECT id FROM team_members WHERE active AND access_level IN ('owner','manager')`);
+        const mgrs = await db.query<{ id: string }>(`SELECT id FROM team_members WHERE active AND lower(split_part(name,' ',1)) = 'marsha'`);
         for (const m of mgrs.rows) void pushToOwner('staff', m.id, '⚠️ Asset double-booked', `Extended hours on an event overlap another booking (${codes.join(', ')}). Resolve it.`, { eventId }).catch(() => {});
       } catch { /* non-fatal */ }
     }

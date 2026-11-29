@@ -8,5 +8,7 @@ describe('isUpdateAsk', () => {
   });
   it('normal messages', () => {
     expect(isUpdateAsk('قولي لشيخه تذكر مارشا باجر')).toBe(false);
+    expect(isUpdateAsk('شو صار على الفويس؟')).toBe(false);
+    expect(isUpdateAsk('ابديت عن حجز هند')).toBe(false);
   });
 });
