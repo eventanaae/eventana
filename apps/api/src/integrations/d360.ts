@@ -49,9 +49,9 @@ export const OLD_OFFER_TEMPLATE = 'eventana_offer';
 /** Owner, 29 Nov: for people who messaged us and didn't book. Min AED 3,000; always ends tomorrow 11 PM. */
 const OFFER_BODIES: Record<'en' | 'ar', { text: string; example: [string, string, string]; buttons: [string, string] }> = {
   ar: { text: 'هلا {{1}} 💕\nتواصلتوا ويانا عن حفلتكم الياية، حابين تأكدون حجزكم؟ 🎈\n\nجهزنا لكم عرض خاص:\n🎁 {{2}}\nعلى الحجوزات من ٣,٠٠٠ درهم وفوق.\n\nالعرض يخلص باجر {{3}} الساعة ١١ المسا ⏳ والمواعيد قاعدة تمتلي.\nردوا علينا ونثبت لكم الموعد 🎉',
-        example: ['فاطمة', 'توصيل مجاني + خصم ١٠٪ زيادة', 'الثلاثاء ١ ديسمبر'], buttons: ['ايه أبي أحجز 🎉', 'عندي سؤال'] },
+        example: ['فاطمة', 'توصيل مجاني + خصم ١٠٪ زيادة', 'الثلاثاء ١ ديسمبر'], buttons: ['ايه أبي أحجز', 'عندي سؤال'] },
   en: { text: "Hi {{1}} 💕\nYou reached out to us about your upcoming party. Would you like to confirm your booking? 🎈\n\nWe've prepared a special offer for you:\n🎁 {{2}}\nOn bookings of AED 3,000 and above.\n\nThe offer ends tomorrow, {{3}}, at 11 PM ⏳ and dates are filling up.\nReply and we'll lock in your date 🎉",
-        example: ['Fatima', 'free delivery + extra 10% off', 'Tue 1 Dec'], buttons: ['Yes, book it 🎉', 'I have a question'] },
+        example: ['Fatima', 'free delivery + extra 10% off', 'Tue 1 Dec'], buttons: ['Yes, book it', 'I have a question'] },
 };
 
 /** Tomorrow's date in Dubai, written for the customer («الثلاثاء ١ ديسمبر» / «Tue 1 Dec»). */
@@ -84,7 +84,7 @@ export async function createOfferTemplates(): Promise<Array<{ lang: string; ok: 
         components: [{ type: 'BODY', text: b.text, example: { body_text: [b.example] } },
           { type: 'BUTTONS', buttons: b.buttons.map((t) => ({ type: 'QUICK_REPLY', text: t })) }] }),
     }).catch((e) => ({ ok: false, status: 0, text: async () => (e as Error).message }) as unknown as Response);
-    out.push({ lang, ok: res.ok, status: res.status, body: (await res.text()).slice(0, 300) });
+    out.push({ lang, ok: res.ok, status: res.status, body: (await res.text()).slice(0, 1200) });
   }
   return out;
 }
