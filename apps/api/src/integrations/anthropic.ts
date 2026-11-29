@@ -21,11 +21,12 @@ export async function generateText(args: {
   system: string;
   prompt: string;
   maxTokens?: number;
+  timeoutMs?: number;
 }): Promise<string | null> {
   if (!config.anthropic.apiKey) return null;
   try {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
-      signal: AbortSignal.timeout(90000),
+      signal: AbortSignal.timeout(args.timeoutMs ?? 90000),
       method: 'POST',
       headers: {
         'x-api-key': config.anthropic.apiKey,

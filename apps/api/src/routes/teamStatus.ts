@@ -275,6 +275,21 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return { ...r, ms: Date.now() - t0 };
   });
 
+  // Build Sheikha's playbook from 6 months of chats (background) and read it / its progress.
+  app.post('/api/team/playbook/build', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { buildPlaybook } = await import('../domain/playbook.js');
+    void buildPlaybook();
+    return { started: true };
+  });
+  app.get('/api/team/playbook', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const r = await pool.query(`SELECT key, value FROM settings WHERE key IN ('sheikha_playbook','sheikha_playbook_status')`);
+    return Object.fromEntries(r.rows.map((x: any) => [x.key, x.value]));
+  });
+
   app.get('/api/team/tomorrow', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
