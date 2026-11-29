@@ -196,6 +196,15 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
 
   // Finish a booking end to end (owner, 28 Nov): event + confirmation email/WhatsApp + crew.
   // Preview of tomorrow's brief to Marsha (sent automatically at 22:00 Dubai).
+  // Read-only SQL for the AI team (same guard as Shamma/Sheikha's query_db: one SELECT,
+  // READ ONLY transaction, 8 s, 200 rows, no secret columns). Owner, 29 Nov: full data access.
+  app.post('/api/team/query', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { runReadOnlySql } = await import('../domain/dbTool.js');
+    return reply.type('application/json').send(await runReadOnlySql(String(((request.body ?? {}) as { sql?: unknown }).sql ?? '')));
+  });
+
   app.get('/api/team/tomorrow', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
