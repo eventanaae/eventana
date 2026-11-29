@@ -16,3 +16,12 @@
 - Re-reads low (max 5 taps back on S10, 4 on S5/S6); replies 0, shares 0 again.
 - Lessons: (1) S1 needs a real-footage hook, not a text card; (2) keep one-batch posting at 10:00 sharp; (3) the last story (with the profile tag) got the most re-reads, so put the strongest offer line there.
 - 29 Nov set kept as already built (English); the story engine/photos are still not restored, so no re-render tonight.
+
+## 29 Nov (English) — reach by story 1→10
+71, 57, 55, 52, 50, 47, 47, 47, 44, 43 → completion 61% (43/71), about the same as 28 Nov (62%).
+- Biggest loss again at S1→S2: 20% gone (S1 exits 7, swipe-away 11). Third day running the opening is the weak point.
+- S2–S8 held well (lost 0–3 each). S8 (the eventanauae.com pill) got the most re-reads (7 taps back).
+- Posted about 4 h late (14:02 Dubai) and S9–S10 came 35 min after S8; S10 exits 13 = normal end.
+- Replies 0, shares 0 again.
+- Lessons: (1) S1 must be real footage, not a text card; (2) post all 10 together at 10:00 sharp; (3) the website/booking line keeps people re-reading, so keep it near the end.
+- 30 Nov set kept as already built (public/s/2026-11-30/, 10 stories); the story engine is still not restored, so no re-render tonight.
