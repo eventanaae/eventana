@@ -80,7 +80,10 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
   try {
     if (!msg.text.trim()) return;
     let reply = '', team = '';
-    if (anthropicEnabled()) {
+    // Owner, 29 Nov: an update ask gets the fixed, ordered layout from the real records.
+    const { isUpdateAsk, ownerUpdate } = await import('./ownerUpdate.js');
+    if (isUpdateAsk(msg.text)) reply = await ownerUpdate();
+    else if (anthropicEnabled()) {
       const { facts, teamRules } = await import('./sheikha.js');
       const month = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM events WHERE phase <> 'Cancelled'
           AND (created_at AT TIME ZONE 'Asia/Dubai')::date >= date_trunc('month', (now() AT TIME ZONE 'Asia/Dubai'))::date`).catch(() => ({ rows: [{ n: 0 }] }));

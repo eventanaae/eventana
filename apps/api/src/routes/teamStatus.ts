@@ -321,6 +321,13 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const r = await pool.query(`SELECT text, updated_at FROM ai_team_rules WHERE id = 1`);
     return r.rows[0] ?? { text: '', updated_at: null };
   });
+  // Preview Shamma's update for the owner (same text she sends).
+  app.get('/api/team/owner-update', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { ownerUpdate } = await import('../domain/ownerUpdate.js');
+    return { text: await ownerUpdate() };
+  });
   app.post('/api/team/rules', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
