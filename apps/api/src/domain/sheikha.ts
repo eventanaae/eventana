@@ -15,7 +15,7 @@ import { sendWhatsAppText, type InboundMessage } from '../integrations/whatsapp.
 import { recordOutboundMessage } from './whatsappLeads.js';
 import { OPS_GUIDE } from './prompts/opsGuide.js';
 
-const COMPANY = '971564500777';
+export const COMPANY = '971564500777';
 
 export function isCompanyPhone(phone: string): boolean {
   return String(phone ?? '').replace(/\D/g, '').endsWith('564500777');
@@ -550,7 +550,7 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
 }
 
 /** Answer Marsha now. Never throws. */
-export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null): Promise<void> {
+export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: { reply: string; team: string; actions: unknown[] }): Promise<void> {
   try {
     if (!isCompanyPhone(msg.phone) || !msg.text.trim() || !anthropicEnabled()) return;
     const today = await pool.query<{ n: number }>(
@@ -609,6 +609,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       }],
       runTool: async (_name, input) => runReadOnlySql(String(input?.sql ?? '')),
     }) ?? await generateText({ system, prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
+    if (!out && dry) { dry.reply = '(NO ANSWER: AI returned nothing)'; return; }
     if (!out) {
       // Owner, 29 Nov: never go silent. Tell Marsha (at most every 30 min) and flag it for the meeting.
       const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`sheikha_offline_${Math.floor(Date.now() / 1800000)}`]).catch(() => ({ rowCount: 0 }));
@@ -624,6 +625,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
       reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
       for (const act of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
+        if (dry) { dry.actions.push(act); continue; }
         if (act?.type === 'reply_customer' && act?.phone) {
           const { replyOnRequest } = await import('./sheikhaCustomer.js');
           const r = await replyOnRequest(String(act.phone), String(act.hint ?? ''));
@@ -688,6 +690,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
     }
     if (reply.trim().startsWith('{')) reply = '';
     if (!reply) return;
+    if (dry) { dry.reply = reply; dry.team = team; return; }
     const r = await sendWhatsAppText({ to: COMPANY, body: reply.slice(0, 1500), fromStaff: true, allowCompanyPhone: true });
     if (r.ok) await recordOutboundMessage({ phone: COMPANY, body: reply, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
     if (team) {
