@@ -48,8 +48,8 @@ export const OFFER_TEMPLATE = 'eventana_followup_offer';
 export const OLD_OFFER_TEMPLATE = 'eventana_offer';
 /** Owner, 29 Nov: for people who messaged us and didn't book. Min AED 3,000; always ends tomorrow 11 PM. */
 const OFFER_BODIES: Record<'en' | 'ar', { text: string; example: [string, string, string]; buttons: [string, string] }> = {
-  ar: { text: 'هلا {{1}} 💕\nتواصلتوا ويانا عن حفلتكم الياية، حابين تأكدون حجزكم؟ 🎈\n\nجهزنا لكم عرض خاص:\n🎁 {{2}}\nعلى الحجوزات من ٣,٠٠٠ درهم وفوق.\n\nالعرض يخلص باجر {{3}} الساعة ١١ المسا ⏳ والمواعيد قاعدة تمتلي.\nردوا علينا ونثبت لكم الموعد 🎉',
-        example: ['فاطمة', 'توصيل مجاني + خصم ١٠٪ زيادة', 'الثلاثاء ١ ديسمبر'], buttons: ['ايه أبي أحجز', 'عندي سؤال'] },
+  ar: { text: 'هلا {{1}} 💕\nتواصلتوا ويانا عن حفلتكم الياية، حابين تأكدون حجزكم؟ 🎈\n\nجهزنا لكم عرض خاص:\n🎁 {{2}}\nعلى الحجوزات من 3,000 درهم وفوق.\n\nالعرض يخلص باجر {{3}} الساعة 11 المسا ⏳ والمواعيد قاعدة تمتلي.\nردوا علينا ونثبت لكم الموعد 🎉',
+        example: ['فاطمة', 'توصيل مجاني + خصم 10% زيادة', 'الثلاثاء 1 ديسمبر'], buttons: ['ايه أبي أحجز', 'عندي سؤال'] },
   en: { text: "Hi {{1}} 💕\nYou reached out to us about your upcoming party. Would you like to confirm your booking? 🎈\n\nWe've prepared a special offer for you:\n🎁 {{2}}\nOn bookings of AED 3,000 and above.\n\nThe offer ends tomorrow, {{3}}, at 11 PM ⏳ and dates are filling up.\nReply and we'll lock in your date 🎉",
         example: ['Fatima', 'free delivery + extra 10% off', 'Tue 1 Dec'], buttons: ['Yes, book it', 'I have a question'] },
 };
@@ -60,7 +60,7 @@ export function tomorrowText(lang: 'en' | 'ar', now = new Date()): string {
   if (lang === 'en') return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '');
   const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   const months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-  const n = String(d.getUTCDate()).replace(/\d/g, (x) => '٠١٢٣٤٥٦٧٨٩'[Number(x)]);
+  const n = String(d.getUTCDate()); // owner, 29 Nov: English digits
   return `${days[d.getUTCDay()]} ${n} ${months[d.getUTCMonth()]}`;
 }
 

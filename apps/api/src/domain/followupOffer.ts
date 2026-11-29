@@ -5,7 +5,7 @@ import { pool } from '../db/pool.js';
  * يخلص باجر الساعه ١١ المسا. اقل مبلغ ٣٠٠٠ درهم». Anyone who wrote to 0777 and hasn't booked
  * gets the approved offer message 3 days after their last message, once. Marsha gets the list.
  */
-const OFFER = { ar: 'توصيل مجاني + خصم ١٠٪ زيادة', en: 'free delivery + extra 10% off' };
+const OFFER = { ar: 'توصيل مجاني + خصم 10% زيادة', en: 'free delivery + extra 10% off' };
 
 export async function followupCandidates(limit = 15): Promise<Array<{ phone: string; name: string | null; lang: 'en' | 'ar' }>> {
   const r = await pool.query<{ phone: string; name: string | null; sample: string | null }>(
