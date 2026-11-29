@@ -470,6 +470,13 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     return { text: await (await import('../domain/ownerUpdate.js')).assistantScorecard() };
   });
+  // Sends the owner the credit-out WhatsApp marked «(تجربة)», and says how it went out.
+  app.post('/api/team/test/credit-alert', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { noteApiFailure } = await import('../integrations/anthropic.js');
+    return { result: await noteApiFailure(0, '', { test: true }) };
+  });
   // Preview Shamma's update for the owner (same text she sends).
   app.get('/api/team/owner-update', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);

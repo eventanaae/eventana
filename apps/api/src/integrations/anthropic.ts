@@ -12,12 +12,14 @@ import { config } from '../config.js';
  * the credit is used up, tell the team at once (Marsha on WhatsApp, no AI needed) and put it
  * in the owner's meeting digest. At most once every 6 hours.
  */
-async function noteApiFailure(status: number, body: string): Promise<void> {
-  if (!/credit balance|billing|insufficient|quota/i.test(body)) return;
+export async function noteApiFailure(status: number, body: string, opts: { test?: boolean } = {}): Promise<string> {
+  if (!opts.test && !/credit balance|billing|insufficient|quota/i.test(body)) return 'not_credit';
   try {
     const { pool } = await import('../db/pool.js');
-    const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`ai_credit_out_${Math.floor(Date.now() / 21_600_000)}`]);
-    if (!once.rowCount) return;
+    if (!opts.test) {
+      const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`ai_credit_out_${Math.floor(Date.now() / 21_600_000)}`]);
+      if (!once.rowCount) return 'already_sent';
+    }
     const { queueOwnerDigest } = await import('../domain/ownerTasks.js');
     await queueOwnerDigest('رصيد الذكاء الاصطناعي خلص', 'شمّا وشيخة ما يقدرون يردون لين ينشحن الرصيد من صفحة الفواتير في Anthropic (console.anthropic.com).').catch(() => {});
     // Owner, 29 Nov: «لازم يوصل لي انا» — straight to Sheem on WhatsApp (plain text, no AI needed),
@@ -25,12 +27,19 @@ async function noteApiFailure(status: number, body: string): Promise<void> {
     const { OWNER_PHONE } = await import('../domain/owner.js');
     const { sendWhatsAppText, sendWhatsAppTemplate } = await import('./whatsapp.js');
     const ownerMsg = '⚠️ رصيد الذكاء الاصطناعي خلص\n\nشمّا وشيخة ما يقدرون يردون لين ينشحن.\n\n💳 اشحنيه من هني:\nhttps://console.anthropic.com/settings/billing';
-    const t = await sendWhatsAppText({ to: OWNER_PHONE, body: ownerMsg, fromStaff: true }).catch(() => ({ ok: false }));
-    if (!t.ok) await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['Sheem', 'AI credit ran out ⚠️', 'Shamma and Sheikha are paused until the credit is topped up: console.anthropic.com/settings/billing'], fromStaff: true }).catch(() => null);
+    const t = await sendWhatsAppText({ to: OWNER_PHONE, body: (opts.test ? '(تجربة) ' : '') + ownerMsg, fromStaff: true }).catch((e) => ({ ok: false, error: (e as Error).message } as any));
+    let how = t.ok ? 'text' : `text failed: ${(t as any).error ?? '?'}`;
+    if (!t.ok) {
+      const tp = await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['Sheem', 'AI credit ran out ⚠️', 'Shamma and Sheikha are paused until the credit is topped up: console.anthropic.com/settings/billing'], fromStaff: true }).catch((e) => ({ ok: false, error: (e as Error).message } as any));
+      how += tp?.ok ? ' → template sent' : ` → template failed: ${(tp as any)?.error ?? '?'}`;
+    }
+    console.error(`[anthropic] credit alert to owner: ${how}`);
+    if (opts.test) return how;
     const { pushToNamed } = await import('./push.js');
     await pushToNamed('Marsha', '⚠️ Sheikha and Shamma are paused', 'The AI credit has run out, so Sheikha and Shamma cannot answer until Sheem tops it up. Please handle anything urgent directly 🙏').catch(() => {});
     console.error(`[anthropic] CREDIT OUT (${status}) — team told`);
-  } catch { /* never break the caller */ }
+    return 'sent';
+  } catch (e) { console.error('[anthropic] credit alert failed:', (e as Error).message); return 'error'; }
 }
 
 export function anthropicEnabled(): boolean {

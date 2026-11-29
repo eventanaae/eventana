@@ -967,7 +967,8 @@ export async function sweepMarketingCalendar(): Promise<number> {
     // draft (and fire the "ready to review" push) ~30 days out even if the
     // occasion's own leadDays is shorter. The actual SEND still waits for
     // sendDaysBefore, so nothing goes out early — she just gets time to review/send.
-    const lead = o.greetingOnly ? o.leadDays : Math.max(o.leadDays, 30);
+    // Owner, 29 Nov: every campaign is ready a full month before the occasion.
+    const lead = Math.max(o.leadDays, 30);
     if (away > lead || away < o.sendDaysBefore) continue;
     const scheduledFor = sendTime(next.dateISO, o.sendDaysBefore);
     const ov = await getOccasionOverrides(o.slug);
