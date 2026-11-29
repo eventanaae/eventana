@@ -205,6 +205,26 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return reply.type('application/json').send(await runReadOnlySql(String(((request.body ?? {}) as { sql?: unknown }).sql ?? '')));
   });
 
+  // Sheikha's customer replies (shadow drafts or sent), for review against what the team really sent.
+  app.get('/api/team/sheikha-customer', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { customerMode } = await import('../domain/sheikhaCustomer.js');
+    const { d360Enabled } = await import('../integrations/d360.js');
+    const rows = (await pool.query(`SELECT id, right(phone,4) AS phone_end, inbound, mode, reply, escalation, status, error,
+        to_char(created_at AT TIME ZONE 'Asia/Dubai','YYYY-MM-DD HH24:MI') AS at FROM ai_customer_replies ORDER BY id DESC LIMIT 100`).catch(() => ({ rows: [] }))).rows;
+    return { mode: await customerMode(), canSend: d360Enabled(), rows };
+  });
+  app.post('/api/team/sheikha-customer/mode', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const mode = String(((request.body ?? {}) as { mode?: unknown }).mode ?? '');
+    if (!['off', 'shadow', 'live'].includes(mode)) return reply.code(400).send({ error: 'mode must be off|shadow|live' });
+    await pool.query(`INSERT INTO settings (key, value, updated_by) VALUES ('sheikha_customer_mode', to_jsonb($1::text), 'ai-team')
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = 'ai-team'`, [mode]);
+    return { ok: true, mode };
+  });
+
   app.get('/api/team/tomorrow', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

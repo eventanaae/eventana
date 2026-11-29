@@ -157,7 +157,7 @@ export async function markDesignsDone(eventId: string): Promise<number> {
 }
 
 /** Send one of Sheikha's daily briefs to Marsha (text in the 24h window, else the staff template). */
-async function sendBrief(text: string, title: string): Promise<void> {
+export async function sendBrief(text: string, title: string): Promise<void> {
   const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = '564500777'
       AND created_at > now() - interval '23 hours' LIMIT 1`);
   const { sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
