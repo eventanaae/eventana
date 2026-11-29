@@ -7631,7 +7631,8 @@ const ITEMS_REQUIRED = {
     // the shopping trips), so a missing item always has an owner to sort it out.
     // Data-driven (access_level), not a hard-coded name; the owner can reassign.
     if (!assignId) {
-      const drv = await pool.query(`SELECT id, name FROM team_members WHERE access_level = 'driver' AND active ORDER BY name LIMIT 1`);
+      const { BUYER_SQL } = await import('../domain/buyer.js');
+      const drv = await pool.query(BUYER_SQL);
       if (drv.rows[0]) { assignId = drv.rows[0].id; assignName = drv.rows[0].name; }
     }
     const { rows } = await pool.query(

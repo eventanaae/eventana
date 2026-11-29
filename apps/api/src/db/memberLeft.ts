@@ -33,3 +33,15 @@ export async function applyShanLeft(): Promise<void> {
     if ((slots.rows[0]?.n ?? 0) > 0) console.log(`[member-left] upcoming deliveries still naming Shan: ${slots.rows[0].n} — reassign in Ops`);
   }
 }
+
+/** Owner, 29 Nov: «بدل شان جين» — hand the open, unassigned missing items to the buyer once. */
+export async function assignOpenItemsToBuyer(): Promise<void> {
+  const first = await pool.query(`INSERT INTO app_kv (k) VALUES ('buyer_jane_assign_2026_11_29') ON CONFLICT DO NOTHING RETURNING k`);
+  if (!first.rowCount) return;
+  const { BUYER_SQL } = await import('../domain/buyer.js');
+  const b = await pool.query<{ id: string; name: string }>(BUYER_SQL);
+  if (!b.rows[0]) { console.log('[buyer] no active buyer found'); return; }
+  const r = await pool.query(`UPDATE missing_items SET assigned_to = $1, assigned_name = $2
+      WHERE assigned_to IS NULL AND status IN ('requested','ordered')`, [b.rows[0].id, b.rows[0].name]);
+  console.log(`[buyer] ${r.rowCount ?? 0} open missing item(s) assigned to ${b.rows[0].name.split(' ')[0]}`);
+}

@@ -71,8 +71,9 @@ async function main() {
     const { seedDriversFromEnv } = await import('./db/seedDrivers.js');
     await seedDriversFromEnv().catch((err) => console.error('[drivers] failed:', err));
     // Shan has left (owner, 28 Nov): deactivate once, keep the drivers roster in step.
-    const { applyShanLeft } = await import('./db/memberLeft.js');
+    const { applyShanLeft, assignOpenItemsToBuyer } = await import('./db/memberLeft.js');
     await applyShanLeft().catch((err) => console.error('[member-left] failed:', err));
+    await assignOpenItemsToBuyer().catch((err) => console.error('[buyer] failed:', err));
     // Part-timer contacts (clowns / face-painters) from PARTTIMERS_SEED.
     const { seedPartTimersFromEnv } = await import('./db/seedPartTimers.js');
     await seedPartTimersFromEnv().catch((err) => console.error('[part-timers] failed:', err));
