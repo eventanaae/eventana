@@ -626,7 +626,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}${msg.media ? `\n(She sent a ${msg.media.kind}${images.length ? ', shown above' : ''}${savedRef ? `; it is ${savedRef}` : ''}.)` : ''}`,
       images,
       maxTokens: 3000,
-      maxSteps: 4,
+      maxSteps: 8, // big asks (review all chats) need more look-ups
       model: config.anthropic.chatModel,
       tools: [{
         name: 'query_db',

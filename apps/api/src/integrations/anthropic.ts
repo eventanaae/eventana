@@ -116,16 +116,19 @@ export async function generateWithTools(args: {
     : args.prompt;
   const messages: Array<{ role: 'user' | 'assistant'; content: unknown }> = [{ role: 'user', content: first }];
   const maxSteps = args.maxSteps ?? 8;
-  for (let step = 0; step <= maxSteps; step++) {
-    const last = step === maxSteps;
-    if (last) messages.push({ role: 'user', content: args.finalTool ? `Answer now by calling ${args.finalTool.name}.` : 'Answer now with your final message. No more tool calls.' });
+  // Owner, 29 Nov: the chat model rejects a forced tool_choice ("type tool/any not supported"),
+  // which made every long request (many look-ups) end in "I'm offline". So we never force it:
+  // after maxSteps we ask for the answer and allow two grace steps.
+  for (let step = 0; step <= maxSteps + 2; step++) {
+    const last = step >= maxSteps;
+    if (step === maxSteps) messages.push({ role: 'user', content: args.finalTool ? `Stop looking things up. Answer now by calling ${args.finalTool.name}.` : 'Answer now with your final message. No more tool calls.' });
     try {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
         signal: AbortSignal.timeout(60000),
         method: 'POST',
         headers: { 'x-api-key': config.anthropic.apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
         body: JSON.stringify({ model, max_tokens: args.maxTokens ?? 1200, system, tools,
-          ...(last ? { tool_choice: args.finalTool ? { type: 'tool', name: args.finalTool.name } : { type: 'none' } } : {}), messages }),
+          ...(last && !args.finalTool ? { tool_choice: { type: 'none' } } : {}), messages }),
       });
       if (!res.ok) { const body = await res.text(); console.error(`[anthropic] tools ${res.status}: ${body.slice(0, 200)}`); void noteApiFailure(res.status, body); return null; }
       const json = (await res.json()) as { content?: Block[]; stop_reason?: string };
