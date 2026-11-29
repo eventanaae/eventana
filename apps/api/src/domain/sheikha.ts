@@ -584,6 +584,8 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       'REPLYING TO CUSTOMERS (owner, 29 Nov): you reply to a customer on 0777 ONLY when Marsha tells you to (e.g. "reply to 1773", "answer the chat ending 2341", "reply to Hind"). Then add {"type":"reply_customer","phone":"<full number or the digits she gave; look it up with query_db if she gave a name or the last digits>","hint":"<anything Marsha said about what to answer, else empty>"}. The exact message sent is shown to her automatically. Never reply to customers on your own.',
       'ASK THE CUSTOMER, NOT MARSHA (owner, 29 Nov): anything only the customer can give (full name, location pin, address, time, child name, age, email, phone, theme choice) you ask the CUSTOMER yourself with {"type":"message_customer","phone":"<customer mobile>","text":"<short natural message in the customer\'s language>"} and add a watch_customer so you finish when they answer. Ask Marsha only for company decisions (prices, discounts, new themes/services, policy).',
       'FOLLOW-UPS (owner, 29 Nov): when Marsha tells you to wait for a customer\'s answer and then do something (e.g. "once she replies, prepare the receipt"), add {"type":"watch_customer","phone":"<customer mobile>","task":"<exactly what to do when they reply>"}. The system wakes you the moment that customer writes on 0777, so you can finish the task yourself and tell Marsha. Never forget a pending customer.',
+      'MISSING ITEMS (owner, 29 Nov): when Marsha says something is finished, missing or needed and it is not already on the open missing list, add it yourself: {"type":"add_missing","item":"<name>","quantity":<n, default 1>,"supplier":"<if known>","note":"<if any>"}. It goes to the buyer (Jane) for the Tuesday shopping run. Never ask Marsha to add it in Ops herself.',
+      'DATA BEATS CHAT: if RECENT CHAT and the data/query_db disagree (a time, price, status), the data is right. Say the data value.',
       'PHOTOS (owner, 29 Nov): you CAN see photos now. When Marsha sends a photo it is shown to you with her message: say in one short line what it is (e.g. "a bank transfer screenshot, AED 1,250 on 29 Nov"). To attach a photo to a sales receipt add {"type":"attach_photo","receipt":"<receipt no. or EV-… id>","photo":"P<ref from PHOTOS>"}; if she just sent it, use the newest P-ref from Marsha. Customer photos on 0777 are in PHOTOS too. Voice notes reach you as text: 🎤 Voice note: "…" is exactly what she said, so act on it like a typed message. If it only says [voice note: open it on the phone], you could not hear it: tell her plainly and ask her to type it.',
       'Reply with JSON only: {"reply": "<your WhatsApp message>", "team": "<one line for the team if they must act or answer, else empty>", "actions": [{"type": "resolve_issue|missing_ordered|missing_received", "item": "<exact name>"} or {"type": "remind", "at": "...", "text": "..."}]}',
       '', 'EVENTANA OPS GUIDE (know this system completely; teach Marsha from it):', OPS_GUIDE, '', await teamRules(), '', await facts(), '', await lookups(msg.text), '', await (await import('../integrations/waMedia.js')).recentPhotosText(), '', 'RECENT CHAT:', await thread(),
@@ -596,6 +598,9 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
     const savedRef = msg.media ? await photoRef(msg.messageId) : '';
     const fullSystem = system + "\n\nYou ALSO have the query_db tool: read ANY data in Eventana Ops (all bookings since day one, customers, payments, invoices, expenses, team, stock, messages, ads…). If the answer is not in the facts above, query it BEFORE you reply; never say you'll check. Amounts are in fils (divide by 100). Times are Dubai time. Your final message must still be the JSON described above.\nDATABASE TABLES:\n" + await dbSchema().catch(() => '');
     const out = await generateWithTools({
+      finalTool: { name: 'answer', description: 'Your final WhatsApp answer to Marsha.', input_schema: { type: 'object', properties: {
+        reply: { type: 'string' }, team: { type: 'string' }, actions: { type: 'array', items: { type: 'object' } },
+      }, required: ['reply'] } },
       system: fullSystem,
       prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}${msg.media ? `\n(She sent a ${msg.media.kind}${images.length ? ', shown above' : ''}${savedRef ? `; it is ${savedRef}` : ''}.)` : ''}`,
       images,
@@ -643,6 +648,21 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
           } else {
             reply = `${reply}\n\n(I can't message customers from 0777 yet; once 360dialog is signed in on the laptop I will ask them myself.)`.trim();
           }
+          continue;
+        }
+        if (act?.type === 'add_missing' && String(act?.item ?? '').trim()) {
+          const item = String(act.item).trim().slice(0, 120);
+          const dup = await pool.query(`SELECT 1 FROM missing_items WHERE status IN ('requested','ordered') AND lower(item) = lower($1) LIMIT 1`, [item]);
+          if (dup.rowCount) { reply = `${reply}\n\n(${item} is already on the missing list.)`.trim(); continue; }
+          const { BUYER_SQL } = await import('./buyer.js');
+          const b = (await pool.query<{ id: string; name: string }>(BUYER_SQL)).rows[0];
+          const qty = Math.max(1, Math.min(999, Number(act.quantity) || 1));
+          await pool.query(
+            `INSERT INTO missing_items (item, quantity, supplier, note, reported_by, assigned_to, assigned_name, status)
+             VALUES ($1,$2,$3,$4,'Marsha (via Sheikha)',$5,$6,'requested')`,
+            [item, qty, act.supplier ? String(act.supplier).slice(0, 120) : null, act.note ? String(act.note).slice(0, 300) : null, b?.id ?? null, b?.name ?? null]);
+          if (b?.id) { const { pushToOwner } = await import('../integrations/push.js'); void pushToOwner('staff', b.id, '📦 A missing item is yours to sort out', `${item} ×${qty}`); }
+          reply = `${reply}\n\n📦 Added to the missing list: ${item} ×${qty}${b?.name ? ` (for ${b.name}, Tuesday shopping)` : ''}.`.trim();
           continue;
         }
         if (act?.type === 'attach_photo') {

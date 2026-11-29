@@ -29,7 +29,11 @@ function line(t: T, withWho: boolean): string {
 /** Is this message just "give me the update"? */
 export function isUpdateAsk(text: string): boolean {
   const t = String(text ?? '').trim();
-  return t.length <= 80 && /(ابديت|أبديت|آبديت|تحديث|update|شو صار|وش صار|وين وصلتو|وين وصلتوا|شو سويتو|شو سويتوا)/i.test(t);
+  if (t.length > 80) return false;
+  // «شو صار على الفويس؟» asks about ONE thing: that's a normal question, not the full update.
+  if (/(صار|وصلتو|وصلتوا|سويتو|سويتوا)\s+(على|عن|في|مع|بـ|ب)\s*\S/.test(t)) return false;
+  if (/(ابديت|أبديت|تحديث|update)\s+(عن|على|حق|مال)\s*\S/i.test(t)) return false;
+  return /(ابديت|أبديت|آبديت|تحديث|update|شو صار|وش صار|وين وصلتو|وين وصلتوا|شو سويتو|شو سويتوا)/i.test(t);
 }
 
 let asksReady = false;

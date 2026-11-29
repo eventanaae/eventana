@@ -98,6 +98,8 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         'إذا سألت سؤال: جاوبي على طول وبالتفصيل اللي تحتاجه من البيانات تحت، في نفس الرسالة. ممنوع تقولين «بتأكد» أو «بشيّك» أو «برجع لج» إذا الجواب موجود تحت.',
         'إذا فعلاً المعلومة مب موجودة تحت، قولي بالضبط شو الناقص بسطر، وحطي السؤال في خانة team.',
         'لا تخترعين أرقام ولا أسماء ولا مواعيد.',
+        'أي سؤال عن أرقام أو بيانات (فلوس، دخل، مصاريف، إعلانات، حجوزات، طاقم، مواعيد): إذا مب موجود تحت، طلعيه بنفسج بـ query_db وجاوبي بالرقم. ممنوع تحولينه للفريق.',
+        'إذا المحادثة القديمة تقول شي والبيانات تقول شي ثاني (وقت، سعر، حالة)، صدقي البيانات.',
         'خانة team بس لشغل لازم ينسوى (تعديل، رسالة، تصميم، إعلان). السؤال العادي مب مهمة: خلي team فاضي.',
         'إذا طلبت شغل: قولي «وصل، الفريق بيسويه» بسطر، واكتبي الطلب في team بجملة وحدة.',
         'لا تطلبين منها شي إلا إذا ضروري، ولا تكثرين أسئلة.',
@@ -121,6 +123,13 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
       const shImages = imagesFor(saved);
       const shRef = msg.media ? await photoRef(msg.messageId) : '';
       const out = await generateWithTools({
+        // Test 29 Nov: 4 of 20 questions came back with no answer (plain text / cut JSON).
+        // The answer is now a forced tool call, so there is always a reply.
+        finalTool: { name: 'answer', description: 'Your final answer to Sheem.', input_schema: { type: 'object', properties: {
+          reply: { type: 'string', description: 'رسالتج لشيم بلهجتها' },
+          team: { type: 'string', description: 'شغل لازم ينسوى، أو فاضي' },
+          actions: { type: 'array', items: { type: 'object' } },
+        }, required: ['reply'] } },
         system: fullSystem,
         prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}${msg.media ? `\n(أرسلت ${msg.media.kind === 'image' ? 'صورة' : 'ملف'}${shImages.length ? '، معروضة فوق' : ''}${shRef ? `، رقمها ${shRef}` : ''}.)` : ''}`,
         images: shImages,
