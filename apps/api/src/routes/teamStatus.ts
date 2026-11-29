@@ -359,8 +359,9 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const { createOfferTemplates, deleteTemplate360, OLD_OFFER_TEMPLATE, OFFER_TEMPLATE } = await import('../integrations/d360.js');
     // Re-submitting replaces the current wording (a pending template can't be edited).
-    const removedOld = [await deleteTemplate360(OLD_OFFER_TEMPLATE), await deleteTemplate360(OFFER_TEMPLATE)];
-    await new Promise((ok) => setTimeout(ok, 3000));
+    const current = (await (await import('../integrations/d360.js')).listTemplates360()).filter((t) => t.name === OFFER_TEMPLATE);
+    if (current.length) return { already: current }; // Meta blocks re-using a deleted name for weeks: never delete it here
+    const removedOld = [await deleteTemplate360(OLD_OFFER_TEMPLATE), await deleteTemplate360('eventana_followup_offer')];
     return { removedOld, results: await createOfferTemplates() };
   });
   app.get('/api/team/offer-template', async (request, reply) => {
