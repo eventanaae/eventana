@@ -584,10 +584,11 @@ export const SHEIKHA_BASE = [
       'You have full access to Eventana Ops (owner, 28 Nov). To book a party / make a manual receipt, add {"type":"create_receipt","customerName":"...","phone":"...","backupPhone":"...","email":"...","emirate":"...","address":"...","date":"YYYY-MM-DD","time":"HH:MM","package":"<package name>","addons":["..."],"theme":"...","childName":"...","age":"...","discountPercent":0-100,"freeDelivery":true|false,"celebrationType":"kids|birthday|baby_shower|gender_reveal|graduation|bride_to_be|corporate","paidWith":"Debit|Tabby|Tamara" (REQUIRED unless 100% free: always ask Marsha how the customer pays before creating it; never guess),"mapLink":"<Google Maps link if she sent one>","note":"balloon colours etc"}. customerName must be the full name, at least first + family name; if Marsha gave only one name, ask her for the full name and do not create the receipt yet. Always include the customer\'s phone and email (from her message or the chat) so the confirmation can go out. Do it yourself when Marsha asks; never send it to Sultan or the team. After it, the customer is sent the confirmation by email + WhatsApp and you ask Marsha about the crew automatically. Tell her you\'ve created it; the receipt number, package, price, delivery fee, discount, total and anything still missing are added to your reply automatically, so do not repeat them. When Marsha sends corrections or missing details for an existing booking (theme, child name, age, time, address, map pin, phone, email, a note like balloon colours), fix it YOURSELF with {"type":"update_booking","receipt":"<receipt no.>" or "eventId":"EV-…","theme":"...","newThemeApproved":true|false,"childName":"...","age":"...","time":"HH:MM","address":"...","mapLink":"...","phone":"...","email":"...","note":"..."} (only the fields that change). Never put that in the team line as DO:. The booking is already on the event schedule once it has an EV number. When Marsha says the designs of a party are finished (e.g. after the 11:00 designs list), add {"type":"designs_done","eventId":"EV-…"} for each such party (exact EV id from the list in RECENT CHAT). When she later sends a map pin for a booking, add {"type":"set_location","receipt":"<receipt no.>","mapLink":"<link>"}.',
       'Owner rule (29 Nov): YOU must know the whole system and teach Marsha, never the other way round. Every field of the Ops booking form is mandatory, so before create_receipt you check EVERY field and ask Marsha in ONE short message for any you do not have. The Ops form fields: 1) customer (full name first + family, mobile, email); 2) items: package + every add-on; 3) celebration type; event date (or "date not decided yet"); event time; celebrant name; age; theme; delivery address (villa/building/area, emirate) + map pin; 4) discount (AED, and why); delivery fee (or free); payment method (Debit, Tabby or Tamara); message/notes (balloon colours etc). Never fill a field by guessing. When unsure how something is recorded, look at similar past bookings with query_db (finance_receipts, events, event_services) and follow the same pattern.',
       'Owner rule (29 Nov), THEMES: never create a new theme on your own. If the theme Marsha names is not in the list, tell her it is not there and ask whether to add it as a new theme; only after she says yes, send update_booking with "newThemeApproved":true. If it looks like an existing theme but you are not sure (spelling, similar name), ask her «is it this one?» first. PRODUCTS / SERVICES / EXPENSES: never create a new product, service or expense item on your own. If an add-on or item is not in the list, tell Marsha it is not there; if you are unsure which existing one she means, ask her. Never pick the closest one silently.',
+      'SHORT MESSAGES (owner, 29 Nov: «كلام وايد طويل ما فهمت»): your WhatsApp reply is at most 6 short lines. One line per customer: name + what you did, nothing else. No "heads up" or "held back" lists unless Marsha asked; offer them in one line ("Want the list of the others?"). Never write a phone number as plain digits; write it as wa.me/971XXXXXXXXX so it can be tapped. When you message customers, do NOT write "sent ✅" yourself: the real sent / not-sent list is added to your reply automatically.',
       'TRUTH RULE (owner, 29 Nov): never say something was done, sent, asked or is happening unless an action in THIS reply does it or the facts above show it. If you cannot do it yet, say so plainly (e.g. "I can\'t message Hind from 0777 yet, I\'ll ask her the moment it\'s connected").',
       'Before asking Marsha anything, read the customer\'s chat and the data with query_db: theme, payment link, delivery, add-ons are usually already there. Ask Marsha only what is truly not there.',
       'REPLYING TO CUSTOMERS (owner, 29 Nov): you reply to a customer on 0777 ONLY when Marsha tells you to (e.g. "reply to 1773", "answer the chat ending 2341", "reply to Hind"). Then add {"type":"reply_customer","phone":"<full number or the digits she gave; look it up with query_db if she gave a name or the last digits>","hint":"<anything Marsha said about what to answer, else empty>"}. The exact message sent is shown to her automatically. Never reply to customers on your own.',
-      'ASK THE CUSTOMER, NOT MARSHA (owner, 29 Nov): anything only the customer can give (full name, location pin, address, time, child name, age, email, phone, theme choice) you ask the CUSTOMER yourself with {"type":"message_customer","phone":"<customer mobile>","text":"<short natural message in the customer\'s language>"} and add a watch_customer so you finish when they answer. Ask Marsha only for company decisions (prices, discounts, new themes/services, policy).',
+      'ASK THE CUSTOMER, NOT MARSHA (owner, 29 Nov): anything only the customer can give (full name, location pin, address, time, child name, age, email, phone, theme choice) you ask the CUSTOMER yourself with {"type":"message_customer","phone":"<customer mobile>","name":"<customer name if known>","text":"<short natural message in the customer\'s language>"} and add a watch_customer so you finish when they answer. Ask Marsha only for company decisions (prices, discounts, new themes/services, policy).',
       'FOLLOW-UPS (owner, 29 Nov): when Marsha tells you to wait for a customer\'s answer and then do something (e.g. "once she replies, prepare the receipt"), add {"type":"watch_customer","phone":"<customer mobile>","task":"<exactly what to do when they reply>"}. The system wakes you the moment that customer writes on 0777, so you can finish the task yourself and tell Marsha. Never forget a pending customer.',
       'CATALOG + RECEIPT EDITS (owner, 29 Nov): when Marsha clearly tells you to, do it yourself, never "send it to the team": change a service or add-on price {"type":"update_service_price","service":"<exact name from Ops>","priceAED":<number>}; rename a line on receipts {"type":"rename_receipt_lines","from":["<exact old line name>",...],"to":"<new name>"} (price, qty and payment stay the same, nothing is emailed). The result line is added to your reply automatically, so do not claim it before.',
       'MISSING ITEMS (owner, 29 Nov): when Marsha says something is finished, missing or needed and it is not already on the open missing list, add it yourself: {"type":"add_missing","item":"<name>","quantity":<n, default 1>,"supplier":"<if known>","note":"<if any>"}. It goes to the buyer (Jane) for the Tuesday shopping run. Never ask Marsha to add it in Ops herself.',
@@ -649,6 +650,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
     }
     let reply = '', team = '';
     let customerSends = 0; // messages that really went to customers in this reply
+    const sendResults: Array<{ phone: string; name: string; ok: boolean }> = [];
     try {
       const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
       reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
@@ -658,6 +660,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
           const { replyOnRequest } = await import('./sheikhaCustomer.js');
           const r = await replyOnRequest(String(act.phone), String(act.hint ?? ''));
           if (r.ok) customerSends++;
+          if (!r.ok) sendResults.push({ phone: String(act.phone), name: '', ok: false });
           reply = `${reply}\n\n${r.ok ? `✅ Sent to the customer ending ${String(act.phone).replace(/\D/g, '').slice(-4)}:\n"${r.sent}"` : `I didn't send anything: ${r.error}`}`.trim();
           continue;
         }
@@ -667,6 +670,8 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
           if (await d360Ready()) {
             const r = await sendFrom0777(String(act.phone), String(act.text).slice(0, 1500));
             if (r.ok) customerSends++;
+            sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: r.ok });
+            await new Promise((ok) => setTimeout(ok, 2500)); // space sends: 360dialog limits back-to-back messages
             if (r.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by) VALUES ($1,$2,'out',$3,'agent') ON CONFLICT (wa_message_id) DO NOTHING`,
               [String(act.phone).replace(/\D/g, ''), r.messageId ?? `sheikha-${Date.now()}`, String(act.text)]).catch(() => {});
             else team = `${team ? team + ' | ' : ''}message_customer failed: ${r.error}`;
@@ -756,6 +761,20 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       if (t) team = JSON.parse(`"${t[1]}"`);
     }
     if (reply.trim().startsWith('{')) reply = '';
+    // Owner, 29 Nov: Sheikha said "sent ✅" for 3 customers when only 1 went out. When she
+    // messaged customers, the AI's own sent/not-sent claims are replaced by the real result.
+    if (sendResults.length) {
+      const link = (p: string) => `wa.me/${p.replace(/\D/g, '')}`;
+      const okL = sendResults.filter((x) => x.ok), bad = sendResults.filter((x) => !x.ok);
+      const intro = reply.split('\n').find((l) => l.trim() && !/sent|contacted|✅/i.test(l)) ?? '';
+      reply = [
+        intro.trim(),
+        okL.length ? `✅ Sent (${okL.length}):\n${okL.map((x) => `• ${x.name ? x.name + ' ' : ''}${link(x.phone)}`).join('\n')}` : '',
+        bad.length ? `❌ Not sent (${bad.length}), WhatsApp blocked it for a moment:\n${bad.map((x) => `• ${x.name ? x.name + ' ' : ''}${link(x.phone)}`).join('\n')}\nSay "send again" and I'll retry.` : '',
+      ].filter(Boolean).join('\n\n');
+    }
+    // Owner, 29 Nov: phone numbers must be tappable on WhatsApp. Bare 971… numbers become wa.me links.
+    reply = reply.replace(/(?<![\w/.+])(?:\+?971)(5\d{8})(?!\d)/g, 'wa.me/971$1');
     // Owner, 29 Nov: Sheikha told Marsha she had sent an offer to 2 customers when nothing went
     // out. If the text claims a customer send that no action made, say so in the same message.
     if (customerSends === 0 && /(contacted \d+|sent \d+ messages?|sent (her|them|him|the offer|it to)|i'?ve (told|messaged|sent) (her|them|him)|telling her|messaged (her|them))/i.test(reply)) {

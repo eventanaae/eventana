@@ -18,6 +18,16 @@ export function d360Enabled(): boolean { return Boolean(process.env.D360_API_KEY
 export async function sendFrom0777(to: string, body: string): Promise<{ ok: boolean; messageId?: string; error?: string }> {
   const k = await key();
   if (!k) return { ok: false, error: 'd360_key_missing' };
+  // Owner, 29 Nov: 2 of 3 offer messages failed with 429 "Too many requests for one number"
+  // when sent back to back. Space sends and retry a 429 with backoff.
+  for (let attempt = 0; ; attempt++) {
+    const r = await sendOnce(k, to, body);
+    if (r.ok || !r.error?.startsWith('429') || attempt >= 4) return r;
+    await new Promise((ok) => setTimeout(ok, [3000, 8000, 15000, 30000][attempt]));
+  }
+}
+
+async function sendOnce(k: string, to: string, body: string): Promise<{ ok: boolean; messageId?: string; error?: string }> {
   try {
     const res = await fetch('https://waba-v2.360dialog.io/messages', {
       method: 'POST', signal: AbortSignal.timeout(15000),
