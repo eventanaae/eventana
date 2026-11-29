@@ -107,6 +107,9 @@ export async function generateWithTools(args: {
       if (fin) return JSON.stringify(fin.input ?? {});
       if (json.stop_reason !== 'tool_use' || !uses.length) {
         const text = content.filter((b) => b.type === 'text').map((b) => b.text ?? '').join('').trim();
+        // Answered in plain words instead of the final tool: keep the answer (owner, 29 Nov:
+        // a good voice-note reply was thrown away and Sheem got "Shamma is down").
+        if (args.finalTool && text && !text.startsWith('{')) return JSON.stringify({ reply: text });
         return text || null;
       }
       messages.push({ role: 'assistant', content });

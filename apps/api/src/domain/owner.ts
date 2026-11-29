@@ -171,7 +171,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
             }
           }
         }
-        catch { const m = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(out); reply = m ? JSON.parse(`"${m[1]}"`) : ''; }
+        catch { const m = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(out); reply = m ? JSON.parse(`"${m[1]}"`) : (out.trim().startsWith('{') ? '' : out.trim()); }
       }
     }
     if (dry && (!reply || reply.startsWith('{'))) { dry.reply = '(NO ANSWER)'; dry.team = team; return; }
