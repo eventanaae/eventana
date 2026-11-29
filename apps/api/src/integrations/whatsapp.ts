@@ -136,6 +136,8 @@ export interface InboundMessage {
   toPhoneNumberId?: string | null;
   sourceAdId: string | null;
   sourceHeadline: string | null;
+  /** A photo / file / voice note attached to the message (owner, 29 Nov: Sheikha sees photos). */
+  media?: { id: string; kind: string; mime: string | null; caption: string | null } | null;
 }
 
 /**
@@ -184,6 +186,8 @@ export function parseInbound(body: unknown): InboundMessage[] {
         ) as Record<string, any> | undefined;
 
         const referral = m.referral as Record<string, any> | undefined;
+        const mk = ['image', 'document', 'video', 'audio', 'sticker'].find((k) => m[k]?.id);
+        const mediaInfo = mk ? { id: String(m[mk].id), kind: mk, mime: m[mk].mime_type ? String(m[mk].mime_type) : null, caption: m[mk].caption ? String(m[mk].caption) : null } : null;
 
         out.push({
           phone,
@@ -195,6 +199,7 @@ export function parseInbound(body: unknown): InboundMessage[] {
           toPhoneNumberId: (value as any)?.metadata?.phone_number_id ? String((value as any).metadata.phone_number_id) : null,
           sourceAdId: referral?.source_id ? String(referral.source_id) : null,
           sourceHeadline: referral?.headline ? String(referral.headline) : null,
+          media: mediaInfo,
         });
       }
     }

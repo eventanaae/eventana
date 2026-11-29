@@ -550,7 +550,19 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
 }
 
 /** Answer Marsha now. Never throws. */
-export async function sheikhaReply(msg: InboundMessage): Promise<void> {
+/** Photos Marsha sent, and customers' photos on 0777, in the last 3 days (owner, 29 Nov). */
+async function recentPhotos(): Promise<string> {
+  const r = await pool.query<{ id: string; who: string; kind: string; caption: string | null; url: string | null; at: string }>(
+    `SELECT m.id::text, CASE WHEN right(m.phone,9) = '564500777' THEN 'Marsha' ELSE 'customer ' || m.phone END AS who,
+            m.kind, m.caption, m.url, to_char(m.created_at AT TIME ZONE 'Asia/Dubai','DD Mon HH24:MI') AS at
+       FROM wa_media m WHERE m.created_at > now() - interval '3 days' AND m.kind IN ('image','document')
+      ORDER BY m.created_at DESC LIMIT 15`).catch(() => ({ rows: [] as any[] }));
+  if (!r.rows.length) return 'PHOTOS: none in the last 3 days.';
+  return 'PHOTOS (newest first; use the P-ref with attach_photo):\n' + r.rows.map((p: any) =>
+    `P${p.id} · ${p.at} · from ${p.who} · ${p.kind}${p.caption ? ` · caption "${p.caption}"` : ''}${p.url ? '' : ' · (could not be downloaded)'}`).join('\n');
+}
+
+export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null): Promise<void> {
   try {
     if (!isCompanyPhone(msg.phone) || !msg.text.trim() || !anthropicEnabled()) return;
     const today = await pool.query<{ n: number }>(
@@ -584,16 +596,23 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       'REPLYING TO CUSTOMERS (owner, 29 Nov): you reply to a customer on 0777 ONLY when Marsha tells you to (e.g. "reply to 1773", "answer the chat ending 2341", "reply to Hind"). Then add {"type":"reply_customer","phone":"<full number or the digits she gave; look it up with query_db if she gave a name or the last digits>","hint":"<anything Marsha said about what to answer, else empty>"}. The exact message sent is shown to her automatically. Never reply to customers on your own.',
       'ASK THE CUSTOMER, NOT MARSHA (owner, 29 Nov): anything only the customer can give (full name, location pin, address, time, child name, age, email, phone, theme choice) you ask the CUSTOMER yourself with {"type":"message_customer","phone":"<customer mobile>","text":"<short natural message in the customer\'s language>"} and add a watch_customer so you finish when they answer. Ask Marsha only for company decisions (prices, discounts, new themes/services, policy).',
       'FOLLOW-UPS (owner, 29 Nov): when Marsha tells you to wait for a customer\'s answer and then do something (e.g. "once she replies, prepare the receipt"), add {"type":"watch_customer","phone":"<customer mobile>","task":"<exactly what to do when they reply>"}. The system wakes you the moment that customer writes on 0777, so you can finish the task yourself and tell Marsha. Never forget a pending customer.',
+      'PHOTOS (owner, 29 Nov): you CAN see photos now. When Marsha sends a photo it is shown to you with her message: say in one short line what it is (e.g. "a bank transfer screenshot, AED 1,250 on 29 Nov"). To attach a photo to a sales receipt add {"type":"attach_photo","receipt":"<receipt no. or EV-… id>","photo":"P<ref from PHOTOS>"}; if she just sent it, use the newest P-ref from Marsha. Customer photos on 0777 are in PHOTOS too. Voice notes: you cannot listen to them yet, so ask her kindly to type it.',
       'Reply with JSON only: {"reply": "<your WhatsApp message>", "team": "<one line for the team if they must act or answer, else empty>", "actions": [{"type": "resolve_issue|missing_ordered|missing_received", "item": "<exact name>"} or {"type": "remind", "at": "...", "text": "..."}]}',
-      '', 'EVENTANA OPS GUIDE (know this system completely; teach Marsha from it):', OPS_GUIDE, '', await teamRules(), '', await facts(), '', await lookups(msg.text), '', 'RECENT CHAT:', await thread(),
+      '', 'EVENTANA OPS GUIDE (know this system completely; teach Marsha from it):', OPS_GUIDE, '', await teamRules(), '', await facts(), '', await lookups(msg.text), '', await recentPhotos(), '', 'RECENT CHAT:', await thread(),
     ].join('\n');
     // Owner, 29 Nov: full read-only access to the whole database, like Shamma.
     const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
     const { generateWithTools } = await import('../integrations/anthropic.js');
+    const { visionMime } = await import('../integrations/waMedia.js');
+    const vm = saved?.fetched ? visionMime(saved.fetched.mime) : null;
+    const images = vm && saved!.fetched!.bytes.length < 4_500_000 ? [{ mime: vm, data: Buffer.from(saved!.fetched!.bytes).toString('base64') }] : [];
+    const savedRow = msg.media ? await pool.query<{ id: string }>(`SELECT id::text FROM wa_media WHERE wa_message_id = $1`, [msg.messageId]).catch(() => ({ rows: [] as { id: string }[] })) : null;
+    const savedRef = savedRow?.rows[0] ? `P${savedRow.rows[0].id}` : '';
     const fullSystem = system + "\n\nYou ALSO have the query_db tool: read ANY data in Eventana Ops (all bookings since day one, customers, payments, invoices, expenses, team, stock, messages, ads…). If the answer is not in the facts above, query it BEFORE you reply; never say you'll check. Amounts are in fils (divide by 100). Times are Dubai time. Your final message must still be the JSON described above.\nDATABASE TABLES:\n" + await dbSchema().catch(() => '');
     const out = await generateWithTools({
       system: fullSystem,
-      prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}`,
+      prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}${msg.media ? `\n(She sent a ${msg.media.kind}${images.length ? ', shown above' : ''}${savedRef ? `; it is ${savedRef}` : ''}.)` : ''}`,
+      images,
       maxTokens: 1200,
       maxSteps: 4,
       model: config.anthropic.chatModel,
@@ -636,6 +655,16 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
           } else {
             reply = `${reply}\n\n(I can't message customers from 0777 yet; once 360dialog is signed in on the laptop I will ask them myself.)`.trim();
           }
+          continue;
+        }
+        if (act?.type === 'attach_photo') {
+          const ref = String(act?.photo ?? '').replace(/\D/g, '');
+          const ph = await pool.query<{ url: string | null }>(
+            ref ? `SELECT url FROM wa_media WHERE id = $1::bigint` : `SELECT url FROM wa_media WHERE right(phone,9) = '564500777' AND kind IN ('image','document') ORDER BY created_at DESC LIMIT 1`,
+            ref ? [ref] : []).catch(() => ({ rows: [] as { url: string | null }[] }));
+          const { attachToReceipt } = await import('../integrations/waMedia.js');
+          const res = ph.rows[0]?.url ? await attachToReceipt(String(act?.receipt ?? ''), ph.rows[0].url) : { ok: false, error: 'I could not find that photo saved' };
+          reply = `${reply}\n\n${res.ok ? `📎 Photo attached to receipt ${res.number} in Ops.` : `I couldn't attach it: ${res.error}.`}`.trim();
           continue;
         }
         if (act?.type === 'watch_customer' && act?.phone && act?.task) {

@@ -75,13 +75,18 @@ export async function generateWithTools(args: {
   model?: string;
   /** If set, the model answers by calling this tool; its input is returned as a JSON string. */
   finalTool?: { name: string; description: string; input_schema: Record<string, unknown> };
+  /** Photos shown to the model with the prompt (base64). */
+  images?: Array<{ mime: string; data: string }>;
 }): Promise<string | null> {
   if (!config.anthropic.apiKey) return null;
   const model = args.model ?? config.anthropic.model;
   const tools = args.finalTool ? [...args.tools, args.finalTool] : args.tools;
   // Cache the big, stable system prompt (guide + rules + schema) so each step is fast.
   const system = [{ type: 'text', text: args.system, cache_control: { type: 'ephemeral' } }];
-  const messages: Array<{ role: 'user' | 'assistant'; content: unknown }> = [{ role: 'user', content: args.prompt }];
+  const first: unknown = args.images?.length
+    ? [...args.images.map((im) => ({ type: 'image', source: { type: 'base64', media_type: im.mime, data: im.data } })), { type: 'text', text: args.prompt }]
+    : args.prompt;
+  const messages: Array<{ role: 'user' | 'assistant'; content: unknown }> = [{ role: 'user', content: first }];
   const maxSteps = args.maxSteps ?? 8;
   for (let step = 0; step <= maxSteps; step++) {
     const last = step === maxSteps;

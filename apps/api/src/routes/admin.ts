@@ -3813,6 +3813,18 @@ const ITEMS_REQUIRED = {
     const r = await finance.updateReceipt(id, { ...p.data, commissionRep: owner ? p.data.commissionRep : undefined });
     return r ?? reply.status(404).send({ error: 'not_found' });
   });
+  // Owner, 29 Nov: photos (payment screenshots etc.) attached to a sales receipt.
+  app.post('/api/admin/finance/receipts/:id/attachments', async (request, reply) => {
+    const id = Number((request.params as { id: string }).id);
+    const p = z.object({ url: z.string().url().max(600), remove: z.boolean().optional() }).safeParse(request.body);
+    if (!p.success || !/^https:\/\/res\.cloudinary\.com\//.test(p.data.url)) return reply.status(400).send({ error: 'invalid_request' });
+    const r = await pool.query<{ attachments: string[] }>(
+      p.data.remove
+        ? `UPDATE finance_receipts SET attachments = attachments - $2::text WHERE id = $1 RETURNING attachments`
+        : `UPDATE finance_receipts SET attachments = CASE WHEN attachments @> jsonb_build_array($2::text) THEN attachments ELSE attachments || jsonb_build_array($2::text) END WHERE id = $1 RETURNING attachments`,
+      [id, p.data.url]);
+    return r.rowCount ? { attachments: r.rows[0]!.attachments } : reply.status(404).send({ error: 'not_found' });
+  });
   app.post('/api/admin/finance/receipts/:id/email', async (request) => finance.emailDoc('receipt', Number((request.params as { id: string }).id)));
   app.post('/api/admin/finance/receipts', async (request, reply) => {
     const schema = docSchema.extend({ date: z.string().nullable().optional(), paidWith: z.string().max(40).optional(), commissionRep: z.string().nullable().optional() });
