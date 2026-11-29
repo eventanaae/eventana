@@ -353,6 +353,19 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return { ...dry, ms: Date.now() - t0 };
   });
   // Voice check: is speech-to-text set up, and does it work on the latest real voice note?
+  // Owner, 29 Nov: a WhatsApp-approved offer message on 0777. POST creates it; GET shows approval.
+  app.post('/api/team/offer-template', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { createOfferTemplates } = await import('../integrations/d360.js');
+    return { results: await createOfferTemplates() };
+  });
+  app.get('/api/team/offer-template', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { listTemplates360, OFFER_TEMPLATE } = await import('../integrations/d360.js');
+    return { templates: (await listTemplates360()).filter((t) => t.name === OFFER_TEMPLATE) };
+  });
   app.post('/api/team/stt/test', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

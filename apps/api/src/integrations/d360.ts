@@ -39,3 +39,62 @@ async function sendOnce(k: string, to: string, body: string): Promise<{ ok: bool
     return { ok: true, messageId: j.messages?.[0]?.id };
   } catch (e) { return { ok: false, error: (e as Error).message.slice(0, 300) }; }
 }
+
+/**
+ * Owner, 29 Nov («تمام رسالة عرض جاهزه»): a WhatsApp-approved offer message on 0777, so an offer
+ * reaches a customer even when they haven't written to us in the last 24 hours.
+ */
+export const OFFER_TEMPLATE = 'eventana_offer';
+const OFFER_BODIES: Record<'en' | 'ar', { text: string; example: [string, string, string] }> = {
+  en: { text: "Hi {{1}} 💕 It's Eventana. We have a special offer for you: {{2}}. Valid until {{3}}. Reply here to book your celebration 🎉",
+        example: ['Fatima', 'free delivery + extra 10% off', 'Mon 30 Nov, 11 PM'] },
+  ar: { text: 'هلا {{1}} 💕 معاكم إيفنتانا. عندنا لكم عرض خاص: {{2}}. العرض لين {{3}}. ردوا علينا هني عشان نحجز لكم حفلتكم 🎉',
+        example: ['فاطمة', 'توصيل مجاني + خصم ١٠٪ زيادة', 'الاثنين ٣٠ نوفمبر الساعة ١١ بالليل'] },
+};
+
+export async function createOfferTemplates(): Promise<Array<{ lang: string; ok: boolean; status?: number; body: string }>> {
+  const k = await key();
+  if (!k) return [{ lang: '-', ok: false, body: 'd360_key_missing' }];
+  const out = [];
+  for (const lang of ['en', 'ar'] as const) {
+    const b = OFFER_BODIES[lang];
+    const res = await fetch('https://waba-v2.360dialog.io/v1/configs/templates', {
+      method: 'POST', signal: AbortSignal.timeout(20000),
+      headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: OFFER_TEMPLATE, category: 'MARKETING', language: lang, allow_category_change: true,
+        components: [{ type: 'BODY', text: b.text, example: { body_text: [b.example] } }] }),
+    }).catch((e) => ({ ok: false, status: 0, text: async () => (e as Error).message }) as unknown as Response);
+    out.push({ lang, ok: res.ok, status: res.status, body: (await res.text()).slice(0, 300) });
+  }
+  return out;
+}
+
+export async function listTemplates360(): Promise<Array<{ name: string; language: string; status: string }>> {
+  const k = await key();
+  if (!k) return [];
+  const res = await fetch('https://waba-v2.360dialog.io/v1/configs/templates?limit=100', { headers: { 'D360-API-KEY': k }, signal: AbortSignal.timeout(20000) }).catch(() => null);
+  if (!res?.ok) return [];
+  const j = (await res.json()) as { waba_templates?: Array<{ name: string; language: string; status: string }> };
+  return (j.waba_templates ?? []).map((t) => ({ name: t.name, language: t.language, status: t.status }));
+}
+
+/** Send the approved offer message. Works even outside the 24-hour window. */
+export async function sendOffer0777(to: string, lang: 'en' | 'ar', name: string, offer: string, until: string): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
+  const text = OFFER_BODIES[lang].text.replace('{{1}}', name).replace('{{2}}', offer).replace('{{3}}', until);
+  const k = await key();
+  if (!k) return { ok: false, error: 'd360_key_missing', text };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch('https://waba-v2.360dialog.io/messages', {
+        method: 'POST', signal: AbortSignal.timeout(15000),
+        headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
+        body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: String(to).replace(/\D/g, ''), type: 'template',
+          template: { name: OFFER_TEMPLATE, language: { code: lang }, components: [{ type: 'body', parameters: [name, offer, until].map((t) => ({ type: 'text', text: t.slice(0, 200) })) }] } }),
+      });
+      if (res.ok) { const j = (await res.json()) as { messages?: Array<{ id?: string }> }; return { ok: true, messageId: j.messages?.[0]?.id, text }; }
+      const err = `${res.status}: ${(await res.text()).slice(0, 300)}`;
+      if (res.status !== 429 || attempt >= 4) return { ok: false, error: err, text };
+    } catch (e) { if (attempt >= 4) return { ok: false, error: (e as Error).message.slice(0, 300), text }; }
+    await new Promise((ok) => setTimeout(ok, [3000, 8000, 15000, 30000][attempt]));
+  }
+}

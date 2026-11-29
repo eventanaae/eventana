@@ -33,27 +33,31 @@ export function whenText(at: Date, now = new Date()): string {
   return d.getUTCDate() === n.getUTCDate() ? `today ${time}` : `tomorrow ${time}`;
 }
 
-export async function queueCustomer(phone: string, name: string, text: string, due: Date): Promise<void> {
-  await pool.query(`INSERT INTO ai_customer_queue (phone, name, text, due_at) VALUES ($1,$2,$3,$4)`,
-    [phone.replace(/\D/g, ''), name || null, text.slice(0, 1500), due]);
+export async function queueCustomer(phone: string, name: string, text: string, due: Date, template = false): Promise<void> {
+  await pool.query(`INSERT INTO ai_customer_queue (phone, name, text, due_at, template) VALUES ($1,$2,$3,$4,$5)`,
+    [phone.replace(/\D/g, ''), name || null, text.slice(0, 1500), due, template]);
 }
 
 /** Every few minutes: send what is due, then tell Marsha the real result in one short message. */
 export async function sweepCustomerQueue(): Promise<void> {
   if (quietHours()) return;
-  const due = await pool.query<{ id: string; phone: string; name: string | null; text: string; tries: number }>(
-    `SELECT id, phone, name, text, tries FROM ai_customer_queue WHERE status = 'pending' AND due_at <= now() ORDER BY due_at LIMIT 10`);
+  const due = await pool.query<{ id: string; phone: string; name: string | null; text: string; tries: number; template: boolean }>(
+    `SELECT id, phone, name, text, tries, template FROM ai_customer_queue WHERE status = 'pending' AND due_at <= now() ORDER BY due_at LIMIT 10`);
   if (!due.rowCount) return;
-  const { sendFrom0777 } = await import('../integrations/d360.js');
+  const { sendFrom0777, sendOffer0777 } = await import('../integrations/d360.js');
   const sent: string[] = [], failed: string[] = [];
   for (const m of due.rows) {
-    const r = await sendFrom0777(m.phone, m.text);
+    let r: { ok: boolean; messageId?: string; error?: string }, body = m.text;
+    if (m.template) {
+      const t = JSON.parse(m.text) as { lang: 'en' | 'ar'; name: string; offer: string; until: string };
+      const o = await sendOffer0777(m.phone, t.lang, t.name, t.offer, t.until); r = o; body = o.text;
+    } else r = await sendFrom0777(m.phone, m.text);
     const who = `• ${m.name ? m.name + ' ' : ''}wa.me/${m.phone}`;
     if (r.ok) {
       sent.push(who);
       await pool.query(`UPDATE ai_customer_queue SET status = 'sent', sent_at = now(), tries = tries + 1 WHERE id = $1`, [m.id]);
       await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
-        [m.phone, r.messageId ?? `queue-${m.id}`, m.text]).catch(() => {});
+        [m.phone, r.messageId ?? `queue-${m.id}`, body]).catch(() => {});
     } else if (m.tries + 1 >= 4) {
       failed.push(who);
       await pool.query(`UPDATE ai_customer_queue SET status = 'failed', tries = tries + 1, last_error = $2 WHERE id = $1`, [m.id, r.error ?? '']);

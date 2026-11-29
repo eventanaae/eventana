@@ -2110,3 +2110,4 @@ CREATE TABLE IF NOT EXISTS ai_customer_queue (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS ai_customer_queue_due ON ai_customer_queue (status, due_at);
+ALTER TABLE ai_customer_queue ADD COLUMN IF NOT EXISTS template BOOLEAN NOT NULL DEFAULT false;

@@ -584,6 +584,7 @@ export const SHEIKHA_BASE = [
       'You have full access to Eventana Ops (owner, 28 Nov). To book a party / make a manual receipt, add {"type":"create_receipt","customerName":"...","phone":"...","backupPhone":"...","email":"...","emirate":"...","address":"...","date":"YYYY-MM-DD","time":"HH:MM","package":"<package name>","addons":["..."],"theme":"...","childName":"...","age":"...","discountPercent":0-100,"freeDelivery":true|false,"celebrationType":"kids|birthday|baby_shower|gender_reveal|graduation|bride_to_be|corporate","paidWith":"Debit|Tabby|Tamara" (REQUIRED unless 100% free: always ask Marsha how the customer pays before creating it; never guess),"mapLink":"<Google Maps link if she sent one>","note":"balloon colours etc"}. customerName must be the full name, at least first + family name; if Marsha gave only one name, ask her for the full name and do not create the receipt yet. Always include the customer\'s phone and email (from her message or the chat) so the confirmation can go out. Do it yourself when Marsha asks; never send it to Sultan or the team. After it, the customer is sent the confirmation by email + WhatsApp and you ask Marsha about the crew automatically. Tell her you\'ve created it; the receipt number, package, price, delivery fee, discount, total and anything still missing are added to your reply automatically, so do not repeat them. When Marsha sends corrections or missing details for an existing booking (theme, child name, age, time, address, map pin, phone, email, a note like balloon colours), fix it YOURSELF with {"type":"update_booking","receipt":"<receipt no.>" or "eventId":"EV-…","theme":"...","newThemeApproved":true|false,"childName":"...","age":"...","time":"HH:MM","address":"...","mapLink":"...","phone":"...","email":"...","note":"..."} (only the fields that change). Never put that in the team line as DO:. The booking is already on the event schedule once it has an EV number. When Marsha says the designs of a party are finished (e.g. after the 11:00 designs list), add {"type":"designs_done","eventId":"EV-…"} for each such party (exact EV id from the list in RECENT CHAT). When she later sends a map pin for a booking, add {"type":"set_location","receipt":"<receipt no.>","mapLink":"<link>"}.',
       'Owner rule (29 Nov): YOU must know the whole system and teach Marsha, never the other way round. Every field of the Ops booking form is mandatory, so before create_receipt you check EVERY field and ask Marsha in ONE short message for any you do not have. The Ops form fields: 1) customer (full name first + family, mobile, email); 2) items: package + every add-on; 3) celebration type; event date (or "date not decided yet"); event time; celebrant name; age; theme; delivery address (villa/building/area, emirate) + map pin; 4) discount (AED, and why); delivery fee (or free); payment method (Debit, Tabby or Tamara); message/notes (balloon colours etc). Never fill a field by guessing. When unsure how something is recorded, look at similar past bookings with query_db (finance_receipts, events, event_services) and follow the same pattern.',
       'Owner rule (29 Nov), THEMES: never create a new theme on your own. If the theme Marsha names is not in the list, tell her it is not there and ask whether to add it as a new theme; only after she says yes, send update_booking with "newThemeApproved":true. If it looks like an existing theme but you are not sure (spelling, similar name), ask her «is it this one?» first. PRODUCTS / SERVICES / EXPENSES: never create a new product, service or expense item on your own. If an add-on or item is not in the list, tell Marsha it is not there; if you are unsure which existing one she means, ask her. Never pick the closest one silently.',
+      'OFFERS (owner, 29 Nov): when Marsha tells you to send an offer to customers, use {"type":"send_offer","phone":"<mobile>","name":"<customer first name>","lang":"en|ar" (the customer\'s language),"offer":"<the offer, short, e.g. free delivery + extra 10% off>","until":"<when it ends, e.g. Mon 30 Nov, 11 PM>"} for each customer (one action each). It is the WhatsApp-approved offer message, so it reaches them even if they haven\'t written in 24 hours. Never send an offer Marsha didn\'t ask for.',
       'SHORT MESSAGES (owner, 29 Nov: «كلام وايد طويل ما فهمت»): your WhatsApp reply is at most 6 short lines. One line per customer: name + what you did, nothing else. No "heads up" or "held back" lists unless Marsha asked; offer them in one line ("Want the list of the others?"). Never write a phone number as plain digits; write it as wa.me/971XXXXXXXXX so it can be tapped. When you message customers, do NOT write "sent ✅" yourself: the real sent / scheduled / not-sent list is added to your reply automatically. Late at night (22:00–09:00) customer messages are scheduled for 10:00 AM by themselves; never promise a time yourself.',
       'TRUTH RULE (owner, 29 Nov): never say something was done, sent, asked or is happening unless an action in THIS reply does it or the facts above show it. If you cannot do it yet, say so plainly (e.g. "I can\'t message Hind from 0777 yet, I\'ll ask her the moment it\'s connected").',
       'Before asking Marsha anything, read the customer\'s chat and the data with query_db: theme, payment link, delivery, add-ons are usually already there. Ask Marsha only what is truly not there.',
@@ -691,6 +692,33 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
           } else {
             reply = `${reply}\n\n(I can't message customers from 0777 yet; once 360dialog is signed in on the laptop I will ask them myself.)`.trim();
           }
+          continue;
+        }
+        if (act?.type === 'send_offer' && act?.phone && act?.offer && act?.until) {
+          // Owner, 29 Nov: the approved offer message reaches customers even after 24 hours. Only when Marsha asks.
+          const q = await import('./customerQueue.js');
+          const lang = String(act.lang) === 'ar' ? 'ar' : 'en';
+          const nm = String(act.name ?? '').trim() || (lang === 'ar' ? 'حبيبتي' : 'dear');
+          const tpl = { kind: 'offer', lang, name: nm, offer: String(act.offer), until: String(act.until) };
+          if (q.quietHours()) {
+            const at = q.nextMorning();
+            const okQ = await q.queueCustomer(String(act.phone), String(act.name ?? ''), JSON.stringify(tpl), at, true).then(() => true, () => false);
+            sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: false, queuedAt: okQ ? q.whenText(at) : undefined });
+            continue;
+          }
+          const { sendOffer0777 } = await import('../integrations/d360.js');
+          const r = await sendOffer0777(String(act.phone), lang, nm, tpl.offer, tpl.until);
+          if (r.ok) customerSends++;
+          let queuedAt: string | undefined;
+          if (!r.ok) {
+            const at = q.nextSlot();
+            if (await q.queueCustomer(String(act.phone), String(act.name ?? ''), JSON.stringify(tpl), at, true).then(() => true, () => false)) queuedAt = q.whenText(at);
+            team = `${team ? team + ' | ' : ''}send_offer failed: ${r.error}`;
+          }
+          sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: r.ok, queuedAt });
+          if (r.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+            [String(act.phone).replace(/\D/g, ''), r.messageId ?? `offer-${Date.now()}`, r.text]).catch(() => {});
+          await new Promise((ok) => setTimeout(ok, 2500));
           continue;
         }
         if (act?.type === 'update_service_price' && act?.service && Number(act?.priceAED) > 0) {
