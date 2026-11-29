@@ -1144,7 +1144,6 @@ function DocForm({ kind, onClose, onSaved, initial, editId, isOwner }: { kind: '
   const [dateTbd, setDateTbd] = useState<boolean>(initial?.dateTbd ?? false);
   const [celebrationType, setCelebrationType] = useState<string>(initial?.celebrationType ?? 'kids');
   const [paidWith, setPaidWith] = useState<string>(initial?.paidWith ?? 'Debit');
-  const [commissionMarsha, setCommissionMarsha] = useState<boolean>(String(initial?.commissionRep ?? '').toLowerCase() === 'marsha');
   const [pickCustomer, setPickCustomer] = useState(false);
   const [pickItem, setPickItem] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1174,11 +1173,11 @@ function DocForm({ kind, onClose, onSaved, initial, editId, isOwner }: { kind: '
     const body = { customerId: customer.id, customerName: customer.name, items, discountFils, shippingFils, message: message || undefined, eventFor: eventFor.trim() || null, age: age.trim() || null, theme: theme.trim() || null, eventTime: eventTime || null, addressNote: addressNote.trim() || null, dateTbd, celebrationType };
     try {
       if (kind === 'invoice') {
-        const commissionRep = commissionMarsha ? 'Marsha' : null;
+        const commissionRep = initial?.commissionRep ?? null;
         if (editId) await api.finUpdateInvoice(editId, { ...body, dueDate: dueDate || null, commissionRep });
         else await api.finCreateInvoice({ ...body, dueDate: dueDate || null, status: 'sent', commissionRep });
       } else {
-        const commissionRep = commissionMarsha ? 'Marsha' : null;
+        const commissionRep = initial?.commissionRep ?? null;
         if (editId) await api.finUpdateReceipt(editId, { ...body, date: date || null, paidWith, commissionRep });
         else await api.finCreateReceipt({ ...body, date: date || null, paidWith, commissionRep });
       }
@@ -1340,21 +1339,7 @@ function DocForm({ kind, onClose, onSaved, initial, editId, isOwner }: { kind: '
         </label>
       )}
 
-      {/* Commission approval is the OWNER's decision alone, and only relevant to
-          corporate INVOICES — never shown on a sales receipt. */}
-      {kind === 'invoice' ? (isOwner ? (
-        <label style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: 12, padding: '10px 12px', borderRadius: 12, border: `1px solid ${commissionMarsha ? C.pink : C.line}`, background: commissionMarsha ? C.pinkSoft : '#fff', cursor: 'pointer' }}>
-          <input type="checkbox" checked={commissionMarsha} onChange={(e) => setCommissionMarsha(e.target.checked)} />
-          <span style={{ fontSize: 12.5, fontWeight: 700, color: commissionMarsha ? C.pinkDeep : C.ink }}>
-            💼 Marsha’s corporate deal — approve 2% commission
-            <span style={{ display: 'block', fontSize: 10.5, fontWeight: 600, color: C.muted }}>Owner-only. Counts toward her KPI once approved, when the total is AED 20,000+ (events-based).</span>
-          </span>
-        </label>
-      ) : commissionMarsha ? (
-        <div style={{ marginTop: 12, padding: '10px 12px', borderRadius: 12, background: C.pinkSoft, fontSize: 12.5, fontWeight: 700, color: C.pinkDeep }}>
-          ✓ Commission approved for Marsha
-        </div>
-      ) : null) : null}
+      {/* Owner, 29 Nov: the sales-commission option was removed from Ops. */}
 
       {/* Type of event — so a manual booking is not always a kids birthday.
           Carried onto the operational event when a receipt is converted. On an
