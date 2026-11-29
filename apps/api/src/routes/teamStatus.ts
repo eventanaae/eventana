@@ -210,10 +210,10 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const { customerMode } = await import('../domain/sheikhaCustomer.js');
-    const { d360Enabled } = await import('../integrations/d360.js');
+    const { d360Ready } = await import('../integrations/d360.js');
     const rows = (await pool.query(`SELECT id, right(phone,4) AS phone_end, inbound, mode, reply, escalation, status, error,
         to_char(created_at AT TIME ZONE 'Asia/Dubai','YYYY-MM-DD HH24:MI') AS at FROM ai_customer_replies ORDER BY id DESC LIMIT 100`).catch(() => ({ rows: [] }))).rows;
-    return { mode: await customerMode(), canSend: d360Enabled(), rows };
+    return { mode: await customerMode(), canSend: await d360Ready(), rows };
   });
   app.post('/api/team/sheikha-customer/mode', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
@@ -234,6 +234,34 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const { runFollowUp } = await import('../domain/sheikhaWatch.js');
     void runFollowUp(String(b.phone), String(b.task), String(b.customerText ?? ''));
     return { ok: true, started: true };
+  });
+
+  // One-time setup links for secrets (no key ever goes through chat). The team asks for a link…
+  app.post('/api/team/setup-link', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const name = String(((request.body ?? {}) as { name?: unknown }).name ?? '');
+    if (!['d360_api_key'].includes(name)) return reply.code(400).send({ error: 'unknown secret' });
+    const { newSetupToken } = await import('../domain/appSecrets.js');
+    return { url: `https://eventana-api.onrender.com/setup/secret?t=${await newSetupToken(name)}`, expiresInMinutes: 30 };
+  });
+  // …and a person (or Sultan in Chrome) pastes the value into this page once.
+  app.get('/setup/secret', async (request, reply) => {
+    const t = String((request.query as { t?: string }).t ?? '').replace(/[^A-Za-z0-9_-]/g, '');
+    reply.type('text/html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Eventana setup</title>
+<body style="font-family:system-ui;max-width:420px;margin:60px auto;padding:0 16px"><h2>Eventana: save a key</h2>
+<form method="post" action="/setup/secret"><input type="hidden" name="t" value="${t}">
+<input type="password" name="v" autocomplete="off" placeholder="Paste here" style="width:100%;padding:10px;font-size:16px" required>
+<button style="margin-top:12px;padding:10px 18px;font-size:16px">Save</button></form></body>`);
+  });
+  app.post('/setup/secret', async (request, reply) => {
+    const b = (request.body ?? {}) as Record<string, unknown>;
+    let t = String(b.t ?? ''), v = String(b.v ?? '');
+    if (typeof request.body === 'string') { const p = new URLSearchParams(request.body); t = p.get('t') ?? ''; v = p.get('v') ?? ''; }
+    if (!t || v.trim().length < 10) return reply.code(400).type('text/html').send('<p>Missing value.</p>');
+    const { useSetupToken } = await import('../domain/appSecrets.js');
+    const name = await useSetupToken(t, v);
+    return reply.type('text/html').send(name ? '<p style="font-family:system-ui;margin:60px auto;max-width:420px">✅ Saved. You can close this page.</p>' : '<p>This link has expired or was already used.</p>');
   });
 
   app.get('/api/team/tomorrow', async (request, reply) => {
