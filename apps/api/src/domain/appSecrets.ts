@@ -1,7 +1,7 @@
 /**
  * Secrets the API needs that are put in by a person through a one-time setup page,
  * so no key is ever typed into chat or shown on screen (owner rule: no codes).
- * Column name `secret_value` is filtered out of every query_db / team query result.
+ * Stored in the existing app_secrets (k, v) table; any query naming that table is refused by the read-only query guard.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { pool } from '../db/pool.js';
@@ -9,7 +9,7 @@ import { pool } from '../db/pool.js';
 let ready = false;
 async function ensure(): Promise<void> {
   if (ready) return;
-  await pool.query(`CREATE TABLE IF NOT EXISTS app_secrets (name TEXT PRIMARY KEY, secret_value TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  // app_secrets already exists (k, v, updated_at), shared with the Zoho token; reuse it.
   await pool.query(`CREATE TABLE IF NOT EXISTS app_setup_tokens (token_sha TEXT PRIMARY KEY, name TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ)`);
   ready = true;
 }
@@ -19,8 +19,8 @@ let cache: Record<string, string> = {};
 export async function getSecret(name: string): Promise<string | null> {
   if (cache[name]) return cache[name];
   await ensure();
-  const r = await pool.query<{ secret_value: string }>(`SELECT secret_value FROM app_secrets WHERE name = $1`, [name]).catch(() => ({ rows: [] as { secret_value: string }[] }));
-  const v = r.rows[0]?.secret_value ?? null;
+  const r = await pool.query<{ v: string }>(`SELECT v FROM app_secrets WHERE k = $1`, [name]).catch(() => ({ rows: [] as { v: string }[] }));
+  const v = r.rows[0]?.v ?? null;
   if (v) cache[name] = v;
   return v;
 }
@@ -38,7 +38,7 @@ export async function useSetupToken(token: string, value: string): Promise<strin
   const r = await pool.query<{ name: string }>(`UPDATE app_setup_tokens SET used_at = now() WHERE token_sha = $1 AND used_at IS NULL AND expires_at > now() RETURNING name`, [sha(token)]);
   const name = r.rows[0]?.name;
   if (!name) return null;
-  await pool.query(`INSERT INTO app_secrets (name, secret_value) VALUES ($1,$2) ON CONFLICT (name) DO UPDATE SET secret_value = EXCLUDED.secret_value, updated_at = now()`, [name, value.trim()]);
+  await pool.query(`INSERT INTO app_secrets (k, v, updated_at) VALUES ($1,$2, now()) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = now()`, [name, value.trim()]);
   delete cache[name];
   return name;
 }
