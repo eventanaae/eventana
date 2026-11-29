@@ -20,8 +20,15 @@ async function noteApiFailure(status: number, body: string): Promise<void> {
     if (!once.rowCount) return;
     const { queueOwnerDigest } = await import('../domain/ownerTasks.js');
     await queueOwnerDigest('رصيد الذكاء الاصطناعي خلص', 'شمّا وشيخة ما يقدرون يردون لين ينشحن الرصيد من صفحة الفواتير في Anthropic (console.anthropic.com).').catch(() => {});
+    // Owner, 29 Nov: «لازم يوصل لي انا» — straight to Sheem on WhatsApp (plain text, no AI needed),
+    // with the top-up link; Marsha is told too so customers are handled meanwhile.
+    const { OWNER_PHONE } = await import('../domain/owner.js');
+    const { sendWhatsAppText, sendWhatsAppTemplate } = await import('./whatsapp.js');
+    const ownerMsg = '⚠️ رصيد الذكاء الاصطناعي خلص\n\nشمّا وشيخة ما يقدرون يردون لين ينشحن.\n\n💳 اشحنيه من هني:\nhttps://console.anthropic.com/settings/billing';
+    const t = await sendWhatsAppText({ to: OWNER_PHONE, body: ownerMsg, fromStaff: true }).catch(() => ({ ok: false }));
+    if (!t.ok) await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['Sheem', 'AI credit ran out ⚠️', 'Shamma and Sheikha are paused until the credit is topped up: console.anthropic.com/settings/billing'], fromStaff: true }).catch(() => null);
     const { pushToNamed } = await import('./push.js');
-    await pushToNamed('Marsha', '⚠️ Sheikha and Shamma are paused', 'The AI credit has run out, so Sheikha and Shamma cannot answer until it is topped up. Please tell Sheem. Handle anything urgent directly 🙏').catch(() => {});
+    await pushToNamed('Marsha', '⚠️ Sheikha and Shamma are paused', 'The AI credit has run out, so Sheikha and Shamma cannot answer until Sheem tops it up. Please handle anything urgent directly 🙏').catch(() => {});
     console.error(`[anthropic] CREDIT OUT (${status}) — team told`);
   } catch { /* never break the caller */ }
 }

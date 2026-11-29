@@ -43,7 +43,7 @@ export async function sweepWaitingCustomers(): Promise<number> {
   if (!fresh.length) return 0;
   const wait = (m: number) => (m >= 120 ? `${Math.round(m / 60)}h` : `${m} min`);
   const lines = fresh.slice(0, 12).map((w) => `• ${w.name ?? `…${w.phone.slice(-4)}`} (${w.at}, waiting ${wait(w.mins)}): "${w.last || 'photo / voice'}"`);
-  const text = `⏳ ${fresh.length === 1 ? '1 customer is' : `${fresh.length} customers are`} waiting for a reply on 0777:\n\n${lines.join('\n')}\n\nWant me to answer any of them? Just say "reply to …" 🌸`;
+  const text = `⏳ ${fresh.length === 1 ? '1 customer is' : `${fresh.length} customers are`} waiting for a reply on 0777:\n\n${lines.join('\n')}\n\nShall I reply to them instead of you? Say "yes, reply to all" or "reply to …" 🌸`;
   const { sendBrief } = await import('./sheikha.js');
   await sendBrief(text, 'Customers waiting ⏳');
   return fresh.length;
