@@ -3589,8 +3589,8 @@ const ITEMS_REQUIRED = {
       [JSON.stringify({ name: item.name, priceFils: item.priceFils, by })],
     ).catch(() => {});
     void (async () => {
-      const owners = await pool.query(`SELECT id FROM team_members WHERE access_level IN ('owner','manager') AND active`).catch(() => ({ rows: [] as any[] }));
-      for (const o of owners.rows) void pushToOwner('staff', o.id, '🆕 New product added', `${item.name} — ${formatAed(item.priceFils)} (by ${by})`);
+      const owners = await pool.query(`SELECT id, name, access_level FROM team_members WHERE access_level IN ('owner','manager') AND active`).catch(() => ({ rows: [] as any[] }));
+      for (const o of owners.rows.filter((x: any) => x.access_level === 'owner' || x.role === 'owner')) void pushToOwner('staff', o.id, '🆕 New product added', `${item.name} — ${formatAed(item.priceFils)} (by ${by})`);
     })();
     logAudit({ actor: by, role: (request as any).staff?.role, action: 'new_product', detail: { name: item.name } });
     return item;
@@ -5103,9 +5103,9 @@ const ITEMS_REQUIRED = {
       [JSON.stringify({ id: rows[0].id, code, name, kind: p.data.kind, note: p.data.note ?? '', by: staff?.name ?? 'staff' })],
     ).catch(() => {});
     void (async () => {
-      const owners = await pool.query(`SELECT id FROM team_members WHERE access_level IN ('owner','manager') AND active`).catch(() => ({ rows: [] as any[] }));
+      const owners = await pool.query(`SELECT id, name, access_level FROM team_members WHERE access_level IN ('owner','manager') AND active`).catch(() => ({ rows: [] as any[] }));
       const label = ({ broken: 'broken', damaged: 'damaged', maintenance: 'needs maintenance', other: 'has an issue' } as Record<string, string>)[p.data.kind];
-      for (const o of owners.rows) void pushToOwner('staff', o.id, '🧰 Equipment issue reported', `${name} — ${label} (by ${staff?.name ?? 'staff'})`);
+      for (const o of owners.rows.filter((x: any) => /^marsha/i.test(String(x.name ?? '')))) void pushToOwner('staff', o.id, '🧰 Equipment issue reported', `${name} — ${label} (by ${staff?.name ?? 'staff'})`);
     })();
     logAudit({ actor: String(staff?.name ?? 'staff'), action: 'asset_issue_report', target: code, detail: { kind: p.data.kind } });
     return { ok: true, id: rows[0].id };
@@ -5760,8 +5760,8 @@ const ITEMS_REQUIRED = {
     if (!res.ok) return reply.status(409).send({ error: 'rejected', message: res.reason });
     void (async () => {
       const staffName = String((request as any).staff?.name ?? 'A team member');
-      const owners = await pool.query(`SELECT id FROM team_members WHERE access_level IN ('owner','manager') AND active`).catch(() => ({ rows: [] as any[] }));
-      for (const o of owners.rows) void pushToOwner('staff', o.id, 'Leave request 🌴', `${staffName} requested ${res.days} day(s) off — review it in Leave.`);
+      const owners = await pool.query(`SELECT id, name, access_level FROM team_members WHERE access_level IN ('owner','manager') AND active`).catch(() => ({ rows: [] as any[] }));
+      for (const o of owners.rows.filter((x: any) => x.access_level === 'owner' || x.role === 'owner')) void pushToOwner('staff', o.id, 'Leave request 🌴', `${staffName} requested ${res.days} day(s) off — review it in Leave.`);
     })();
     return { ok: true, id: res.id, days: res.days };
   });
@@ -5827,8 +5827,8 @@ const ITEMS_REQUIRED = {
     if (!res.ok) return reply.status(409).send({ error: 'rejected', message: res.reason });
     void (async () => {
       const staffName = String((request as any).staff?.name ?? 'A team member');
-      const approvers = await pool.query(`SELECT id FROM team_members WHERE (access_level IN ('owner','manager') OR lower(name) = 'marsha') AND active`).catch(() => ({ rows: [] as any[] }));
-      for (const o of approvers.rows) void pushToOwner('staff', o.id, 'Day-off change 🗓️', `${staffName} asked to move their weekly day off to ${dayoff.WEEKDAYS[p.data.requestedDay]} — review it in Leave.`);
+      const approvers = await pool.query(`SELECT id, name, access_level FROM team_members WHERE (access_level IN ('owner','manager') OR lower(name) = 'marsha') AND active`).catch(() => ({ rows: [] as any[] }));
+      for (const o of approvers.rows.filter((x: any) => /^marsha/i.test(String(x.name ?? '')))) void pushToOwner('staff', o.id, 'Day-off change 🗓️', `${staffName} asked to move their weekly day off to ${dayoff.WEEKDAYS[p.data.requestedDay]} — review it in Leave.`);
     })();
     return { ok: true, id: res.id };
   });
@@ -7657,7 +7657,7 @@ const ITEMS_REQUIRED = {
       [d.item, d.quantity, d.eventId ?? null, d.supplier ?? null, d.note ?? null, by, d.photoUrl ?? null, assignId, assignName, d.location ?? null],
     );
     // If assigned at creation, tell the assignee it's theirs.
-    if (assignId) void pushToOwner('staff', assignId, '📦 A missing item is yours to sort out', `${d.item} ×${d.quantity}`);
+    if (assignId) void import('../domain/staffRelay.js').then(({ notifyMissingAssigned }) => notifyMissingAssigned(assignId!, [String(rows[0].id)])).catch(() => {});
     // Surface to owner/manager: bell feed + best-effort push (who + what).
     await pool.query(
       `INSERT INTO notifications (channel, template, scheduled_for, payload)
@@ -7665,8 +7665,8 @@ const ITEMS_REQUIRED = {
       [JSON.stringify({ id: rows[0].id, item: d.item, quantity: d.quantity, by })],
     ).catch(() => {});
     void (async () => {
-      const owners = await pool.query(`SELECT id FROM team_members WHERE access_level IN ('owner','manager') AND active`).catch(() => ({ rows: [] as any[] }));
-      for (const o of owners.rows) void pushToOwner('staff', o.id, '📦 Missing item reported', `${d.item} ×${d.quantity} — reported by ${by}`);
+      const owners = await pool.query(`SELECT id, name, access_level FROM team_members WHERE access_level IN ('owner','manager') AND active`).catch(() => ({ rows: [] as any[] }));
+      void owners; // owner, 29 Nov: only the person buying it is told (Sheikha asks if it's really theirs)
     })();
     return rows[0];
   });
@@ -7753,7 +7753,7 @@ const ITEMS_REQUIRED = {
     if (!rows[0]) return reply.status(404).send({ error: 'not_found' });
     // Tell the assignee they've been handed a to-buy item.
     if (p.data.memberId) {
-      void pushToOwner('staff', p.data.memberId, '📦 A missing item is yours to sort out', `${rows[0].item} ×${rows[0].quantity}`);
+      void import('../domain/staffRelay.js').then(({ notifyMissingAssigned }) => notifyMissingAssigned(String(p.data.memberId), [String(rows[0].id)])).catch(() => {});
     }
     return rows[0];
   });

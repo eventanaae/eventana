@@ -1052,8 +1052,8 @@ export async function publicRoutes(app: FastifyInstance) {
     ).catch(() => {});
     void import('../domain/eventContext.js')
       .then(({ staffEventBrief }) => staffEventBrief(event))
-      .then((b) => pushToStaff('New rating ⭐', `${stars}/5 · ${b.line}`, { eventId: event }))
-      .catch(() => pushToStaff('New rating ⭐', `${event} was rated ${stars}/5`, { eventId: event }));
+      .then(async (b) => (await import('../integrations/push.js')).pushToEventCrew(event, 'New rating ⭐', `${stars}/5 · ${b.line}`, { eventId: event }))
+      .catch(() => {});
     void recordGoodFeedbackRewards({ eventId: event, ratingId: inserted.rows[0].id, stars, feedback: feedback ?? null }).catch(() => {});
     // They gave feedback — stop any pending feedback reminder (email + WhatsApp).
     void cancelPendingFeedbackNotifications(event);

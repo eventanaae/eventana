@@ -179,6 +179,9 @@ export async function webhookRoutes(app: FastifyInstance) {
             const { supplierName, forwardSupplierReply } = await import('../domain/suppliers.js');
             const sup = await supplierName(msg.phone);
             if (sup) { await forwardSupplierReply(msg, sup); return; }
+            // A team member answering Sheikha (customer message, missing item, Monday shopping) — owner, 29 Nov.
+            const { staffRelayInbound } = await import('../domain/staffRelay.js');
+            if (await staffRelayInbound(msg)) return;
             // A team member answering Sheikha's Monday missing-items check (owner, 28 Nov).
             const { missingCheckInbound } = await import('../domain/missingCheck.js');
             if (await missingCheckInbound(msg)) return;

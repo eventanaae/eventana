@@ -661,7 +661,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
             `INSERT INTO missing_items (item, quantity, supplier, note, reported_by, assigned_to, assigned_name, status)
              VALUES ($1,$2,$3,$4,'Marsha (via Sheikha)',$5,$6,'requested')`,
             [item, qty, act.supplier ? String(act.supplier).slice(0, 120) : null, act.note ? String(act.note).slice(0, 300) : null, b?.id ?? null, b?.name ?? null]);
-          if (b?.id) { const { pushToOwner } = await import('../integrations/push.js'); void pushToOwner('staff', b.id, '📦 A missing item is yours to sort out', `${item} ×${qty}`); }
+          if (b?.id) { const id = (await pool.query<{ id: string }>(`SELECT id::text FROM missing_items WHERE lower(item) = lower($1) ORDER BY id DESC LIMIT 1`, [item])).rows[0]?.id; if (id) { const { notifyMissingAssigned } = await import('./staffRelay.js'); void notifyMissingAssigned(b.id, [id]); } }
           reply = `${reply}\n\n📦 Added to the missing list: ${item} ×${qty}${b?.name ? ` (for ${b.name}, Tuesday shopping)` : ''}.`.trim();
           continue;
         }

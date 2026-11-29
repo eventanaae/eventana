@@ -343,7 +343,7 @@ export async function processDelivery(
           if (r?.num) ref = `EV-${r.num}`;
           bits = [r?.customer, r?.baby ? `for ${r.baby}` : null, r?.d, r?.emirate].filter(Boolean).join(' · ');
         } catch { /* fall back to the id */ }
-        await pushToStaff('🎉 A new booking just came in!', `${ref}${bits ? ` — ${bits}` : ''} — tap to view.`, { eventId: evId });
+        /* owner, 29 Nov: a new booking no longer pings the team */ void 0;
       })();
     }
   }

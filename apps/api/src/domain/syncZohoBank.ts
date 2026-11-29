@@ -240,7 +240,7 @@ export async function syncZohoBank(): Promise<void> {
     const targets = await pool.query<{ id: string }>(
       `SELECT id FROM team_members WHERE active AND (lower(name) = 'marsha' OR access_level = 'owner')`,
     ).catch(() => ({ rows: [] as { id: string }[] }));
-    for (const t of targets.rows) {
+    for (const t of (false as boolean) ? targets.rows : []) { // owner, 29 Nov: removed (Bank Inbox still shows them)
       await pushToOwner('staff', t.id, title, bodyMsg, {}).catch(() => {});
     }
   }
