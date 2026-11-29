@@ -52,7 +52,7 @@ const PRICE: Record<string, [number, number, number, number]> = {
   'claude-opus-5': [5, 25, 0.50, 6.25],
   'claude-opus-5-5': [4, 20, 0.20, 5],
 };
-export const DAILY_ALERT_USD = 8;
+export const DAILY_ALERT_USD = 10;
 async function recordUsage(model: string, usage: any): Promise<void> {
   try {
     if (!usage) return;
@@ -94,13 +94,13 @@ export async function todaySpend(): Promise<{ usd: number; calls: number }> {
 
 /**
  * Owner, 29 Nov: «ابغى تسوي ليميتيشن من عندك». Hard daily limits, enforced here, per Dubai day:
- *   low       (tests, extras like campaign tips)            stops at $3
- *   normal    (team helpers: meeting, Sheikha↔Shamma, lists) stops at $8
- *   essential (Shamma answering Sheem, Sheikha answering Marsha, customer replies) stops at $12
- * Above a limit the call is refused (returns null) and Sheem is told once.
+ *   low       (tests, extras like campaign tips, playbook builds) stops at $3 a day
+ *   normal / essential (everything the team and customers need) never stop
+ * Sheem gets one WhatsApp when the day passes $10.
  */
 export type Priority = 'low' | 'normal' | 'essential';
-const CAPS: Record<Priority, number> = { low: 3, normal: 8, essential: 12 };
+// Owner, 29 Nov («ليش حد!»): Shamma and Sheikha never stop; only extras have a hard stop.
+const CAPS: Record<Priority, number> = { low: 3, normal: Number.POSITIVE_INFINITY, essential: Number.POSITIVE_INFINITY };
 export function dailyCaps(): Record<Priority, number> { return { ...CAPS }; }
 let capCache: { at: number; usd: number } | null = null;
 async function overBudget(priority: Priority): Promise<boolean> {

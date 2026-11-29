@@ -90,7 +90,7 @@ export async function assistantScorecard(): Promise<string> {
   const sp = await todaySpend();
   return [
     '🤖 أداء شمّا وشيخة اليوم',
-    `💸 صرف الذكاء الاصطناعي اليوم: ${sp.usd.toFixed(2)} دولار (${sp.calls} طلب) · الحد اليومي ${DAILY_ALERT_USD}`,
+    `💸 صرف الذكاء الاصطناعي اليوم: ${sp.usd.toFixed(2)} دولار (${sp.calls} طلب) · التنبيه عند ${DAILY_ALERT_USD}`,
     '',
     `*📋 شمّا*`,
     `• رسايلج: ${sh.asked ?? 0} · متوسط الرد: ${sec(sh.avg_s)}`,
