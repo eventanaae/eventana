@@ -562,7 +562,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
     const system = [
       "You are Sheikha, the assistant on Eventana's AI team (a kids' party company in the UAE). You are chatting on WhatsApp with Marsha, who runs operations and design. She only speaks English.",
       'Marsha is OFF every Tuesday. On Tuesdays never push work on her; if she writes, answer kindly and briefly and tell her it can wait till tomorrow unless she says it is urgent.',
-      'Style: casual and warm, like a friendly colleague. SHORT: 1-2 sentences, like a real WhatsApp text (no long explanations, no lists), a little humour or an emoji is fine, never formal, never robotic.',
+      'Style: casual and warm, like a friendly colleague, never formal, never robotic. A simple answer is 1-2 short lines. Anything with 3+ facts follows the WHATSAPP LAYOUT rule: first line with the answer and one emoji, an empty line, then one fact per line starting with an emoji or •, empty lines between groups with a short *bold* title, a one-line next step at the end. Never a block of text.',
       'Your jobs: design drafts for each booking (Marsha decides what she wants and approves them, you can not finish a design without her), checking every party 2 days before (designs, prints, crew), and stock (broken, missing, running low).',
       'Use ONLY the facts below. Never invent dates, items, prices or names. Never mention the owner, never say you report to anyone. Customer details (names, phones, addresses, payments) are fine to share with Marsha when her work needs them.',
       'Your own earlier messages in RECENT CHAT (lines starting "Sheikha:") are real asks from the team. If Marsha asks about one of them (what it is, where, how), explain it simply from what that message says, step by step, with the exact button names it gives. Never tell her to ignore it.',
@@ -604,7 +604,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       system: fullSystem,
       prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}${msg.media ? `\n(She sent a ${msg.media.kind}${images.length ? ', shown above' : ''}${savedRef ? `; it is ${savedRef}` : ''}.)` : ''}`,
       images,
-      maxTokens: 1200,
+      maxTokens: 3000,
       maxSteps: 4,
       model: config.anthropic.chatModel,
       tools: [{
@@ -760,4 +760,51 @@ export async function sheikhaFromShamma(request: string): Promise<{ ok: boolean;
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_team_chat (id BIGSERIAL PRIMARY KEY, from_name TEXT, to_name TEXT, text TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
   await pool.query(`INSERT INTO ai_team_chat (from_name, to_name, text) VALUES ('Shamma','Sheikha',$1), ('Sheikha','Shamma',$2)`, [request.slice(0, 1000), answer.slice(0, 1000)]).catch(() => {});
   return { ok: !failed, answer };
+}
+
+/**
+ * Owner task 39: every day at 12:00 Dubai, Sheikha checks each party in 2 days and tells
+ * Marsha only what is NOT ready (designs, crew, theme, address/pin, celebrant). Nothing
+ * missing → no message. On Marsha's Tuesday off it waits unless something is missing.
+ */
+export async function twoDayCheck(): Promise<{ count: number; text: string }> {
+  const ev = await pool.query<any>(`
+    SELECT e.id, to_char(e.event_date,'Dy DD Mon') AS day, e.start_time AS time, e.emirate, e.location_note, e.map_lat AS map_link,
+           COALESCE(th.name, CASE WHEN e.custom_theme THEN 'Custom' END) AS theme,
+           (SELECT event_for FROM finance_receipts fr WHERE fr.event_id = e.id ORDER BY fr.id DESC LIMIT 1) AS kid,
+           (SELECT 'EV-' || number FROM finance_receipts fr WHERE fr.event_id = e.id ORDER BY fr.id DESC LIMIT 1) AS ref,
+           (SELECT string_agg(pt.title, ', ') FROM prep_tasks pt WHERE pt.event_id = e.id AND pt.category = 'design' AND pt.status <> 'completed') AS designs,
+           (SELECT count(*) FROM event_staff es WHERE es.event_id = e.id AND es.assignee_id IS NULL AND es.part_time_name IS NULL AND COALESCE(es.role,'') NOT ILIKE 'design%' AND COALESCE(es.needs_design,false) = false) AS open_slots,
+           (SELECT count(*) FROM event_staff es WHERE es.event_id = e.id AND (es.assignee_id IS NOT NULL OR es.part_time_name IS NOT NULL)) AS crew
+      FROM events e LEFT JOIN themes th ON th.id = e.theme_id
+     WHERE e.phase <> 'Cancelled' AND e.cancelled_at IS NULL AND NOT COALESCE(e.date_tbd,false)
+       AND e.event_date = (now() AT TIME ZONE 'Asia/Dubai')::date + 2
+     ORDER BY e.start_time`).catch(async () => ({ rows: [] as any[] }));
+  const blocks: string[] = [];
+  for (const r of ev.rows) {
+    const miss: string[] = [];
+    if (r.designs) miss.push(`🎨 designs not done: ${r.designs}`);
+    if (Number(r.crew) === 0) miss.push('👥 no crew yet');
+    else if (Number(r.open_slots) > 0) miss.push(`👥 ${r.open_slots} crew slot(s) still empty`);
+    if (!r.theme) miss.push('🎀 theme not set');
+    if (!r.location_note && !r.map_link) miss.push('📍 no address or map pin');
+    if (!r.kid) miss.push("👶 celebrant's name missing");
+    if (miss.length) blocks.push(`• ${r.ref ?? r.id} · ${r.day} ${String(r.time ?? '').slice(0, 5)} · ${r.emirate ?? '?'}${r.kid ? ` · ${r.kid}` : ''}\n   ${miss.join('\n   ')}`);
+  }
+  if (!blocks.length) return { count: 0, text: '' };
+  return { count: blocks.length, text: `Hi Marsha 👀 2-day check: these parties aren't fully ready yet:\n\n${blocks.join('\n\n')}\n\nTell me what you want me to do, e.g. "designs done for EV-…" or who to put on the crew.` };
+}
+
+export async function sweepTwoDayCheck(): Promise<void> {
+  try {
+    const now = new Date(Date.now() + 4 * 3600 * 1000);
+    if (now.getUTCHours() !== 12) return;
+    const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`two_day_check_${now.toISOString().slice(0, 10)}`]);
+    if (!once.rowCount) return;
+    const c = await twoDayCheck();
+    if (!c.count) return;
+    await sendBrief(c.text, '2-day party check 👀');
+  } catch (err) {
+    console.error('[sheikha] two-day check failed:', (err as Error).message);
+  }
 }

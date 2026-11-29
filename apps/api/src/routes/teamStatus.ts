@@ -368,6 +368,27 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (text) await pool.query(`UPDATE wa_media SET transcript = $2 WHERE wa_message_id = $1`, [m.rows[0].wa_message_id, text]).catch(() => {});
     return { ready: true, ok: Boolean(text), chars: text?.length ?? 0, preview: text?.slice(0, 120) ?? null };
   });
+  // Owner task 8: reserve equipment for upcoming parties that were booked by hand and have none.
+  app.post('/api/team/reserve-backfill', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const ev = await pool.query<{ id: string }>(
+      `SELECT e.id FROM events e WHERE e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date AND NOT COALESCE(e.date_tbd,false)
+          AND e.phase <> 'Cancelled' AND e.cancelled_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM inventory_holds h WHERE h.event_id = e.id AND h.status IN ('held','reserved'))
+        ORDER BY e.event_date, e.start_time`);
+    const { reserveForManualEvent } = await import('../domain/manualReserve.js');
+    const out = [];
+    for (const r of ev.rows) out.push({ event: r.id, ...(await reserveForManualEvent(r.id).catch((e) => ({ reserved: [], clashes: [], error: (e as Error).message }))) });
+    return { checked: ev.rows.length, results: out.filter((x: any) => x.reserved.length || x.clashes.length || x.error) };
+  });
+  // Preview Sheikha's 2-day party check (what Marsha would get at 12:00).
+  app.get('/api/team/two-day-check', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { twoDayCheck } = await import('../domain/sheikha.js');
+    return twoDayCheck();
+  });
   // Preview Shamma's update for the owner (same text she sends).
   app.get('/api/team/owner-update', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);

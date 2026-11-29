@@ -105,6 +105,7 @@ export async function generateWithTools(args: {
       const uses = content.filter((b) => b.type === 'tool_use');
       const fin = args.finalTool ? uses.find((u) => u.name === args.finalTool!.name) : undefined;
       if (fin) return JSON.stringify(fin.input ?? {});
+      if (json.stop_reason === 'max_tokens') console.error(`[anthropic] tools: answer cut off at max_tokens (${args.maxTokens ?? 1200})`);
       if (json.stop_reason !== 'tool_use' || !uses.length) {
         const text = content.filter((b) => b.type === 'text').map((b) => b.text ?? '').join('').trim();
         // Answered in plain words instead of the final tool: keep the answer (owner, 29 Nov:
