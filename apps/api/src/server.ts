@@ -70,6 +70,8 @@ export async function buildServer(): Promise<FastifyInstance> {
    * other type would trigger a CORS preflight the browser can't satisfy there).
    * Accept it as a raw string; the /api/import route JSON-parses it itself.
    */
+  // The one-time secret setup page posts a plain HTML form.
+  app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_request, body: string, done) => { done(null, body); });
   app.addContentTypeParser('text/plain', { parseAs: 'string' }, (_request, body: string, done) => {
     done(null, body);
   });

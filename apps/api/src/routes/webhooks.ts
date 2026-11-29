@@ -221,6 +221,9 @@ export async function webhookRoutes(app: FastifyInstance) {
           if (n) request.log.info(`[360dialog] synced ${n} echo/history messages`);
           for (const msg of messages) {
             const result = await recordInboundMessage(msg);
+            // Owner, 29 Nov: keep the two numbers apart. Everything that came through 360dialog is the 0777 line.
+            await pool.query(`ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS line TEXT`).catch(() => {});
+            await pool.query(`UPDATE whatsapp_messages SET line = '0777' WHERE wa_message_id = $1`, [msg.messageId]).catch(() => {});
             if (result) request.log.info({ lead: result.lead.phone, ad: result.lead.sourceAdId }, '[360dialog] 0777 inbound recorded');
             // Owner, 29 Nov: Sheikha owns customer WhatsApp on 0777 (shadow mode until sending is enabled).
             if (result) { const { checkWatches } = await import('../domain/sheikhaWatch.js'); await checkWatches(msg.phone, msg.text ?? ''); }

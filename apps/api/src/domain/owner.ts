@@ -16,7 +16,7 @@ export const isOwnerPhone = (p: string) => tail(p) === OWNER_PHONE.slice(-9);
 
 async function chat(): Promise<string> {
   const r = await pool.query<{ direction: string; body: string }>(
-    `SELECT direction, body FROM whatsapp_messages WHERE right(phone, 9) = '566069616' AND COALESCE(body,'') <> ''
+    `SELECT direction, body FROM whatsapp_messages WHERE right(phone, 9) = '566069616' AND COALESCE(body,'') <> '' AND COALESCE(line,'') <> '0777'
       ORDER BY created_at DESC LIMIT 12`).catch(() => ({ rows: [] as { direction: string; body: string }[] }));
   return r.rows.reverse().map((m) => `${m.direction === 'in' ? 'شيم' : 'شمّا'}: ${m.body}`).join('\n');
 }

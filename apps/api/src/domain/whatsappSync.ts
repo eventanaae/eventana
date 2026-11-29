@@ -15,11 +15,13 @@ const d = (s: unknown) => String(s ?? '').replace(/\D+/g, '');
 const textOf = (m: any): string =>
   String(m?.text?.body ?? m?.button?.text ?? m?.interactive?.button_reply?.title ?? m?.image?.caption ?? m?.video?.caption ?? '');
 
+let lineCol = false;
 async function save(phone: string, id: string, direction: 'in' | 'out', body: string, at: Date | null): Promise<void> {
   if (!phone || !id) return;
+  if (!lineCol) { await pool.query(`ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS line TEXT`).catch(() => {}); lineCol = true; }
   await pool.query(
-    `INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, created_at)
-     VALUES ($1,$2,$3,$4,$5, COALESCE($6, now()))
+    `INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, created_at, line)
+     VALUES ($1,$2,$3,$4,$5, COALESCE($6, now()), '0777')
      ON CONFLICT (wa_message_id) DO NOTHING`,
     [phone, id, direction, body, direction === 'out' ? 'staff' : null, at],
   ).catch((e) => console.error('[wa-sync] save failed:', (e as Error).message));

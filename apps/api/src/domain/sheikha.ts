@@ -238,7 +238,7 @@ export async function facts(): Promise<string> {
 
 async function thread(): Promise<string> {
   const r = await pool.query<{ direction: string; body: string }>(
-    `SELECT direction, body FROM whatsapp_messages WHERE right(phone, 9) = '564500777' AND COALESCE(body,'') <> ''
+    `SELECT direction, body FROM whatsapp_messages WHERE right(phone, 9) = '564500777' AND COALESCE(body,'') <> '' AND COALESCE(line,'') <> '0777'
       ORDER BY created_at DESC LIMIT 16`).catch(() => ({ rows: [] as { direction: string; body: string }[] }));
   return r.rows.reverse().map((m) => `${m.direction === 'in' ? 'Marsha' : 'Sheikha'}: ${m.body}`).join('\n');
 }
@@ -611,8 +611,8 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       for (const act of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
         if (act?.type === 'message_customer' && act?.phone && act?.text) {
           // Owner, 29 Nov: information only the customer can give is asked from the CUSTOMER, on 0777.
-          const { sendFrom0777, d360Enabled } = await import('../integrations/d360.js');
-          if (d360Enabled()) {
+          const { sendFrom0777, d360Ready } = await import('../integrations/d360.js');
+          if (await d360Ready()) {
             const r = await sendFrom0777(String(act.phone), String(act.text).slice(0, 1500));
             if (r.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by) VALUES ($1,$2,'out',$3,'agent') ON CONFLICT (wa_message_id) DO NOTHING`,
               [String(act.phone).replace(/\D/g, ''), r.messageId ?? `sheikha-${Date.now()}`, String(act.text)]).catch(() => {});
