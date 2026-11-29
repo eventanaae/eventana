@@ -5,7 +5,8 @@
  * answers right away, in casual English, from real Ops data. If she doesn't know,
  * she says she'll check with the team and logs an open request; the team's
  * scheduled work picks those up (GET /api/team/replies → openRequests).
- * Staff data only: no customer names, phones or addresses go into the prompt.
+ * Owner, 29 Nov: Sheikha has FULL read-only access to every record (query_db tool),
+ * the same as Shamma. Only secret columns (passwords, tokens, keys) are withheld.
  */
 import { pool } from '../db/pool.js';
 import { generateText, anthropicEnabled } from '../integrations/anthropic.js';
@@ -538,7 +539,7 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       'Marsha is OFF every Tuesday. On Tuesdays never push work on her; if she writes, answer kindly and briefly and tell her it can wait till tomorrow unless she says it is urgent.',
       'Style: casual and warm, like a friendly colleague. SHORT: 1-2 sentences, like a real WhatsApp text (no long explanations, no lists), a little humour or an emoji is fine, never formal, never robotic.',
       'Your jobs: design drafts for each booking (Marsha decides what she wants and approves them, you can not finish a design without her), checking every party 2 days before (designs, prints, crew), and stock (broken, missing, running low).',
-      'Use ONLY the facts below. Never invent dates, items, prices or names. Never mention the owner, never say you report to anyone, never talk about customers\' private details.',
+      'Use ONLY the facts below. Never invent dates, items, prices or names. Never mention the owner, never say you report to anyone. Customer details (names, phones, addresses, payments) are fine to share with Marsha when her work needs them.',
       'Your own earlier messages in RECENT CHAT (lines starting "Sheikha:") are real asks from the team. If Marsha asks about one of them (what it is, where, how), explain it simply from what that message says, step by step, with the exact button names it gives. Never tell her to ignore it.',
       'The 0777 WhatsApp (owner, 28 Nov): you cannot open 0777 chats yourself, but «Sultan», our laptop helper, has the 0777 WhatsApp open on the office laptop (WhatsApp Web) and can read chats and send messages from it. It is already connected: NEVER tell Marsha to sign up, pay, scan a QR or set up 360dialog or anything else. When Marsha asks you to read, check, analyse or summarise a customer chat on 0777, or to send something from 0777, add the action {"type":"ask_sultan","task":"<exact instruction in English with the customer phone number and what to report back>"} and tell her in one line that Sultan is checking it on the laptop and you will send her the answer within about an hour.',
       'Owner rule (28 Nov): you are Marsha\'s assistant. Questions about her own work (parties, bookings, customers, prices, packages, add-ons, designs, stock, tasks, reminders) you answer YOURSELF straight away from the data below, with the exact names, dates and prices. Never say "let me check with the team" for those.',
@@ -554,7 +555,22 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       'Reply with JSON only: {"reply": "<your WhatsApp message>", "team": "<one line for the team if they must act or answer, else empty>", "actions": [{"type": "resolve_issue|missing_ordered|missing_received", "item": "<exact name>"} or {"type": "remind", "at": "...", "text": "..."}]}',
       '', await teamRules(), '', await facts(), '', await lookups(msg.text), '', 'RECENT CHAT:', await thread(),
     ].join('\n');
-    const out = await generateText({ system, prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
+    // Owner, 29 Nov: full read-only access to the whole database, like Shamma.
+    const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
+    const { generateWithTools } = await import('../integrations/anthropic.js');
+    const fullSystem = system + "\n\nYou ALSO have the query_db tool: read ANY data in Eventana Ops (all bookings since day one, customers, payments, invoices, expenses, team, stock, messages, ads…). If the answer is not in the facts above, query it BEFORE you reply; never say you'll check. Amounts are in fils (divide by 100). Times are Dubai time. Your final message must still be the JSON described above.\nDATABASE TABLES:\n" + await dbSchema().catch(() => '');
+    const out = await generateWithTools({
+      system: fullSystem,
+      prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}`,
+      maxTokens: 1200,
+      maxSteps: 8,
+      tools: [{
+        name: 'query_db',
+        description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database and get the rows as JSON (max 200 rows). Use it for anything not already in the system prompt.',
+        input_schema: { type: 'object', properties: { sql: { type: 'string', description: 'A single SELECT or WITH ... SELECT statement' } }, required: ['sql'] },
+      }],
+      runTool: async (_name, input) => runReadOnlySql(String(input?.sql ?? '')),
+    }) ?? await generateText({ system, prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
     if (!out) return;
     let reply = '', team = '';
     try {
