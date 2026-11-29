@@ -101,6 +101,7 @@ export async function think(phone: string, text: string): Promise<{ who: string;
       await teamRules(),
     ].join('\n');
     const out = await generateWithTools({
+      priority: 'essential',
       system, prompt: `The latest message in this chat: ${text.slice(0, 1500)}`, maxTokens: 1500, maxSteps: 5, model: config.anthropic.chatModel,
       tools: [{ name: 'query_db', description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database (max 200 rows, JSON).',
         input_schema: { type: 'object', properties: { sql: { type: 'string' } }, required: ['sql'] } }],

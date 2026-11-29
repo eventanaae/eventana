@@ -134,6 +134,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
       const shImages = imagesFor(saved);
       const shRef = msg.media ? await photoRef(msg.messageId) : '';
       const out = await generateWithTools({
+        priority: 'essential',
         // Test 29 Nov: 4 of 20 questions came back with no answer (plain text / cut JSON).
         // The answer is now a forced tool call, so there is always a reply.
         finalTool: { name: 'answer', description: 'Your final answer to Sheem.', input_schema: { type: 'object', properties: {
@@ -153,7 +154,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
           input_schema: { type: 'object', properties: { sql: { type: 'string', description: 'A single SELECT or WITH ... SELECT statement' } }, required: ['sql'] },
         }],
         runTool: async (_name, input) => runReadOnlySql(String(input?.sql ?? '')),
-      }) ?? await generateText({ system, prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
+      }) ?? await generateText({ priority: 'essential', system, prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
       if (out) {
         try {
           const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
@@ -197,7 +198,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
       }
     }
     if (dry && (!reply || reply.startsWith('{'))) { dry.reply = '(NO ANSWER)'; dry.team = team; return; }
-    if (!reply || reply.startsWith('{')) { reply = 'شمّا متوقفة شوي بسبب مشكلة في النظام، وما قدرت أقرا رسالتج. الفريق عرف، وبرد عليج أول ما ترجع.'; team = team || msg.text.slice(0, 480); }
+    if (!reply || reply.startsWith('{')) { const { todaySpend, dailyCaps } = await import('../integrations/anthropic.js'); const capped = (await todaySpend()).usd >= dailyCaps().essential; reply = capped ? `🛑 وصلنا الحد اليومي للذكاء الاصطناعي (${dailyCaps().essential} دولار)، فما أقدر أرد لين باجر.` : 'شمّا متوقفة شوي بسبب مشكلة في النظام، وما قدرت أقرا رسالتج. الفريق عرف، وبرد عليج أول ما ترجع.'; team = team || msg.text.slice(0, 480); }
     // Owner task protocol (28 Nov): every request becomes a tracked task with one responsible
     // employee; Shamma tells her who has it, and the result/delay reaches her automatically.
     if (dry) { dry.reply = reply; dry.team = team; return; }
