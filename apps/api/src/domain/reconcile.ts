@@ -399,7 +399,7 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
 
   // Sheikha's reminders to Marsha (AI team).
   await import('./sheikha.js')
-    .then(async ({ sweepSheikhaReminders, sweepTomorrowBrief, sweepDesignsBrief, sweepTwoDayCheck }) => { await sweepSheikhaReminders(); await sweepDesignsBrief(); await sweepTomorrowBrief(); await sweepTwoDayCheck(); await (await import('./waitingCustomers.js')).sweepWaitingCustomers(); await (await import('./adsWeekly.js')).sweepAdsWeekly().catch(() => {}); await (await import('./customerQueue.js')).sweepCustomerQueue().catch((e) => console.error('[customer-queue]', e)); await (await import('./followupOffer.js')).sweepFollowupOffer().catch((e) => console.error('[followup-offer]', e)); })
+    .then(async ({ sweepSheikhaReminders, sweepTomorrowBrief, sweepDesignsBrief, sweepTwoDayCheck }) => { await sweepSheikhaReminders(); await sweepDesignsBrief(); await sweepTomorrowBrief(); await sweepTwoDayCheck(); await (await import('./waitingCustomers.js')).sweepWaitingCustomers(); await (await import('./adsWeekly.js')).sweepAdsWeekly().catch(() => {}); await (await import('./customerQueue.js')).sweepCustomerQueue().catch((e) => console.error('[customer-queue]', e)); await (await import('./followupOffer.js')).sweepFollowupOffer().catch((e) => console.error('[followup-offer]', e)); await (await import('./offerBlast.js')).sweepOfferBlast().catch((e) => console.error('[offer-blast]', e)); })
     .catch((err) => console.error('[sheikha] sweep failed:', err));
 
   // Owner task protocol (28 Nov): results, blocks and delays of the owner's tasks → Shamma → owner.

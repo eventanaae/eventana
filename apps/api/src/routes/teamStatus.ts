@@ -372,6 +372,22 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const next = await followupCandidates().catch(() => []);
     return { templates: (await listTemplates360()).filter((t) => t.name === OFFER_TEMPLATE), nextFollowups: next.length };
   });
+  // Owner, 29 Nov: the one-time offer to everyone who messaged and didn't book.
+  app.post('/api/team/offer-blast/prepare', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const m = await import('../domain/offerBlast.js');
+    // Reading ~600 chats takes minutes: run it in the background, check GET for progress.
+    void m.prepareOfferBlast().then((r) => console.log('[offer-blast] prepared', r)).catch((e) => console.error('[offer-blast] prepare failed', e));
+    return { started: true, status: await m.offerBlastStatus() };
+  });
+  app.get('/api/team/offer-blast', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const m = await import('../domain/offerBlast.js');
+    const sample = await pool.query(`SELECT right(phone,4) last4, lang, status, reason FROM ai_offer_blast ORDER BY random() LIMIT 30`);
+    return { status: await m.offerBlastStatus(), sample: sample.rows };
+  });
   app.post('/api/team/stt/test', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

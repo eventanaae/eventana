@@ -2121,3 +2121,16 @@ CREATE TABLE IF NOT EXISTS ai_followup_offers (
   error    TEXT,
   sent_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Owner, 29 Nov: one-time offer to everyone who ever messaged us and didn't book (customers only).
+CREATE TABLE IF NOT EXISTS ai_offer_blast (
+  phone9    TEXT PRIMARY KEY,
+  phone     TEXT NOT NULL,
+  name      TEXT,
+  lang      TEXT NOT NULL DEFAULT 'en',
+  status    TEXT NOT NULL DEFAULT 'pending',
+  reason    TEXT,
+  error     TEXT,
+  sent_at   TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
