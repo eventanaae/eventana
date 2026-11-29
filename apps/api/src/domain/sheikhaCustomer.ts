@@ -64,6 +64,20 @@ async function chatHistory(phone: string): Promise<string> {
   return r.rows.reverse().map((m) => `[${m.at}] ${m.direction === 'in' ? 'Customer' : m.sent_by === 'agent' ? 'Sheikha' : 'Eventana team'}: ${m.body}`).join('\n');
 }
 
+/** Marsha's messages to Sheikha in the last 3 days that mention this customer (last digits or name). */
+async function marshaAbout(phone: string): Promise<string> {
+  const d = String(phone).replace(/\D/g, '');
+  const last4 = d.slice(-4);
+  const nm = await pool.query<{ name: string }>(`SELECT name FROM customers WHERE right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) = right($1,9) LIMIT 1`, [d]).catch(() => ({ rows: [] as { name: string }[] }));
+  const first = String(nm.rows[0]?.name ?? '').trim().split(/\s+/)[0] ?? '';
+  const r = await pool.query<{ body: string; at: string }>(
+    `SELECT body, to_char(created_at AT TIME ZONE 'Asia/Dubai','Dy HH24:MI') AS at FROM whatsapp_messages
+      WHERE right(phone,9) = '564500777' AND direction = 'in' AND COALESCE(line,'') <> '0777' AND created_at > now() - interval '3 days'
+        AND (body LIKE '%' || $1 || '%' OR ($2 <> '' AND body ILIKE '%' || $2 || '%'))
+      ORDER BY created_at DESC LIMIT 12`, [last4, first.length >= 3 ? first : '']).catch(() => ({ rows: [] as { body: string; at: string }[] }));
+  return r.rows.length ? r.rows.reverse().map((m) => `- ${m.at}: ${m.body.slice(0, 600)}`).join('\n') : '(none)';
+}
+
 async function playbook(): Promise<string> {
   const r = await pool.query<{ v: string }>(`SELECT value #>> '{}' AS v FROM settings WHERE key = 'sheikha_playbook'`).catch(() => ({ rows: [] as { v: string }[] }));
   return String(r.rows[0]?.v ?? '').slice(0, 12000);
@@ -78,9 +92,13 @@ export async function think(phone: string, text: string): Promise<{ who: string;
       'HOW TO ANSWER HERE: decide who is writing, then answer by calling the answer tool. Many 0777 chats are suppliers, part-timers (clowns, face painters, drivers) or staff: for them set who accordingly and leave reply empty (Marsha handles them). For customers write the full reply; if you must escalate, the reply tells the customer naturally that you are checking with the team. Use the query_db tool for anything not below (bookings, customers, themes, packages, services, delivery zones, payments). Amounts in the database are fils (÷100). Dubai time.',
       `Today in Dubai: ${new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ')}.`, '',
       'PLAYBOOK FROM 6 MONTHS OF EVENTANA CHATS:', (await playbook()) || '(not built yet: rely on the master prompt and the data)', '',
-      'EVENTANA OPS GUIDE:', OPS_GUIDE, '', await teamRules(), '', await lookups(text), '',
+      'EVENTANA OPS GUIDE:', OPS_GUIDE, '', await lookups(text), '',
       'DATABASE TABLES:', await dbSchema().catch(() => ''), '',
-      'THIS CUSTOMER\'S CHAT (oldest first):', await chatHistory(phone),
+      'THIS CUSTOMER\'S CHAT (oldest first):', await chatHistory(phone), '',
+      // Owner, 29 Nov: Marsha's own words about this customer (prices, decisions) win over anything else.
+      'MARSHA\'S INSTRUCTIONS TO YOU ABOUT THIS CUSTOMER (last 3 days, newest last; her latest word wins):', await marshaAbout(phone), '',
+      'HOW LONG: answer ONLY the customer\'s new question in 1-2 short lines. Never resend the full quote or repeat prices already sent unless Marsha asked for a full quote. Never invent, scale or "correct" a price.', '',
+      await teamRules(),
     ].join('\n');
     const out = await generateWithTools({
       system, prompt: `The latest message in this chat: ${text.slice(0, 1500)}`, maxTokens: 1500, maxSteps: 5, model: config.anthropic.chatModel,
@@ -90,7 +108,7 @@ export async function think(phone: string, text: string): Promise<{ who: string;
       finalTool: { name: 'answer', description: 'Your final decision for this message.',
         input_schema: { type: 'object', properties: {
           who: { type: 'string', enum: ['customer', 'supplier', 'part_timer', 'staff', 'other'], description: 'Who is writing: a customer (or someone asking about a party), a supplier/vendor, a part-timer/freelancer (clown, face painter, driver), Eventana staff, or other (spam, personal).' },
-          reply: { type: 'string', description: 'The WhatsApp message to send to this person if who=customer; empty otherwise or if no reply is needed (e.g. they just said ok/thanks).' },
+          reply: { type: 'string', description: 'The WhatsApp message to send if who=customer: ONLY the answer to their new question, 1-2 short lines; empty if no reply is needed (ok/thanks).' },
           escalate: { type: 'string', description: 'Exact question for Marsha if needed, else empty.' },
         }, required: ['who', 'reply', 'escalate'] } },
     });
