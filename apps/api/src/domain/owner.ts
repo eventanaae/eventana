@@ -76,7 +76,7 @@ async function ownerLookups(text: string): Promise<string> {
 }
 
 /** The owner wrote to us: Shamma answers now and queues work for the team. Never throws. */
-export async function ownerInbound(msg: InboundMessage): Promise<void> {
+export async function ownerInbound(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null): Promise<void> {
   try {
     if (!msg.text.trim()) return;
     let reply = '', team = '';
@@ -97,19 +97,25 @@ export async function ownerInbound(msg: InboundMessage): Promise<void> {
         'إذا طلبت شغل: قولي «وصل، الفريق بيسويه» بسطر، واكتبي الطلب في team بجملة وحدة.',
         'لا تطلبين منها شي إلا إذا ضروري، ولا تكثرين أسئلة.',
         'إنتي تنفذين بنفسج مب بس تتكلمين: إذا طلبت تذكير سنوي (عيد ميلاد، ذكرى) سويه على طول بـ actions: {"type":"yearly_reminder","month":1-12,"day":1-31,"text":"<عن شو>"} وقولي لها إنه انحفظ. ولا تحطينه في team.',
+        'الصور (شيم، ٢٩ نوفمبر): تشوفين الصور اللي ترسلها شيم، تنعرض لج مع رسالتها. قولي بسطر شو فيها. إذا طلبت تضيفينها على إيصال: {"type":"attach_photo","receipt":"<رقم الإيصال أو EV-…>","photo":"P<من قائمة PHOTOS>"} (إذا توها مرسلتها خذي أحدث صورة منها). الفويس للحين ما تقدرين تسمعينه، فقولي لها تكتبه.',
         'رجّعي JSON بس: {"reply":"<رسالتج لها>","team":"<الطلب للفريق أو فاضي>","actions":[...]}',
         '', 'دليل نظام إيفنتانا (بالإنجليزي، للمعلومة بس):', OPS_GUIDE, '', await teamRules(), '', `حجوزات هالشهر: ${month.rows[0]?.n ?? 0}`, await facts(), '', await ownerLookups(msg.text), '',
         'كل طلباتها من التيم (آخر ١٤ يوم + المفتوحة):', await openTasksText(), '',
         'إذا طلبت «ابديت» أو «شو صار» أو «وين وصلتوا» عن طلباتها: لا تعطينها أخبار عامة. عطيها طلباتها هي بالذات، كل طلب بسطر: شو طلبت، والحالة (خلص / شغالين / متوقف وليش)، والنتيجة. الأهم والمتوقف أول. بدون أرقام مهام.',
+        await (await import('../integrations/waMedia.js')).recentPhotosText(), '',
         'آخر المحادثة:', await chat(),
       ].join('\n');
       // Full read-only access to the whole database (owner, 29 Nov), on top of the ready-made picture above.
       const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
       const { generateWithTools } = await import('../integrations/anthropic.js');
       const fullSystem = system + '\n\nعندج كمان أداة query_db: تقرين أي بيانات في النظام كله (كل الحجوزات من أول يوم، الزباين، الدفع، الفواتير، المصاريف، الفريق، المخزون، الرسايل، الإعلانات…). إذا الجواب مب في البيانات فوق، استخدميها قبل لا تردين، ولا تقولين «بتأكد». المبالغ بالفلس (اقسمي على ١٠٠). الوقت بتوقيت دبي.\nجداول النظام:\n' + await dbSchema().catch(() => '');
+      const { imagesFor, photoRef } = await import('../integrations/waMedia.js');
+      const shImages = imagesFor(saved);
+      const shRef = msg.media ? await photoRef(msg.messageId) : '';
       const out = await generateWithTools({
         system: fullSystem,
-        prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}`,
+        prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}${msg.media ? `\n(أرسلت ${msg.media.kind === 'image' ? 'صورة' : 'ملف'}${shImages.length ? '، معروضة فوق' : ''}${shRef ? `، رقمها ${shRef}` : ''}.)` : ''}`,
+        images: shImages,
         maxTokens: 1200,
         maxSteps: 4,
         model: config.anthropic.chatModel,
@@ -124,6 +130,12 @@ export async function ownerInbound(msg: InboundMessage): Promise<void> {
         try {
           const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
           for (const a of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
+            if (a?.type === 'attach_photo') {
+              const { attachPhotoAction } = await import('../integrations/waMedia.js');
+              const res = await attachPhotoAction(a, String(msg.phone).replace(/\D/g, '').slice(-9));
+              reply = `${reply}\n\n${res.ok ? `📎 انضافت الصورة على إيصال ${res.number} في أوبس.` : 'ما قدرت أضيف الصورة على الإيصال.'}`.trim();
+              continue;
+            }
             if (a?.type === 'yearly_reminder' && Number(a.month) >= 1 && Number(a.month) <= 12 && Number(a.day) >= 1 && Number(a.day) <= 31) {
               const { addYearlyReminder } = await import('./ownerReminders.js');
               await addYearlyReminder(Number(a.month), Number(a.day), String(a.text ?? 'تذكير')).catch(() => {});

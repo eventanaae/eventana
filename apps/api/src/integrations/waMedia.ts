@@ -99,3 +99,40 @@ export async function attachToReceipt(receiptNumber: string, url: string): Promi
       RETURNING number::text`, [n, url]);
   return r.rowCount ? { ok: true, number: r.rows[0]!.number } : { ok: false, error: `receipt ${n} not found` };
 }
+
+/** The photo just received, ready to show the AI (Sheikha and Shamma share this). */
+export function imagesFor(saved: { fetched: Fetched | null } | null | undefined): Array<{ mime: string; data: string }> {
+  const f = saved?.fetched;
+  const vm = f ? visionMime(f.mime) : null;
+  return f && vm && f.bytes.length < 4_500_000 ? [{ mime: vm, data: Buffer.from(f.bytes).toString('base64') }] : [];
+}
+
+/** The P-ref of a saved message's photo, e.g. "P12". */
+export async function photoRef(waMessageId: string): Promise<string> {
+  const r = await pool.query<{ id: string }>(`SELECT id::text FROM wa_media WHERE wa_message_id = $1`, [waMessageId]).catch(() => ({ rows: [] as { id: string }[] }));
+  return r.rows[0] ? `P${r.rows[0].id}` : '';
+}
+
+/** attach_photo action: photo P-ref (or the sender's newest photo) → receipt. */
+export async function attachPhotoAction(act: { receipt?: unknown; photo?: unknown }, senderLast9: string): Promise<{ ok: boolean; number?: string; error?: string }> {
+  const ref = String(act?.photo ?? '').replace(/\D/g, '');
+  const ph = await pool.query<{ url: string | null }>(
+    ref ? `SELECT url FROM wa_media WHERE id = $1::bigint` : `SELECT url FROM wa_media WHERE right(phone,9) = $1 AND kind IN ('image','document') ORDER BY created_at DESC LIMIT 1`,
+    [ref || senderLast9]).catch(() => ({ rows: [] as { url: string | null }[] }));
+  return ph.rows[0]?.url ? attachToReceipt(String(act?.receipt ?? ''), ph.rows[0].url) : { ok: false, error: 'I could not find that photo saved' };
+}
+
+/** Recent photos list for an assistant's prompt (last 3 days). */
+export async function recentPhotosText(): Promise<string> {
+  const r = await pool.query<{ id: string; who: string; kind: string; caption: string | null; url: string | null; at: string }>(
+    `SELECT m.id::text,
+            CASE WHEN right(m.phone,9) = '564500777' THEN 'Marsha (company phone)'
+                 WHEN EXISTS (SELECT 1 FROM team_members t WHERE t.access_level = 'owner' AND right(regexp_replace(COALESCE(t.phone,''),'\D','','g'),9) = right(m.phone,9)) THEN 'Sheem'
+                 ELSE 'customer ' || m.phone END AS who,
+            m.kind, m.caption, m.url, to_char(m.created_at AT TIME ZONE 'Asia/Dubai','DD Mon HH24:MI') AS at
+       FROM wa_media m WHERE m.created_at > now() - interval '3 days' AND m.kind IN ('image','document')
+      ORDER BY m.created_at DESC LIMIT 15`).catch(() => ({ rows: [] as any[] }));
+  if (!r.rows.length) return 'PHOTOS: none in the last 3 days.';
+  return 'PHOTOS (newest first; use the P-ref with attach_photo):\n' + r.rows.map((p: any) =>
+    `P${p.id} · ${p.at} · from ${p.who} · ${p.kind}${p.caption ? ` · caption "${p.caption}"` : ''}${p.url ? '' : ' · (could not be downloaded)'}`).join('\n');
+}

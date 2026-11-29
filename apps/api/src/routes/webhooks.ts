@@ -174,7 +174,7 @@ export async function webhookRoutes(app: FastifyInstance) {
             if (isCompanyPhone(msg.phone)) { await sheikhaReply(msg, saved); return; }
             // The owner: Shamma's line, never the customer bot (owner, 28 Nov).
             const { isOwnerPhone, ownerInbound } = await import('../domain/owner.js');
-            if (isOwnerPhone(msg.phone)) { await ownerInbound(msg); return; }
+            if (isOwnerPhone(msg.phone)) { await ownerInbound(msg, saved); return; }
             // A supplier Sheikha contacted: forward to Marsha, never the customer bot.
             const { supplierName, forwardSupplierReply } = await import('../domain/suppliers.js');
             const sup = await supplierName(msg.phone);
