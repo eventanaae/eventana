@@ -127,7 +127,7 @@ export async function recentPhotosText(): Promise<string> {
   const r = await pool.query<{ id: string; who: string; kind: string; caption: string | null; url: string | null; at: string }>(
     `SELECT m.id::text,
             CASE WHEN right(m.phone,9) = '564500777' THEN 'Marsha (company phone)'
-                 WHEN EXISTS (SELECT 1 FROM team_members t WHERE t.access_level = 'owner' AND right(regexp_replace(COALESCE(t.phone,''),'\D','','g'),9) = right(m.phone,9)) THEN 'Sheem'
+                 WHEN EXISTS (SELECT 1 FROM team_members t WHERE t.access_level = 'owner' AND right(regexp_replace(COALESCE(t.phone,''),'\\D','','g'),9) = right(m.phone,9)) THEN 'Sheem'
                  ELSE 'customer ' || m.phone END AS who,
             m.kind, m.caption, m.url, to_char(m.created_at AT TIME ZONE 'Asia/Dubai','DD Mon HH24:MI') AS at
        FROM wa_media m WHERE m.created_at > now() - interval '3 days' AND m.kind IN ('image','document')
