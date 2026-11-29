@@ -2111,3 +2111,13 @@ CREATE TABLE IF NOT EXISTS ai_customer_queue (
 );
 CREATE INDEX IF NOT EXISTS ai_customer_queue_due ON ai_customer_queue (status, due_at);
 ALTER TABLE ai_customer_queue ADD COLUMN IF NOT EXISTS template BOOLEAN NOT NULL DEFAULT false;
+
+-- Owner, 29 Nov: everyone who messaged 0777 and didn't book gets the offer message 3 days later, once.
+CREATE TABLE IF NOT EXISTS ai_followup_offers (
+  phone9   TEXT PRIMARY KEY,
+  phone    TEXT NOT NULL,
+  lang     TEXT,
+  ok       BOOLEAN NOT NULL DEFAULT false,
+  error    TEXT,
+  sent_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
