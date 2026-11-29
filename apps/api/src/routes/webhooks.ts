@@ -223,6 +223,7 @@ export async function webhookRoutes(app: FastifyInstance) {
             const result = await recordInboundMessage(msg);
             if (result) request.log.info({ lead: result.lead.phone, ad: result.lead.sourceAdId }, '[360dialog] 0777 inbound recorded');
             // Owner, 29 Nov: Sheikha owns customer WhatsApp on 0777 (shadow mode until sending is enabled).
+            if (result) { const { checkWatches } = await import('../domain/sheikhaWatch.js'); await checkWatches(msg.phone, msg.text ?? ''); }
             if (result) { const { sheikhaCustomerInbound } = await import('../domain/sheikhaCustomer.js'); await sheikhaCustomerInbound(msg); }
           }
         } catch (err) {

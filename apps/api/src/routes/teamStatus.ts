@@ -225,6 +225,17 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true, mode };
   });
 
+  // Wake Sheikha on a pending customer task now (e.g. a follow-up the watch missed).
+  app.post('/api/team/sheikha/followup', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { phone?: unknown; task?: unknown; customerText?: unknown };
+    if (!b.phone || !b.task) return reply.code(400).send({ error: 'phone and task required' });
+    const { runFollowUp } = await import('../domain/sheikhaWatch.js');
+    void runFollowUp(String(b.phone), String(b.task), String(b.customerText ?? ''));
+    return { ok: true, started: true };
+  });
+
   app.get('/api/team/tomorrow', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
