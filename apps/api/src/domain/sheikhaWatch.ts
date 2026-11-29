@@ -26,7 +26,7 @@ export async function addWatch(phone: string, task: string): Promise<void> {
 export async function runFollowUp(phone: string, task: string, customerText: string): Promise<void> {
   const { sheikhaReply } = await import('./sheikha.js');
   const text = `[SYSTEM WAKE-UP, not from Marsha] The customer +${String(phone).replace(/\D/g, '')} just wrote on 0777: «${customerText.slice(0, 800)}». `
-    + `Your pending task from Marsha: ${task}. Read that customer's chat and booking data (query_db), do the task now with your actions (for a booking: create_receipt with every field you have; ask Marsha only for what is truly missing), then tell Marsha in one or two lines what you did.`;
+    + `Your pending task from Marsha: ${task}. Read that customer's chat and booking data (query_db), do the task now with your actions (for a booking: create_receipt with every field you have; anything only the customer can give, ask the CUSTOMER with message_customer plus a new watch_customer; ask Marsha only for company decisions), then tell Marsha in one or two lines what you did.`;
   await sheikhaReply({ phone: '971564500777', name: null, messageId: `wake-${Date.now()}`, text, timestamp: new Date() } as any);
 }
 
