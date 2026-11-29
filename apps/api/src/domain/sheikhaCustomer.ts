@@ -10,6 +10,7 @@
  * pauses when a human replied to that customer from the phone app in the last 6 hours;
  * escalates to Marsha (in live mode) instead of guessing; one reply per inbound message.
  */
+import { config } from '../config.js';
 import { pool } from '../db/pool.js';
 import { generateWithTools } from '../integrations/anthropic.js';
 import type { InboundMessage } from '../integrations/whatsapp.js';
@@ -83,7 +84,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage): Promise<void>
       'THIS CUSTOMER\'S CHAT (oldest first):', await chatHistory(msg.phone),
     ].join('\n');
     const out = await generateWithTools({
-      system, prompt: `The customer just wrote: ${msg.text.slice(0, 1500)}`, maxTokens: 1200, maxSteps: 8,
+      system, prompt: `The customer just wrote: ${msg.text.slice(0, 1500)}`, maxTokens: 1200, maxSteps: 5, model: config.anthropic.chatModel,
       tools: [{ name: 'query_db', description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database (max 200 rows, JSON).',
         input_schema: { type: 'object', properties: { sql: { type: 'string' } }, required: ['sql'] } }],
       runTool: async (_n, input) => runReadOnlySql(String(input?.sql ?? '')),

@@ -8,6 +8,7 @@
  * Owner, 29 Nov: Sheikha has FULL read-only access to every record (query_db tool),
  * the same as Shamma. Only secret columns (passwords, tokens, keys) are withheld.
  */
+import { config } from '../config.js';
 import { pool } from '../db/pool.js';
 import { generateText, anthropicEnabled } from '../integrations/anthropic.js';
 import { sendWhatsAppText, type InboundMessage } from '../integrations/whatsapp.js';
@@ -589,7 +590,8 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       system: fullSystem,
       prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}`,
       maxTokens: 1200,
-      maxSteps: 8,
+      maxSteps: 4,
+      model: config.anthropic.chatModel,
       tools: [{
         name: 'query_db',
         description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database and get the rows as JSON (max 200 rows). Use it for anything not already in the system prompt.',
