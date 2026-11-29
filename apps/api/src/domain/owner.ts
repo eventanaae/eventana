@@ -134,7 +134,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         system: fullSystem,
         prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}${msg.media ? `\n(أرسلت ${msg.media.kind === 'image' ? 'صورة' : 'ملف'}${shImages.length ? '، معروضة فوق' : ''}${shRef ? `، رقمها ${shRef}` : ''}.)` : ''}`,
         images: shImages,
-        maxTokens: 1200,
+        maxTokens: 3000, // lists (this week's parties, money) ran out of room at 1200 and came back empty
         maxSteps: 4,
         model: config.anthropic.chatModel,
         tools: [{

@@ -604,7 +604,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       system: fullSystem,
       prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}${msg.media ? `\n(She sent a ${msg.media.kind}${images.length ? ', shown above' : ''}${savedRef ? `; it is ${savedRef}` : ''}.)` : ''}`,
       images,
-      maxTokens: 1200,
+      maxTokens: 3000,
       maxSteps: 4,
       model: config.anthropic.chatModel,
       tools: [{
