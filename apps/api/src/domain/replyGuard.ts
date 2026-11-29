@@ -1,7 +1,7 @@
 /**
  * Owner, 29 Nov: «الرد نفس الوقت». Safety net for Shamma (owner) and Sheikha (Marsha):
- * every 60 s, if the latest message from the owner or the company phone is 45 s – 20 min
- * old and nobody answered it (no agent message after it), answer it again, once.
+ * every 60 s, if the latest message from the owner or the company phone is 45 s – 90 min
+ * old and nobody answered it (no agent message after it), answer it again (every 5 min, max 8).
  * Covers replies lost to a server restart or a failed AI call.
  */
 import { pool } from '../db/pool.js';
@@ -19,10 +19,14 @@ async function tick(): Promise<void> {
           ORDER BY right(phone,9), created_at DESC)
        SELECT l.phone, l.wa_message_id, l.body, CASE WHEN l.p9 = '566069616' THEN 'owner' ELSE 'marsha' END AS who
          FROM last_in l
-        WHERE l.created_at BETWEEN now() - interval '20 minutes' AND now() - interval '45 seconds'
+        WHERE l.created_at BETWEEN now() - interval '90 minutes' AND now() - interval '45 seconds'
           AND NOT EXISTS (SELECT 1 FROM whatsapp_messages o WHERE right(o.phone,9) = l.p9 AND o.direction = 'out' AND o.sent_by = 'agent' AND o.created_at > l.created_at)`);
     for (const m of r.rows) {
-      const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`reply_retry_${m.wa_message_id}`]);
+      // Owner, 29 Nov: one try was not enough (the AI credit was out at that minute, so Marsha
+      // never got an answer). Keep trying every 5 minutes, up to 8 times, until a reply goes out.
+      const tries = await pool.query<{ n: number }>(`SELECT count(*)::int n FROM app_kv WHERE k LIKE $1`, [`reply_retry_${m.wa_message_id}_%`]);
+      if ((tries.rows[0]?.n ?? 0) >= 8) continue;
+      const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`reply_retry_${m.wa_message_id}_${Math.floor(Date.now() / 300_000)}`]);
       if (!once.rowCount) continue;
       console.log(`[reply-guard] re-answering unanswered ${m.who} message`);
       const msg = { phone: m.phone, name: null, messageId: `${m.wa_message_id}-retry`, text: m.body, timestamp: new Date() } as any;
