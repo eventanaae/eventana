@@ -93,7 +93,22 @@ export async function ownerInbound(msg: InboundMessage): Promise<void> {
         'مهامها المفتوحة مع الفريق (إذا سألت عن مهمة، جاوبي من هني بالرقم والمسؤول والحالة):', await openTasksText(), '',
         'آخر المحادثة:', await chat(),
       ].join('\n');
-      const out = await generateText({ system, prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
+      // Full read-only access to the whole database (owner, 29 Nov), on top of the ready-made picture above.
+      const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
+      const { generateWithTools } = await import('../integrations/anthropic.js');
+      const fullSystem = system + '\n\nعندج كمان أداة query_db: تقرين أي بيانات في النظام كله (كل الحجوزات من أول يوم، الزباين، الدفع، الفواتير، المصاريف، الفريق، المخزون، الرسايل، الإعلانات…). إذا الجواب مب في البيانات فوق، استخدميها قبل لا تردين، ولا تقولين «بتأكد». المبالغ بالفلس (اقسمي على ١٠٠). الوقت بتوقيت دبي.\nجداول النظام:\n' + await dbSchema().catch(() => '');
+      const out = await generateWithTools({
+        system: fullSystem,
+        prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}`,
+        maxTokens: 1200,
+        maxSteps: 8,
+        tools: [{
+          name: 'query_db',
+          description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database and get the rows as JSON (max 200 rows). Use it for anything not already in the system prompt.',
+          input_schema: { type: 'object', properties: { sql: { type: 'string', description: 'A single SELECT or WITH ... SELECT statement' } }, required: ['sql'] },
+        }],
+        runTool: async (_name, input) => runReadOnlySql(String(input?.sql ?? '')),
+      }) ?? await generateText({ system, prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
       if (out) {
         try { const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim(); }
         catch { const m = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(out); reply = m ? JSON.parse(`"${m[1]}"`) : ''; }
