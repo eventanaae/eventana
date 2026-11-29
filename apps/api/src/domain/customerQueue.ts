@@ -1,0 +1,73 @@
+import { pool } from '../db/pool.js';
+
+/**
+ * Owner, 29 Nov: Sheikha must say plainly whether a customer message really went out. If it
+ * can't go now (late at night, or WhatsApp refused it), she says when it will go, and it is
+ * scheduled here and sent by itself. Marsha gets the real result once it goes.
+ */
+const dubai = (d = new Date()) => new Date(d.getTime() + 4 * 3600 * 1000);
+
+/** Too late or too early to message customers (Dubai 22:00–09:00). */
+export function quietHours(now = new Date()): boolean {
+  const h = dubai(now).getUTCHours();
+  return h < 9 || h >= 22;
+}
+
+/** Next 10:00 Dubai time. */
+export function nextMorning(now = new Date()): Date {
+  const d = dubai(now);
+  const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 10 - 4, 0, 0);
+  return new Date(d.getUTCHours() < 10 ? t : t + 24 * 3600 * 1000);
+}
+
+/** When a failed or held message should go: in 15 minutes, or the next morning if that's late. */
+export function nextSlot(now = new Date()): Date {
+  const soon = new Date(now.getTime() + 15 * 60 * 1000);
+  return quietHours(soon) ? nextMorning(now) : soon;
+}
+
+export function whenText(at: Date, now = new Date()): string {
+  const d = dubai(at), n = dubai(now);
+  const hh = d.getUTCHours(), mm = String(d.getUTCMinutes()).padStart(2, '0');
+  const time = `${hh % 12 || 12}:${mm} ${hh < 12 ? 'AM' : 'PM'}`;
+  return d.getUTCDate() === n.getUTCDate() ? `today ${time}` : `tomorrow ${time}`;
+}
+
+export async function queueCustomer(phone: string, name: string, text: string, due: Date): Promise<void> {
+  await pool.query(`INSERT INTO ai_customer_queue (phone, name, text, due_at) VALUES ($1,$2,$3,$4)`,
+    [phone.replace(/\D/g, ''), name || null, text.slice(0, 1500), due]);
+}
+
+/** Every few minutes: send what is due, then tell Marsha the real result in one short message. */
+export async function sweepCustomerQueue(): Promise<void> {
+  if (quietHours()) return;
+  const due = await pool.query<{ id: string; phone: string; name: string | null; text: string; tries: number }>(
+    `SELECT id, phone, name, text, tries FROM ai_customer_queue WHERE status = 'pending' AND due_at <= now() ORDER BY due_at LIMIT 10`);
+  if (!due.rowCount) return;
+  const { sendFrom0777 } = await import('../integrations/d360.js');
+  const sent: string[] = [], failed: string[] = [];
+  for (const m of due.rows) {
+    const r = await sendFrom0777(m.phone, m.text);
+    const who = `• ${m.name ? m.name + ' ' : ''}wa.me/${m.phone}`;
+    if (r.ok) {
+      sent.push(who);
+      await pool.query(`UPDATE ai_customer_queue SET status = 'sent', sent_at = now(), tries = tries + 1 WHERE id = $1`, [m.id]);
+      await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+        [m.phone, r.messageId ?? `queue-${m.id}`, m.text]).catch(() => {});
+    } else if (m.tries + 1 >= 4) {
+      failed.push(who);
+      await pool.query(`UPDATE ai_customer_queue SET status = 'failed', tries = tries + 1, last_error = $2 WHERE id = $1`, [m.id, r.error ?? '']);
+    } else {
+      await pool.query(`UPDATE ai_customer_queue SET tries = tries + 1, last_error = $2, due_at = $3 WHERE id = $1`, [m.id, r.error ?? '', nextSlot()]);
+    }
+    await new Promise((ok) => setTimeout(ok, 2500));
+  }
+  if (!sent.length && !failed.length) return;
+  const body = [
+    sent.length ? `✅ Sent now (${sent.length}):\n${sent.join('\n')}` : '',
+    failed.length ? `❌ Still couldn't send (${failed.length}), please message them yourself:\n${failed.join('\n')}` : '',
+  ].filter(Boolean).join('\n\n');
+  const { sendWhatsAppText } = await import('../integrations/whatsapp.js');
+  const { COMPANY } = await import('./sheikha.js');
+  await sendWhatsAppText({ to: COMPANY, body, fromStaff: true, allowCompanyPhone: true }).catch(() => {});
+}

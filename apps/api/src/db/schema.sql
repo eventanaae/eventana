@@ -2094,3 +2094,19 @@ ALTER TABLE finance_receipts ADD COLUMN IF NOT EXISTS attachments JSONB NOT NULL
 
 -- Owner, 29 Nov: voice notes transcribed (Azure Speech) so the assistants understand them.
 ALTER TABLE wa_media ADD COLUMN IF NOT EXISTS transcript TEXT;
+
+-- Owner, 29 Nov: «اذا لا تقول ان الوقت متاخر بطرش باكر … وتحط سكاجول». Customer messages
+-- Sheikha could not send now (late at night, or WhatsApp refused) wait here and go out later.
+CREATE TABLE IF NOT EXISTS ai_customer_queue (
+  id          BIGSERIAL PRIMARY KEY,
+  phone       TEXT NOT NULL,
+  name        TEXT,
+  text        TEXT NOT NULL,
+  due_at      TIMESTAMPTZ NOT NULL,
+  tries       INT NOT NULL DEFAULT 0,
+  status      TEXT NOT NULL DEFAULT 'pending',
+  last_error  TEXT,
+  sent_at     TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ai_customer_queue_due ON ai_customer_queue (status, due_at);
