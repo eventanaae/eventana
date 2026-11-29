@@ -465,6 +465,11 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const m = await import('../domain/adsWeekly.js');
     return { ...(await m.adsWeekly(7)), text: await m.adsWeeklyText() };
   });
+  app.get('/api/team/assistant-scorecard', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    return { text: await (await import('../domain/ownerUpdate.js')).assistantScorecard() };
+  });
   // Preview Shamma's update for the owner (same text she sends).
   app.get('/api/team/owner-update', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);

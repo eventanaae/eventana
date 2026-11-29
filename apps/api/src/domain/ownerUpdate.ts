@@ -69,6 +69,39 @@ export async function answerOwnerAsk(id: number, answer: string): Promise<boolea
   return (r.rowCount ?? 0) > 0;
 }
 
+/** Owner, 29 Nov: «ابداها باداء شيخه وشما». Today's real numbers for both assistants. */
+export async function assistantScorecard(): Promise<string> {
+  const q = async (sql: string) => (await pool.query(sql).catch(() => ({ rows: [{}] as any[] }))).rows[0] ?? {};
+  const D = `(now() AT TIME ZONE 'Asia/Dubai')::date`;
+  const day = (c: string) => `(${c} AT TIME ZONE 'Asia/Dubai')::date = ${D}`;
+  const one = async (tail: string, offlineLike: string) => q(`
+    WITH i AS (SELECT created_at t FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'in' AND COALESCE(line,'') <> '0777' AND ${day('created_at')})
+    SELECT (SELECT count(*) FROM i)::int AS asked,
+           (SELECT round(avg(extract(epoch FROM (SELECT min(o.created_at) FROM whatsapp_messages o WHERE right(o.phone,9) = '${tail}' AND o.direction = 'out' AND COALESCE(o.line,'') <> '0777' AND o.created_at > i.t) - i.t))) FROM i)::int AS avg_s,
+           (SELECT count(*) FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'out' AND ${day('created_at')} AND body ILIKE '${offlineLike}')::int AS offline,
+           (SELECT count(*) FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'out' AND ${day('created_at')}
+               AND (body ILIKE '%sultan%' OR body ILIKE '%سلطان%' OR body ILIKE '%logged it%' OR body ILIKE '% API%' OR body ILIKE '%whatsapp web%'))::int AS process_talk,
+           (SELECT count(*) FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'out' AND ${day('created_at')} AND body ILIKE '%✅ Sent to the customer%')::int AS customer_replies`);
+  const sh = await one('566069616', 'شمّا متوقفة%');
+  const sk = await one('564500777', '%offline%');
+  const sec = (x: number | null | undefined) => (x == null ? '؟' : x >= 90 ? `${Math.round(x / 60)} دقيقة` : `${x} ثانية`);
+  const line = (n: number, good: string, bad: string) => (n ? `⚠️ ${bad}: ${n}` : `✅ ${good}`);
+  return [
+    '🤖 أداء شمّا وشيخة اليوم',
+    '',
+    `*📋 شمّا*`,
+    `• رسايلج: ${sh.asked ?? 0} · متوسط الرد: ${sec(sh.avg_s)}`,
+    `• ${line(Number(sh.offline ?? 0), 'ولا مرة توقفت', 'مرات توقفت')}`,
+    `• ${line(Number(sh.process_talk ?? 0), 'ما شرحت أي طريقة تقنية', 'رسايل فيها كلام تقني')}`,
+    '',
+    `*🎨 شيخة*`,
+    `• رسايل مارشا: ${sk.asked ?? 0} · متوسط الرد: ${sec(sk.avg_s)}`,
+    `• ردود طرشتها للزباين: ${sk.customer_replies ?? 0}`,
+    `• ${line(Number(sk.offline ?? 0), 'ولا مرة توقفت', 'مرات توقفت')}`,
+    `• ${line(Number(sk.process_talk ?? 0), 'ما ذكرت سلطان ولا أي طريقة تقنية', 'رسايل فيها سلطان أو كلام تقني')}`,
+  ].join('\n');
+}
+
 export async function ownerUpdate(): Promise<string> {
   const r = await pool.query<T>(
     `SELECT id, title, assignee, status, outcome, issue,
@@ -82,7 +115,7 @@ export async function ownerUpdate(): Promise<string> {
   const day = new Intl.DateTimeFormat('ar-AE', { timeZone: 'Asia/Dubai', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
   if (!r.rows.length) return `📋 ابديت ${day}\n\nما في طلبات مفتوحة ولا شي خلص اليوم.`;
 
-  const out: string[] = [`📋 ابديت ${day}`];
+  const out: string[] = [`📋 ابديت ${day}`, '', await assistantScorecard().catch(() => '')];
   const mine = r.rows.filter((t) => t.today);
   out.push('', '🟣 طلباتج اليوم');
   out.push(mine.length ? mine.map((t) => line(t, true)).join('\n') : 'ما طلبتي شي جديد اليوم.');
