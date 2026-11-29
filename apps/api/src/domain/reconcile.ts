@@ -399,7 +399,7 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
 
   // Sheikha's reminders to Marsha (AI team).
   await import('./sheikha.js')
-    .then(async ({ sweepSheikhaReminders, sweepTomorrowBrief, sweepDesignsBrief }) => { await sweepSheikhaReminders(); await sweepDesignsBrief(); await sweepTomorrowBrief(); })
+    .then(async ({ sweepSheikhaReminders, sweepTomorrowBrief, sweepDesignsBrief, sweepTwoDayCheck }) => { await sweepSheikhaReminders(); await sweepDesignsBrief(); await sweepTomorrowBrief(); await sweepTwoDayCheck(); })
     .catch((err) => console.error('[sheikha] sweep failed:', err));
 
   // Owner task protocol (28 Nov): results, blocks and delays of the owner's tasks → Shamma → owner.

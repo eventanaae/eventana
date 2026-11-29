@@ -382,6 +382,13 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     for (const r of ev.rows) out.push({ event: r.id, ...(await reserveForManualEvent(r.id).catch((e) => ({ reserved: [], clashes: [], error: (e as Error).message }))) });
     return { checked: ev.rows.length, results: out.filter((x: any) => x.reserved.length || x.clashes.length || x.error) };
   });
+  // Preview Sheikha's 2-day party check (what Marsha would get at 12:00).
+  app.get('/api/team/two-day-check', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { twoDayCheck } = await import('../domain/sheikha.js');
+    return twoDayCheck();
+  });
   // Preview Shamma's update for the owner (same text she sends).
   app.get('/api/team/owner-update', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);

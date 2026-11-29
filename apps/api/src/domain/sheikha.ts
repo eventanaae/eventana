@@ -761,3 +761,50 @@ export async function sheikhaFromShamma(request: string): Promise<{ ok: boolean;
   await pool.query(`INSERT INTO ai_team_chat (from_name, to_name, text) VALUES ('Shamma','Sheikha',$1), ('Sheikha','Shamma',$2)`, [request.slice(0, 1000), answer.slice(0, 1000)]).catch(() => {});
   return { ok: !failed, answer };
 }
+
+/**
+ * Owner task 39: every day at 12:00 Dubai, Sheikha checks each party in 2 days and tells
+ * Marsha only what is NOT ready (designs, crew, theme, address/pin, celebrant). Nothing
+ * missing → no message. On Marsha's Tuesday off it waits unless something is missing.
+ */
+export async function twoDayCheck(): Promise<{ count: number; text: string }> {
+  const ev = await pool.query<any>(`
+    SELECT e.id, to_char(e.event_date,'Dy DD Mon') AS day, e.start_time AS time, e.emirate, e.location_note, e.map_lat AS map_link,
+           COALESCE(th.name, CASE WHEN e.custom_theme THEN 'Custom' END) AS theme,
+           (SELECT event_for FROM finance_receipts fr WHERE fr.event_id = e.id ORDER BY fr.id DESC LIMIT 1) AS kid,
+           (SELECT 'EV-' || number FROM finance_receipts fr WHERE fr.event_id = e.id ORDER BY fr.id DESC LIMIT 1) AS ref,
+           (SELECT string_agg(pt.title, ', ') FROM prep_tasks pt WHERE pt.event_id = e.id AND pt.category = 'design' AND pt.status <> 'completed') AS designs,
+           (SELECT count(*) FROM event_staff es WHERE es.event_id = e.id AND es.assignee_id IS NULL AND es.part_time_name IS NULL AND COALESCE(es.role,'') <> 'Design') AS open_slots,
+           (SELECT count(*) FROM event_staff es WHERE es.event_id = e.id AND (es.assignee_id IS NOT NULL OR es.part_time_name IS NOT NULL)) AS crew
+      FROM events e LEFT JOIN themes th ON th.id = e.theme_id
+     WHERE e.phase <> 'Cancelled' AND e.cancelled_at IS NULL AND NOT COALESCE(e.date_tbd,false)
+       AND e.event_date = (now() AT TIME ZONE 'Asia/Dubai')::date + 2
+     ORDER BY e.start_time`).catch(async () => ({ rows: [] as any[] }));
+  const blocks: string[] = [];
+  for (const r of ev.rows) {
+    const miss: string[] = [];
+    if (r.designs) miss.push(`🎨 designs not done: ${r.designs}`);
+    if (Number(r.crew) === 0) miss.push('👥 no crew yet');
+    else if (Number(r.open_slots) > 0) miss.push(`👥 ${r.open_slots} crew slot(s) still empty`);
+    if (!r.theme) miss.push('🎀 theme not set');
+    if (!r.location_note && !r.map_link) miss.push('📍 no address or map pin');
+    if (!r.kid) miss.push("👶 celebrant's name missing");
+    if (miss.length) blocks.push(`• ${r.ref ?? r.id} · ${r.day} ${String(r.time ?? '').slice(0, 5)} · ${r.emirate ?? '?'}${r.kid ? ` · ${r.kid}` : ''}\n   ${miss.join('\n   ')}`);
+  }
+  if (!blocks.length) return { count: 0, text: '' };
+  return { count: blocks.length, text: `Hi Marsha 👀 2-day check: these parties aren't fully ready yet:\n\n${blocks.join('\n\n')}\n\nTell me what you want me to do, e.g. "designs done for EV-…" or who to put on the crew.` };
+}
+
+export async function sweepTwoDayCheck(): Promise<void> {
+  try {
+    const now = new Date(Date.now() + 4 * 3600 * 1000);
+    if (now.getUTCHours() !== 12) return;
+    const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`two_day_check_${now.toISOString().slice(0, 10)}`]);
+    if (!once.rowCount) return;
+    const c = await twoDayCheck();
+    if (!c.count) return;
+    await sendBrief(c.text, '2-day party check 👀');
+  } catch (err) {
+    console.error('[sheikha] two-day check failed:', (err as Error).message);
+  }
+}
