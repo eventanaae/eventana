@@ -648,6 +648,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       return;
     }
     let reply = '', team = '';
+    let customerSends = 0; // messages that really went to customers in this reply
     try {
       const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
       reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
@@ -656,6 +657,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
         if (act?.type === 'reply_customer' && act?.phone) {
           const { replyOnRequest } = await import('./sheikhaCustomer.js');
           const r = await replyOnRequest(String(act.phone), String(act.hint ?? ''));
+          if (r.ok) customerSends++;
           reply = `${reply}\n\n${r.ok ? `✅ Sent to the customer ending ${String(act.phone).replace(/\D/g, '').slice(-4)}:\n"${r.sent}"` : `I didn't send anything: ${r.error}`}`.trim();
           continue;
         }
@@ -664,6 +666,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
           const { sendFrom0777, d360Ready } = await import('../integrations/d360.js');
           if (await d360Ready()) {
             const r = await sendFrom0777(String(act.phone), String(act.text).slice(0, 1500));
+            if (r.ok) customerSends++;
             if (r.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by) VALUES ($1,$2,'out',$3,'agent') ON CONFLICT (wa_message_id) DO NOTHING`,
               [String(act.phone).replace(/\D/g, ''), r.messageId ?? `sheikha-${Date.now()}`, String(act.text)]).catch(() => {});
             else team = `${team ? team + ' | ' : ''}message_customer failed: ${r.error}`;
@@ -753,6 +756,11 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       if (t) team = JSON.parse(`"${t[1]}"`);
     }
     if (reply.trim().startsWith('{')) reply = '';
+    // Owner, 29 Nov: Sheikha told Marsha she had sent an offer to 2 customers when nothing went
+    // out. If the text claims a customer send that no action made, say so in the same message.
+    if (customerSends === 0 && /(contacted \d+|sent \d+ messages?|sent (her|them|him|the offer|it to)|i'?ve (told|messaged|sent) (her|them|him)|telling her|messaged (her|them))/i.test(reply)) {
+      reply = `${reply}\n\n⚠️ Correction: nothing has been sent to any customer yet. Say "go" and I'll send it.`;
+    }
     if (!reply) return;
     if (dry) { dry.reply = reply; dry.team = team; return; }
     const r = await sendWhatsAppText({ to: COMPANY, body: reply.slice(0, 1500), fromStaff: true, allowCompanyPhone: true });
