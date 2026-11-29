@@ -49,8 +49,8 @@ export async function sweepCustomerQueue(): Promise<void> {
   for (const m of due.rows) {
     let r: { ok: boolean; messageId?: string; error?: string }, body = m.text;
     if (m.template) {
-      const t = JSON.parse(m.text) as { lang: 'en' | 'ar'; name: string; offer: string; until: string };
-      const o = await sendOffer0777(m.phone, t.lang, t.name, t.offer, t.until); r = o; body = o.text;
+      const t = JSON.parse(m.text) as { lang: 'en' | 'ar'; name: string; offer: string };
+      const o = await sendOffer0777(m.phone, t.lang, t.name, t.offer); r = o; body = o.text;
     } else r = await sendFrom0777(m.phone, m.text);
     const who = `• ${m.name ? m.name + ' ' : ''}wa.me/${m.phone}`;
     if (r.ok) {

@@ -44,13 +44,32 @@ async function sendOnce(k: string, to: string, body: string): Promise<{ ok: bool
  * Owner, 29 Nov («تمام رسالة عرض جاهزه»): a WhatsApp-approved offer message on 0777, so an offer
  * reaches a customer even when they haven't written to us in the last 24 hours.
  */
-export const OFFER_TEMPLATE = 'eventana_offer';
-const OFFER_BODIES: Record<'en' | 'ar', { text: string; example: [string, string, string] }> = {
-  en: { text: "Hi {{1}} 💕 It's Eventana. We have a special offer for you: {{2}}. Valid until {{3}}. Reply here to book your celebration 🎉",
-        example: ['Fatima', 'free delivery + extra 10% off', 'Mon 30 Nov, 11 PM'] },
-  ar: { text: 'هلا {{1}} 💕 معاكم إيفنتانا. عندنا لكم عرض خاص: {{2}}. العرض لين {{3}}. ردوا علينا هني عشان نحجز لكم حفلتكم 🎉',
-        example: ['فاطمة', 'توصيل مجاني + خصم ١٠٪ زيادة', 'الاثنين ٣٠ نوفمبر الساعة ١١ بالليل'] },
+export const OFFER_TEMPLATE = 'eventana_followup_offer';
+export const OLD_OFFER_TEMPLATE = 'eventana_offer';
+/** Owner, 29 Nov: for people who messaged us and didn't book. Min AED 3,000; always ends tomorrow 11 PM. */
+const OFFER_BODIES: Record<'en' | 'ar', { text: string; example: [string, string, string]; buttons: [string, string] }> = {
+  ar: { text: 'هلا {{1}} 💕\nتواصلتوا ويانا عن حفلتكم الياية، حابين تأكدون حجزكم؟ 🎈\n\nجهزنا لكم عرض خاص:\n🎁 {{2}}\nعلى الحجوزات من ٣,٠٠٠ درهم وفوق.\n\nالعرض يخلص باجر {{3}} الساعة ١١ المسا ⏳ والمواعيد قاعدة تمتلي.\nردوا علينا ونثبت لكم الموعد 🎉',
+        example: ['فاطمة', 'توصيل مجاني + خصم ١٠٪ زيادة', 'الثلاثاء ١ ديسمبر'], buttons: ['ايه أبي أحجز 🎉', 'عندي سؤال'] },
+  en: { text: "Hi {{1}} 💕\nYou reached out to us about your upcoming party. Would you like to confirm your booking? 🎈\n\nWe've prepared a special offer for you:\n🎁 {{2}}\nOn bookings of AED 3,000 and above.\n\nThe offer ends tomorrow, {{3}}, at 11 PM ⏳ and dates are filling up.\nReply and we'll lock in your date 🎉",
+        example: ['Fatima', 'free delivery + extra 10% off', 'Tue 1 Dec'], buttons: ['Yes, book it 🎉', 'I have a question'] },
 };
+
+/** Tomorrow's date in Dubai, written for the customer («الثلاثاء ١ ديسمبر» / «Tue 1 Dec»). */
+export function tomorrowText(lang: 'en' | 'ar', now = new Date()): string {
+  const d = new Date(now.getTime() + 4 * 3600 * 1000 + 24 * 3600 * 1000);
+  if (lang === 'en') return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', '');
+  const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  const months = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const n = String(d.getUTCDate()).replace(/\d/g, (x) => '٠١٢٣٤٥٦٧٨٩'[Number(x)]);
+  return `${days[d.getUTCDay()]} ${n} ${months[d.getUTCMonth()]}`;
+}
+
+export async function deleteTemplate360(name: string): Promise<{ ok: boolean; status: number }> {
+  const k = await key();
+  if (!k) return { ok: false, status: 0 };
+  const res = await fetch(`https://waba-v2.360dialog.io/v1/configs/templates/${encodeURIComponent(name)}`, { method: 'DELETE', headers: { 'D360-API-KEY': k }, signal: AbortSignal.timeout(20000) }).catch(() => null);
+  return { ok: Boolean(res?.ok), status: res?.status ?? 0 };
+}
 
 export async function createOfferTemplates(): Promise<Array<{ lang: string; ok: boolean; status?: number; body: string }>> {
   const k = await key();
@@ -62,7 +81,8 @@ export async function createOfferTemplates(): Promise<Array<{ lang: string; ok: 
       method: 'POST', signal: AbortSignal.timeout(20000),
       headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
       body: JSON.stringify({ name: OFFER_TEMPLATE, category: 'MARKETING', language: lang, allow_category_change: true,
-        components: [{ type: 'BODY', text: b.text, example: { body_text: [b.example] } }] }),
+        components: [{ type: 'BODY', text: b.text, example: { body_text: [b.example] } },
+          { type: 'BUTTONS', buttons: b.buttons.map((t) => ({ type: 'QUICK_REPLY', text: t })) }] }),
     }).catch((e) => ({ ok: false, status: 0, text: async () => (e as Error).message }) as unknown as Response);
     out.push({ lang, ok: res.ok, status: res.status, body: (await res.text()).slice(0, 300) });
   }
@@ -79,7 +99,7 @@ export async function listTemplates360(): Promise<Array<{ name: string; language
 }
 
 /** Send the approved offer message. Works even outside the 24-hour window. */
-export async function sendOffer0777(to: string, lang: 'en' | 'ar', name: string, offer: string, until: string): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
+export async function sendOffer0777(to: string, lang: 'en' | 'ar', name: string, offer: string, until = tomorrowText(lang)): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
   const text = OFFER_BODIES[lang].text.replace('{{1}}', name).replace('{{2}}', offer).replace('{{3}}', until);
   const k = await key();
   if (!k) return { ok: false, error: 'd360_key_missing', text };
