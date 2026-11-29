@@ -15,11 +15,18 @@ async function creds(): Promise<{ key: string | null; region: string | null }> {
 }
 
 /** Why voice isn't ready (no secret values, only what is wrong). */
-export async function sttStatus(): Promise<{ key: 'ok' | 'missing' | 'wrong_format'; region: string | null }> {
+export async function sttStatus(): Promise<{ key: 'ok' | 'missing' | 'wrong_format'; region: string | null; looksLike?: string; length?: number }> {
   const { getSecret } = await import('../domain/appSecrets.js');
   const raw = String(await getSecret('azure_speech_key').catch(() => null) ?? '').trim();
   const c = await creds();
-  return { key: c.key ? 'ok' : raw ? 'wrong_format' : 'missing', region: c.region };
+  // What a wrong paste looks like, without revealing it: a link, Arabic text, a region name…
+  const looksLike = !raw || c.key ? undefined
+    : /^https?:\/\//i.test(raw) ? 'a web link (the Endpoint, not KEY 1)'
+    : /[\u0600-\u06FF]/.test(raw) ? 'Arabic text'
+    : /^[a-z]+$/i.test(raw) && raw.length < 20 ? 'a short word (maybe the Location/region)'
+    : /\s/.test(raw) ? 'several words'
+    : 'other text';
+  return { key: c.key ? 'ok' : raw ? 'wrong_format' : 'missing', region: c.region, ...(looksLike ? { looksLike, length: raw.length } : {}) };
 }
 
 export async function sttReady(): Promise<boolean> { const c = await creds(); return Boolean(c.key && c.region); }
