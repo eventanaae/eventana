@@ -930,6 +930,8 @@ export async function sweepMarketingCalendar(): Promise<number> {
       return; // race on the unique dedupe index
     }
     prepared++;
+    // Owner, 29 Nov: every ready campaign goes to Sheem on WhatsApp to see and approve.
+    void import('./campaignApproval.js').then(({ notifyOwnerCampaign }) => notifyOwnerCampaign(ins.rows[0].id)).catch(() => {});
     const dateLabel = new Date(`${dateISO}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
     for (const t of (false as boolean) ? targets : []) { // owner, 29 Nov: removed
       await pushToOwner('staff', t.id, '📣 A marketing campaign is ready to review',
