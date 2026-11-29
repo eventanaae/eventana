@@ -107,6 +107,8 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         'كل طلباتها من التيم (آخر ١٤ يوم + المفتوحة):', await openTasksText(), '',
         'إذا طلبت «ابديت» أو «شو صار» أو «وين وصلتوا» عن طلباتها: لا تعطينها أخبار عامة. عطيها طلباتها هي بالذات، كل طلب بسطر: شو طلبت، والحالة (خلص / شغالين / متوقف وليش)، والنتيجة. الأهم والمتوقف أول. بدون أرقام مهام.',
         await (await import('../integrations/waMedia.js')).recentPhotosText(), '',
+        'أسئلة الفريق لشيم اللي للحين ما ردت عليها (رقم: السؤال). إذا رسالتها ترد على وحد منها، أضيفي {"type":"ask_answered","id":<الرقم>,"answer":"<ردها باختصار>"} وحطي الشغل المطلوب في team:',
+        (await (await import('./ownerUpdate.js')).openOwnerAsks()).map((a) => `${a.id}: ${a.question}`).join('\n') || 'ولا سؤال مفتوح.', '',
         'آخر المحادثة:', await chat(),
       ].join('\n');
       // Full read-only access to the whole database (owner, 29 Nov), on top of the ready-made picture above.
@@ -134,6 +136,11 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         try {
           const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
           for (const a of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
+            if (a?.type === 'ask_answered' && Number(a?.id) > 0) {
+              const { answerOwnerAsk } = await import('./ownerUpdate.js');
+              await answerOwnerAsk(Number(a.id), String(a.answer ?? msg.text)).catch(() => {});
+              continue;
+            }
             if (a?.type === 'ask_sheikha' && a?.text) {
               const { sheikhaFromShamma } = await import('./sheikha.js');
               const r = await sheikhaFromShamma(String(a.text));

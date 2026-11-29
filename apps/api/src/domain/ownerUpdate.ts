@@ -32,6 +32,39 @@ export function isUpdateAsk(text: string): boolean {
   return t.length <= 80 && /(ابديت|أبديت|آبديت|تحديث|update|شو صار|وش صار|وين وصلتو|وين وصلتوا|شو سويتو|شو سويتوا)/i.test(t);
 }
 
+let asksReady = false;
+async function ensureAsks(): Promise<void> {
+  if (asksReady) return;
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_owner_asks (
+    id BIGSERIAL PRIMARY KEY, question TEXT NOT NULL, source TEXT, day DATE NOT NULL DEFAULT (now() AT TIME ZONE 'Asia/Dubai')::date,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(), answered_at TIMESTAMPTZ, answer TEXT, UNIQUE (day, question))`);
+  asksReady = true;
+}
+
+/** Register a question the team needs Sheem to answer (deduped per day). */
+export async function addOwnerAsk(question: string, source = 'team'): Promise<void> {
+  const q = String(question ?? '').trim();
+  if (!q) return;
+  await ensureAsks();
+  // Same question already open from an earlier day? Keep the old one.
+  const dup = await pool.query(`SELECT 1 FROM ai_owner_asks WHERE answered_at IS NULL AND question = $1 LIMIT 1`, [q.slice(0, 400)]);
+  if (dup.rowCount) return;
+  await pool.query(`INSERT INTO ai_owner_asks (question, source) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [q.slice(0, 400), source]);
+}
+
+export async function openOwnerAsks(): Promise<Array<{ id: number; question: string }>> {
+  await ensureAsks().catch(() => {});
+  const r = await pool.query<{ id: number; question: string }>(
+    `SELECT id::int, question FROM ai_owner_asks WHERE answered_at IS NULL AND created_at > now() - interval '7 days' ORDER BY id`).catch(() => ({ rows: [] as { id: number; question: string }[] }));
+  return r.rows;
+}
+
+export async function answerOwnerAsk(id: number, answer: string): Promise<boolean> {
+  await ensureAsks().catch(() => {});
+  const r = await pool.query(`UPDATE ai_owner_asks SET answered_at = now(), answer = $2 WHERE id = $1 AND answered_at IS NULL`, [id, answer.slice(0, 500)]).catch(() => ({ rowCount: 0 }));
+  return (r.rowCount ?? 0) > 0;
+}
+
 export async function ownerUpdate(): Promise<string> {
   const r = await pool.query<T>(
     `SELECT id, title, assignee, status, outcome, issue,
@@ -64,6 +97,12 @@ export async function ownerUpdate(): Promise<string> {
       if (list.length > shown.length) out.push(`… و${list.length - shown.length} غيرها`);
     }
   }
+  // Owner, 29 Nov: «وما قالت لي شو تبا مني». Always end with what we need from her.
+  const asks = await openOwnerAsks();
+  const blocked = r.rows.filter((t) => t.status === 'blocked' && /شيم|المالكة|اسأل|موافق|قرار|ردها/.test(`${t.issue ?? ''} ${t.title}`));
+  out.push('', '❓ نحتاج منج');
+  const needs = [...asks.map((a) => a.question), ...blocked.map((t) => `${short(t.title)}${t.issue ? `: ${short(t.issue, 80)}` : ''}`)];
+  out.push(needs.length ? needs.map((q, i) => `${i + 1}. ${q}`).join('\n') : 'ولا شي، كل شي ماشي بدون ما نحتاجج.');
   out.push('', '✅ خلص · ⏳ شغالين · ⛔ متوقف · ⚪ ما بدوا');
   return out.join('\n');
 }
