@@ -279,7 +279,8 @@ export default function App() {
       {/* The private focus list (/api/admin/focus) is Manager+Owner on the
           server — employees got a silent 403 and an empty, un-addable page.
           Their "My Tasks" is their assigned prep work. */}
-      {view === 'mytasks' && (role === 'owner' || role === 'manager' ? <MyTasks /> : <Tasks role={role} />)}
+      {/* Owner, 29 Nov: Marsha (manager) lost her design/prep tasks: My Tasks showed the owner's private list. Only the owner gets that list. */}
+      {view === 'mytasks' && (role === 'owner' ? <MyTasks /> : <Tasks role={role} />)}
       {view === 'stories' && <StoryStudio />}
       {view === 'schedule' && (role === 'driver'
         ? <DriverEvents onOpenEvent={openEvent} />

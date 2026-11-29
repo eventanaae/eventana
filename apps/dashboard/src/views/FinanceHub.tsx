@@ -1642,6 +1642,9 @@ function DocDetail({ doc, kind, onClose, onChanged, isOwner }: { doc: any; kind:
   const [refund, setRefund] = useState(false);
   const refundedRef = useRef(false);
   const [payAmt, setPayAmt] = useState('');
+  const [atts, setAtts] = useState<string[]>(Array.isArray(doc.attachments) ? doc.attachments : []);
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [attBusy, setAttBusy] = useState(false);
 
   const toInitial = () => ({
     customer: { id: doc.customer_id ?? null, name: doc.customer_name },
@@ -1776,6 +1779,28 @@ function DocDetail({ doc, kind, onClose, onChanged, isOwner }: { doc: any; kind:
           <Row label={<b>Total</b>} value={<b style={{ ...fredoka(15), color: C.pinkDeep }}>AED {doc.totalDisplay}</b>} />
         )}
       </div>
+      {kind === 'receipt' && (
+        <div style={{ marginTop: 14 }}>
+          <div style={{ fontSize: 11, fontWeight: 800, color: C.muted, letterSpacing: '.4px', marginBottom: 6 }}>ATTACHMENTS ({atts.length})</div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            {atts.map((u) => (
+              <button key={u} type="button" onClick={() => setViewing(u)} style={{ width: 64, height: 64, borderRadius: 10, border: `1px solid ${C.line}`, padding: 0, overflow: 'hidden', cursor: 'pointer', background: C.lineSoft }}>
+                {/\.pdf($|\?)/i.test(u) ? <span style={{ fontSize: 11, fontWeight: 800 }}>PDF</span> : <img src={u} alt="Attachment" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+              </button>
+            ))}
+            <label style={{ fontSize: 12, fontWeight: 800, color: C.pinkDeep, cursor: 'pointer', padding: '8px 10px', border: `1px dashed ${C.line}`, borderRadius: 10 }}>
+              {attBusy ? 'Uploading…' : '📎 Attach photo'}
+              <input type="file" accept="image/*,application/pdf" hidden disabled={attBusy} onChange={async (e) => {
+                const f = e.target.files?.[0]; if (!f) return;
+                setAttBusy(true); setMsg(null);
+                try { const url = await api.uploadImage(f, 'receipts'); const r = await api.finReceiptAttach(doc.id, url); setAtts(r.attachments); onChanged(); }
+                catch { setMsg('Could not attach the photo — please try again.'); } finally { setAttBusy(false); }
+              }} />
+            </label>
+          </div>
+        </div>
+      )}
+      {viewing && <ReceiptViewer url={viewing} onClose={() => setViewing(null)} />}
       {kind === 'invoice' && doc.status !== 'paid' && (
         <div style={{ marginTop: 14, padding: '12px 14px', background: C.pinkSoft, borderRadius: 12 }}>
           <Row label="Paid so far" value={`AED ${money(doc.amount_paid_fils || 0)}`} />

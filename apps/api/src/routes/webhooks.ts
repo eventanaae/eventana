@@ -152,6 +152,9 @@ export async function webhookRoutes(app: FastifyInstance) {
           try {
             const result = await recordInboundMessage(msg);
             if (!result) return; // replayed delivery — already handled
+            // Owner, 29 Nov: keep every photo/file so Sheikha can see it and attach it.
+            const { saveInboundMedia } = await import('../integrations/waMedia.js');
+            const saved = msg.media ? await saveInboundMedia(msg, 'meta') : null;
             request.log.info(
               {
                 lead: result.lead.phone,
@@ -168,10 +171,10 @@ export async function webhookRoutes(app: FastifyInstance) {
             if (msg.toPhoneNumberId && cfg.whatsapp.phoneNumberId && msg.toPhoneNumberId !== cfg.whatsapp.phoneNumberId) return;
             // Marsha on the company phone: Sheikha answers, never the customer bot.
             const { isCompanyPhone, sheikhaReply } = await import('../domain/sheikha.js');
-            if (isCompanyPhone(msg.phone)) { await sheikhaReply(msg); return; }
+            if (isCompanyPhone(msg.phone)) { await sheikhaReply(msg, saved); return; }
             // The owner: Shamma's line, never the customer bot (owner, 28 Nov).
             const { isOwnerPhone, ownerInbound } = await import('../domain/owner.js');
-            if (isOwnerPhone(msg.phone)) { await ownerInbound(msg); return; }
+            if (isOwnerPhone(msg.phone)) { await ownerInbound(msg, saved); return; }
             // A supplier Sheikha contacted: forward to Marsha, never the customer bot.
             const { supplierName, forwardSupplierReply } = await import('../domain/suppliers.js');
             const sup = await supplierName(msg.phone);
@@ -224,6 +227,7 @@ export async function webhookRoutes(app: FastifyInstance) {
             // Owner, 29 Nov: keep the two numbers apart. Everything that came through 360dialog is the 0777 line.
             await pool.query(`ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS line TEXT`).catch(() => {});
             await pool.query(`UPDATE whatsapp_messages SET line = '0777' WHERE wa_message_id = $1`, [msg.messageId]).catch(() => {});
+            if (result && msg.media) { const { saveInboundMedia } = await import('../integrations/waMedia.js'); await saveInboundMedia(msg, '0777'); }
             if (result) request.log.info({ lead: result.lead.phone, ad: result.lead.sourceAdId }, '[360dialog] 0777 inbound recorded');
             // Owner, 29 Nov: Sheikha owns customer WhatsApp on 0777 (shadow mode until sending is enabled).
             if (result) { const { checkWatches } = await import('../domain/sheikhaWatch.js'); await checkWatches(msg.phone, msg.text ?? ''); }

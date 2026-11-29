@@ -2073,3 +2073,21 @@ CREATE TABLE IF NOT EXISTS ai_team_rules (
   text       TEXT NOT NULL DEFAULT '',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Owner, 29 Nov: Sheikha sees photos. Photos/files Marsha (or anyone) sends on WhatsApp
+-- are downloaded, hosted, and kept here so they can be attached to a receipt.
+CREATE TABLE IF NOT EXISTS wa_media (
+  id            BIGSERIAL UNIQUE,
+  wa_message_id TEXT PRIMARY KEY,
+  phone         TEXT NOT NULL,
+  line          TEXT,                 -- 'meta' | '0777'
+  kind          TEXT NOT NULL,        -- image | document | video | audio | sticker
+  media_id      TEXT NOT NULL,
+  mime          TEXT,
+  caption       TEXT,
+  url           TEXT,                 -- hosted copy (Cloudinary); null if the download failed
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS wa_media_phone_idx ON wa_media (right(phone, 9), created_at DESC);
+-- Photos attached to a sales receipt (payment screenshots etc.): [url, …].
+ALTER TABLE finance_receipts ADD COLUMN IF NOT EXISTS attachments JSONB NOT NULL DEFAULT '[]';

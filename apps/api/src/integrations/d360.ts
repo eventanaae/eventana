@@ -10,6 +10,8 @@ async function key(): Promise<string | null> {
   return dbKey;
 }
 export async function d360Ready(): Promise<boolean> { return Boolean(await key()); }
+/** The 360dialog key, for media downloads. Never log it. */
+export async function d360Key(): Promise<string | null> { return key(); }
 /** Sync check kept for old callers: true only when the env var is set. Prefer d360Ready(). */
 export function d360Enabled(): boolean { return Boolean(process.env.D360_API_KEY) || Boolean(dbKey); }
 

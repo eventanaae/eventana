@@ -984,6 +984,7 @@ export const api = {
   finEmailReceipt: (id: number) => request<{ sent: boolean; to?: string; reason?: string }>(`/api/admin/finance/receipts/${id}/email`, { method: 'POST' }),
   finReceipts: () => request<any>('/api/admin/finance/receipts'),
   finCreateReceipt: (body: Record<string, unknown> & { addressNote?: string | null; celebrationType?: string | null }) => request<any>('/api/admin/finance/receipts', { method: 'POST', body: JSON.stringify(body) }),
+  finReceiptAttach: (id: number, url: string, remove = false) => request<{ attachments: string[] }>(`/api/admin/finance/receipts/${id}/attachments`, { method: 'POST', body: JSON.stringify({ url, remove }) }),
   finDeleteReceipt: (id: number) => request<any>(`/api/admin/finance/receipts/${id}`, { method: 'DELETE' }),
   finAccounting: () => request<any>('/api/admin/finance/accounting'),
   finConvertUpcoming: () =>
