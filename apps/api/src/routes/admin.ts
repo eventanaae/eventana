@@ -1207,7 +1207,10 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post('/api/admin/whatsapp/leads/:phone/reply', async (request, reply) => {
     const role = (request as any).staff?.role;
     if (role !== 'owner' && role !== 'manager') return reply.status(403).send({ error: 'forbidden' });
-    if (!whatsappEnabled()) return reply.status(409).send({ error: 'whatsapp_disabled' });
+    // Owner, 29 Nov: customers must get the reply from the company number 0777 (360dialog),
+    // never from Sheikha's staff number 4077. No 0777 sending → refuse, never fall back to 4077.
+    const { d360Ready, sendFrom0777 } = await import('../integrations/d360.js');
+    if (!(await d360Ready())) return reply.status(409).send({ error: 'whatsapp_disabled', message: 'Replying from 0777 is not connected yet.' });
     const { phone } = request.params as { phone: string };
     const parsed = z.object({ body: z.string().trim().min(1).max(4000) }).safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ error: 'invalid_request' });
@@ -1221,7 +1224,7 @@ export async function adminRoutes(app: FastifyInstance) {
       });
     }
 
-    const res = await sendWhatsAppText({ to: phone, body: parsed.data.body, fromStaff: true });
+    const res = await sendFrom0777(phone.replace(/\D/g, ''), parsed.data.body);
     if (!res.ok) return reply.status(502).send({ error: 'send_failed', message: res.error });
     await recordOutboundMessage({
       phone,
@@ -1229,6 +1232,7 @@ export async function adminRoutes(app: FastifyInstance) {
       messageId: res.messageId ?? null,
       sentBy: 'staff',
     });
+    if (res.messageId) await pool.query(`UPDATE whatsapp_messages SET line = '0777' WHERE wa_message_id = $1`, [res.messageId]).catch(() => {});
     return { ok: true, messages: await leadMessages(phone) };
   });
 
