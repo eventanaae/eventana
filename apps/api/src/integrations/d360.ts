@@ -44,7 +44,7 @@ async function sendOnce(k: string, to: string, body: string): Promise<{ ok: bool
  * Owner, 29 Nov («تمام رسالة عرض جاهزه»): a WhatsApp-approved offer message on 0777, so an offer
  * reaches a customer even when they haven't written to us in the last 24 hours.
  */
-export const OFFER_TEMPLATE = 'eventana_followup_offer';
+export const OFFER_TEMPLATE = 'eventana_offer_3000'; // a deleted name can't be reused for weeks
 export const OLD_OFFER_TEMPLATE = 'eventana_offer';
 /** Owner, 29 Nov: for people who messaged us and didn't book. Min AED 3,000; always ends tomorrow 11 PM. */
 const OFFER_BODIES: Record<'en' | 'ar', { text: string; example: [string, string, string]; buttons: [string, string] }> = {
