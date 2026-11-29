@@ -92,7 +92,7 @@ export async function ownerUpdate(): Promise<string> {
       list.sort((a, b) => (ORDER[a.status] ?? 9) - (ORDER[b.status] ?? 9) || a.id - b.id);
       const open = list.filter((x) => x.status !== 'done').length, done = list.length - open;
       out.push('', `${TEAM[who] ?? '👤'} ${who} · ${done ? `${done} خلص` : ''}${done && open ? ' · ' : ''}${open ? `${open} مفتوح` : ''}`);
-      const shown = list.slice(0, 6);
+      const shown = list.slice(0, 5);
       out.push(shown.map((t) => line(t, false)).join('\n'));
       if (list.length > shown.length) out.push(`… و${list.length - shown.length} غيرها`);
     }

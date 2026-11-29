@@ -175,8 +175,18 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         void t;
       } catch (err) { console.error('[owner] task create failed:', (err as Error).message); }
     }
-    const r = await sendWhatsAppText({ to: OWNER_PHONE, body: reply.slice(0, 3500), fromStaff: true });
-    if (r.ok) await recordOutboundMessage({ phone: OWNER_PHONE, body: reply, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+    // Long answers (the full update) go in several messages, split between blocks, never cut.
+    const parts: string[] = [];
+    let cur = '';
+    for (const block of reply.split(/\n\n/)) {
+      if (cur && (cur.length + block.length + 2) > 3300) { parts.push(cur); cur = ''; }
+      cur = cur ? `${cur}\n\n${block}` : block;
+    }
+    if (cur) parts.push(cur);
+    for (const body of parts.slice(0, 4)) {
+      const r = await sendWhatsAppText({ to: OWNER_PHONE, body: body.slice(0, 3900), fromStaff: true });
+      if (r.ok) await recordOutboundMessage({ phone: OWNER_PHONE, body, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+    }
   } catch (err) {
     console.error('[owner] reply failed:', (err as Error).message);
   }
