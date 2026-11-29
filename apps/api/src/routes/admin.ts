@@ -4240,8 +4240,11 @@ const ITEMS_REQUIRED = {
     const params: any[] = [from, to, ...fVals];
 
     // Per-event revenue (booking order + its addons), with dimensions.
+    // Owner task 12 (29 Nov): manual (WhatsApp) bookings were dropped here ('converted'
+    // orders), so every hand-made party showed AED 0 by package/theme/emirate. Their
+    // order carries the real receipt total (one order per sale), so they count now.
     const evRevSub = `(SELECT COALESCE(SUM(o.total_fils),0) FROM orders o
-        WHERE o.status IN ('paid','partially_refunded') AND o.kind IN ('booking','addon') AND o.source IS DISTINCT FROM 'converted'
+        WHERE o.status IN ('paid','partially_refunded') AND o.kind IN ('booking','addon')
           AND (o.id = e.order_id OR o.event_id = e.id))`;
 
     // Previous equal-length window for period comparison.
