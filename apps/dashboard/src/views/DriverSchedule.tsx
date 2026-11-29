@@ -29,9 +29,8 @@ const DAYS: Day[] = [
   { name: 'Tuesday', tone: C.lavender, tag: 'Your day off', off: true, rows: [
     { ic: '🌴', tx: 'Your day off — no pickups' },
   ] },
-  { name: 'Wednesday', tone: C.sky, tag: 'Shopping day', rows: [
+  { name: 'Wednesday', tone: C.sky, rows: [
     { ic: '🚐', tx: 'Pickup: Dindo (Al Barsha) — Gloria at the office, Marsha from home' },
-    { ic: '🛒', tx: 'Shopping run — buy & collect all missing items (your list is in Shopping)' },
     { ic: '🕓', tx: 'Team: office 4:00 PM → return 11:00 PM' },
   ] },
   { name: 'Thursday', tone: C.yellow, rows: [
