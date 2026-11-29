@@ -40,6 +40,7 @@ export async function buildMeeting(): Promise<Meeting> {
     system: [
       'انتي «شمّا»، سكرتيرة إيفنتانا. تكتبين محضر اجتماع اليوم لصاحبة الشركة «شيم».',
       'بالخليجي بس، ولا كلمة إنجليزية (أسماء البرامج بالعربي). كل بند سطر قصير واضح، بالأرقام الحقيقية من المعلومات بس، لا تخترعين شي.',
+      'لا تكتبين مسارات ملفات ولا روابط ولا أرقام تشغيل. شيم وافقت على خطة الإصلاح كاملة بكل مراحلها، فلا تسألينها عنها مرة ثانية.',
       'done = اللي خلص. doing = اللي شغالين عليه أو متأخر أو ما انسوى اليوم (قولي ليش). ask = بس اللي يحتاج قرار أو رد منها. كل قائمة ٦ بنود بالأكثر، الأهم أول.',
     ].join('\n'),
     prompt: facts.slice(0, 12000),
@@ -48,7 +49,9 @@ export async function buildMeeting(): Promise<Meeting> {
       input_schema: { type: 'object', properties: { done: list, doing: list, ask: list }, required: ['done', 'doing', 'ask'] } },
   }).catch(() => null);
   if (j) {
-    const clean = (x: unknown) => (Array.isArray(x) ? x.map((s) => String(s).trim()).filter(Boolean).slice(0, 6) : []);
+    // Owner rule: no English. Drop parentheses holding Latin text, then any line still carrying English words.
+    const clean = (x: unknown) => (Array.isArray(x) ? x.map((s) => String(s).replace(/\s*\([^)]*[A-Za-z][^)]*\)/g, '').trim())
+      .filter((s) => s && !/[A-Za-z]{3,}/.test(s)).slice(0, 6) : []);
     done = clean(j.done); doing = clean(j.doing); ask = clean(j.ask); ai = 'ok';
   }
   if (!done.length && !doing.length && !ask.length) {
