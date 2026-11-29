@@ -1,0 +1,39 @@
+/**
+ * Owner, 29 Nov: Sheikha and Shamma must understand voice notes. Speech-to-text via
+ * Microsoft Azure Speech (free tier), fast transcription API. The key and region are
+ * saved once through the one-time setup page (app_secrets: azure_speech_key,
+ * azure_speech_region), never through chat. Without them, voice notes stay
+ * "[voice note]" and the assistants say plainly they can't listen yet.
+ */
+let cache: { key: string | null; region: string | null } | null = null;
+async function creds(): Promise<{ key: string | null; region: string | null }> {
+  if (cache?.key) return cache;
+  const { getSecret } = await import('../domain/appSecrets.js');
+  const key = process.env.AZURE_SPEECH_KEY ?? await getSecret('azure_speech_key').catch(() => null);
+  const region = process.env.AZURE_SPEECH_REGION ?? await getSecret('azure_speech_region').catch(() => null);
+  cache = { key, region: (region ?? '').trim().toLowerCase().replace(/\s+/g, '') || null };
+  return cache;
+}
+
+export async function sttReady(): Promise<boolean> { const c = await creds(); return Boolean(c.key && c.region); }
+
+/** Transcribe a WhatsApp voice note (ogg/opus). Gulf Arabic first, English too. */
+export async function transcribe(bytes: Uint8Array, mime: string): Promise<string | null> {
+  const { key, region } = await creds();
+  if (!key || !region) return null;
+  try {
+    const form = new FormData();
+    form.append('audio', new Blob([Buffer.from(bytes)], { type: mime || 'audio/ogg' }), 'voice.ogg');
+    form.append('definition', JSON.stringify({ locales: ['ar-AE', 'en-US'] }));
+    const r = await fetch(`https://${region}.api.cognitive.microsoft.com/speechtotext/transcriptions:transcribe?api-version=2024-11-15`, {
+      method: 'POST', headers: { 'Ocp-Apim-Subscription-Key': key }, body: form, signal: AbortSignal.timeout(45000),
+    });
+    if (!r.ok) { console.error(`[stt] azure ${r.status}: ${(await r.text()).slice(0, 200)}`); return null; }
+    const j = (await r.json()) as { combinedPhrases?: Array<{ text?: string }> };
+    const text = (j.combinedPhrases ?? []).map((p) => p.text ?? '').join(' ').trim();
+    return text || null;
+  } catch (e) {
+    console.error('[stt] failed:', (e as Error).message);
+    return null;
+  }
+}

@@ -241,7 +241,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const name = String(((request.body ?? {}) as { name?: unknown }).name ?? '');
-    if (!['d360_api_key'].includes(name)) return reply.code(400).send({ error: 'unknown secret' });
+    if (!['d360_api_key', 'azure_speech_key', 'azure_speech_region'].includes(name)) return reply.code(400).send({ error: 'unknown secret' });
     const { newSetupToken } = await import('../domain/appSecrets.js');
     return { url: `https://eventana-api.onrender.com/setup/secret?t=${await newSetupToken(name)}`, expiresInMinutes: 30 };
   });
@@ -258,7 +258,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const b = (request.body ?? {}) as Record<string, unknown>;
     let t = String(b.t ?? ''), v = String(b.v ?? '');
     if (typeof request.body === 'string') { const p = new URLSearchParams(request.body); t = p.get('t') ?? ''; v = p.get('v') ?? ''; }
-    if (!t || v.trim().length < 10) return reply.code(400).type('text/html').send('<p>Missing value.</p>');
+    if (!t || v.trim().length < 4) return reply.code(400).type('text/html').send('<p>Missing value.</p>');
     const { useSetupToken } = await import('../domain/appSecrets.js');
     const name = await useSetupToken(t, v);
     return reply.type('text/html').send(name ? '<p style="font-family:system-ui;margin:60px auto;max-width:420px">✅ Saved. You can close this page.</p>' : '<p>This link has expired or was already used.</p>');
