@@ -34,10 +34,18 @@ export async function runFollowUp(phone: string, task: string, customerText: str
 export async function checkWatches(phone: string, customerText: string): Promise<void> {
   try {
     await ensure();
+    // A watch stays open until the task is really done (receipt created closes it) or after 4 wake-ups,
+    // so a customer who answers in several messages (age, then the pin) is not lost.
+    await pool.query(`ALTER TABLE ai_customer_watch ADD COLUMN IF NOT EXISTS wakes INT NOT NULL DEFAULT 0`).catch(() => {});
     const r = await pool.query<{ id: string; task: string }>(
-      `UPDATE ai_customer_watch SET done_at = now() WHERE id IN (
-         SELECT id FROM ai_customer_watch WHERE phone9 = $1 AND done_at IS NULL AND created_at > now() - interval '14 days' ORDER BY id LIMIT 3)
+      `UPDATE ai_customer_watch SET wakes = wakes + 1, done_at = CASE WHEN wakes + 1 >= 4 THEN now() ELSE NULL END WHERE id IN (
+         SELECT id FROM ai_customer_watch WHERE phone9 = $1 AND done_at IS NULL AND created_at > now() - interval '14 days' ORDER BY id DESC LIMIT 1)
        RETURNING id::text, task`, [p9(phone)]);
     for (const w of r.rows) await runFollowUp(phone, w.task, customerText);
   } catch (e) { console.error('[sheikha-watch] failed:', (e as Error).message); }
+}
+
+export async function closeWatches(phone: string): Promise<void> {
+  await ensure();
+  await pool.query(`UPDATE ai_customer_watch SET done_at = now(), result = 'receipt created' WHERE phone9 = $1 AND done_at IS NULL`, [p9(phone)]);
 }

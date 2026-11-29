@@ -13,7 +13,12 @@ import { pool } from '../db/pool.js';
 
 const d = (s: unknown) => String(s ?? '').replace(/\D+/g, '');
 const textOf = (m: any): string =>
-  String(m?.text?.body ?? m?.button?.text ?? m?.interactive?.button_reply?.title ?? m?.image?.caption ?? m?.video?.caption ?? '');
+  String(m?.text?.body ?? m?.button?.text ?? m?.interactive?.button_reply?.title
+    ?? (m?.location ? `📍 Location pin: https://maps.google.com/?q=${m.location.latitude},${m.location.longitude}` : null)
+    ?? (m?.image ? `[photo]${m.image.caption ? ' ' + m.image.caption : ''}` : null)
+    ?? (m?.video ? `[video]${m.video.caption ? ' ' + m.video.caption : ''}` : null)
+    ?? (m?.audio ? '[voice note: open it on the phone]' : null)
+    ?? (m?.document ? `[file: ${m.document.filename ?? 'document'}]` : null) ?? '');
 
 let lineCol = false;
 async function save(phone: string, id: string, direction: 'in' | 'out', body: string, at: Date | null): Promise<void> {

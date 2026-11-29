@@ -603,7 +603,16 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       }],
       runTool: async (_name, input) => runReadOnlySql(String(input?.sql ?? '')),
     }) ?? await generateText({ system, prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
-    if (!out) return;
+    if (!out) {
+      // Owner, 29 Nov: never go silent. Tell Marsha (at most every 30 min) and flag it for the meeting.
+      const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`sheikha_offline_${Math.floor(Date.now() / 1800000)}`]).catch(() => ({ rowCount: 0 }));
+      if (once.rowCount) {
+        await sendWhatsAppText({ to: COMPANY, body: "Sorry Marsha, I'm offline for a moment because of a system problem, so I can't answer or finish tasks right now. The team has been told. Please handle anything urgent directly 🙏", fromStaff: true, allowCompanyPhone: true }).catch(() => {});
+        const { queueOwnerDigest } = await import('./ownerTasks.js');
+        await queueOwnerDigest('شيخة متوقفة', 'شيخة ما قدرت ترد على مارشا بسبب مشكلة في النظام (الذكاء الاصطناعي ما رد).').catch(() => {});
+      }
+      return;
+    }
     let reply = '', team = '';
     try {
       const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
@@ -630,6 +639,7 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
         if (act?.type === 'create_receipt') {
           const res = await createBookingReceipt(act);
           if (res.ok) reply = `${reply}\n\n✅ Receipt no. ${res.number}${res.extra ? '\n' + res.extra : ''}\nTotal to pay: ${res.total}`.trim();
+          if (res.ok && act?.phone) { const { closeWatches } = await import('./sheikhaWatch.js'); await closeWatches(String(act.phone)).catch(() => {}); }
           else { reply = `${reply}\n\nI couldn't create it: ${res.error}`.trim(); team = `${team ? team + ' | ' : ''}create_receipt failed: ${res.error}`; }
         } else if (act?.type === 'update_booking') {
           const res = await updateBooking(act);

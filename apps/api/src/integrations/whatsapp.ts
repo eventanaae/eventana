@@ -165,12 +165,16 @@ export function parseInbound(body: unknown): InboundMessage[] {
         const m = raw as Record<string, any>;
         // Only real text for now. Images and voice notes still create the
         // lead, with an empty body, so the enquiry is never lost.
+        // Owner, 29 Nov: Sheikha must see locations, photos and voice notes, not blank messages.
+        const loc = m.location ? `📍 Location pin: https://maps.google.com/?q=${m.location.latitude},${m.location.longitude}${m.location.name ? ' (' + m.location.name + ')' : ''}${m.location.address ? ' ' + m.location.address : ''}` : '';
+        const media = m.image ? `[photo]${m.image.caption ? ' ' + m.image.caption : ''}` : m.video ? `[video]${m.video.caption ? ' ' + m.video.caption : ''}`
+          : m.audio ? '[voice note: open it on the phone]' : m.document ? `[file: ${m.document.filename ?? 'document'}]` : m.sticker ? '[sticker]' : '';
         const text: string =
           m.text?.body ??
           m.button?.text ??
           m.interactive?.button_reply?.title ??
           m.interactive?.list_reply?.title ??
-          '';
+          (loc || media || '');
 
         const phone = String(m.from ?? '').replace(/\D+/g, '');
         if (!phone || !m.id) continue;
