@@ -27,6 +27,48 @@ async function openTasksText(): Promise<string> {
   } catch { return '- (ما قدرت أقرا المهام)'; }
 }
 
+/**
+ * Owner, 29 Nov: «شمّا ما عندها معلومات واكسس على كل شيء… ابغيها ترد علي في نفس الدقيقة».
+ * The owner sees everything, so Shamma gets the full picture (names, phones, money):
+ * bookings from 30 days back to 120 days ahead with payment state, every booking of any
+ * customer / event id / phone she mentions (with add-ons), the price list, and money totals.
+ */
+async function ownerLookups(text: string): Promise<string> {
+  const q = async (sql: string, p: unknown[] = []) => (await pool.query(sql, p).catch(() => ({ rows: [] as any[] }))).rows;
+  const aed = (f: unknown) => `${Math.round(Number(f ?? 0) / 100).toLocaleString('en-US')} درهم`;
+  const BK = `SELECT e.id, to_char(e.event_date,'Dy DD Mon YYYY') AS day, e.start_time AS time, e.emirate, e.phase,
+         c.name AS customer, c.phone, pk.name AS package, th.name AS theme, e.children_count AS kids,
+         o.total_fils, o.status AS pay_status,
+         (SELECT COALESCE(sum(p.captured_fils - p.refunded_fils),0) FROM payments p WHERE p.order_id = o.id) AS paid_fils,
+         (SELECT string_agg(es.label || CASE WHEN es.quantity > 1 THEN ' ×' || es.quantity ELSE '' END, ', ') FROM event_services es WHERE es.event_id = e.id) AS extras,
+         (SELECT string_agg(DISTINCT split_part(tm.name,' ',1), ', ') FROM event_staff s JOIN team_members tm ON tm.id = s.assignee_id WHERE s.event_id = e.id) AS crew
+    FROM events e JOIN customers c ON c.id = e.customer_id JOIN orders o ON o.id = e.order_id
+    LEFT JOIN packages pk ON pk.id = e.package_id LEFT JOIN themes th ON th.id = e.theme_id`;
+  const line = (b: any) => `- ${b.id} | ${b.day} ${String(b.time ?? '').slice(0, 5)} | ${b.emirate ?? ''} | ${b.customer ?? ''} ${b.phone ?? ''} | ${b.package ?? ''} | ثيم ${b.theme ?? '؟'} | ${b.kids ?? 0} طفل | المجموع ${aed(b.total_fils)} · المدفوع ${aed(b.paid_fils)} · ${b.pay_status} | ${b.phase}${b.extras ? ' | إضافات: ' + b.extras : ''}${b.crew ? ' | الفريق: ' + b.crew : ''}`;
+  const window = await q(`${BK} WHERE e.event_date BETWEEN (now() AT TIME ZONE 'Asia/Dubai')::date - 30 AND (now() AT TIME ZONE 'Asia/Dubai')::date + 120
+     ORDER BY e.event_date, e.start_time LIMIT 120`);
+  const phones = [...text.matchAll(/(?:\+?971|0)?\s*5\d(?:[\s-]?\d){7}/g)].map((m) => m[0].replace(/\D/g, '').slice(-9)).filter((x) => x.length === 9);
+  const ids = [...text.matchAll(/EV-\d{4}-\d+/gi)].map((m) => m[0].toUpperCase());
+  const stop = new Set(['حفلة','الحفلة','طلب','حجز','الحجز','عميل','الزبون','زبون','شمّا','شما','شيم','اليوم','باجر','بكرة','مال','حق','تبع','وين','شنو','شو','كم','متى','ليش','هذي','هذا','the','and','for','party','booking','order']);
+  const words = [...text.matchAll(/[A-Za-z\u0600-\u06FF]{3,}/g)].map((m) => m[0]).filter((w) => !stop.has(w.toLowerCase())).slice(0, 8);
+  const hits = new Map<string, any>();
+  for (const id of ids.slice(0, 3)) for (const b of await q(`${BK} WHERE e.id = $1`, [id])) hits.set(b.id, b);
+  for (const ph of phones.slice(0, 3)) for (const b of await q(`${BK} WHERE right(regexp_replace(c.phone,'\\D','','g'),9) = $1 ORDER BY e.event_date DESC LIMIT 10`, [ph])) hits.set(b.id, b);
+  for (const w of words) for (const b of await q(`${BK} WHERE c.name ILIKE $1 OR th.name ILIKE $1 ORDER BY e.event_date DESC LIMIT 6`, [`%${w}%`])) hits.set(b.id, b);
+  let money = '';
+  try {
+    const { buildBusinessSummary } = await import('./businessSummary.js');
+    money = JSON.stringify(await buildBusinessSummary(3)).slice(0, 3500);
+  } catch { /* optional */ }
+  const { lookups } = await import('./sheikha.js');
+  return [
+    ...(hits.size ? ['الحجوزات اللي تطابق رسالتها (أهم شي):', ...[...hits.values()].map(line)] : []),
+    'كل الحجوزات من ٣٠ يوم فاتت لين ١٢٠ يوم جاية:', ...(window.length ? window.map(line) : ['- ما في']),
+    '', 'الأسعار والباقات والإضافات:', await lookups(text),
+    ...(money ? ['', 'أرقام الفلوس (آخر ٣ شهور، بالفلس):', money] : []),
+  ].join('\n');
+}
+
 /** The owner wrote to us: Shamma answers now and queues work for the team. Never throws. */
 export async function ownerInbound(msg: InboundMessage): Promise<void> {
   try {
@@ -39,15 +81,34 @@ export async function ownerInbound(msg: InboundMessage): Promise<void> {
       const system = [
         'انتي «شمّا»، سكرتيرة فريق إيفنتانا (شركة حفلات أطفال في الإمارات). تكلمين صاحبة الشركة «شيم» على الواتساب.',
         'اكتبي بالخليجي بس، بدون ولا كلمة إنجليزية، قصير: سطر أو سطرين، ودودة وواضحة.',
-        'جاوبي بس من المعلومات تحت. لا تخترعين أرقام ولا أسماء ولا مواعيد. إذا ما تعرفين، قولي إنج بتشيّكين مع الفريق وترجعين لها.',
-        'إذا طلبت شي ينسوى (تعديل، رسالة، تصميم، إعلان، أي شغل): قولي «وصل، الفريق بيسويه وأخبرج» واكتبي الطلب في خانة team بجملة وحدة.',
+        'عندج كل بيانات النظام تحت: الحجوزات بأسماء الزباين وأرقامهم، الدفع، الإضافات، الفريق، الأسعار، والفلوس. شيم صاحبة الشركة وتشوف كل شي.',
+        'إذا سألت سؤال: جاوبي على طول وبالتفصيل اللي تحتاجه من البيانات تحت، في نفس الرسالة. ممنوع تقولين «بتأكد» أو «بشيّك» أو «برجع لج» إذا الجواب موجود تحت.',
+        'إذا فعلاً المعلومة مب موجودة تحت، قولي بالضبط شو الناقص بسطر، وحطي السؤال في خانة team.',
+        'لا تخترعين أرقام ولا أسماء ولا مواعيد.',
+        'خانة team بس لشغل لازم ينسوى (تعديل، رسالة، تصميم، إعلان). السؤال العادي مب مهمة: خلي team فاضي.',
+        'إذا طلبت شغل: قولي «وصل، الفريق بيسويه» بسطر، واكتبي الطلب في team بجملة وحدة.',
         'لا تطلبين منها شي إلا إذا ضروري، ولا تكثرين أسئلة.',
         'رجّعي JSON بس: {"reply":"<رسالتج لها>","team":"<الطلب للفريق أو فاضي>"}',
-        '', await teamRules(), '', `حجوزات هالشهر: ${month.rows[0]?.n ?? 0}`, await facts(), '',
+        '', await teamRules(), '', `حجوزات هالشهر: ${month.rows[0]?.n ?? 0}`, await facts(), '', await ownerLookups(msg.text), '',
         'مهامها المفتوحة مع الفريق (إذا سألت عن مهمة، جاوبي من هني بالرقم والمسؤول والحالة):', await openTasksText(), '',
         'آخر المحادثة:', await chat(),
       ].join('\n');
-      const out = await generateText({ system, prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}`, maxTokens: 600 });
+      // Full read-only access to the whole database (owner, 29 Nov), on top of the ready-made picture above.
+      const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
+      const { generateWithTools } = await import('../integrations/anthropic.js');
+      const fullSystem = system + '\n\nعندج كمان أداة query_db: تقرين أي بيانات في النظام كله (كل الحجوزات من أول يوم، الزباين، الدفع، الفواتير، المصاريف، الفريق، المخزون، الرسايل، الإعلانات…). إذا الجواب مب في البيانات فوق، استخدميها قبل لا تردين، ولا تقولين «بتأكد». المبالغ بالفلس (اقسمي على ١٠٠). الوقت بتوقيت دبي.\nجداول النظام:\n' + await dbSchema().catch(() => '');
+      const out = await generateWithTools({
+        system: fullSystem,
+        prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}`,
+        maxTokens: 1200,
+        maxSteps: 8,
+        tools: [{
+          name: 'query_db',
+          description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database and get the rows as JSON (max 200 rows). Use it for anything not already in the system prompt.',
+          input_schema: { type: 'object', properties: { sql: { type: 'string', description: 'A single SELECT or WITH ... SELECT statement' } }, required: ['sql'] },
+        }],
+        runTool: async (_name, input) => runReadOnlySql(String(input?.sql ?? '')),
+      }) ?? await generateText({ system, prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
       if (out) {
         try { const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim(); }
         catch { const m = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(out); reply = m ? JSON.parse(`"${m[1]}"`) : ''; }
@@ -62,7 +123,8 @@ export async function ownerInbound(msg: InboundMessage): Promise<void> {
       try {
         const { createTask } = await import('./ownerTasks.js');
         const t = await createTask({ title: team, detail: msg.text, source: 'whatsapp', requestId: req.rows[0]?.id ?? null });
-        reply = `${reply}\n📌 مهمة رقم ${t.id} · المسؤول: ${t.assignee}`;
+        // Owner, 29 Nov: no «مهمة رقم … المسؤول» line in her chat; tasks are tracked and shown in the meeting.
+        void t;
       } catch (err) { console.error('[owner] task create failed:', (err as Error).message); }
     }
     const r = await sendWhatsAppText({ to: OWNER_PHONE, body: reply.slice(0, 1200), fromStaff: true });

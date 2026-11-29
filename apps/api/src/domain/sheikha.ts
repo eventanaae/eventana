@@ -269,7 +269,7 @@ export async function applyStockUpdate(type: string, item: string): Promise<bool
  * bookings (customer first name, package, total, payment), and any customer/booking that
  * matches a phone number or name in her message.
  */
-async function lookups(text: string): Promise<string> {
+export async function lookups(text: string): Promise<string> {
   const q = async (sql: string, p: unknown[] = []) => (await pool.query(sql, p).catch(() => ({ rows: [] as any[] }))).rows;
   const aed = (f: unknown) => `AED ${Math.round(Number(f ?? 0) / 100).toLocaleString('en-US')}`;
   const pk = await q(`SELECT name, price_fils, capacity, duration_hours FROM packages WHERE active ORDER BY price_fils`);

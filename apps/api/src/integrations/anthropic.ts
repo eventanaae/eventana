@@ -57,3 +57,51 @@ export async function generateText(args: {
     return null;
   }
 }
+
+type Block = { type: string; text?: string; id?: string; name?: string; input?: any };
+
+/**
+ * A tool-use loop: Claude may call the given tools (run by `runTool`) before it
+ * answers. Returns the final text, or null on failure. Raw REST like generateText.
+ */
+export async function generateWithTools(args: {
+  system: string;
+  prompt: string;
+  tools: Array<{ name: string; description: string; input_schema: Record<string, unknown> }>;
+  runTool: (name: string, input: any) => Promise<string>;
+  maxTokens?: number;
+  maxSteps?: number;
+}): Promise<string | null> {
+  if (!config.anthropic.apiKey) return null;
+  const messages: Array<{ role: 'user' | 'assistant'; content: unknown }> = [{ role: 'user', content: args.prompt }];
+  for (let step = 0; step < (args.maxSteps ?? 8); step++) {
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        signal: AbortSignal.timeout(45000),
+        method: 'POST',
+        headers: { 'x-api-key': config.anthropic.apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({ model: config.anthropic.model, max_tokens: args.maxTokens ?? 1200, system: args.system, tools: args.tools, messages }),
+      });
+      if (!res.ok) { console.error(`[anthropic] tools ${res.status}: ${(await res.text()).slice(0, 200)}`); return null; }
+      const json = (await res.json()) as { content?: Block[]; stop_reason?: string };
+      const content = json.content ?? [];
+      const uses = content.filter((b) => b.type === 'tool_use');
+      if (json.stop_reason !== 'tool_use' || !uses.length) {
+        const text = content.filter((b) => b.type === 'text').map((b) => b.text ?? '').join('').trim();
+        return text || null;
+      }
+      messages.push({ role: 'assistant', content });
+      const results = [];
+      for (const u of uses) {
+        let out: string;
+        try { out = await args.runTool(String(u.name), u.input ?? {}); } catch (e) { out = `ERROR: ${(e as Error).message}`; }
+        results.push({ type: 'tool_result', tool_use_id: u.id, content: out.slice(0, 20000) });
+      }
+      messages.push({ role: 'user', content: results });
+    } catch (err) {
+      console.error('[anthropic] tools request failed:', (err as Error).message);
+      return null;
+    }
+  }
+  return null;
+}
