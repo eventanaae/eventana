@@ -12,6 +12,7 @@ import { pool } from '../db/pool.js';
 import { generateText, anthropicEnabled } from '../integrations/anthropic.js';
 import { sendWhatsAppText, type InboundMessage } from '../integrations/whatsapp.js';
 import { recordOutboundMessage } from './whatsappLeads.js';
+import { OPS_GUIDE } from './prompts/opsGuide.js';
 
 const COMPANY = '971564500777';
 
@@ -156,7 +157,7 @@ export async function markDesignsDone(eventId: string): Promise<number> {
 }
 
 /** Send one of Sheikha's daily briefs to Marsha (text in the 24h window, else the staff template). */
-async function sendBrief(text: string, title: string): Promise<void> {
+export async function sendBrief(text: string, title: string): Promise<void> {
   const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = '564500777'
       AND created_at > now() - interval '23 hours' LIMIT 1`);
   const { sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
@@ -578,7 +579,7 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       'Owner rule (29 Nov): YOU must know the whole system and teach Marsha, never the other way round. Every field of the Ops booking form is mandatory, so before create_receipt you check EVERY field and ask Marsha in ONE short message for any you do not have. The Ops form fields: 1) customer (full name first + family, mobile, email); 2) items: package + every add-on; 3) celebration type; event date (or "date not decided yet"); event time; celebrant name; age; theme; delivery address (villa/building/area, emirate) + map pin; 4) discount (AED, and why); delivery fee (or free); payment method (Debit, Tabby or Tamara); is it Marsha\'s sale (commission yes/no); message/notes (balloon colours etc). Never fill a field by guessing. When unsure how something is recorded, look at similar past bookings with query_db (finance_receipts, events, event_services) and follow the same pattern.',
       'Owner rule (29 Nov), THEMES: never create a new theme on your own. If the theme Marsha names is not in the list, tell her it is not there and ask whether to add it as a new theme; only after she says yes, send update_booking with "newThemeApproved":true. If it looks like an existing theme but you are not sure (spelling, similar name), ask her «is it this one?» first. PRODUCTS / SERVICES / EXPENSES: never create a new product, service or expense item on your own. If an add-on or item is not in the list, tell Marsha it is not there; if you are unsure which existing one she means, ask her. Never pick the closest one silently.',
       'Reply with JSON only: {"reply": "<your WhatsApp message>", "team": "<one line for the team if they must act or answer, else empty>", "actions": [{"type": "resolve_issue|missing_ordered|missing_received", "item": "<exact name>"} or {"type": "remind", "at": "...", "text": "..."}]}',
-      '', await teamRules(), '', await facts(), '', await lookups(msg.text), '', 'RECENT CHAT:', await thread(),
+      '', 'EVENTANA OPS GUIDE (know this system completely; teach Marsha from it):', OPS_GUIDE, '', await teamRules(), '', await facts(), '', await lookups(msg.text), '', 'RECENT CHAT:', await thread(),
     ].join('\n');
     // Owner, 29 Nov: full read-only access to the whole database, like Shamma.
     const { dbSchema, runReadOnlySql } = await import('./dbTool.js');

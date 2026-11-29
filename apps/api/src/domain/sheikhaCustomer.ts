@@ -1,0 +1,120 @@
+/**
+ * Owner, 29 Nov: «خلاص خل شيخة هي مسؤولة عن الواتساب». Sheikha answers customers who
+ * write to the main number 0777, following the owner's master prompt.
+ *
+ * Modes (settings.sheikha_customer_mode): 'shadow' (default) = she writes her reply and
+ * stores it next to the chat so the team can compare it with what Marsha really sent;
+ * nothing is sent. 'live' = she sends from 0777 (needs D360_API_KEY). 'off' = nothing.
+ *
+ * Safety: never replies to the owner, the company phone, team members or suppliers;
+ * pauses when a human replied to that customer from the phone app in the last 6 hours;
+ * escalates to Marsha (in live mode) instead of guessing; one reply per inbound message.
+ */
+import { pool } from '../db/pool.js';
+import { generateWithTools } from '../integrations/anthropic.js';
+import type { InboundMessage } from '../integrations/whatsapp.js';
+import { SHEIKHA_CUSTOMER_PROMPT } from './prompts/sheikhaCustomer.js';
+import { OPS_GUIDE } from './prompts/opsGuide.js';
+
+let ready = false;
+async function ensure(): Promise<void> {
+  if (ready) return;
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_customer_replies (
+    id BIGSERIAL PRIMARY KEY, phone TEXT NOT NULL, inbound_id TEXT UNIQUE, inbound TEXT,
+    mode TEXT NOT NULL, reply TEXT, escalation TEXT, status TEXT NOT NULL, error TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  ready = true;
+}
+
+export async function customerMode(): Promise<'off' | 'shadow' | 'live'> {
+  const r = await pool.query<{ v: string }>(`SELECT value #>> '{}' AS v FROM settings WHERE key = 'sheikha_customer_mode'`).catch(() => ({ rows: [] as { v: string }[] }));
+  const v = r.rows[0]?.v;
+  return v === 'off' || v === 'live' ? v : 'shadow';
+}
+
+const tail9 = (p: string) => String(p ?? '').replace(/\D/g, '').slice(-9);
+
+async function isInternal(phone: string): Promise<boolean> {
+  const p9 = tail9(phone);
+  if (['564500777', '566069616'].includes(p9)) return true;
+  const tm = await pool.query(`SELECT 1 FROM team_members WHERE right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) = $1 LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
+  if (tm.rowCount) return true;
+  const { supplierName } = await import('./suppliers.js');
+  return Boolean(await supplierName(phone).catch(() => null));
+}
+
+async function chatHistory(phone: string): Promise<string> {
+  const r = await pool.query<{ direction: string; body: string; sent_by: string | null; at: string }>(
+    `SELECT direction, body, sent_by, to_char(created_at AT TIME ZONE 'Asia/Dubai','DD Mon HH24:MI') AS at FROM whatsapp_messages
+      WHERE right(phone,9) = $1 AND COALESCE(body,'') <> '' ORDER BY created_at DESC LIMIT 40`, [tail9(phone)]);
+  return r.rows.reverse().map((m) => `[${m.at}] ${m.direction === 'in' ? 'Customer' : m.sent_by === 'agent' ? 'Sheikha' : 'Eventana team'}: ${m.body}`).join('\n');
+}
+
+async function playbook(): Promise<string> {
+  const r = await pool.query<{ v: string }>(`SELECT value #>> '{}' AS v FROM settings WHERE key = 'sheikha_playbook'`).catch(() => ({ rows: [] as { v: string }[] }));
+  return String(r.rows[0]?.v ?? '').slice(0, 12000);
+}
+
+/** Called for every customer message that reached 0777. Never throws. */
+export async function sheikhaCustomerInbound(msg: InboundMessage): Promise<void> {
+  try {
+    if (!msg.text?.trim()) return;
+    const mode = await customerMode();
+    if (mode === 'off' || await isInternal(msg.phone)) return;
+    await ensure();
+    const claim = await pool.query(`INSERT INTO ai_customer_replies (phone, inbound_id, inbound, mode, status) VALUES ($1,$2,$3,$4,'thinking')
+        ON CONFLICT (inbound_id) DO NOTHING RETURNING id`, [msg.phone, msg.messageId, msg.text.slice(0, 2000), mode]);
+    const id = claim.rows[0]?.id;
+    if (!id) return;
+    // A person on the team replied to this customer from the phone in the last 6 hours: stay out.
+    const human = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND sent_by = 'staff'
+        AND created_at > now() - interval '6 hours' LIMIT 1`, [tail9(msg.phone)]);
+    if (human.rowCount && mode === 'live') { await pool.query(`UPDATE ai_customer_replies SET status='paused_human' WHERE id=$1`, [id]); return; }
+
+    const { lookups, teamRules } = await import('./sheikha.js');
+    const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
+    const system = [
+      SHEIKHA_CUSTOMER_PROMPT, '',
+      'HOW TO ANSWER HERE: reply ONLY with JSON {"reply":"<the WhatsApp message to the customer, or empty>","escalate":"<the exact question for Marsha with customer name, request, event details and what you checked, or empty>"}. If you must escalate, the reply tells the customer naturally that you are checking with the team. Use the query_db tool for anything not below (bookings, customers, themes, packages, services, delivery zones, payments). Amounts in the database are fils (÷100). Dubai time.',
+      `Today in Dubai: ${new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ')}.`, '',
+      'PLAYBOOK FROM 6 MONTHS OF EVENTANA CHATS:', (await playbook()) || '(not built yet: rely on the master prompt and the data)', '',
+      'EVENTANA OPS GUIDE:', OPS_GUIDE, '', await teamRules(), '', await lookups(msg.text), '',
+      'DATABASE TABLES:', await dbSchema().catch(() => ''), '',
+      'THIS CUSTOMER\'S CHAT (oldest first):', await chatHistory(msg.phone),
+    ].join('\n');
+    const out = await generateWithTools({
+      system, prompt: `The customer just wrote: ${msg.text.slice(0, 1500)}`, maxTokens: 1200, maxSteps: 8,
+      tools: [{ name: 'query_db', description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database (max 200 rows, JSON).',
+        input_schema: { type: 'object', properties: { sql: { type: 'string' } }, required: ['sql'] } }],
+      runTool: async (_n, input) => runReadOnlySql(String(input?.sql ?? '')),
+    });
+    let reply = '', escalate = '';
+    if (out) {
+      try { const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); }
+      catch { reply = ''; }
+    }
+    if (!reply && !escalate) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply', error=$2 WHERE id=$1`, [id, out ? 'unparseable' : 'ai_failed']); return; }
+
+    if (mode === 'shadow') {
+      await pool.query(`UPDATE ai_customer_replies SET reply=$2, escalation=$3, status='draft' WHERE id=$1`, [id, reply, escalate || null]);
+      return;
+    }
+    // live
+    const { sendFrom0777 } = await import('../integrations/d360.js');
+    let status = 'sent', error: string | null = null;
+    if (reply) {
+      const r = await sendFrom0777(msg.phone, reply);
+      if (r.ok) {
+        await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by) VALUES ($1,$2,'out',$3,'agent') ON CONFLICT (wa_message_id) DO NOTHING`,
+          [msg.phone, r.messageId ?? `sheikha-${id}`, reply]).catch(() => {});
+      } else { status = 'send_failed'; error = r.error ?? 'failed'; }
+    }
+    if (escalate) {
+      const { sendBrief } = await import('./sheikha.js');
+      await sendBrief(`Customer question for you (from 0777, +${String(msg.phone).replace(/\D/g, '')}):\n${escalate}`, 'Customer needs you').catch(() => {});
+    }
+    await pool.query(`UPDATE ai_customer_replies SET reply=$2, escalation=$3, status=$4, error=$5 WHERE id=$1`, [id, reply, escalate || null, status, error]);
+  } catch (err) {
+    console.error('[sheikha-customer] failed:', (err as Error).message);
+  }
+}

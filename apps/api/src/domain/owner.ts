@@ -7,6 +7,7 @@ import { pool } from '../db/pool.js';
 import { generateText, anthropicEnabled } from '../integrations/anthropic.js';
 import { sendWhatsAppText, type InboundMessage } from '../integrations/whatsapp.js';
 import { recordOutboundMessage } from './whatsappLeads.js';
+import { OPS_GUIDE } from './prompts/opsGuide.js';
 
 export const OWNER_PHONE = '971566069616';
 const tail = (p: string) => String(p ?? '').replace(/\D/g, '').slice(-9);
@@ -91,7 +92,7 @@ export async function ownerInbound(msg: InboundMessage): Promise<void> {
         'إذا طلبت شغل: قولي «وصل، الفريق بيسويه» بسطر، واكتبي الطلب في team بجملة وحدة.',
         'لا تطلبين منها شي إلا إذا ضروري، ولا تكثرين أسئلة.',
         'رجّعي JSON بس: {"reply":"<رسالتج لها>","team":"<الطلب للفريق أو فاضي>"}',
-        '', await teamRules(), '', `حجوزات هالشهر: ${month.rows[0]?.n ?? 0}`, await facts(), '', await ownerLookups(msg.text), '',
+        '', 'دليل نظام إيفنتانا (بالإنجليزي، للمعلومة بس):', OPS_GUIDE, '', await teamRules(), '', `حجوزات هالشهر: ${month.rows[0]?.n ?? 0}`, await facts(), '', await ownerLookups(msg.text), '',
         'مهامها المفتوحة مع الفريق (إذا سألت عن مهمة، جاوبي من هني بالرقم والمسؤول والحالة):', await openTasksText(), '',
         'آخر المحادثة:', await chat(),
       ].join('\n');
