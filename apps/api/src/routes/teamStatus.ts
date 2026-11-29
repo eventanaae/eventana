@@ -480,7 +480,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/team/rules', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const text = String((request.body as { text?: unknown } | null)?.text ?? '').slice(0, 20000);
+    const text = String((request.body as { text?: unknown } | null)?.text ?? '').slice(0, 60000);
     if (!text.trim()) return reply.code(400).send({ error: 'text required' });
     await pool.query(`INSERT INTO ai_team_rules (id, text, updated_at) VALUES (1, $1, now())
         ON CONFLICT (id) DO UPDATE SET text = EXCLUDED.text, updated_at = now()`, [text]);
