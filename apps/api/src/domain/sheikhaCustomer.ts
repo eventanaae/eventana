@@ -41,7 +41,20 @@ async function isInternal(phone: string): Promise<boolean> {
   const tm = await pool.query(`SELECT 1 FROM team_members WHERE right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) = $1 LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
   if (tm.rowCount) return true;
   const { supplierName } = await import('./suppliers.js');
-  return Boolean(await supplierName(phone).catch(() => null));
+  if (await supplierName(phone).catch(() => null)) return true;
+  // Part-timers, drivers and vendors are not customers either (owner, 29 Nov).
+  const other = await pool.query(`SELECT 1 FROM (
+      SELECT phone FROM part_timers UNION ALL SELECT phone FROM drivers UNION ALL SELECT phone FROM suppliers
+    ) x WHERE right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) = $1 LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
+  if (other.rowCount) return true;
+  // A contact Sheikha already classified as not-a-customer.
+  const k = await pool.query(`SELECT 1 FROM ai_contact_kind WHERE phone9 = $1 AND kind <> 'customer' LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
+  return Boolean(k.rowCount);
+}
+
+async function rememberKind(phone: string, kind: string): Promise<void> {
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_contact_kind (phone9 TEXT PRIMARY KEY, kind TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
+  await pool.query(`INSERT INTO ai_contact_kind (phone9, kind) VALUES ($1,$2) ON CONFLICT (phone9) DO UPDATE SET kind = EXCLUDED.kind, updated_at = now()`, [tail9(phone), kind]).catch(() => {});
 }
 
 async function chatHistory(phone: string): Promise<string> {
@@ -54,6 +67,39 @@ async function chatHistory(phone: string): Promise<string> {
 async function playbook(): Promise<string> {
   const r = await pool.query<{ v: string }>(`SELECT value #>> '{}' AS v FROM settings WHERE key = 'sheikha_playbook'`).catch(() => ({ rows: [] as { v: string }[] }));
   return String(r.rows[0]?.v ?? '').slice(0, 12000);
+}
+
+/** Sheikha's decision for one message: who is writing and what to answer. No side effects. */
+export async function think(phone: string, text: string): Promise<{ who: string; reply: string; escalate: string }> {
+    const { lookups, teamRules } = await import('./sheikha.js');
+    const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
+    const system = [
+      SHEIKHA_CUSTOMER_PROMPT, '',
+      'HOW TO ANSWER HERE: decide who is writing, then answer by calling the answer tool. Many 0777 chats are suppliers, part-timers (clowns, face painters, drivers) or staff: for them set who accordingly and leave reply empty (Marsha handles them). For customers write the full reply; if you must escalate, the reply tells the customer naturally that you are checking with the team. Use the query_db tool for anything not below (bookings, customers, themes, packages, services, delivery zones, payments). Amounts in the database are fils (÷100). Dubai time.',
+      `Today in Dubai: ${new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ')}.`, '',
+      'PLAYBOOK FROM 6 MONTHS OF EVENTANA CHATS:', (await playbook()) || '(not built yet: rely on the master prompt and the data)', '',
+      'EVENTANA OPS GUIDE:', OPS_GUIDE, '', await teamRules(), '', await lookups(text), '',
+      'DATABASE TABLES:', await dbSchema().catch(() => ''), '',
+      'THIS CUSTOMER\'S CHAT (oldest first):', await chatHistory(phone),
+    ].join('\n');
+    const out = await generateWithTools({
+      system, prompt: `The latest message in this chat: ${text.slice(0, 1500)}`, maxTokens: 1500, maxSteps: 5, model: config.anthropic.chatModel,
+      tools: [{ name: 'query_db', description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database (max 200 rows, JSON).',
+        input_schema: { type: 'object', properties: { sql: { type: 'string' } }, required: ['sql'] } }],
+      runTool: async (_n, input) => runReadOnlySql(String(input?.sql ?? '')),
+      finalTool: { name: 'answer', description: 'Your final decision for this message.',
+        input_schema: { type: 'object', properties: {
+          who: { type: 'string', enum: ['customer', 'supplier', 'part_timer', 'staff', 'other'], description: 'Who is writing: a customer (or someone asking about a party), a supplier/vendor, a part-timer/freelancer (clown, face painter, driver), Eventana staff, or other (spam, personal).' },
+          reply: { type: 'string', description: 'The WhatsApp message to send to this person if who=customer; empty otherwise or if no reply is needed (e.g. they just said ok/thanks).' },
+          escalate: { type: 'string', description: 'Exact question for Marsha if needed, else empty.' },
+        }, required: ['who', 'reply', 'escalate'] } },
+    });
+    let reply = '', escalate = '', who = 'customer';
+    if (out) {
+      try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); }
+      catch { reply = ''; }
+    }
+    return { who, reply, escalate };
 }
 
 /** Called for every customer message that reached 0777. Never throws. */
@@ -72,30 +118,13 @@ export async function sheikhaCustomerInbound(msg: InboundMessage): Promise<void>
         AND created_at > now() - interval '6 hours' LIMIT 1`, [tail9(msg.phone)]);
     if (human.rowCount && mode === 'live') { await pool.query(`UPDATE ai_customer_replies SET status='paused_human' WHERE id=$1`, [id]); return; }
 
-    const { lookups, teamRules } = await import('./sheikha.js');
-    const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
-    const system = [
-      SHEIKHA_CUSTOMER_PROMPT, '',
-      'HOW TO ANSWER HERE: reply ONLY with JSON {"reply":"<the WhatsApp message to the customer, or empty>","escalate":"<the exact question for Marsha with customer name, request, event details and what you checked, or empty>"}. If you must escalate, the reply tells the customer naturally that you are checking with the team. Use the query_db tool for anything not below (bookings, customers, themes, packages, services, delivery zones, payments). Amounts in the database are fils (÷100). Dubai time.',
-      `Today in Dubai: ${new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ')}.`, '',
-      'PLAYBOOK FROM 6 MONTHS OF EVENTANA CHATS:', (await playbook()) || '(not built yet: rely on the master prompt and the data)', '',
-      'EVENTANA OPS GUIDE:', OPS_GUIDE, '', await teamRules(), '', await lookups(msg.text), '',
-      'DATABASE TABLES:', await dbSchema().catch(() => ''), '',
-      'THIS CUSTOMER\'S CHAT (oldest first):', await chatHistory(msg.phone),
-    ].join('\n');
-    const out = await generateWithTools({
-      system, prompt: `The customer just wrote: ${msg.text.slice(0, 1500)}`, maxTokens: 1200, maxSteps: 5, model: config.anthropic.chatModel,
-      tools: [{ name: 'query_db', description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database (max 200 rows, JSON).',
-        input_schema: { type: 'object', properties: { sql: { type: 'string' } }, required: ['sql'] } }],
-      runTool: async (_n, input) => runReadOnlySql(String(input?.sql ?? '')),
-    });
-    let reply = '', escalate = '';
-    if (out) {
-      try { const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); }
-      catch { reply = ''; }
+    const { who, reply, escalate } = await think(msg.phone, msg.text);
+    if (who !== 'customer') {
+      await rememberKind(msg.phone, who);
+      await pool.query(`UPDATE ai_customer_replies SET status='not_customer', error=$2 WHERE id=$1`, [id, who]);
+      return;
     }
-    if (!reply && !escalate) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply', error=$2 WHERE id=$1`, [id, out ? 'unparseable' : 'ai_failed']); return; }
-
+    if (!reply && !escalate) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
     if (mode === 'shadow') {
       await pool.query(`UPDATE ai_customer_replies SET reply=$2, escalation=$3, status='draft' WHERE id=$1`, [id, reply, escalate || null]);
       return;

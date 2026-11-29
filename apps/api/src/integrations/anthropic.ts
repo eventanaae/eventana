@@ -72,27 +72,33 @@ export async function generateWithTools(args: {
   maxTokens?: number;
   maxSteps?: number;
   model?: string;
+  /** If set, the model answers by calling this tool; its input is returned as a JSON string. */
+  finalTool?: { name: string; description: string; input_schema: Record<string, unknown> };
 }): Promise<string | null> {
   if (!config.anthropic.apiKey) return null;
   const model = args.model ?? config.anthropic.model;
+  const tools = args.finalTool ? [...args.tools, args.finalTool] : args.tools;
   // Cache the big, stable system prompt (guide + rules + schema) so each step is fast.
   const system = [{ type: 'text', text: args.system, cache_control: { type: 'ephemeral' } }];
   const messages: Array<{ role: 'user' | 'assistant'; content: unknown }> = [{ role: 'user', content: args.prompt }];
   const maxSteps = args.maxSteps ?? 8;
   for (let step = 0; step <= maxSteps; step++) {
     const last = step === maxSteps;
-    if (last) messages.push({ role: 'user', content: 'Answer now with your final message. No more tool calls.' });
+    if (last) messages.push({ role: 'user', content: args.finalTool ? `Answer now by calling ${args.finalTool.name}.` : 'Answer now with your final message. No more tool calls.' });
     try {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
         signal: AbortSignal.timeout(60000),
         method: 'POST',
         headers: { 'x-api-key': config.anthropic.apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model, max_tokens: args.maxTokens ?? 1200, system, tools: args.tools, ...(last ? { tool_choice: { type: 'none' } } : {}), messages }),
+        body: JSON.stringify({ model, max_tokens: args.maxTokens ?? 1200, system, tools,
+          ...(last ? { tool_choice: args.finalTool ? { type: 'tool', name: args.finalTool.name } : { type: 'none' } } : {}), messages }),
       });
       if (!res.ok) { console.error(`[anthropic] tools ${res.status}: ${(await res.text()).slice(0, 200)}`); return null; }
       const json = (await res.json()) as { content?: Block[]; stop_reason?: string };
       const content = json.content ?? [];
       const uses = content.filter((b) => b.type === 'tool_use');
+      const fin = args.finalTool ? uses.find((u) => u.name === args.finalTool!.name) : undefined;
+      if (fin) return JSON.stringify(fin.input ?? {});
       if (json.stop_reason !== 'tool_use' || !uses.length) {
         const text = content.filter((b) => b.type === 'text').map((b) => b.text ?? '').join('').trim();
         return text || null;

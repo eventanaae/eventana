@@ -264,6 +264,17 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return reply.type('text/html').send(name ? '<p style="font-family:system-ui;margin:60px auto;max-width:420px">✅ Saved. You can close this page.</p>' : '<p>This link has expired or was already used.</p>');
   });
 
+  // Dry-run test of Sheikha's customer replies (no message sent, nothing saved): {phone, text}.
+  app.post('/api/team/test/customer', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { phone?: unknown; text?: unknown };
+    const { think } = await import('../domain/sheikhaCustomer.js');
+    const t0 = Date.now();
+    const r = await think(String(b.phone ?? ''), String(b.text ?? ''));
+    return { ...r, ms: Date.now() - t0 };
+  });
+
   app.get('/api/team/tomorrow', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
