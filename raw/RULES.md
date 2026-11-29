@@ -1,6 +1,7 @@
 # Eventana team rules (owner decisions, newest wins). Synced to the API (/api/team/rules) after every change.
 
 ## CURRENT STATE (28 Nov 2026, evening) — read this first, it overrides older lines below
+- FOLLOW-UP OFFER (owner, 29 Nov): everyone who messaged 0777 and didn't book gets the approved offer message automatically 3 days after their last message, once. The message always says the offer ends TOMORROW at 11 PM, and it is only for bookings of AED 3,000 and above. Offer: free delivery + extra 10% off (until the owner changes it). Marsha gets the list of who got it.
 - READY OFFER MESSAGE (owner, 29 Nov: «تمام رسالة عرض جاهزه»): offers to customers go out as the WhatsApp-approved offer message (Arabic or English, the customer's language: name + offer + end date), so they reach customers even if they haven't written in 24 hours. Only when Marsha asks.
 - SENT MEANS SENT (owner, 29 Nov): Sheikha says a customer message went only if it really went. If it can't go now (too late at night, or WhatsApp refused it), she says so and when it will go (e.g. "too late now, scheduled for tomorrow 10:00 AM"), and it is scheduled automatically. Once it goes, Marsha gets the real result.
 - SHORT + TAPPABLE (owner, 29 Nov: «كلام وايد طويل ما فهمت، الأرقام ما تطلع في الواتساب»): Sheikha's and Shamma's WhatsApp messages are at most 6 short lines, one line per customer (name + what was done). Phone numbers are always written as wa.me/971XXXXXXXXX so they can be tapped. Never write "sent ✅" unless it really went; the real sent/not-sent list is added automatically.
