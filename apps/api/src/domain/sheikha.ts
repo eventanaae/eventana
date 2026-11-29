@@ -201,10 +201,23 @@ export async function sweepTomorrowBrief(): Promise<void> {
 }
 
 /** The latest team rules and owner decisions (newest wins over anything in the prompts). */
+/**
+ * Owner, 29 Nov: «انت قلت بتسوي فايل وكل حد يقرأ منه». Each assistant's instructions live in
+ * ONE editable text (ai_prompts), read on every message, so an update reaches them the same
+ * minute with no deploy. The code copy is only the first version / fallback.
+ */
+export async function livePrompt(who: 'sheikha' | 'shamma', fallback: string): Promise<string> {
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_prompts (who TEXT PRIMARY KEY, text TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
+  const r = await pool.query<{ text: string }>(`SELECT text FROM ai_prompts WHERE who = $1`, [who]).catch(() => ({ rows: [] as { text: string }[] }));
+  const t = String(r.rows[0]?.text ?? '').trim();
+  const now = new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
+  return (t || fallback).split('{{NOW_DUBAI}}').join(now);
+}
+
 export async function teamRules(): Promise<string> {
   const r = await pool.query<{ text: string; at: string }>(`SELECT text, to_char(updated_at AT TIME ZONE 'Asia/Dubai','DD Mon HH24:MI') AS at FROM ai_team_rules WHERE id = 1`).catch(() => ({ rows: [] as { text: string; at: string }[] }));
   const t = String(r.rows[0]?.text ?? '').trim();
-  return t ? `LATEST TEAM RULES AND OWNER DECISIONS (updated ${r.rows[0].at}). These are the newest facts: where they differ from anything written above, THESE win.\n${t.slice(0, 12000)}` : '';
+  return t ? `LATEST TEAM RULES AND OWNER DECISIONS (updated ${r.rows[0].at}). These are the newest facts: where they differ from anything written above, THESE win.\n${t.slice(0, 40000)}` : '';
 }
 
 export async function facts(): Promise<string> {
@@ -550,16 +563,8 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
 }
 
 /** Answer Marsha now. Never throws. */
-export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: { reply: string; team: string; actions: unknown[] }): Promise<void> {
-  try {
-    if (!isCompanyPhone(msg.phone) || !msg.text.trim() || !anthropicEnabled()) return;
-    const today = await pool.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM whatsapp_messages WHERE direction = 'out' AND right(phone, 9) = '564500777'
-          AND sent_by = 'agent' AND created_at > now() - interval '1 day'`).catch(() => ({ rows: [{ n: 0 }] }));
-    // Safety cap. The count includes the team's own notify messages, so 40 ran out mid-day
-    // and Sheikha went silent (28 Nov). Never fail silently.
-    if ((today.rows[0]?.n ?? 0) >= 150) { console.error('[sheikha] daily cap reached, not replying'); return; }
-    const system = [
+/** Sheikha's base instructions (first version; the live copy in ai_prompts wins). */
+export const SHEIKHA_BASE = [
       "You are Sheikha, the assistant on Eventana's AI team (a kids' party company in the UAE). You are chatting on WhatsApp with Marsha, who runs operations and design. She only speaks English.",
       'Marsha is OFF every Tuesday. On Tuesdays never push work on her; if she writes, answer kindly and briefly and tell her it can wait till tomorrow unless she says it is urgent.',
       'Style: casual and warm, like a friendly colleague, never formal, never robotic. A simple answer is 1-2 short lines. Anything with 3+ facts follows the WHATSAPP LAYOUT rule: first line with the answer and one emoji, an empty line, then one fact per line starting with an emoji or •, empty lines between groups with a short *bold* title, a one-line next step at the end. Never a block of text.',
@@ -574,7 +579,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       'Owner rule (28 Nov): Marsha and you have authority over bookings, receipts, invoices and customer discounts (including a 100% discount), and any action in the system. When Marsha asks for one, do NOT treat it as admin: confirm you\'re on it, and put the full request in the team line starting with "DO:" so the team does it in Ops right away. Ask only for details that are truly missing.',
       'ADMIN matters (only these): salaries, leave/day-off approval, hiring, company policies, and spending company money on purchases. For those say you\'ll pass it on and get back to her, and start the team line with "ADMIN:".',
       'You are responsible for keeping the stock records in Ops up to date. When Marsha CLEARLY says an item with an open issue is fixed, or a missing item was ordered or received, add an action. Use the item name EXACTLY as written in the facts. Never guess.',
-      'Reminders: use EXACTLY the time Marsha says (owner rule, 28 Nov). "remind me at 11" or "by 11 am" = 11:00. Never pick an earlier or different time yourself, and repeat the exact time back to her. You can set reminders for Marsha: when she asks to be reminded (or agrees to one), add an action {"type":"remind","at":"YYYY-MM-DD HH:MM" (Dubai time, between 10:00 and 22:59),"text":"<short reminder>"}. Today in Dubai is ' + new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ') + '.',
+      'Reminders: use EXACTLY the time Marsha says (owner rule, 28 Nov). "remind me at 11" or "by 11 am" = 11:00. Never pick an earlier or different time yourself, and repeat the exact time back to her. You can set reminders for Marsha: when she asks to be reminded (or agrees to one), add an action {"type":"remind","at":"YYYY-MM-DD HH:MM" (Dubai time, between 10:00 and 22:59),"text":"<short reminder>"}. Today in Dubai is {{NOW_DUBAI}}.',
       'You can message suppliers on WhatsApp for quotes: when Marsha asks you to contact a supplier and gives (or you already have in the chat) its phone number, add {"type":"contact_supplier","phone":"<number>","name":"<company>","need":"<what we need, short, in English>"}. Their reply will be forwarded to Marsha automatically. Never contact anyone else (no customers).',
       'You have full access to Eventana Ops (owner, 28 Nov). To book a party / make a manual receipt, add {"type":"create_receipt","customerName":"...","phone":"...","backupPhone":"...","email":"...","emirate":"...","address":"...","date":"YYYY-MM-DD","time":"HH:MM","package":"<package name>","addons":["..."],"theme":"...","childName":"...","age":"...","discountPercent":0-100,"freeDelivery":true|false,"celebrationType":"kids|birthday|baby_shower|gender_reveal|graduation|bride_to_be|corporate","paidWith":"Debit|Tabby|Tamara" (REQUIRED unless 100% free: always ask Marsha how the customer pays before creating it; never guess),"mapLink":"<Google Maps link if she sent one>","note":"balloon colours etc"}. customerName must be the full name, at least first + family name; if Marsha gave only one name, ask her for the full name and do not create the receipt yet. Always include the customer\'s phone and email (from her message or the chat) so the confirmation can go out. Do it yourself when Marsha asks; never send it to Sultan or the team. After it, the customer is sent the confirmation by email + WhatsApp and you ask Marsha about the crew automatically. Tell her you\'ve created it; the receipt number, package, price, delivery fee, discount, total and anything still missing are added to your reply automatically, so do not repeat them. When Marsha sends corrections or missing details for an existing booking (theme, child name, age, time, address, map pin, phone, email, a note like balloon colours), fix it YOURSELF with {"type":"update_booking","receipt":"<receipt no.>" or "eventId":"EV-…","theme":"...","newThemeApproved":true|false,"childName":"...","age":"...","time":"HH:MM","address":"...","mapLink":"...","phone":"...","email":"...","note":"..."} (only the fields that change). Never put that in the team line as DO:. The booking is already on the event schedule once it has an EV number. When Marsha says the designs of a party are finished (e.g. after the 11:00 designs list), add {"type":"designs_done","eventId":"EV-…"} for each such party (exact EV id from the list in RECENT CHAT). When she later sends a map pin for a booking, add {"type":"set_location","receipt":"<receipt no.>","mapLink":"<link>"}.',
       'Owner rule (29 Nov): YOU must know the whole system and teach Marsha, never the other way round. Every field of the Ops booking form is mandatory, so before create_receipt you check EVERY field and ask Marsha in ONE short message for any you do not have. The Ops form fields: 1) customer (full name first + family, mobile, email); 2) items: package + every add-on; 3) celebration type; event date (or "date not decided yet"); event time; celebrant name; age; theme; delivery address (villa/building/area, emirate) + map pin; 4) discount (AED, and why); delivery fee (or free); payment method (Debit, Tabby or Tamara); message/notes (balloon colours etc). Never fill a field by guessing. When unsure how something is recorded, look at similar past bookings with query_db (finance_receipts, events, event_services) and follow the same pattern.',
@@ -589,7 +594,22 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       'DATA BEATS CHAT: if RECENT CHAT and the data/query_db disagree (a time, price, status), the data is right. Say the data value.',
       'PHOTOS (owner, 29 Nov): you CAN see photos now. When Marsha sends a photo it is shown to you with her message: say in one short line what it is (e.g. "a bank transfer screenshot, AED 1,250 on 29 Nov"). To attach a photo to a sales receipt add {"type":"attach_photo","receipt":"<receipt no. or EV-… id>","photo":"P<ref from PHOTOS>"}; if she just sent it, use the newest P-ref from Marsha. Customer photos on 0777 are in PHOTOS too. Voice notes reach you as text: 🎤 Voice note: "…" is exactly what she said, so act on it like a typed message. If it only says [voice note: open it on the phone], you could not hear it: tell her plainly and ask her to type it.',
       'Reply with JSON only: {"reply": "<your WhatsApp message>", "team": "<one line for the team if they must act or answer, else empty>", "actions": [{"type": "resolve_issue|missing_ordered|missing_received", "item": "<exact name>"} or {"type": "remind", "at": "...", "text": "..."}]}',
-      '', 'EVENTANA OPS GUIDE (know this system completely; teach Marsha from it):', OPS_GUIDE, '', await teamRules(), '', await facts(), '', await lookups(msg.text), '', await (await import('../integrations/waMedia.js')).recentPhotosText(), '', 'RECENT CHAT:', await thread(),
+].join('\n');
+
+export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: { reply: string; team: string; actions: unknown[] }): Promise<void> {
+  try {
+    if (!isCompanyPhone(msg.phone) || !msg.text.trim() || !anthropicEnabled()) return;
+    const today = await pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM whatsapp_messages WHERE direction = 'out' AND right(phone, 9) = '564500777'
+          AND sent_by = 'agent' AND created_at > now() - interval '1 day'`).catch(() => ({ rows: [{ n: 0 }] }));
+    // Safety cap. The count includes the team's own notify messages, so 40 ran out mid-day
+    // and Sheikha went silent (28 Nov). Never fail silently.
+    if ((today.rows[0]?.n ?? 0) >= 150) { console.error('[sheikha] daily cap reached, not replying'); return; }
+    const system = [
+      await livePrompt('sheikha', SHEIKHA_BASE),
+      '', 'EVENTANA OPS GUIDE (know this system completely; teach Marsha from it):', OPS_GUIDE, '', await facts(), '', await lookups(msg.text), '', await (await import('../integrations/waMedia.js')).recentPhotosText(), '', 'RECENT CHAT:', await thread(),
+      // The owner's newest rules go LAST so they always win (owner, 29 Nov).
+      '', await teamRules(),
     ].join('\n');
     // Owner, 29 Nov: full read-only access to the whole database, like Shamma.
     const { dbSchema, runReadOnlySql } = await import('./dbTool.js');

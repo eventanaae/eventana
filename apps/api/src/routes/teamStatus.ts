@@ -419,6 +419,29 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     void sheikhaReply({ phone: COMPANY, name: null, messageId: `finish-${Date.now()}`, text: `(Your earlier request, now that you can do it yourself, please finish it and tell me it's done) ${text}`, timestamp: new Date(), ctwaClid: null, sourceAdId: null, sourceHeadline: null, media: null });
     return { ok: true, started: true };
   });
+  // The ONE live instructions text for each assistant (owner, 29 Nov). GET → current text
+  // (live copy, else the code's first version); POST {who, text} → replace it; effective at once.
+  app.get('/api/team/prompt', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const who = String((request.query as { who?: string }).who ?? '');
+    if (who !== 'sheikha' && who !== 'shamma') return reply.code(400).send({ error: 'who = sheikha | shamma' });
+    await pool.query(`CREATE TABLE IF NOT EXISTS ai_prompts (who TEXT PRIMARY KEY, text TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
+    const r = await pool.query<{ text: string; updated_at: string }>(`SELECT text, updated_at FROM ai_prompts WHERE who = $1`, [who]);
+    if (r.rows[0]) return { who, source: 'live', updatedAt: r.rows[0].updated_at, text: r.rows[0].text };
+    const base = who === 'sheikha' ? (await import('../domain/sheikha.js')).SHEIKHA_BASE : (await import('../domain/owner.js')).SHAMMA_BASE;
+    return { who, source: 'code', text: base };
+  });
+  app.post('/api/team/prompt', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { who?: unknown; text?: unknown };
+    const who = String(b.who ?? ''), text = String(b.text ?? '').trim();
+    if ((who !== 'sheikha' && who !== 'shamma') || text.length < 200) return reply.code(400).send({ error: 'who + full text required' });
+    await pool.query(`CREATE TABLE IF NOT EXISTS ai_prompts (who TEXT PRIMARY KEY, text TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
+    await pool.query(`INSERT INTO ai_prompts (who, text) VALUES ($1,$2) ON CONFLICT (who) DO UPDATE SET text = EXCLUDED.text, updated_at = now()`, [who, text.slice(0, 60000)]);
+    return { ok: true, who, chars: text.length };
+  });
   // Preview Shamma's update for the owner (same text she sends).
   app.get('/api/team/owner-update', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
