@@ -241,7 +241,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const name = String(((request.body ?? {}) as { name?: unknown }).name ?? '');
-    if (!['d360_api_key'].includes(name)) return reply.code(400).send({ error: 'unknown secret' });
+    if (!['d360_api_key', 'azure_speech_key', 'azure_speech_region'].includes(name)) return reply.code(400).send({ error: 'unknown secret' });
     const { newSetupToken } = await import('../domain/appSecrets.js');
     return { url: `https://eventana-api.onrender.com/setup/secret?t=${await newSetupToken(name)}`, expiresInMinutes: 30 };
   });
@@ -258,7 +258,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const b = (request.body ?? {}) as Record<string, unknown>;
     let t = String(b.t ?? ''), v = String(b.v ?? '');
     if (typeof request.body === 'string') { const p = new URLSearchParams(request.body); t = p.get('t') ?? ''; v = p.get('v') ?? ''; }
-    if (!t || v.trim().length < 10) return reply.code(400).type('text/html').send('<p>Missing value.</p>');
+    if (!t || v.trim().length < 4) return reply.code(400).type('text/html').send('<p>Missing value.</p>');
     const { useSetupToken } = await import('../domain/appSecrets.js');
     const name = await useSetupToken(t, v);
     return reply.type('text/html').send(name ? '<p style="font-family:system-ui;margin:60px auto;max-width:420px">✅ Saved. You can close this page.</p>' : '<p>This link has expired or was already used.</p>');
@@ -320,6 +320,24 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const r = await pool.query(`SELECT text, updated_at FROM ai_team_rules WHERE id = 1`);
     return r.rows[0] ?? { text: '', updated_at: null };
+  });
+  // The team registers a question for the owner; it shows under «❓ نحتاج منج» until she answers.
+  app.post('/api/team/owner-asks', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { question?: unknown; answerId?: unknown; answer?: unknown };
+    const m = await import('../domain/ownerUpdate.js');
+    if (b.answerId) return { ok: await m.answerOwnerAsk(Number(b.answerId), String(b.answer ?? '')) };
+    if (!b.question) return reply.code(400).send({ error: 'question required' });
+    await m.addOwnerAsk(String(b.question), 'team');
+    return { ok: true, open: await m.openOwnerAsks() };
+  });
+  // Preview Shamma's update for the owner (same text she sends).
+  app.get('/api/team/owner-update', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { ownerUpdate } = await import('../domain/ownerUpdate.js');
+    return { text: await ownerUpdate() };
   });
   app.post('/api/team/rules', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);

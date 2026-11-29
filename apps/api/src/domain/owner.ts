@@ -80,7 +80,10 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
   try {
     if (!msg.text.trim()) return;
     let reply = '', team = '';
-    if (anthropicEnabled()) {
+    // Owner, 29 Nov: an update ask gets the fixed, ordered layout from the real records.
+    const { isUpdateAsk, ownerUpdate } = await import('./ownerUpdate.js');
+    if (isUpdateAsk(msg.text)) reply = await ownerUpdate();
+    else if (anthropicEnabled()) {
       const { facts, teamRules } = await import('./sheikha.js');
       const month = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM events WHERE phase <> 'Cancelled'
           AND (created_at AT TIME ZONE 'Asia/Dubai')::date >= date_trunc('month', (now() AT TIME ZONE 'Asia/Dubai'))::date`).catch(() => ({ rows: [{ n: 0 }] }));
@@ -97,12 +100,15 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         'إذا طلبت شغل: قولي «وصل، الفريق بيسويه» بسطر، واكتبي الطلب في team بجملة وحدة.',
         'لا تطلبين منها شي إلا إذا ضروري، ولا تكثرين أسئلة.',
         'إنتي تنفذين بنفسج مب بس تتكلمين: إذا طلبت تذكير سنوي (عيد ميلاد، ذكرى) سويه على طول بـ actions: {"type":"yearly_reminder","month":1-12,"day":1-31,"text":"<عن شو>"} وقولي لها إنه انحفظ. ولا تحطينه في team.',
-        'الصور (شيم، ٢٩ نوفمبر): تشوفين الصور اللي ترسلها شيم، تنعرض لج مع رسالتها. قولي بسطر شو فيها. إذا طلبت تضيفينها على إيصال: {"type":"attach_photo","receipt":"<رقم الإيصال أو EV-…>","photo":"P<من قائمة PHOTOS>"} (إذا توها مرسلتها خذي أحدث صورة منها). الفويس للحين ما تقدرين تسمعينه، فقولي لها تكتبه.',
+        'أي شي لمارشا (تذكير، رسالة، متابعة) عن طريق شيخة (شيم، ٢٩ نوفمبر): إنتي تقولين لشيخة، وشيخة هي اللي تحط التذكير أو تطرش الرسالة. لا تحطينه مهمة للفريق. أضيفي {"type":"ask_sheikha","text":"<طلب شيم كامل بكلامها، مع اليوم والوقت إذا قالته>"} وخلي team فاضي. رد شيخة ينضاف لرسالتج تلقائي، فاكتبي بس «قلت لشيخة».',
+        'الصور (شيم، ٢٩ نوفمبر): تشوفين الصور اللي ترسلها شيم، تنعرض لج مع رسالتها. قولي بسطر شو فيها. إذا طلبت تضيفينها على إيصال: {"type":"attach_photo","receipt":"<رقم الإيصال أو EV-…>","photo":"P<من قائمة PHOTOS>"} (إذا توها مرسلتها خذي أحدث صورة منها). الفويس يوصلج مكتوب: «🎤 Voice note: "…"» هذا كلامها بالضبط، اشتغلي عليه مثل الرسالة المكتوبة. إذا وصل بس [voice note: open it on the phone] يعني ما انسمع، قولي لها بصراحة وخليها تكتبه.',
         'رجّعي JSON بس: {"reply":"<رسالتج لها>","team":"<الطلب للفريق أو فاضي>","actions":[...]}',
         '', 'دليل نظام إيفنتانا (بالإنجليزي، للمعلومة بس):', OPS_GUIDE, '', await teamRules(), '', `حجوزات هالشهر: ${month.rows[0]?.n ?? 0}`, await facts(), '', await ownerLookups(msg.text), '',
         'كل طلباتها من التيم (آخر ١٤ يوم + المفتوحة):', await openTasksText(), '',
         'إذا طلبت «ابديت» أو «شو صار» أو «وين وصلتوا» عن طلباتها: لا تعطينها أخبار عامة. عطيها طلباتها هي بالذات، كل طلب بسطر: شو طلبت، والحالة (خلص / شغالين / متوقف وليش)، والنتيجة. الأهم والمتوقف أول. بدون أرقام مهام.',
         await (await import('../integrations/waMedia.js')).recentPhotosText(), '',
+        'أسئلة الفريق لشيم اللي للحين ما ردت عليها (رقم: السؤال). إذا رسالتها ترد على وحد منها، أضيفي {"type":"ask_answered","id":<الرقم>,"answer":"<ردها باختصار>"} وحطي الشغل المطلوب في team:',
+        (await (await import('./ownerUpdate.js')).openOwnerAsks()).map((a) => `${a.id}: ${a.question}`).join('\n') || 'ولا سؤال مفتوح.', '',
         'آخر المحادثة:', await chat(),
       ].join('\n');
       // Full read-only access to the whole database (owner, 29 Nov), on top of the ready-made picture above.
@@ -130,6 +136,17 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         try {
           const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
           for (const a of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
+            if (a?.type === 'ask_answered' && Number(a?.id) > 0) {
+              const { answerOwnerAsk } = await import('./ownerUpdate.js');
+              await answerOwnerAsk(Number(a.id), String(a.answer ?? msg.text)).catch(() => {});
+              continue;
+            }
+            if (a?.type === 'ask_sheikha' && a?.text) {
+              const { sheikhaFromShamma } = await import('./sheikha.js');
+              const r = await sheikhaFromShamma(String(a.text));
+              reply = `${reply}\n\nشيخة: ${r.answer}`.trim();
+              continue;
+            }
             if (a?.type === 'attach_photo') {
               const { attachPhotoAction } = await import('../integrations/waMedia.js');
               const res = await attachPhotoAction(a, String(msg.phone).replace(/\D/g, '').slice(-9));

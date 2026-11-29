@@ -61,6 +61,19 @@ export async function saveInboundMedia(msg: InboundMessage, line: Line): Promise
   try {
     let fetched: Fetched | null = null;
     let url: string | null = null;
+    let transcript: string | null = null;
+    if (m.kind === 'audio') {
+      // Owner, 29 Nov: voice notes are turned into text so Sheikha / Shamma understand them.
+      const { sttReady, transcribe } = await import('./stt.js');
+      if (await sttReady()) {
+        const a = await fetchMedia(m.id, line);
+        if (a) transcript = await transcribe(a.bytes, a.mime);
+        if (transcript) {
+          msg.text = `🎤 Voice note: "${transcript}"`;
+          await pool.query(`UPDATE whatsapp_messages SET body = $2 WHERE wa_message_id = $1`, [msg.messageId, msg.text]).catch(() => {});
+        }
+      }
+    }
     if (m.kind === 'image' || m.kind === 'document') {
       fetched = await fetchMedia(m.id, line);
       if (fetched) {
@@ -69,10 +82,10 @@ export async function saveInboundMedia(msg: InboundMessage, line: Line): Promise
       }
     }
     await pool.query(
-      `INSERT INTO wa_media (wa_message_id, phone, line, kind, media_id, mime, caption, url)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-       ON CONFLICT (wa_message_id) DO UPDATE SET url = COALESCE(EXCLUDED.url, wa_media.url)`,
-      [msg.messageId, msg.phone, line, m.kind, m.id, fetched?.mime ?? m.mime, m.caption, url]);
+      `INSERT INTO wa_media (wa_message_id, phone, line, kind, media_id, mime, caption, url, transcript)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       ON CONFLICT (wa_message_id) DO UPDATE SET url = COALESCE(EXCLUDED.url, wa_media.url), transcript = COALESCE(EXCLUDED.transcript, wa_media.transcript)`,
+      [msg.messageId, msg.phone, line, m.kind, m.id, fetched?.mime ?? m.mime, m.caption, url, transcript]);
     return { url, fetched };
   } catch (e) {
     console.error('[wa-media] save failed:', (e as Error).message);

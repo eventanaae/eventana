@@ -1,0 +1,108 @@
+/**
+ * Owner, 29 Nov: «كلام مب مرتب فوق بعضه، ما في ايقونات ولا تحديث من كل فريق، ولا بدت
+ * بالاشياء اللي انا طلبتها». When Sheem asks for an update, Shamma answers with this
+ * fixed layout, built from the real task records (never written from memory):
+ *   1) her requests of today, in the order she asked;  2) every team member's work,
+ * one block each with an icon;  every line with a status icon.
+ */
+import { pool } from '../db/pool.js';
+
+const ICON: Record<string, string> = { done: '✅', in_progress: '⏳', blocked: '⛔', assigned: '⚪', failed: '❌' };
+const WORD: Record<string, string> = { done: 'خلص', in_progress: 'شغالين', blocked: 'متوقف', assigned: 'ما بدوا', failed: 'ما زبط' };
+const TEAM: Record<string, string> = {
+  'شمّا': '📋', 'شيخة': '🎨', 'سلطان': '🧠', 'ذياب': '💻', 'حمدان': '📣', 'خليفة': '💰',
+  'حصة': '💬', 'راشد': '👔', 'مهرة': '✨', 'كفو': '🎬', 'مايد': '📸',
+};
+const ORDER: Record<string, number> = { blocked: 0, in_progress: 1, assigned: 2, failed: 3, done: 4 };
+
+type T = { id: number; title: string; assignee: string; status: string; outcome: string | null; issue: string | null; today: boolean; recent: boolean };
+
+const short = (s: string | null, n = 90) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+
+function line(t: T, withWho: boolean): string {
+  const extra = t.status === 'done' && t.outcome ? `: ${short(t.outcome, 70)}`
+    : t.status === 'blocked' && t.issue ? ` (السبب: ${short(t.issue, 70)})`
+    : ` (${WORD[t.status] ?? t.status})`;
+  return `${ICON[t.status] ?? '•'} ${short(t.title)}${extra}${withWho ? ` · ${t.assignee}` : ''}`;
+}
+
+/** Is this message just "give me the update"? */
+export function isUpdateAsk(text: string): boolean {
+  const t = String(text ?? '').trim();
+  return t.length <= 80 && /(ابديت|أبديت|آبديت|تحديث|update|شو صار|وش صار|وين وصلتو|وين وصلتوا|شو سويتو|شو سويتوا)/i.test(t);
+}
+
+let asksReady = false;
+async function ensureAsks(): Promise<void> {
+  if (asksReady) return;
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_owner_asks (
+    id BIGSERIAL PRIMARY KEY, question TEXT NOT NULL, source TEXT, day DATE NOT NULL DEFAULT (now() AT TIME ZONE 'Asia/Dubai')::date,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(), answered_at TIMESTAMPTZ, answer TEXT, UNIQUE (day, question))`);
+  asksReady = true;
+}
+
+/** Register a question the team needs Sheem to answer (deduped per day). */
+export async function addOwnerAsk(question: string, source = 'team'): Promise<void> {
+  const q = String(question ?? '').trim();
+  if (!q) return;
+  await ensureAsks();
+  // Same question already open from an earlier day? Keep the old one.
+  const dup = await pool.query(`SELECT 1 FROM ai_owner_asks WHERE answered_at IS NULL AND question = $1 LIMIT 1`, [q.slice(0, 400)]);
+  if (dup.rowCount) return;
+  await pool.query(`INSERT INTO ai_owner_asks (question, source) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [q.slice(0, 400), source]);
+}
+
+export async function openOwnerAsks(): Promise<Array<{ id: number; question: string }>> {
+  await ensureAsks().catch(() => {});
+  const r = await pool.query<{ id: number; question: string }>(
+    `SELECT id::int, question FROM ai_owner_asks WHERE answered_at IS NULL AND created_at > now() - interval '7 days' ORDER BY id`).catch(() => ({ rows: [] as { id: number; question: string }[] }));
+  return r.rows;
+}
+
+export async function answerOwnerAsk(id: number, answer: string): Promise<boolean> {
+  await ensureAsks().catch(() => {});
+  const r = await pool.query(`UPDATE ai_owner_asks SET answered_at = now(), answer = $2 WHERE id = $1 AND answered_at IS NULL`, [id, answer.slice(0, 500)]).catch(() => ({ rowCount: 0 }));
+  return (r.rowCount ?? 0) > 0;
+}
+
+export async function ownerUpdate(): Promise<string> {
+  const r = await pool.query<T>(
+    `SELECT id, title, assignee, status, outcome, issue,
+            (created_at AT TIME ZONE 'Asia/Dubai')::date = (now() AT TIME ZONE 'Asia/Dubai')::date AS today,
+            COALESCE(updated_at, created_at) > now() - interval '24 hours' AS recent
+       FROM ai_owner_tasks
+      WHERE status <> 'cancelled'
+        AND (status IN ('assigned','in_progress','blocked') OR COALESCE(updated_at, created_at) > now() - interval '24 hours'
+             OR (created_at AT TIME ZONE 'Asia/Dubai')::date = (now() AT TIME ZONE 'Asia/Dubai')::date)
+      ORDER BY id`).catch(() => ({ rows: [] as T[] }));
+  const day = new Intl.DateTimeFormat('ar-AE', { timeZone: 'Asia/Dubai', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  if (!r.rows.length) return `📋 ابديت ${day}\n\nما في طلبات مفتوحة ولا شي خلص اليوم.`;
+
+  const out: string[] = [`📋 ابديت ${day}`];
+  const mine = r.rows.filter((t) => t.today);
+  out.push('', '🟣 طلباتج اليوم');
+  out.push(mine.length ? mine.map((t) => line(t, true)).join('\n') : 'ما طلبتي شي جديد اليوم.');
+
+  const byTeam = new Map<string, T[]>();
+  for (const t of r.rows) { if (t.today) continue; (byTeam.get(t.assignee) ?? byTeam.set(t.assignee, []).get(t.assignee)!).push(t); }
+  if (byTeam.size) {
+    out.push('', '👥 كل فريق');
+    const teams = [...byTeam.entries()].sort((a, b) => b[1].filter((x) => x.status !== 'done').length - a[1].filter((x) => x.status !== 'done').length);
+    for (const [who, list] of teams) {
+      list.sort((a, b) => (ORDER[a.status] ?? 9) - (ORDER[b.status] ?? 9) || a.id - b.id);
+      const open = list.filter((x) => x.status !== 'done').length, done = list.length - open;
+      out.push('', `${TEAM[who] ?? '👤'} ${who} · ${done ? `${done} خلص` : ''}${done && open ? ' · ' : ''}${open ? `${open} مفتوح` : ''}`);
+      const shown = list.slice(0, 6);
+      out.push(shown.map((t) => line(t, false)).join('\n'));
+      if (list.length > shown.length) out.push(`… و${list.length - shown.length} غيرها`);
+    }
+  }
+  // Owner, 29 Nov: «وما قالت لي شو تبا مني». Always end with what we need from her.
+  const asks = await openOwnerAsks();
+  const blocked = r.rows.filter((t) => t.status === 'blocked' && /شيم|المالكة|اسأل|موافق|قرار|ردها/.test(`${t.issue ?? ''} ${t.title}`));
+  out.push('', '❓ نحتاج منج');
+  const needs = [...asks.map((a) => a.question), ...blocked.map((t) => `${short(t.title)}${t.issue ? `: ${short(t.issue, 80)}` : ''}`)];
+  out.push(needs.length ? needs.map((q, i) => `${i + 1}. ${q}`).join('\n') : 'ولا شي، كل شي ماشي بدون ما نحتاجج.');
+  out.push('', '✅ خلص · ⏳ شغالين · ⛔ متوقف · ⚪ ما بدوا');
+  return out.join('\n');
+}

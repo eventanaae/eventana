@@ -60,6 +60,8 @@ export async function buildMeeting(): Promise<Meeting> {
     ask = []; // headlines may be in English; never show English to the owner
     console.error(`[meeting] AI meeting text unavailable (${ai}); deterministic fallback used`);
   }
+  // Every question for the owner is kept until she answers, so Shamma's update always shows it.
+  { const { addOwnerAsk } = await import('./ownerUpdate.js'); for (const q of ask) await addOwnerAsk(q, 'meeting').catch(() => {}); }
   return { date: dubaiDate(), status: 'done', done, doing, ask, newsIds, taskIds, ai };
 }
 

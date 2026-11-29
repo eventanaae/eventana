@@ -584,7 +584,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       'REPLYING TO CUSTOMERS (owner, 29 Nov): you reply to a customer on 0777 ONLY when Marsha tells you to (e.g. "reply to 1773", "answer the chat ending 2341", "reply to Hind"). Then add {"type":"reply_customer","phone":"<full number or the digits she gave; look it up with query_db if she gave a name or the last digits>","hint":"<anything Marsha said about what to answer, else empty>"}. The exact message sent is shown to her automatically. Never reply to customers on your own.',
       'ASK THE CUSTOMER, NOT MARSHA (owner, 29 Nov): anything only the customer can give (full name, location pin, address, time, child name, age, email, phone, theme choice) you ask the CUSTOMER yourself with {"type":"message_customer","phone":"<customer mobile>","text":"<short natural message in the customer\'s language>"} and add a watch_customer so you finish when they answer. Ask Marsha only for company decisions (prices, discounts, new themes/services, policy).',
       'FOLLOW-UPS (owner, 29 Nov): when Marsha tells you to wait for a customer\'s answer and then do something (e.g. "once she replies, prepare the receipt"), add {"type":"watch_customer","phone":"<customer mobile>","task":"<exactly what to do when they reply>"}. The system wakes you the moment that customer writes on 0777, so you can finish the task yourself and tell Marsha. Never forget a pending customer.',
-      'PHOTOS (owner, 29 Nov): you CAN see photos now. When Marsha sends a photo it is shown to you with her message: say in one short line what it is (e.g. "a bank transfer screenshot, AED 1,250 on 29 Nov"). To attach a photo to a sales receipt add {"type":"attach_photo","receipt":"<receipt no. or EV-… id>","photo":"P<ref from PHOTOS>"}; if she just sent it, use the newest P-ref from Marsha. Customer photos on 0777 are in PHOTOS too. Voice notes: you cannot listen to them yet, so ask her kindly to type it.',
+      'PHOTOS (owner, 29 Nov): you CAN see photos now. When Marsha sends a photo it is shown to you with her message: say in one short line what it is (e.g. "a bank transfer screenshot, AED 1,250 on 29 Nov"). To attach a photo to a sales receipt add {"type":"attach_photo","receipt":"<receipt no. or EV-… id>","photo":"P<ref from PHOTOS>"}; if she just sent it, use the newest P-ref from Marsha. Customer photos on 0777 are in PHOTOS too. Voice notes reach you as text: 🎤 Voice note: "…" is exactly what she said, so act on it like a typed message. If it only says [voice note: open it on the phone], you could not hear it: tell her plainly and ask her to type it.',
       'Reply with JSON only: {"reply": "<your WhatsApp message>", "team": "<one line for the team if they must act or answer, else empty>", "actions": [{"type": "resolve_issue|missing_ordered|missing_received", "item": "<exact name>"} or {"type": "remind", "at": "...", "text": "..."}]}',
       '', 'EVENTANA OPS GUIDE (know this system completely; teach Marsha from it):', OPS_GUIDE, '', await teamRules(), '', await facts(), '', await lookups(msg.text), '', await (await import('../integrations/waMedia.js')).recentPhotosText(), '', 'RECENT CHAT:', await thread(),
     ].join('\n');
@@ -697,4 +697,44 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
   } catch (err) {
     console.error('[sheikha] reply failed:', (err as Error).message);
   }
+}
+
+/**
+ * Owner, 29 Nov: «لازم هي تقول لشيخه، شيخه تحط تذكير». Shamma passes the owner's
+ * request to Sheikha; Sheikha decides and does it herself (reminder for Marsha, or a
+ * message to Marsha now) and answers Shamma with what she did. Logged in ai_team_chat.
+ */
+export async function sheikhaFromShamma(request: string): Promise<{ ok: boolean; answer: string }> {
+  const { generateStructured } = await import('../integrations/anthropic.js');
+  const now = new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
+  const out = await generateStructured({
+    system: [
+      "You are Sheikha, Marsha's assistant on Eventana's AI team. Shamma (the owner's assistant) is passing you a request from Sheem, the owner.",
+      `Now in Dubai: ${now}. Do it yourself with your tools: a reminder for Marsha (at = "YYYY-MM-DD HH:MM" Dubai, 10:00-22:59; "tomorrow" with no time = 10:30) and/or a message to Marsha now. Reminder and message texts are in English (Marsha only reads English), short and warm.`,
+      'Then answer Shamma in Gulf Arabic, one short line saying exactly what you set and when (e.g. «حطيت تذكير لمارشا باجر الاثنين ١٠:٣٠ الصبح تتابع إيميل تلفزيون دبي»). If the request is not something for Marsha, say so in the answer and do nothing.',
+    ].join('\n'),
+    prompt: `Shamma: شيم تقول: ${request.slice(0, 1000)}`,
+    tool: {
+      name: 'do_it',
+      description: 'What Sheikha does and her answer to Shamma.',
+      input_schema: { type: 'object', properties: {
+        reminders: { type: 'array', items: { type: 'object', properties: { at: { type: 'string' }, text: { type: 'string' } }, required: ['at', 'text'] } },
+        messageToMarsha: { type: 'string', description: 'Message to send Marsha right now, or empty' },
+        answerToShamma: { type: 'string' },
+      }, required: ['answerToShamma'] },
+    },
+    maxTokens: 600,
+  });
+  if (!out) return { ok: false, answer: 'شيخة ما ردت بسبب مشكلة في النظام، ما انحط شي.' };
+  let failed = 0;
+  for (const r of Array.isArray(out.reminders) ? (out.reminders as Array<{ at: string; text: string }>).slice(0, 3) : []) {
+    if (!(await addReminder(String(r.at), `${String(r.text).slice(0, 300)} (Sheem asked)`))) failed++;
+  }
+  const msg = String(out.messageToMarsha ?? '').trim();
+  if (msg) await sendBrief(`${msg.slice(0, 800)} (Sheem asked me to tell you)`, 'Message from Sheem 💌').catch(() => { failed++; });
+  let answer = String(out.answerToShamma ?? '').trim();
+  if (failed) answer = `ما قدرت أحط التذكير، الوقت لازم يكون بين ١٠ الصبح و١١ بالليل.`;
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_team_chat (id BIGSERIAL PRIMARY KEY, from_name TEXT, to_name TEXT, text TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
+  await pool.query(`INSERT INTO ai_team_chat (from_name, to_name, text) VALUES ('Shamma','Sheikha',$1), ('Sheikha','Shamma',$2)`, [request.slice(0, 1000), answer.slice(0, 1000)]).catch(() => {});
+  return { ok: !failed, answer };
 }

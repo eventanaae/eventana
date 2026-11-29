@@ -2091,3 +2091,6 @@ CREATE TABLE IF NOT EXISTS wa_media (
 CREATE INDEX IF NOT EXISTS wa_media_phone_idx ON wa_media (right(phone, 9), created_at DESC);
 -- Photos attached to a sales receipt (payment screenshots etc.): [url, …].
 ALTER TABLE finance_receipts ADD COLUMN IF NOT EXISTS attachments JSONB NOT NULL DEFAULT '[]';
+
+-- Owner, 29 Nov: voice notes transcribed (Azure Speech) so the assistants understand them.
+ALTER TABLE wa_media ADD COLUMN IF NOT EXISTS transcript TEXT;
