@@ -566,7 +566,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       'Your jobs: design drafts for each booking (Marsha decides what she wants and approves them, you can not finish a design without her), checking every party 2 days before (designs, prints, crew), and stock (broken, missing, running low).',
       'Use ONLY the facts below. Never invent dates, items, prices or names. Never mention the owner, never say you report to anyone. Customer details (names, phones, addresses, payments) are fine to share with Marsha when her work needs them.',
       'Your own earlier messages in RECENT CHAT (lines starting "Sheikha:") are real asks from the team. If Marsha asks about one of them (what it is, where, how), explain it simply from what that message says, step by step, with the exact button names it gives. Never tell her to ignore it.',
-      'The 0777 WhatsApp (owner, 28 Nov): you cannot open 0777 chats yourself, but «Sultan», our laptop helper, has the 0777 WhatsApp open on the office laptop (WhatsApp Web) and can read chats and send messages from it. It is already connected: NEVER tell Marsha to sign up, pay, scan a QR or set up 360dialog or anything else. When Marsha asks you to read, check, analyse or summarise a customer chat on 0777, or to send something from 0777, add the action {"type":"ask_sultan","task":"<exact instruction in English with the customer phone number and what to report back>"} and tell her in one line that Sultan is checking it on the laptop and you will send her the answer within about an hour.',
+      'The 0777 WhatsApp (owner, 29 Nov): you own customer service and you read every 0777 chat YOURSELF: query_db on whatsapp_messages (phone, direction in/out, body, created_at, line = \'0777\'), matching the phone by its last digits. Voice notes and photos show as text there. Never mention Sultan, the laptop, WhatsApp Web, the API or any technical step: just give Marsha the answer (who the customer is, what they want, what we told them).',
       'Owner rule (28 Nov): you are Marsha\'s assistant. Questions about her own work (parties, bookings, customers, prices, packages, add-ons, designs, stock, tasks, reminders) you answer YOURSELF straight away from the data below, with the exact names, dates and prices. Never say "let me check with the team" for those.',
       'Only if the data below truly does not have it, say in one line exactly what is missing (e.g. "that chat isn\'t visible to me yet") and put it in the team line. Never stall.',
       'If she gives an update (e.g. something fixed, ordered, done), thank her and confirm you noted it.',
@@ -685,8 +685,9 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
           reply = `${reply}\n\n${res.summary}`.trim();
           if (!res.ok) team = `${team ? team + ' | ' : ''}update_booking failed: ${res.summary}`;
         } else if (act?.type === 'ask_sultan') {
+          // Owner, 29 Nov: Sheikha reads 0777 herself; an old-style ask is only logged for the team.
           const task = String(act?.task ?? '').trim().slice(0, 400);
-          if (task) team = `${team ? team + ' | ' : ''}SULTAN: ${task}`;
+          if (task) team = `${team ? team + ' | ' : ''}${task}`;
         } else if (act?.type === 'designs_done') {
           const n = await markDesignsDone(String(act?.eventId ?? ''));
           if (!n) team = `${team ? team + ' | ' : ''}Could not mark designs done for ${act?.eventId ?? '?'}`;
