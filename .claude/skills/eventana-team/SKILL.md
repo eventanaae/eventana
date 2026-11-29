@@ -138,3 +138,32 @@ role needs it:
 | Emails to customers / companies | Follow-up, B2B | owner-approved templates |
 | Emails to Marsha | Marsha's design assistant | — |
 | (No QuickBooks: Eventana Ops is the only financial system, owner 29 Nov) | — | — |
+
+## Owner decisions 29 Nov (these win over anything older above)
+- **Customer service = شيخة** (instead of حصة). She has access to everything and owns the 0777 customer chats.
+  - She writes to a customer **only when Marsha asks**. No shadow drafts.
+  - Customer replies: short (one line when one line is enough), correct facts only, answer only the new question, never restart the conversation.
+  - Customers waiting for a reply: every 2 hours Sheikha asks Marsha "Shall I reply to them instead of you?".
+  - Website enquiries go to Marsha, and Sheikha offers to reply.
+- **No process talk.** Sheikha and Shamma never mention Sultan, the API, "the system", how they read things, or who checked what. They say the result only.
+- **Live prompts.** Sheikha's and Shamma's prompts live in the system (`GET/POST /api/team/prompt`, copies in `raw/office/prompts/` on `stories-media`). `raw/RULES.md` is read LAST and wins. Anything Sheikha learns applies to Shamma too.
+- **WhatsApp layout** for the owner and Marsha: short lines, spacing, emojis, separator lines. Never one block of text.
+- **Shamma's update to the owner:** her requests first → a section per team (what each did) → «نحتاج منج» → recommendations. Gulf Arabic, no English words.
+- **Shopping day is Tuesday.** Jane buys.
+  - Monday: Sheikha sends the shopping message.
+  - Tuesday: each responsible person gets their own list.
+  - Missing items go to Jane, and Sheikha asks her: "if you're not buying it, tell me who" and updates the system with the names.
+- **Notification routing:**
+  - No "new booking" ping to the team.
+  - Ratings go only to that party's crew; tips only to the people included.
+  - Customer messages go to the leader; Sheikha relays the leader's reply to the customer.
+  - New requests and add-ons, day-off changes, equipment faults and website enquiries go to Marsha.
+  - Leave requests and new products go to the owner.
+  - Removed: delivery-conflict alert, prep-needs-assigning, campaign and bank alerts, story reminder, "what did you buy".
+- **Reply button in Ops** sends from 0777.
+- **B2B outreach is OFF.** We only reply to companies that contact us.
+- **Campaigns are ready one month before each season or occasion** and sent to the owner on WhatsApp to approve, with recommendations on anything we forgot.
+- **AI credit:** if it runs out, the alert goes to the owner. Sheikha and Shamma are never capped; only extras have a daily cap.
+- **Meeting points (Shamma):** the tools savings plan and a full salaries review (Khalifa), with thinking and recommendations. Never invent salary figures.
+- **Later, not now:** linking expenses to parties, and a minimum order amount.
+- Code 409503 is between the owner and Marsha. Never ask about it.
