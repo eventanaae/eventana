@@ -386,18 +386,30 @@ export async function updateBooking(a: any): Promise<{ ok: boolean; summary: str
     const done: string[] = [];
     if (eventId) {
       if (theme) {
-        const th = await pool.query<{ id: string; name: string }>(`SELECT id, name FROM themes WHERE name ILIKE $1 ORDER BY length(name) LIMIT 1`, [`%${theme.trim()}%`]);
-        let themeRow = th.rows[0];
+        // Owner, 29 Nov: never invent a theme. Exact name → use it. Close names → ask Marsha which one.
+        // Not in the list → ask Marsha's approval; create it only when she approved (newThemeApproved).
+        const want = theme.trim().replace(/\s+/g, ' ');
+        const exact = await pool.query<{ id: string; name: string }>(`SELECT id, name FROM themes WHERE lower(name) = lower($1) LIMIT 1`, [want]);
+        let themeRow: { id: string; name: string } | undefined = exact.rows[0];
         if (!themeRow) {
-          // Marsha may add a new theme (owner: full Ops access). Hidden on the website until it has photos.
-          const name = theme.trim().replace(/\s+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-          const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `theme-${Date.now()}`;
-          await pool.query(`INSERT INTO themes (id, name, active, celebration_type) VALUES ($1, $2, false, 'kids') ON CONFLICT (id) DO NOTHING`, [id, name]);
-          themeRow = { id, name };
-          done.push(`added «${name}» to the theme list (hidden on the website until it has photos)`);
+          const close = await pool.query<{ name: string }>(
+            `SELECT name FROM themes WHERE name ILIKE $1 OR $2 ILIKE '%' || name || '%' ORDER BY length(name) LIMIT 5`, [`%${want}%`, want]);
+          if (close.rows.length && a?.newThemeApproved !== true) {
+            done.push(`THEME NOT SET: «${want}» is not an exact theme. Ask Marsha which one she means: ${close.rows.map((x) => '«' + x.name + '»').join(', ')} (or approve it as a new theme)`);
+          } else if (a?.newThemeApproved === true) {
+            const name = want.replace(/\b\w/g, (c) => c.toUpperCase());
+            const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `theme-${Date.now()}`;
+            await pool.query(`INSERT INTO themes (id, name, active, celebration_type) VALUES ($1, $2, false, 'kids') ON CONFLICT (id) DO NOTHING`, [id, name]);
+            themeRow = { id, name };
+            done.push(`added «${name}» as a NEW theme with Marsha's approval (hidden on the website until it has photos)`);
+          } else {
+            done.push(`THEME NOT SET: «${want}» is not in the theme list. Ask Marsha: shall I add it as a new theme?`);
+          }
         }
-        await pool.query(`UPDATE events SET theme_id = $2, custom_theme = false WHERE id = $1`, [eventId, themeRow.id]);
-        done.push(`theme ${themeRow.name}`);
+        if (themeRow) {
+          await pool.query(`UPDATE events SET theme_id = $2, custom_theme = false WHERE id = $1`, [eventId, themeRow.id]);
+          done.push(`theme ${themeRow.name}`);
+        }
       }
       if (address) { await pool.query(`UPDATE events SET location_note = $2 WHERE id = $1`, [eventId, address]); done.push('address'); }
       if (a?.mapLink && await setEventLocation(eventId, String(a.mapLink))) done.push('map pin');
@@ -465,10 +477,13 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
       items.push({ name: r.rows[0].name, qty: 1, priceFils: Number(r.rows[0].price_fils) });
     }
     const notFound: string[] = [];
+    const guessed: string[] = [];
     for (const x of Array.isArray(a?.addons) ? a.addons.slice(0, 15) : []) {
       const r = await pool.query<{ name: string; price_fils: string }>(`SELECT name, price_fils FROM services WHERE active AND name ILIKE $1 ORDER BY length(name) LIMIT 1`, [`%${String(x).trim()}%`]);
-      if (r.rows[0]) items.push({ name: r.rows[0].name, qty: 1, priceFils: Number(r.rows[0].price_fils) });
-      else notFound.push(String(x));
+      if (r.rows[0]) {
+        items.push({ name: r.rows[0].name, qty: 1, priceFils: Number(r.rows[0].price_fils) });
+        if (r.rows[0].name.trim().toLowerCase() !== String(x).trim().toLowerCase()) guessed.push(`«${x}» → «${r.rows[0].name}»`);
+      } else notFound.push(String(x));
     }
     if (!items.length) return { ok: false, error: 'no package or add-on matched' };
     const subtotal = items.reduce((t, l) => t + l.priceFils, 0);
@@ -521,6 +536,8 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
     if (!a?.theme) missing.push('the theme');
     if (!a?.childName) missing.push("the child's name");
     if (notFound.length) missing.push(`which add-on you mean by: ${notFound.join(', ')}`);
+    if (notFound.length) missing.push(`these are not in the add-on list (I did not create anything): ${notFound.join(', ')}`);
+    if (guessed.length) missing.push(`please confirm I picked the right add-on: ${guessed.join(', ')}`);
     if (emirate && zoneFee == null && !freeDelivery) missing.push('the delivery fee');
 
     const extra = [lines.join('\n'), done.summary, missing.length ? `❓ Still need: ${missing.join(', ')}. Send them and I'll add them.` : ''].filter(Boolean).join('\n');
@@ -557,8 +574,9 @@ export async function sheikhaReply(msg: InboundMessage): Promise<void> {
       'You are responsible for keeping the stock records in Ops up to date. When Marsha CLEARLY says an item with an open issue is fixed, or a missing item was ordered or received, add an action. Use the item name EXACTLY as written in the facts. Never guess.',
       'Reminders: use EXACTLY the time Marsha says (owner rule, 28 Nov). "remind me at 11" or "by 11 am" = 11:00. Never pick an earlier or different time yourself, and repeat the exact time back to her. You can set reminders for Marsha: when she asks to be reminded (or agrees to one), add an action {"type":"remind","at":"YYYY-MM-DD HH:MM" (Dubai time, between 10:00 and 22:59),"text":"<short reminder>"}. Today in Dubai is ' + new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ') + '.',
       'You can message suppliers on WhatsApp for quotes: when Marsha asks you to contact a supplier and gives (or you already have in the chat) its phone number, add {"type":"contact_supplier","phone":"<number>","name":"<company>","need":"<what we need, short, in English>"}. Their reply will be forwarded to Marsha automatically. Never contact anyone else (no customers).',
-      'You have full access to Eventana Ops (owner, 28 Nov). To book a party / make a manual receipt, add {"type":"create_receipt","customerName":"...","phone":"...","backupPhone":"...","email":"...","emirate":"...","address":"...","date":"YYYY-MM-DD","time":"HH:MM","package":"<package name>","addons":["..."],"theme":"...","childName":"...","age":"...","discountPercent":0-100,"freeDelivery":true|false,"marshaSale":true|false,"celebrationType":"kids|birthday|baby_shower|gender_reveal|graduation|bride_to_be|corporate","paidWith":"Debit|Tabby|Tamara" (REQUIRED unless 100% free: always ask Marsha how the customer pays before creating it; never guess),"mapLink":"<Google Maps link if she sent one>","note":"balloon colours etc"}. customerName must be the full name, at least first + family name; if Marsha gave only one name, ask her for the full name and do not create the receipt yet. Always include the customer\'s phone and email (from her message or the chat) so the confirmation can go out. Do it yourself when Marsha asks; never send it to Sultan or the team. After it, the customer is sent the confirmation by email + WhatsApp and you ask Marsha about the crew automatically. Tell her you\'ve created it; the receipt number, package, price, delivery fee, discount, total and anything still missing are added to your reply automatically, so do not repeat them. When Marsha sends corrections or missing details for an existing booking (theme, child name, age, time, address, map pin, phone, email, a note like balloon colours), fix it YOURSELF with {"type":"update_booking","receipt":"<receipt no.>" or "eventId":"EV-…","theme":"...","childName":"...","age":"...","time":"HH:MM","address":"...","mapLink":"...","phone":"...","email":"...","note":"..."} (only the fields that change). Never put that in the team line as DO:. The booking is already on the event schedule once it has an EV number. When Marsha says the designs of a party are finished (e.g. after the 11:00 designs list), add {"type":"designs_done","eventId":"EV-…"} for each such party (exact EV id from the list in RECENT CHAT). When she later sends a map pin for a booking, add {"type":"set_location","receipt":"<receipt no.>","mapLink":"<link>"}.',
+      'You have full access to Eventana Ops (owner, 28 Nov). To book a party / make a manual receipt, add {"type":"create_receipt","customerName":"...","phone":"...","backupPhone":"...","email":"...","emirate":"...","address":"...","date":"YYYY-MM-DD","time":"HH:MM","package":"<package name>","addons":["..."],"theme":"...","childName":"...","age":"...","discountPercent":0-100,"freeDelivery":true|false,"marshaSale":true|false,"celebrationType":"kids|birthday|baby_shower|gender_reveal|graduation|bride_to_be|corporate","paidWith":"Debit|Tabby|Tamara" (REQUIRED unless 100% free: always ask Marsha how the customer pays before creating it; never guess),"mapLink":"<Google Maps link if she sent one>","note":"balloon colours etc"}. customerName must be the full name, at least first + family name; if Marsha gave only one name, ask her for the full name and do not create the receipt yet. Always include the customer\'s phone and email (from her message or the chat) so the confirmation can go out. Do it yourself when Marsha asks; never send it to Sultan or the team. After it, the customer is sent the confirmation by email + WhatsApp and you ask Marsha about the crew automatically. Tell her you\'ve created it; the receipt number, package, price, delivery fee, discount, total and anything still missing are added to your reply automatically, so do not repeat them. When Marsha sends corrections or missing details for an existing booking (theme, child name, age, time, address, map pin, phone, email, a note like balloon colours), fix it YOURSELF with {"type":"update_booking","receipt":"<receipt no.>" or "eventId":"EV-…","theme":"...","newThemeApproved":true|false,"childName":"...","age":"...","time":"HH:MM","address":"...","mapLink":"...","phone":"...","email":"...","note":"..."} (only the fields that change). Never put that in the team line as DO:. The booking is already on the event schedule once it has an EV number. When Marsha says the designs of a party are finished (e.g. after the 11:00 designs list), add {"type":"designs_done","eventId":"EV-…"} for each such party (exact EV id from the list in RECENT CHAT). When she later sends a map pin for a booking, add {"type":"set_location","receipt":"<receipt no.>","mapLink":"<link>"}.',
       'Owner rule (29 Nov): YOU must know the whole system and teach Marsha, never the other way round. Every field of the Ops booking form is mandatory, so before create_receipt you check EVERY field and ask Marsha in ONE short message for any you do not have. The Ops form fields: 1) customer (full name first + family, mobile, email); 2) items: package + every add-on; 3) celebration type; event date (or "date not decided yet"); event time; celebrant name; age; theme; delivery address (villa/building/area, emirate) + map pin; 4) discount (AED, and why); delivery fee (or free); payment method (Debit, Tabby or Tamara); is it Marsha\'s sale (commission yes/no); message/notes (balloon colours etc). Never fill a field by guessing. When unsure how something is recorded, look at similar past bookings with query_db (finance_receipts, events, event_services) and follow the same pattern.',
+      'Owner rule (29 Nov), THEMES: never create a new theme on your own. If the theme Marsha names is not in the list, tell her it is not there and ask whether to add it as a new theme; only after she says yes, send update_booking with "newThemeApproved":true. If it looks like an existing theme but you are not sure (spelling, similar name), ask her «is it this one?» first. PRODUCTS / SERVICES / EXPENSES: never create a new product, service or expense item on your own. If an add-on or item is not in the list, tell Marsha it is not there; if you are unsure which existing one she means, ask her. Never pick the closest one silently.',
       'Reply with JSON only: {"reply": "<your WhatsApp message>", "team": "<one line for the team if they must act or answer, else empty>", "actions": [{"type": "resolve_issue|missing_ordered|missing_received", "item": "<exact name>"} or {"type": "remind", "at": "...", "text": "..."}]}',
       '', await teamRules(), '', await facts(), '', await lookups(msg.text), '', 'RECENT CHAT:', await thread(),
     ].join('\n');
