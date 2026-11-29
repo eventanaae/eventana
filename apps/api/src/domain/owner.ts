@@ -76,20 +76,8 @@ async function ownerLookups(text: string): Promise<string> {
 }
 
 /** The owner wrote to us: Shamma answers now and queues work for the team. Never throws. */
-export type DryResult = { reply: string; team: string; actions: unknown[] };
-/** dry: test mode (owner, 29 Nov) — think and answer, but send nothing, do nothing, save nothing. */
-export async function ownerInbound(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: DryResult): Promise<void> {
-  try {
-    if (!msg.text.trim()) return;
-    let reply = '', team = '';
-    // Owner, 29 Nov: an update ask gets the fixed, ordered layout from the real records.
-    const { isUpdateAsk, ownerUpdate } = await import('./ownerUpdate.js');
-    if (isUpdateAsk(msg.text)) reply = await ownerUpdate();
-    else if (anthropicEnabled()) {
-      const { facts, teamRules } = await import('./sheikha.js');
-      const month = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM events WHERE phase <> 'Cancelled'
-          AND (created_at AT TIME ZONE 'Asia/Dubai')::date >= date_trunc('month', (now() AT TIME ZONE 'Asia/Dubai'))::date`).catch(() => ({ rows: [{ n: 0 }] }));
-      const system = [
+/** Shamma's base instructions (first version; the live copy in ai_prompts wins). */
+export const SHAMMA_BASE = [
         'انتي «شمّا»، سكرتيرة فريق إيفنتانا (شركة حفلات أطفال في الإمارات). تكلمين صاحبة الشركة «شيم» على الواتساب.',
         'الترتيب (شيم، ٢٩ نوفمبر): الجواب البسيط سطر أو سطرين. أي جواب فيه ٣ معلومات أو أكثر: أول سطر الجواب مع ايموجي وحدة، سطر فاضي، بعدها كل معلومة في سطر بروحها تبدا بايموجي أو •، وسطر فاضي بين كل مجموعة مع عنوان قصير *بالبولد*. ممنوع الكلام فوق بعضه.',
         'اكتبي بالإماراتي نفس لهجة شيم وطريقتها بالضبط (شوفي رسايلها في آخر المحادثة): قصير ومباشر، بدون مقدمات ولا مجاملات، بدون ولا كلمة إنجليزية.',
@@ -108,13 +96,33 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         'أي شي لمارشا (تذكير، رسالة، متابعة) عن طريق شيخة (شيم، ٢٩ نوفمبر): إنتي تقولين لشيخة، وشيخة هي اللي تحط التذكير أو تطرش الرسالة. لا تحطينه مهمة للفريق. أضيفي {"type":"ask_sheikha","text":"<طلب شيم كامل بكلامها، مع اليوم والوقت إذا قالته>"} وخلي team فاضي. رد شيخة ينضاف لرسالتج تلقائي، فاكتبي بس «قلت لشيخة».',
         'الصور (شيم، ٢٩ نوفمبر): تشوفين الصور اللي ترسلها شيم، تنعرض لج مع رسالتها. قولي بسطر شو فيها. إذا طلبت تضيفينها على إيصال: {"type":"attach_photo","receipt":"<رقم الإيصال أو EV-…>","photo":"P<من قائمة PHOTOS>"} (إذا توها مرسلتها خذي أحدث صورة منها). الفويس يوصلج مكتوب: «🎤 Voice note: "…"» هذا كلامها بالضبط، اشتغلي عليه مثل الرسالة المكتوبة. إذا وصل بس [voice note: open it on the phone] يعني ما انسمع، قولي لها بصراحة وخليها تكتبه.',
         'رجّعي JSON بس: {"reply":"<رسالتج لها>","team":"<الطلب للفريق أو فاضي>","actions":[...]}',
-        '', 'دليل نظام إيفنتانا (بالإنجليزي، للمعلومة بس):', OPS_GUIDE, '', await teamRules(), '', `حجوزات هالشهر: ${month.rows[0]?.n ?? 0}`, await facts(), '', await ownerLookups(msg.text), '',
+].join('\n');
+
+export type DryResult = { reply: string; team: string; actions: unknown[] };
+/** dry: test mode (owner, 29 Nov) — think and answer, but send nothing, do nothing, save nothing. */
+export async function ownerInbound(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: DryResult): Promise<void> {
+  try {
+    if (!msg.text.trim()) return;
+    let reply = '', team = '';
+    // Owner, 29 Nov: an update ask gets the fixed, ordered layout from the real records.
+    const { isUpdateAsk, ownerUpdate } = await import('./ownerUpdate.js');
+    if (isUpdateAsk(msg.text)) reply = await ownerUpdate();
+    else if (anthropicEnabled()) {
+      const { facts, teamRules } = await import('./sheikha.js');
+      const month = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM events WHERE phase <> 'Cancelled'
+          AND (created_at AT TIME ZONE 'Asia/Dubai')::date >= date_trunc('month', (now() AT TIME ZONE 'Asia/Dubai'))::date`).catch(() => ({ rows: [{ n: 0 }] }));
+      const { livePrompt } = await import('./sheikha.js');
+      const system = [
+        await livePrompt('shamma', SHAMMA_BASE),
+        '', 'دليل نظام إيفنتانا (بالإنجليزي، للمعلومة بس):', OPS_GUIDE, '', `حجوزات هالشهر: ${month.rows[0]?.n ?? 0}`, await facts(), '', await ownerLookups(msg.text), '',
         'كل طلباتها من التيم (آخر ١٤ يوم + المفتوحة):', await openTasksText(), '',
         'إذا طلبت «ابديت» أو «شو صار» أو «وين وصلتوا» عن طلباتها: لا تعطينها أخبار عامة. عطيها طلباتها هي بالذات، كل طلب بسطر: شو طلبت، والحالة (خلص / شغالين / متوقف وليش)، والنتيجة. الأهم والمتوقف أول. بدون أرقام مهام.',
         await (await import('../integrations/waMedia.js')).recentPhotosText(), '',
         'أسئلة الفريق لشيم اللي للحين ما ردت عليها (رقم: السؤال). إذا رسالتها ترد على وحد منها، أضيفي {"type":"ask_answered","id":<الرقم>,"answer":"<ردها باختصار>"} وحطي الشغل المطلوب في team:',
         (await (await import('./ownerUpdate.js')).openOwnerAsks()).map((a) => `${a.id}: ${a.question}`).join('\n') || 'ولا سؤال مفتوح.', '',
         'آخر المحادثة:', await chat(),
+        // Owner, 29 Nov: the newest rules go LAST so they always win.
+        '', await teamRules(),
       ].join('\n');
       // Full read-only access to the whole database (owner, 29 Nov), on top of the ready-made picture above.
       const { dbSchema, runReadOnlySql } = await import('./dbTool.js');

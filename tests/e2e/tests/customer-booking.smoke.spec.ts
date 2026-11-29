@@ -82,7 +82,10 @@ test.describe('Customer website — booking journey', () => {
     await page.getByText(/pin the exact location later/i).click();
     await page.getByRole('button', { name: /next/i }).click();
 
-    // Step 3 — date is prefilled; pick a start time.
+    // Step 3 — pick a date far from real bookings: manual bookings now reserve their
+    // equipment too (owner task 8), so the prefilled near date can rightly be taken.
+    const far = new Date(Date.now() + 75 * 86_400_000).toISOString().slice(0, 10);
+    await page.locator('input[type="date"]').first().fill(far);
     await page.getByRole('button', { name: '5:00 PM' }).click();
     await page.getByRole('button', { name: /next/i }).click();
 
