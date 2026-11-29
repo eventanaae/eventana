@@ -207,7 +207,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
       cur = cur ? `${cur}\n\n${block}` : block;
     }
     if (cur) parts.push(cur);
-    for (const body of parts.slice(0, 4)) {
+    for (const body of parts.slice(0, 6)) {
       const r = await sendWhatsAppText({ to: OWNER_PHONE, body: body.slice(0, 3900), fromStaff: true });
       if (r.ok) await recordOutboundMessage({ phone: OWNER_PHONE, body, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
     }
