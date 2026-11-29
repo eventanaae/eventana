@@ -42,6 +42,56 @@ export async function noteApiFailure(status: number, body: string, opts: { test?
   } catch (e) { console.error('[anthropic] credit alert failed:', (e as Error).message); return 'error'; }
 }
 
+/**
+ * Owner, 29 Nov («استخدمنا ٢٠ دولار اليوم»): count what every AI call costs, per Dubai day.
+ * Prices per million tokens (input / output / cache read / cache write). At $10 in a day
+ * Sheem gets one WhatsApp; the day's total shows in her update.
+ */
+const PRICE: Record<string, [number, number, number, number]> = {
+  'claude-sonnet-5-5': [2, 10, 0.10, 2.5],
+  'claude-opus-5': [5, 25, 0.50, 6.25],
+  'claude-opus-5-5': [4, 20, 0.20, 5],
+};
+export const DAILY_ALERT_USD = 10;
+async function recordUsage(model: string, usage: any): Promise<void> {
+  try {
+    if (!usage) return;
+    const p = PRICE[model] ?? PRICE['claude-opus-5']!;
+    const inp = Number(usage.input_tokens ?? 0), out = Number(usage.output_tokens ?? 0);
+    const cr = Number(usage.cache_read_input_tokens ?? 0), cw = Number(usage.cache_creation_input_tokens ?? 0);
+    const usd = (inp * p[0] + out * p[1] + cr * p[2] + cw * p[3]) / 1e6;
+    const { pool } = await import('../db/pool.js');
+    await pool.query(`CREATE TABLE IF NOT EXISTS ai_usage (day DATE NOT NULL, model TEXT NOT NULL, calls INT NOT NULL DEFAULT 0, usd NUMERIC NOT NULL DEFAULT 0,
+      input BIGINT NOT NULL DEFAULT 0, output BIGINT NOT NULL DEFAULT 0, cache_read BIGINT NOT NULL DEFAULT 0, cache_write BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (day, model))`);
+    const r = await pool.query<{ total: string }>(
+      `WITH up AS (INSERT INTO ai_usage (day, model, calls, usd, input, output, cache_read, cache_write)
+         VALUES ((now() AT TIME ZONE 'Asia/Dubai')::date, $1, 1, $2, $3, $4, $5, $6)
+         ON CONFLICT (day, model) DO UPDATE SET calls = ai_usage.calls + 1, usd = ai_usage.usd + EXCLUDED.usd,
+           input = ai_usage.input + EXCLUDED.input, output = ai_usage.output + EXCLUDED.output,
+           cache_read = ai_usage.cache_read + EXCLUDED.cache_read, cache_write = ai_usage.cache_write + EXCLUDED.cache_write RETURNING 1)
+       SELECT COALESCE(sum(usd),0)::text AS total FROM ai_usage WHERE day = (now() AT TIME ZONE 'Asia/Dubai')::date`,
+      [model, usd, inp, out, cr, cw]);
+    const total = Number(r.rows[0]?.total ?? 0) + usd;
+    if (total >= DAILY_ALERT_USD) {
+      const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`ai_spend_alert_${new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 10)}`]);
+      if (once.rowCount) {
+        const { OWNER_PHONE } = await import('../domain/owner.js');
+        const { sendWhatsAppText } = await import('./whatsapp.js');
+        await sendWhatsAppText({ to: OWNER_PHONE, body: `💸 صرف الذكاء الاصطناعي اليوم وصل ${total.toFixed(1)} دولار (الحد ${DAILY_ALERT_USD}).\n\nالتفاصيل في الابديت عند شمّا.`, fromStaff: true }).catch(() => {});
+      }
+    }
+  } catch { /* counting must never break a reply */ }
+}
+
+/** Today's spend for the owner's update. */
+export async function todaySpend(): Promise<{ usd: number; calls: number }> {
+  try {
+    const { pool } = await import('../db/pool.js');
+    const r = await pool.query<{ usd: string; calls: number }>(`SELECT COALESCE(sum(usd),0)::text usd, COALESCE(sum(calls),0)::int calls FROM ai_usage WHERE day = (now() AT TIME ZONE 'Asia/Dubai')::date`);
+    return { usd: Number(r.rows[0]?.usd ?? 0), calls: r.rows[0]?.calls ?? 0 };
+  } catch { return { usd: 0, calls: 0 }; }
+}
+
 export function anthropicEnabled(): boolean {
   return Boolean(config.anthropic.apiKey);
 }
@@ -81,7 +131,8 @@ export async function generateText(args: {
       void noteApiFailure(res.status, body);
       return null;
     }
-    const json = (await res.json()) as { content?: Array<{ type: string; text?: string }> };
+    const json = (await res.json()) as { content?: Array<{ type: string; text?: string }>; usage?: unknown };
+    void recordUsage(config.anthropic.model, json.usage);
     // The response is a list of content blocks; take the text block(s). Thinking
     // blocks (if the model returns any) carry no `text` and are skipped.
     const text = (json.content ?? [])
@@ -140,7 +191,8 @@ export async function generateWithTools(args: {
           ...(last && !args.finalTool ? { tool_choice: { type: 'none' } } : {}), messages }),
       });
       if (!res.ok) { const body = await res.text(); console.error(`[anthropic] tools ${res.status}: ${body.slice(0, 200)}`); void noteApiFailure(res.status, body); return null; }
-      const json = (await res.json()) as { content?: Block[]; stop_reason?: string };
+      const json = (await res.json()) as { content?: Block[]; stop_reason?: string; usage?: unknown };
+      void recordUsage(model, json.usage);
       const content = json.content ?? [];
       const uses = content.filter((b) => b.type === 'tool_use');
       const fin = args.finalTool ? uses.find((u) => u.name === args.finalTool!.name) : undefined;
@@ -192,7 +244,8 @@ export async function generateStructured(args: {
       }),
     });
     if (!res.ok) { const body = await res.text(); console.error(`[anthropic] structured ${res.status}: ${body.slice(0, 300)}`); void noteApiFailure(res.status, body); return null; }
-    const json = (await res.json()) as { content?: Block[] };
+    const json = (await res.json()) as { content?: Block[]; usage?: unknown };
+    void recordUsage(config.anthropic.model, json.usage);
     const use = (json.content ?? []).find((b) => b.type === 'tool_use' && b.name === args.tool.name);
     return use && typeof use.input === 'object' ? (use.input as Record<string, unknown>) : null;
   } catch (err) {
