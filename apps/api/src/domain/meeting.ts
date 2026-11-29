@@ -10,7 +10,7 @@
 import { pool } from '../db/pool.js';
 import { generateText } from '../integrations/anthropic.js';
 
-export type Meeting = { date: string; status: 'done'; done: string[]; doing: string[]; ask: string[]; newsIds: number[]; taskIds: number[] };
+export type Meeting = { date: string; status: 'done'; done: string[]; doing: string[]; ask: string[]; newsIds: number[]; taskIds: number[]; ai: string };
 
 const dubaiDate = () => new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 10);
 
@@ -34,27 +34,29 @@ export async function buildMeeting(): Promise<Meeting> {
   ].join('\n');
 
   let done: string[] = [], doing: string[] = [], ask: string[] = [];
+  let ai = 'no_reply';
   const out = await generateText({
     system: [
       'انتي «شمّا»، سكرتيرة إيفنتانا. تكتبين محضر اجتماع اليوم لصاحبة الشركة «شيم».',
       'بالخليجي بس، ولا كلمة إنجليزية (اكتبي أسماء البرامج بالعربي). كل بند سطر قصير واضح، بالأرقام الحقيقية من المعلومات بس، لا تخترعين شي.',
       'رجّعي JSON بس: {"done":[...],"doing":[...],"ask":[...]}. done = اللي خلص اليوم. doing = اللي شغالين عليه أو متأخر أو ما انسوى (قولي ليش). ask = بس الأشياء اللي تحتاج قرار أو رد منها. كل قائمة ٦ بنود بالأكثر، والأهم أول.',
     ].join('\n'),
-    prompt: facts.slice(0, 12000), maxTokens: 900,
+    prompt: facts.slice(0, 12000), maxTokens: 1500,
   }).catch(() => null);
   if (out) {
     try {
       const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
       const clean = (x: unknown) => (Array.isArray(x) ? x.map((s) => String(s).trim()).filter(Boolean).slice(0, 6) : []);
-      done = clean(j.done); doing = clean(j.doing); ask = clean(j.ask);
-    } catch { /* fall back below */ }
+      done = clean(j.done); doing = clean(j.doing); ask = clean(j.ask); ai = 'ok';
+    } catch { ai = 'parse_failed'; console.error('[meeting] could not parse AI reply:', out.slice(0, 300)); }
   }
   if (!done.length && !doing.length && !ask.length) {
     done = d.done.slice(0, 6).map((t: any) => `${t.title}`);
     doing = [...d.stuck.map((t: any) => `${t.title}: متوقفة`), ...missed.map((m) => `${m}: ما انسوى اليوم`)].slice(0, 6);
-    ask = d.news.slice(0, 3).map((n) => n.headline);
+    ask = []; // headlines may be in English; never show English to the owner
+    console.error(`[meeting] AI meeting text unavailable (${ai}); deterministic fallback used`);
   }
-  return { date: dubaiDate(), status: 'done', done, doing, ask, newsIds, taskIds };
+  return { date: dubaiDate(), status: 'done', done, doing, ask, newsIds, taskIds, ai };
 }
 
 /** The owner's replies typed on the office floor (inbox docs) become tracked tasks, once each. */
