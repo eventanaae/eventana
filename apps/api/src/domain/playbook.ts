@@ -34,6 +34,7 @@ export async function buildPlaybook(): Promise<void> {
     const flush = async () => {
       if (!batch.length) return;
       const out = await generateText({
+      priority: 'low',
         system: 'You analyse real WhatsApp sales chats of Eventana (kids party company, UAE) to train its customer-service assistant. "Eventana" lines are the owner or Marsha. Extract ONLY reusable patterns, never names, phones or private details. Output concise bullet notes under these headings: STYLE (greetings, tone, emojis, Arabic/English phrasing actually used, with short example lines), FAQ (question → how Eventana answered), OBJECTIONS (objection → the answer that worked), INFO ASKED (what they ask and in which order), CLOSING (how bookings were closed, payment links, receipts), LOST (why chats did not book), MISTAKES TO AVOID.',
         prompt: batch.join('\n\n=====\n\n').slice(0, 60000), maxTokens: 2500, timeoutMs: 240000,
       }).catch(() => null);
@@ -51,6 +52,7 @@ export async function buildPlaybook(): Promise<void> {
     await flush();
     await setSetting('sheikha_playbook_status', { stage: 'merging', chats: done, notes: notes.length });
     const final = await generateText({
+      priority: 'low',
       system: 'Merge these analysis notes into ONE practical playbook for Eventana\'s WhatsApp sales assistant Sheikha. Keep it under 2,500 words, in English with the real Arabic and English example phrases kept as they were used. Headings: 1 Style and voice (with example lines), 2 How a good chat flows (step by step), 3 FAQ with the right answers (mark prices as "check the system, may have changed"), 4 Objections and what works, 5 What to ask and when, 6 Closing the booking, 7 Why customers did not book, 8 Mistakes to avoid. No customer names or numbers.',
       prompt: notes.join('\n\n----\n\n').slice(0, 150000), maxTokens: 6000, timeoutMs: 300000,
     }).catch(() => null);

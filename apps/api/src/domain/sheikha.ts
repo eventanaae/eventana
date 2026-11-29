@@ -619,6 +619,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
     const savedRef = msg.media ? await photoRef(msg.messageId) : '';
     const fullSystem = system + "\n\nYou ALSO have the query_db tool: read ANY data in Eventana Ops (all bookings since day one, customers, payments, invoices, expenses, team, stock, messages, ads…). If the answer is not in the facts above, query it BEFORE you reply; never say you'll check. Amounts are in fils (divide by 100). Times are Dubai time. Your final message must still be the JSON described above.\nDATABASE TABLES:\n" + await dbSchema().catch(() => '');
     const out = await generateWithTools({
+      priority: 'essential',
       finalTool: { name: 'answer', description: 'Your final WhatsApp answer to Marsha.', input_schema: { type: 'object', properties: {
         reply: { type: 'string' }, team: { type: 'string' }, actions: { type: 'array', items: { type: 'object' } },
       }, required: ['reply'] } },
@@ -634,7 +635,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
         input_schema: { type: 'object', properties: { sql: { type: 'string', description: 'A single SELECT or WITH ... SELECT statement' } }, required: ['sql'] },
       }],
       runTool: async (_name, input) => runReadOnlySql(String(input?.sql ?? '')),
-    }) ?? await generateText({ system, prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
+    }) ?? await generateText({ priority: 'essential', system, prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
     if (!out && dry) { dry.reply = '(NO ANSWER: AI returned nothing)'; return; }
     if (!out) {
       // Owner, 29 Nov: never go silent. Tell Marsha (at most every 30 min) and flag it for the meeting.

@@ -52,7 +52,7 @@ const PRICE: Record<string, [number, number, number, number]> = {
   'claude-opus-5': [5, 25, 0.50, 6.25],
   'claude-opus-5-5': [4, 20, 0.20, 5],
 };
-export const DAILY_ALERT_USD = 10;
+export const DAILY_ALERT_USD = 8;
 async function recordUsage(model: string, usage: any): Promise<void> {
   try {
     if (!usage) return;
@@ -92,6 +92,36 @@ export async function todaySpend(): Promise<{ usd: number; calls: number }> {
   } catch { return { usd: 0, calls: 0 }; }
 }
 
+/**
+ * Owner, 29 Nov: «ابغى تسوي ليميتيشن من عندك». Hard daily limits, enforced here, per Dubai day:
+ *   low       (tests, extras like campaign tips)            stops at $3
+ *   normal    (team helpers: meeting, Sheikha↔Shamma, lists) stops at $8
+ *   essential (Shamma answering Sheem, Sheikha answering Marsha, customer replies) stops at $12
+ * Above a limit the call is refused (returns null) and Sheem is told once.
+ */
+export type Priority = 'low' | 'normal' | 'essential';
+const CAPS: Record<Priority, number> = { low: 3, normal: 8, essential: 12 };
+export function dailyCaps(): Record<Priority, number> { return { ...CAPS }; }
+let capCache: { at: number; usd: number } | null = null;
+async function overBudget(priority: Priority): Promise<boolean> {
+  try {
+    if (!capCache || Date.now() - capCache.at > 30_000) capCache = { at: Date.now(), usd: (await todaySpend()).usd };
+    if (capCache.usd < CAPS[priority]) return false;
+    const { pool } = await import('../db/pool.js');
+    const day = new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 10);
+    const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`ai_cap_${priority}_${day}`]);
+    if (once.rowCount) {
+      console.error(`[anthropic] daily cap reached for ${priority} ($${capCache.usd.toFixed(2)})`);
+      if (priority === 'essential') {
+        const { OWNER_PHONE } = await import('../domain/owner.js');
+        const { sendWhatsAppText } = await import('./whatsapp.js');
+        await sendWhatsAppText({ to: OWNER_PHONE, body: `🛑 وصلنا الحد اليومي للذكاء الاصطناعي (${CAPS.essential} دولار)، فشمّا وشيخة وقفوا لين باجر.`, fromStaff: true }).catch(() => {});
+      }
+    }
+    return true;
+  } catch { return false; }
+}
+
 export function anthropicEnabled(): boolean {
   return Boolean(config.anthropic.apiKey);
 }
@@ -103,12 +133,14 @@ export function anthropicEnabled(): boolean {
  * works on whatever model ANTHROPIC_MODEL names, cheap or flagship.
  */
 export async function generateText(args: {
+  priority?: Priority;
   system: string;
   prompt: string;
   maxTokens?: number;
   timeoutMs?: number;
 }): Promise<string | null> {
   if (!config.anthropic.apiKey) return null;
+  if (await overBudget(args.priority ?? 'normal')) return null;
   try {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       signal: AbortSignal.timeout(args.timeoutMs ?? 90000),
@@ -154,6 +186,7 @@ type Block = { type: string; text?: string; id?: string; name?: string; input?: 
  * answers. Returns the final text, or null on failure. Raw REST like generateText.
  */
 export async function generateWithTools(args: {
+  priority?: Priority;
   system: string;
   prompt: string;
   tools: Array<{ name: string; description: string; input_schema: Record<string, unknown> }>;
@@ -167,6 +200,7 @@ export async function generateWithTools(args: {
   images?: Array<{ mime: string; data: string }>;
 }): Promise<string | null> {
   if (!config.anthropic.apiKey) return null;
+  if (await overBudget(args.priority ?? 'normal')) return null;
   const model = args.model ?? config.anthropic.model;
   const tools = args.finalTool ? [...args.tools, args.finalTool] : args.tools;
   // Cache the big, stable system prompt (guide + rules + schema) so each step is fast.
@@ -226,12 +260,14 @@ export async function generateWithTools(args: {
  * object (no free-text JSON to parse). Null on failure.
  */
 export async function generateStructured(args: {
+  priority?: Priority;
   system: string;
   prompt: string;
   tool: { name: string; description: string; input_schema: Record<string, unknown> };
   maxTokens?: number;
 }): Promise<Record<string, unknown> | null> {
   if (!config.anthropic.apiKey) return null;
+  if (await overBudget(args.priority ?? 'normal')) return null;
   try {
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       signal: AbortSignal.timeout(90000),
