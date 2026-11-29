@@ -129,6 +129,12 @@ export async function ownerUpdate(): Promise<string> {
   out.push('', '🟣 طلباتج اليوم');
   out.push(mine.length ? mine.map((t) => line(t, true)).join('\n') : 'ما طلبتي شي جديد اليوم.');
 
+  // Owner, 29 Nov: «وما قالت لي شو تبا مني». Right after her own requests: what we need from her.
+  const asks = await openOwnerAsks();
+  const blocked = r.rows.filter((t) => t.status === 'blocked' && /شيم|المالكة|اسأل|موافق|قرار|ردها/.test(`${t.issue ?? ''} ${t.title}`));
+  out.push('', '❓ نحتاج منج');
+  const needs = [...asks.map((a) => a.question), ...blocked.map((t) => `${short(t.title)}${t.issue ? `: ${short(t.issue, 80)}` : ''}`)];
+  out.push(needs.length ? needs.map((q, i) => `${i + 1}. ${q}`).join('\n') : 'ولا شي، كل شي ماشي بدون ما نحتاجج.');
   const byTeam = new Map<string, T[]>();
   for (const t of r.rows) { if (t.today) continue; (byTeam.get(t.assignee) ?? byTeam.set(t.assignee, []).get(t.assignee)!).push(t); }
   if (byTeam.size) {
@@ -143,12 +149,6 @@ export async function ownerUpdate(): Promise<string> {
       if (list.length > shown.length) out.push(`… و${list.length - shown.length} غيرها`);
     }
   }
-  // Owner, 29 Nov: «وما قالت لي شو تبا مني». Always end with what we need from her.
-  const asks = await openOwnerAsks();
-  const blocked = r.rows.filter((t) => t.status === 'blocked' && /شيم|المالكة|اسأل|موافق|قرار|ردها/.test(`${t.issue ?? ''} ${t.title}`));
-  out.push('', '❓ نحتاج منج');
-  const needs = [...asks.map((a) => a.question), ...blocked.map((t) => `${short(t.title)}${t.issue ? `: ${short(t.issue, 80)}` : ''}`)];
-  out.push(needs.length ? needs.map((q, i) => `${i + 1}. ${q}`).join('\n') : 'ولا شي، كل شي ماشي بدون ما نحتاجج.');
   out.push('', '✅ خلص · ⏳ شغالين · ⛔ متوقف · ⚪ ما بدوا');
   return out.join('\n');
 }
