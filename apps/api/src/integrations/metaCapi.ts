@@ -36,6 +36,9 @@ export interface Attribution {
   landingUrl?: string | null;
   userAgent?: string | null;
   clientIp?: string | null;
+  /** WhatsApp click-to-chat ad: the click id and ad the chat started from (owner task 10). */
+  ctwaClid?: string | null;
+  sourceAdId?: string | null;
 }
 
 export interface CapiResult {
@@ -108,6 +111,12 @@ export async function sendMetaEvent(args: {
     client_user_agent: attr.userAgent || undefined,
     client_ip_address: attr.clientIp || undefined,
   };
+  // A booking that started from a click-to-WhatsApp ad: report it as a business-messaging
+  // event with the click id, so Meta learns which ad brought the booking. Needs the WhatsApp
+  // Business Account id (META_WABA_ID); without it the event goes as before (phone match).
+  const waba = process.env.META_WABA_ID;
+  const messaging = Boolean(attr.ctwaClid && waba);
+  if (messaging) { userData.ctwa_clid = attr.ctwaClid; userData.whatsapp_business_account_id = waba; }
   for (const k of Object.keys(userData)) if (userData[k] === undefined) delete userData[k];
 
   // No identifiers at all means Meta can never attribute the event; skip it
@@ -121,8 +130,8 @@ export async function sendMetaEvent(args: {
     event_name: args.eventName,
     event_time: Math.floor((args.occurredAt ?? new Date()).getTime() / 1000),
     event_id: args.eventId,
-    action_source: 'website',
-    ...(attr.landingUrl ? { event_source_url: attr.landingUrl } : {}),
+    ...(messaging ? { action_source: 'business_messaging', messaging_channel: 'whatsapp' } : { action_source: 'website' }),
+    ...(!messaging && attr.landingUrl ? { event_source_url: attr.landingUrl } : {}),
     user_data: userData,
     custom_data: {
       currency: (args.currency ?? 'AED').toUpperCase(),
