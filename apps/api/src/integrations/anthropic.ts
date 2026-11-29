@@ -105,3 +105,35 @@ export async function generateWithTools(args: {
   }
   return null;
 }
+
+/**
+ * Structured output: forces Claude to call one tool and returns that tool's input
+ * object (no free-text JSON to parse). Null on failure.
+ */
+export async function generateStructured(args: {
+  system: string;
+  prompt: string;
+  tool: { name: string; description: string; input_schema: Record<string, unknown> };
+  maxTokens?: number;
+}): Promise<Record<string, unknown> | null> {
+  if (!config.anthropic.apiKey) return null;
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      signal: AbortSignal.timeout(90000),
+      method: 'POST',
+      headers: { 'x-api-key': config.anthropic.apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: config.anthropic.model, max_tokens: args.maxTokens ?? 1500, system: args.system,
+        tools: [args.tool], tool_choice: { type: 'tool', name: args.tool.name },
+        messages: [{ role: 'user', content: args.prompt }],
+      }),
+    });
+    if (!res.ok) { console.error(`[anthropic] structured ${res.status}: ${(await res.text()).slice(0, 300)}`); return null; }
+    const json = (await res.json()) as { content?: Block[] };
+    const use = (json.content ?? []).find((b) => b.type === 'tool_use' && b.name === args.tool.name);
+    return use && typeof use.input === 'object' ? (use.input as Record<string, unknown>) : null;
+  } catch (err) {
+    console.error('[anthropic] structured request failed:', (err as Error).message);
+    return null;
+  }
+}

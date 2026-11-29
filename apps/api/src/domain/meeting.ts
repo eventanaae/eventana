@@ -8,7 +8,7 @@
  * and the owner's open orders. Gulf Arabic, no English words (owner rule).
  */
 import { pool } from '../db/pool.js';
-import { generateText } from '../integrations/anthropic.js';
+import { generateStructured } from '../integrations/anthropic.js';
 
 export type Meeting = { date: string; status: 'done'; done: string[]; doing: string[]; ask: string[]; newsIds: number[]; taskIds: number[]; ai: string };
 
@@ -35,20 +35,21 @@ export async function buildMeeting(): Promise<Meeting> {
 
   let done: string[] = [], doing: string[] = [], ask: string[] = [];
   let ai = 'no_reply';
-  const out = await generateText({
+  const list = { type: 'array', items: { type: 'string' }, maxItems: 6 };
+  const j = await generateStructured({
     system: [
       'انتي «شمّا»، سكرتيرة إيفنتانا. تكتبين محضر اجتماع اليوم لصاحبة الشركة «شيم».',
-      'بالخليجي بس، ولا كلمة إنجليزية (اكتبي أسماء البرامج بالعربي). كل بند سطر قصير واضح، بالأرقام الحقيقية من المعلومات بس، لا تخترعين شي.',
-      'رجّعي JSON بس: {"done":[...],"doing":[...],"ask":[...]}. done = اللي خلص اليوم. doing = اللي شغالين عليه أو متأخر أو ما انسوى (قولي ليش). ask = بس الأشياء اللي تحتاج قرار أو رد منها. كل قائمة ٦ بنود بالأكثر، والأهم أول.',
+      'بالخليجي بس، ولا كلمة إنجليزية (أسماء البرامج بالعربي). كل بند سطر قصير واضح، بالأرقام الحقيقية من المعلومات بس، لا تخترعين شي.',
+      'done = اللي خلص. doing = اللي شغالين عليه أو متأخر أو ما انسوى اليوم (قولي ليش). ask = بس اللي يحتاج قرار أو رد منها. كل قائمة ٦ بنود بالأكثر، الأهم أول.',
     ].join('\n'),
-    prompt: facts.slice(0, 12000), maxTokens: 1500,
+    prompt: facts.slice(0, 12000),
+    maxTokens: 1500,
+    tool: { name: 'write_meeting', description: 'Write today\'s meeting minutes for the owner.',
+      input_schema: { type: 'object', properties: { done: list, doing: list, ask: list }, required: ['done', 'doing', 'ask'] } },
   }).catch(() => null);
-  if (out) {
-    try {
-      const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
-      const clean = (x: unknown) => (Array.isArray(x) ? x.map((s) => String(s).trim()).filter(Boolean).slice(0, 6) : []);
-      done = clean(j.done); doing = clean(j.doing); ask = clean(j.ask); ai = 'ok';
-    } catch { ai = 'parse_failed'; console.error('[meeting] could not parse AI reply:', out.slice(0, 300)); }
+  if (j) {
+    const clean = (x: unknown) => (Array.isArray(x) ? x.map((s) => String(s).trim()).filter(Boolean).slice(0, 6) : []);
+    done = clean(j.done); doing = clean(j.doing); ask = clean(j.ask); ai = 'ok';
   }
   if (!done.length && !doing.length && !ask.length) {
     done = d.done.slice(0, 6).map((t: any) => `${t.title}`);
