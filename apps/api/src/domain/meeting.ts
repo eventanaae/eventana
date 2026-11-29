@@ -60,6 +60,11 @@ export async function buildMeeting(): Promise<Meeting> {
     ask = []; // headlines may be in English; never show English to the owner
     console.error(`[meeting] AI meeting text unavailable (${ai}); deterministic fallback used`);
   }
+  // Owner, 29 Nov: «ما حضرت اجتماع اليوم… ما قالت كل تيم شو سوا». Keep today's meeting so
+  // Shamma's update can give it to her any time.
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_meetings (day DATE PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
+  await pool.query(`INSERT INTO ai_meetings (day, data) VALUES ((now() AT TIME ZONE 'Asia/Dubai')::date, $1) ON CONFLICT (day) DO UPDATE SET data = EXCLUDED.data, updated_at = now()`,
+    [JSON.stringify({ done, doing, ask })]).catch(() => {});
   // Every question for the owner is kept until she answers, so Shamma's update always shows it.
   { const { addOwnerAsk } = await import('./ownerUpdate.js'); for (const q of ask) await addOwnerAsk(q, 'meeting').catch(() => {}); }
   return { date: dubaiDate(), status: 'done', done, doing, ask, newsIds, taskIds, ai };

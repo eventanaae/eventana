@@ -116,6 +116,15 @@ export async function ownerUpdate(): Promise<string> {
   if (!r.rows.length) return `📋 ابديت ${day}\n\nما في طلبات مفتوحة ولا شي خلص اليوم.`;
 
   const out: string[] = [`📋 ابديت ${day}`, '', await assistantScorecard().catch(() => '')];
+  // Today's meeting (she may have missed it): what the team finished and what is still going.
+  const mt = await pool.query<{ data: { done?: string[]; doing?: string[] } }>(
+    `SELECT data FROM ai_meetings WHERE day = (now() AT TIME ZONE 'Asia/Dubai')::date`).catch(() => ({ rows: [] as any[] }));
+  const m = mt.rows[0]?.data;
+  if (m && ((m.done?.length ?? 0) + (m.doing?.length ?? 0)) > 0) {
+    out.push('', '📅 اجتماع اليوم ٥:٣٠ (اللي فاتج)');
+    if (m.done?.length) out.push('*خلص ✅*', m.done.slice(0, 6).map((x: string) => `• ${short(x, 110)}`).join('\n'));
+    if (m.doing?.length) out.push('', '*للحين ⏳*', m.doing.slice(0, 6).map((x: string) => `• ${short(x, 110)}`).join('\n'));
+  }
   const mine = r.rows.filter((t) => t.today);
   out.push('', '🟣 طلباتج اليوم');
   out.push(mine.length ? mine.map((t) => line(t, true)).join('\n') : 'ما طلبتي شي جديد اليوم.');
