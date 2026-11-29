@@ -148,3 +148,25 @@ export async function sheikhaCustomerInbound(msg: InboundMessage): Promise<void>
     console.error('[sheikha-customer] failed:', (err as Error).message);
   }
 }
+
+/**
+ * Owner, 29 Nov: «شيخة بس ترد لما مارشا تقول لها ترد». Marsha names a chat; Sheikha replies
+ * to that customer's latest message from 0777 and reports exactly what she sent.
+ */
+export async function replyOnRequest(phone: string, hint = ''): Promise<{ ok: boolean; sent?: string; error?: string }> {
+  const p9 = tail9(phone);
+  const last = await pool.query<{ phone: string; body: string }>(
+    `SELECT phone, body FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' AND COALESCE(body,'') <> ''
+      ORDER BY created_at DESC LIMIT 1`, [p9]);
+  const m = last.rows[0];
+  if (!m) return { ok: false, error: `no customer message found for the number ending ${p9.slice(-4)}` };
+  const r = await think(m.phone, hint ? `${m.body}\n\n(Marsha's instruction for this reply: ${hint})` : m.body);
+  if (r.who !== 'customer') return { ok: false, error: `this chat looks like a ${r.who}, not a customer, so I did not reply` };
+  if (!r.reply) return { ok: false, error: r.escalate ? `I need you first: ${r.escalate}` : 'nothing to reply right now' };
+  const { sendFrom0777 } = await import('../integrations/d360.js');
+  const s = await sendFrom0777(m.phone, r.reply);
+  if (!s.ok) return { ok: false, error: `sending failed: ${s.error}` };
+  await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+    [m.phone, s.messageId ?? `sheikha-${Date.now()}`, r.reply]).catch(() => {});
+  return { ok: true, sent: r.reply };
+}
