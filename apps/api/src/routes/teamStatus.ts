@@ -332,6 +332,26 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     await m.addOwnerAsk(String(b.question), 'team');
     return { ok: true, open: await m.openOwnerAsks() };
   });
+  // Test mode (owner, 29 Nov: «تعبت من الغباء في الرد»): run Shamma or Sheikha on a message
+  // exactly as if it came in, but send nothing, do nothing, save nothing. Returns the answer + actions.
+  app.post('/api/team/test/assistant', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { who?: unknown; text?: unknown };
+    const text = String(b.text ?? '').trim().slice(0, 1500);
+    if (!text) return reply.code(400).send({ error: 'text required' });
+    const dry = { reply: '', team: '', actions: [] as unknown[] };
+    const t0 = Date.now();
+    const msg = { phone: '', name: null, messageId: `test-${Date.now()}`, text, timestamp: new Date(), ctwaClid: null, sourceAdId: null, sourceHeadline: null, media: null };
+    if (b.who === 'sheikha') {
+      const { sheikhaReply, COMPANY } = await import('../domain/sheikha.js') as any;
+      await sheikhaReply({ ...msg, phone: COMPANY }, null, dry);
+    } else {
+      const { ownerInbound, OWNER_PHONE } = await import('../domain/owner.js') as any;
+      await ownerInbound({ ...msg, phone: OWNER_PHONE }, null, dry);
+    }
+    return { ...dry, ms: Date.now() - t0 };
+  });
   // Preview Shamma's update for the owner (same text she sends).
   app.get('/api/team/owner-update', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);

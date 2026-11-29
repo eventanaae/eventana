@@ -76,7 +76,9 @@ async function ownerLookups(text: string): Promise<string> {
 }
 
 /** The owner wrote to us: Shamma answers now and queues work for the team. Never throws. */
-export async function ownerInbound(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null): Promise<void> {
+export type DryResult = { reply: string; team: string; actions: unknown[] };
+/** dry: test mode (owner, 29 Nov) — think and answer, but send nothing, do nothing, save nothing. */
+export async function ownerInbound(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: DryResult): Promise<void> {
   try {
     if (!msg.text.trim()) return;
     let reply = '', team = '';
@@ -136,6 +138,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         try {
           const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
           for (const a of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
+            if (dry) { dry.actions.push(a); continue; }
             if (a?.type === 'ask_answered' && Number(a?.id) > 0) {
               const { answerOwnerAsk } = await import('./ownerUpdate.js');
               await answerOwnerAsk(Number(a.id), String(a.answer ?? msg.text)).catch(() => {});
@@ -162,9 +165,11 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         catch { const m = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(out); reply = m ? JSON.parse(`"${m[1]}"`) : ''; }
       }
     }
+    if (dry && (!reply || reply.startsWith('{'))) { dry.reply = '(NO ANSWER)'; dry.team = team; return; }
     if (!reply || reply.startsWith('{')) { reply = 'شمّا متوقفة شوي بسبب مشكلة في النظام، وما قدرت أقرا رسالتج. الفريق عرف، وبرد عليج أول ما ترجع.'; team = team || msg.text.slice(0, 480); }
     // Owner task protocol (28 Nov): every request becomes a tracked task with one responsible
     // employee; Shamma tells her who has it, and the result/delay reaches her automatically.
+    if (dry) { dry.reply = reply; dry.team = team; return; }
     if (team) {
       const req = await pool.query<{ id: number }>(`INSERT INTO ai_team_requests (source, text, marsha_said) VALUES ('owner', $1, $2) RETURNING id`,
         ['OWNER: ' + team.slice(0, 480), msg.text.slice(0, 1000)]);
