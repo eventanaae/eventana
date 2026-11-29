@@ -22,6 +22,8 @@ finds these mistakes.
 - [ ] Colourful logo, no white box behind it.
 - [ ] Clown silent; mermaid Filipina, modest costume; no cakes (cake stands only).
 - [ ] No «خلفية», no stand counts, no safety rules, no price-list grid images.
+- [ ] A story that mentions the website, the app or booking shows «eventanauae.com» clearly on the image (owner, 27 Nov).
+- [ ] Prices match the live catalogue; areas are real (no "all Emirates" claims; marketing audit gap, 29 Nov).
 
 **Edit**
 - [ ] Afternoon/golden-hour light, consistent across all shots.
