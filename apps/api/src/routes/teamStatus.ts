@@ -357,8 +357,10 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/team/offer-template', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const { createOfferTemplates, deleteTemplate360, OLD_OFFER_TEMPLATE } = await import('../integrations/d360.js');
-    const removedOld = await deleteTemplate360(OLD_OFFER_TEMPLATE);
+    const { createOfferTemplates, deleteTemplate360, OLD_OFFER_TEMPLATE, OFFER_TEMPLATE } = await import('../integrations/d360.js');
+    // Re-submitting replaces the current wording (a pending template can't be edited).
+    const removedOld = [await deleteTemplate360(OLD_OFFER_TEMPLATE), await deleteTemplate360(OFFER_TEMPLATE)];
+    await new Promise((ok) => setTimeout(ok, 3000));
     return { removedOld, results: await createOfferTemplates() };
   });
   app.get('/api/team/offer-template', async (request, reply) => {
