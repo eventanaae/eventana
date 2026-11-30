@@ -39,7 +39,11 @@ async function chatText(phone: string): Promise<string> {
     `(SELECT direction, body, created_at FROM whatsapp_messages WHERE phone = $1 AND body <> '' ORDER BY created_at ASC LIMIT 6)
      UNION (SELECT direction, body, created_at FROM whatsapp_messages WHERE phone = $1 AND body <> '' ORDER BY created_at DESC LIMIT 6)
      ORDER BY created_at`, [phone]);
-  return r.rows.map((m) => `${m.direction === 'in' ? 'C' : 'US'}: ${m.body.replace(/\s+/g, ' ').slice(0, 160)}`).join('\n').slice(0, 1800);
+  // Audit 30 Nov: slicing could cut an emoji in half (a lone surrogate), which made the whole
+  // AI request invalid JSON and stopped the sorting after 60 chats. Slice by code points.
+  const cut = (s: string, n: number) => Array.from(s).slice(0, n).join('');
+  return cut(r.rows.map((m) => `${m.direction === 'in' ? 'C' : 'US'}: ${cut(m.body.replace(/\s+/g, ' '), 160)}`).join('\n'), 1800)
+    .replace(/[\uD800-\uDFFF]/g, '');
 }
 
 /** Read each chat and decide: a real party enquiry that didn't book, or not. Idempotent. */
@@ -47,7 +51,7 @@ export async function prepareOfferBlast(max = 700): Promise<{ checked: number; l
   const { generateStructured } = await import('../integrations/anthropic.js');
   const { isInternal } = await import('./sheikhaCustomer.js');
   const all = (await rawCandidates()).slice(0, max);
-  let leads = 0, skipped = 0;
+  let leads = 0, skipped = 0, failedBatches = 0;
   for (let i = 0; i < all.length; i += 20) {
     const batch = [];
     for (const c of all.slice(i, i + 20)) {
@@ -72,7 +76,7 @@ export async function prepareOfferBlast(max = 700): Promise<{ checked: number; l
       }, required: ['n', 'lead', 'lang'] } } }, required: ['chats'] } },
     });
     const rows = (out?.chats as Array<{ n: number; lead: boolean; lang: string; name?: string; reason?: string }> | undefined) ?? [];
-    if (!rows.length) break; // AI unavailable: stop, try again next time
+    if (!rows.length) { failedBatches++; if (failedBatches >= 3) break; continue; } // skip a bad batch; stop only if the AI keeps failing
     for (const x of rows) {
       const b = batch[x.n]; if (!b) continue;
       const nm = /^[\p{L}]{2,20}$/u.test(String(x.name ?? '').trim()) ? String(x.name).trim() : null;
