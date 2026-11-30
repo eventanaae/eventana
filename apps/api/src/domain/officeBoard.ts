@@ -26,7 +26,7 @@ const q = async (sql: string) => (await pool.query(sql).catch((e) => { console.e
 export async function boardData() {
   const parties = await q(`
     SELECT e.id, to_char(e.event_date, 'Dy DD Mon') AS day, (e.event_date = ${D}) AS today, (e.event_date = ${D} + 1) AS tomorrow,
-           to_char(e.start_time, 'HH12:MI AM') AS time, COALESCE(th.name, CASE WHEN e.custom_theme THEN 'Custom theme' END, 'Theme TBC') AS theme,
+           e.start_time AS time, COALESCE(th.name, CASE WHEN e.custom_theme THEN 'Custom theme' END, 'Theme TBC') AS theme,
            e.emirate, e.children_count AS kids,
            (SELECT count(*) FROM event_staff s WHERE s.event_id = e.id AND (s.assignee_id IS NOT NULL OR s.part_time_name IS NOT NULL))::int AS crew,
            (SELECT string_agg(DISTINCT COALESCE(tm.name, s.part_time_name), ', ') FROM event_staff s LEFT JOIN team_members tm ON tm.id = s.assignee_id
@@ -50,7 +50,9 @@ export async function boardData() {
        WHERE e.cancelled_at IS NULL AND e.event_date BETWEEN ${D} - ${days} AND ${D} AND COALESCE(tm.name, s.part_time_name) IS NOT NULL
        GROUP BY 1, 2)
     SELECT split_part(w.who, ' ', 1) AS name, count(*)::int AS parties,
-           round(avg(r.stars)::numeric, 1) AS stars, count(r.stars)::int AS ratings
+           -- Only praise on the TV: a rating shows when the person's average is 4★ or more.
+           CASE WHEN avg(r.stars) >= 4 THEN round(avg(r.stars)::numeric, 1) END AS stars,
+           CASE WHEN avg(r.stars) >= 4 THEN count(r.stars)::int ELSE 0 END AS ratings
       FROM work w LEFT JOIN event_ratings r ON r.event_id = w.event_id
      GROUP BY 1 ORDER BY parties DESC, stars DESC NULLS LAST LIMIT 6`);
   const tipsWeek = await q(`SELECT split_part(tm.name, ' ', 1) AS name, count(*)::int AS tips FROM tips t JOIN team_members tm ON tm.id = t.member_id
