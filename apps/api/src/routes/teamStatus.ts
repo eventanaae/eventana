@@ -582,10 +582,12 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   };
   app.post('/api/team/runs', async (request, reply) => {
     if (!auth(request)) return reply.code(401).send({ error: 'unauthorized' });
-    const b = (request.body ?? {}) as { job?: string; scheduledFor?: string };
+    const b = (request.body ?? {}) as { job?: string; scheduledFor?: string; source?: unknown };
     if (!b.job) return reply.code(400).send({ error: 'job required' });
-    const { startRun } = await import('../domain/aiRuns.js');
-    try { return { run: await startRun(String(b.job), b.scheduledFor ?? null) }; }
+    const { startRun, runSource } = await import('../domain/aiRuns.js');
+    // Audit 30 Nov: the 17:22 office runner sends source "runner", but it was dropped, so its runs
+    // looked like old-chat runs and the two could not be told apart in the run health.
+    try { return { run: await startRun(String(b.job), b.scheduledFor ?? null, runSource(b.source)) }; }
     catch (err) { return reply.code(400).send({ error: (err as Error).message }); }
   });
   app.post('/api/team/runs/:id', async (request, reply) => {

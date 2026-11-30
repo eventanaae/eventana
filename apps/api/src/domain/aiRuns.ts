@@ -119,6 +119,12 @@ export function expectedSlots(s: Schedule, from: Date, to: Date): Date[] {
   return out;
 }
 
+/** Who reported a run: a short lowercase label (e.g. "runner"), else the default "chat-task". */
+export function runSource(v: unknown): string {
+  const s = typeof v === 'string' ? v.trim().toLowerCase() : '';
+  return /^[a-z][a-z0-9_-]{0,23}$/.test(s) ? s : 'chat-task';
+}
+
 export async function startRun(jobKey: string, scheduledFor?: string | null, source = 'chat-task') {
   await ensureTables();
   const j = await pool.query<{ employee: string }>(`SELECT employee FROM ai_jobs WHERE key = $1`, [jobKey]);

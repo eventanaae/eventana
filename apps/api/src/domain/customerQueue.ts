@@ -48,10 +48,17 @@ export async function sweepCustomerQueue(): Promise<void> {
   const sent: string[] = [], failed: string[] = [];
   for (const m of due.rows) {
     let r: { ok: boolean; messageId?: string; error?: string }, body = m.text;
-    if (m.template) {
-      const t = JSON.parse(m.text) as { lang: 'en' | 'ar'; name: string; offer: string };
-      const o = await sendOffer0777(m.phone, t.lang, t.name, t.offer); r = o; body = o.text;
-    } else r = await sendFrom0777(m.phone, m.text);
+    // Audit 30 Nov: a bad row (unreadable offer data) or a thrown send error used to stop the
+    // whole batch and never count a try, so the same row blocked the queue every sweep, forever.
+    // Now it counts as a failed try like any other WhatsApp refusal.
+    try {
+      if (m.template) {
+        const t = JSON.parse(m.text) as { lang: 'en' | 'ar'; name: string; offer: string };
+        const o = await sendOffer0777(m.phone, t.lang, t.name, t.offer); r = o; body = o.text;
+      } else r = await sendFrom0777(m.phone, m.text);
+    } catch (err) {
+      r = { ok: false, error: (err as Error).message || 'send error' };
+    }
     const who = `• ${m.name ? m.name + ' ' : ''}wa.me/${m.phone}`;
     if (r.ok) {
       sent.push(who);
