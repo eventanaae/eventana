@@ -363,6 +363,35 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const { recordSalaries } = await import('../domain/salaries.js');
     return recordSalaries(b.lines as any[], 'owner-dictated');
   });
+  // Office files for fresh-session jobs (30 Nov): save (write or append) and read by path.
+  app.post('/api/team/files', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { path?: unknown; content?: unknown; append?: unknown; by?: unknown };
+    const path = String(b.path ?? '').trim().replace(/^\/+/, '');
+    if (!/^[\w\-./ ]{3,200}$/.test(path) || path.includes('..')) return reply.code(400).send({ error: 'bad path' });
+    const content = String(b.content ?? '').slice(0, 200_000), by = String(b.by ?? '').slice(0, 40) || null;
+    const r = b.append === true
+      ? await pool.query<{ n: number }>(`INSERT INTO ai_office_files (path, content, updated_by) VALUES ($1, $2, $3)
+           ON CONFLICT (path) DO UPDATE SET content = ai_office_files.content || E'\n' || EXCLUDED.content, updated_by = EXCLUDED.updated_by, updated_at = now()
+           RETURNING length(content)::int AS n`, [path, content, by])
+      : await pool.query<{ n: number }>(`INSERT INTO ai_office_files (path, content, updated_by) VALUES ($1, $2, $3)
+           ON CONFLICT (path) DO UPDATE SET content = EXCLUDED.content, updated_by = EXCLUDED.updated_by, updated_at = now()
+           RETURNING length(content)::int AS n`, [path, content, by]);
+    return { ok: true, path, chars: r.rows[0]?.n ?? 0 };
+  });
+  app.get('/api/team/files', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const q = (request.query ?? {}) as { path?: string; prefix?: string };
+    if (q.path) {
+      const r = await pool.query(`SELECT path, content, updated_by, updated_at FROM ai_office_files WHERE path = $1`, [q.path]);
+      return r.rows[0] ?? reply.code(404).send({ error: 'not found' });
+    }
+    const r = await pool.query(`SELECT path, length(content)::int AS chars, updated_by, updated_at FROM ai_office_files
+       WHERE path LIKE $1 || '%' ORDER BY updated_at DESC LIMIT 200`, [q.prefix ?? '']);
+    return { files: r.rows };
+  });
   app.post('/api/team/offer-template', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

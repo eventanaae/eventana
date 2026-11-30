@@ -2134,3 +2134,12 @@ CREATE TABLE IF NOT EXISTS ai_offer_blast (
   sent_at   TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Owner-approved move of daily jobs to fresh sessions (30 Nov): they can read git but not push,
+-- so their logs and working files are saved here through the team API.
+CREATE TABLE IF NOT EXISTS ai_office_files (
+  path        TEXT PRIMARY KEY,
+  content     TEXT NOT NULL DEFAULT '',
+  updated_by  TEXT,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
