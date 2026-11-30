@@ -78,6 +78,14 @@ h1 .sub{font-family:Nunito,sans-serif;font-size:2.4vh;color:var(--dim);font-weig
 .q .who{font-size:2.3vh;font-weight:700;color:var(--dim);line-height:1.5}.q .who b{color:var(--ink)}
 .q .crew{font-size:2.3vh;font-weight:800;color:var(--mint)}
 .q .by{margin-top:auto;display:flex;align-items:center;gap:.8vw;font-size:2vh;color:var(--dim);font-weight:800}
+/* performance */
+.pf{display:grid;grid-template-columns:1fr 1.25fr;gap:2vw;height:calc(100% - 9vh)}
+.pf .stack .side{flex:1}.side h2 small,.fh small{font-family:Quicksand,sans-serif;font-size:1.9vh;color:var(--dim);font-weight:700;margin-left:.6vw}
+.wk{display:flex;align-items:center;gap:1vw;padding:1.1vh 0;border-bottom:1px solid var(--line)}.wk:last-child{border:0}
+.wk .md{font-size:4.4vh}.wk .wn{font-family:Fredoka,sans-serif;font-size:3vh;font-weight:700}.wk .wy{font-size:1.8vh;color:var(--dim);font-weight:700}
+.wk .wp{margin-left:auto;font-family:Fredoka,sans-serif;font-size:4.4vh;font-weight:700;color:var(--pink)}.wk .wp small{font-size:2vh}
+.famcol{display:flex;flex-direction:column}.fh{font-size:3.2vh;margin:0 0 1.6vh;font-weight:700}
+.pf .fam{grid-template-columns:1fr 1fr;grid-auto-rows:1fr;flex:1}.pf .q{min-height:0;padding:2.4vh 1.6vw;gap:1vh}
 /* month */
 .mw{display:grid;grid-template-columns:1.2fr 1fr;gap:2.4vw;height:calc(100% - 9vh)}
 .goal{padding:4vh 2.6vw;display:flex;flex-direction:column;justify-content:center}
@@ -101,7 +109,7 @@ border-radius:99px;padding:1vh 2vw 1vh 1.2vw;box-shadow:0 .8vh 3vh rgba(233,79,1
 </style></head><body>
 <header><div class="brand"><b>EVENTANA</b> · TEAM BOARD</div><div class="clock"><div class="t" id="ct"></div><div class="d" id="cd"></div></div></header>
 <section class="slide" id="s0"></section><section class="slide" id="s1"></section><section class="slide" id="s2"></section>
-<section class="slide" id="s3"></section><section class="slide" id="s4"></section>
+<section class="slide" id="s3"></section>
 <div id="bday"></div><footer><div class="dots" id="dots"></div><div class="off" id="off"></div><div class="upd" id="upd"></div></footer>
 <script>
 const VER = '__BOARD_VERSION__';
@@ -145,26 +153,23 @@ function team() {
       : '<div class="allgood">Nothing missing 🎉</div>') + '</div>';
   return '<h1>✅ Today\\'s work<span class="sub">tick it in Ops and it updates here</span></h1><div class="team">' + people.slice(0, 5).map(box).join('') + missBox + '</div>';
 }
-function stars() {
-  const w = D.starsWeek || [], m = D.starsMonth || [];
-  const medal = ['🥇', '🥈', '🥉'], order = [0, 1, 2], cls = ['p1', 'p2', 'p3'];
-  const why = (s) => [s.parties ? s.parties + (s.parties === 1 ? ' party' : ' parties') + ' = ' + s.parties * 20 : '', s.five ? s.five + ' × 5★ = ' + s.five * 40 : '', s.glam ? s.glam + ' Glam = ' + s.glam * 40 : ''].filter(Boolean).join('<br>');
-  const pod = w.length ? '<div class="podium">' + order.filter((k) => w[k]).map((k) => '<div class="card pod ' + cls[k] + '"><div class="medal">' + medal[k] + '</div>' +
-    '<div class="nm">' + esc(w[k].name) + '</div><div class="pts">' + w[k].points + '</div><div class="pl">POINTS</div><div class="why">' + why(w[k]) + '</div></div>').join('') + '</div>'
-    : '<div class="card empty">Points from this week\\'s parties will show here.</div>';
-  const side = '<div class="card side"><h2>🏅 Stars of ' + esc(D.starsMonthLabel || 'the month') + '</h2>' +
-    (m.length ? m.slice(0, 5).map((s, i) => '<div class="rank"><span class="n">' + (i + 1) + '</span>' + esc(s.name) + '<span class="p">' + s.points + ' pts</span></div>').join('') : '<div class="empty">Soon ✨</div>') +
-    '<div class="note">20 per party · 40 per 5★ · 40 per Glam Doll' + '<br>💝 Tips this month: ' + (D.tipsMonth && D.tipsMonth.length ? D.tipsMonth.map((t) => esc(t.name) + ' ×' + t.tips).join(' · ') : 'none yet, go get them! 💪') + '</div></div>';
-  return '<h1>🏆 Stars of the week<span class="sub">last 7 days · by points</span></h1><div class="sw">' + pod + side + '</div>';
-}
-function families() {
-  const l = D.love || [];
-  if (!l.length) return '<h1>💖 What families say</h1><div class="empty">New reviews from the last 10 days will show here.</div>';
-  return '<h1>💖 What families say<span class="sub">last 10 days</span></h1><div class="fam">' + l.map((r) => '<div class="card q"><div class="st">' + '⭐'.repeat(r.stars) + '</div>' +
-    (r.feedback ? '<div class="tx">“' + esc(String(r.feedback).slice(0, 180)) + '”</div>' : '<div class="tx big">' + (r.stars === 5 ? 'Full marks! 🎉' : 'Happy family 😊') + '</div>') +
+function perf() {
+  // Owner, 1 Dec: stars and family feedback are both "performance" — one page.
+  const w = D.starsWeek || [], m = D.starsMonth || [], l = (D.love || []).slice(0, 4);
+  const medal = ['🥇', '🥈', '🥉'];
+  const why = (s) => [s.parties ? s.parties + (s.parties === 1 ? ' party' : ' parties') + ' = ' + s.parties * 20 : '', s.five ? s.five + ' × 5★ = ' + s.five * 40 : '', s.glam ? s.glam + ' Glam = ' + s.glam * 40 : ''].filter(Boolean).join(' · ');
+  const week = '<div class="card side"><h2>🏆 Stars of the week <small>last 7 days</small></h2>' +
+    (w.length ? w.slice(0, 3).map((s, i) => '<div class="wk"><span class="md">' + medal[i] + '</span><div><div class="wn">' + esc(s.name) + '</div><div class="wy">' + why(s) + '</div></div><span class="wp">' + s.points + '<small> pts</small></span></div>').join('')
+      : '<div class="empty">Points from this week\\'s parties will show here.</div>') + '</div>';
+  const month = '<div class="card side"><h2>🏅 Stars of ' + esc(D.starsMonthLabel || 'the month') + '</h2>' +
+    (m.length ? m.slice(0, 4).map((s, i) => '<div class="rank"><span class="n">' + (i + 1) + '</span>' + esc(s.name) + '<span class="p">' + s.points + ' pts</span></div>').join('') : '<div class="empty">Soon ✨</div>') +
+    '<div class="note">💝 Tips this month: ' + (D.tipsMonth && D.tipsMonth.length ? D.tipsMonth.map((t) => esc(t.name) + ' ×' + t.tips).join(' · ') : 'none yet, go get them! 💪') + '</div></div>';
+  const fam = '<div class="famcol"><h2 class="fh">💖 What families say <small>last 10 days</small></h2>' + (l.length ? '<div class="fam">' + l.map((r) => '<div class="card q"><div class="st">' + '⭐'.repeat(r.stars) + '</div>' +
+    (r.feedback ? '<div class="tx">“' + esc(String(r.feedback).slice(0, 140)) + '”</div>' : '') +
     '<div class="who">' + (r.theme ? '<b>' + esc(r.theme) + '</b>' + (r.emirate ? ' · ' + esc(r.emirate) : '') : '') + (r.day ? '<br>📅 ' + esc(r.day) : '') + '</div>' +
-    (r.crew ? '<div class="crew">👥 ' + esc(r.crew) + '</div>' : '') +
-    '<div class="by"><span class="chip c-dim">' + (r.src === 'google' ? 'Google review' : 'Eventana app') + '</span></div></div>').join('') + '</div>';
+    (r.crew ? '<div class="crew">👥 ' + esc(r.crew) + '</div>' : '') + (r.src === 'google' ? '<div class="by"><span class="chip c-dim">Google</span></div>' : '') + '</div>').join('') + '</div>'
+    : '<div class="card empty">New reviews will show here.</div>') + '</div>';
+  return '<h1>📈 Performance<span class="sub">by points · 20 per party · 40 per 5★ · 40 per Glam Doll</span></h1><div class="pf"><div class="stack">' + week + month + '</div>' + fam + '</div>';
 }
 function month() {
   const m = D.month, pct = Math.min(100, Math.round(100 * m.booked / m.goal));
@@ -175,7 +180,7 @@ function month() {
     '<div class="stack">' + (bd.length ? '<div class="card"><h2>🎂 Birthdays</h2>' + bd.map((b) => '<div class="mi"><b>' + esc(b.name) + '</b><span>' + esc(b.day) + '</span></div>').join('') + '</div>' : '') +
     '<div class="card"><h2>📅 Coming up</h2>' + (D.parties || []).slice(0, 4).map((e) => '<div class="mi"><b>' + esc(e.theme) + '</b><span>' + esc(e.day) + ' · ' + esc(e.emirate || '') + '</span></div>').join('') + '</div></div></div>';
 }
-const SLIDES = [parties, team, stars, families, month], SECS = [20, 30, 18, 15, 15];
+const SLIDES = [parties, team, perf, month], SECS = [20, 30, 25, 15];
 function render() { if (!D) return; SLIDES.forEach((f, i) => { try { document.getElementById('s' + i).innerHTML = f(); } catch (e) {} });
   const bd = (D.birthdays || []).filter((b) => b.today);
   document.getElementById('bday').innerHTML = bd.length ? '<div class="bday"><div class="e">🎂</div><div><div class="n">Happy Birthday ' + bd.map((b) => esc(b.name)).join(' & ') + '! 🎉</div><div class="s">from all of Eventana 💖</div></div></div>' : '';
