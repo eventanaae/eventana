@@ -52,7 +52,14 @@ export async function sweepCustomerQueue(): Promise<void> {
     // whole batch and never count a try, so the same row blocked the queue every sweep, forever.
     // Now it counts as a failed try like any other WhatsApp refusal.
     try {
-      if (m.template) {
+      const photos = !m.template && m.text.startsWith('{"photos"') ? (JSON.parse(m.text) as { photos: string[]; text: string }) : null;
+      if (photos) {
+        // Owner, 30 Nov: Marsha's photos forwarded at the time she chose, her message first.
+        const { sendImage0777 } = await import('../integrations/d360.js');
+        r = photos.text ? await sendFrom0777(m.phone, photos.text) : { ok: true };
+        for (const u of photos.photos) { if (!r.ok) break; await new Promise((ok) => setTimeout(ok, 1500)); r = await sendImage0777(m.phone, u); }
+        body = `${photos.text}\n[${photos.photos.length} photo(s)]`;
+      } else if (m.template) {
         const t = JSON.parse(m.text) as { lang: 'en' | 'ar'; name: string; offer: string };
         const o = await sendOffer0777(m.phone, t.lang, t.name, t.offer); r = o; body = o.text;
       } else r = await sendFrom0777(m.phone, m.text);
