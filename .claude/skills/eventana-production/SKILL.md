@@ -49,6 +49,7 @@ coded reels) is in the `kafu` skill; this skill adds Eventana's rules and routin
 - **Fix what the numbers say, once, then test it:** if the lesson is "open on the finished party", the next reel MUST open on the finished party (the 28 Nov mermaid reel opened on a door: skip 68.4%, 0 saves).
 - **Price in the caption, not in the video** (content rule). Real items only.
 - **Self-review is not review.** «سعيد» writes his own PASS/FIX block; the maker never writes «Saeed: PASS».
+- **Reference analyses carry their source** (a screenshot path or the tool result that read the post). If the post can't be opened, say so; never describe it from memory.
 - **Owner task done = delivered.** A concept waiting for approval is `in_progress`, not `done` (task 70).
 - The `kafu` pipeline skill is a user skill outside this repo. If it's not loaded in the session, use `raw/garden/render3.py` + ffmpeg + Tajawal as the fallback; never skip the reel because the skill is missing.
 
