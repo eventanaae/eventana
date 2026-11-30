@@ -33,3 +33,10 @@
 - Method from now on (production skill, PR #198):
   - read story numbers about 20–23 h after posting;
   - verify the posted count with get_data.
+
+## 30 Nov (Arabic, Commemoration Day) — posted in 3 batches, not at 10:00
+- Batch 1 at 15:27 Dubai (3 stories): reach 79 → 66 → 61 (77% kept to S3). S1 exits 9 + swipe-away 9 again the biggest loss.
+- Story 4 at 20:46 Dubai: reach 22. Stories 5–10 at 22:21–22:25 Dubai: too new to read (reach 0 at 22:38).
+- Full-set completion can't be computed: the chain broke across 7 hours.
+- Lessons: (1) the late split posting cost most of the reach (22 vs ~70); all 10 must go out together at 10:00; (2) S1 still loses ~1 in 5. Use a real-footage hook; (3) a heartfelt day still kept 77% through the first three stories, so emotional and simple works.
+- 1 Dec set kept as built (public/s/2026-12-01/, 5 stories, Eid Al Etihad); the story engine is still not restored, so no re-render tonight.
