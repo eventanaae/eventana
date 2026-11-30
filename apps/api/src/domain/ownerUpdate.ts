@@ -17,7 +17,12 @@ const ORDER: Record<string, number> = { blocked: 0, in_progress: 1, assigned: 2,
 
 type T = { id: number; title: string; assignee: string; status: string; outcome: string | null; issue: string | null; today: boolean; recent: boolean };
 
-const short = (s: string | null, n = 90) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+/**
+ * Audit 30 Nov: the update showed the owner a file path («raw/office/khalifa/…m…») taken from a
+ * task outcome. File paths and links never reach her (RULES: no paths, no tool names).
+ */
+export const noPaths = (s: string) => s.replace(/\b(?:raw|apps|src|public|https?:)\/\S*/gi, '').replace(/\S+\.(?:md|json|docx|ts|txt)\b/gi, '').replace(/[ :،,]+$/u, '').replace(/\s{2,}/g, ' ').trim();
+const short = (s: string | null, n = 90) => { const t = noPaths(String(s ?? '').replace(/\s+/g, ' ').trim()); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 
 function line(t: T, withWho: boolean): string {
   const extra = t.status === 'done' && t.outcome ? `: ${short(t.outcome, 70)}`
@@ -72,36 +77,41 @@ export async function answerOwnerAsk(id: number, answer: string): Promise<boolea
 /** Owner, 29 Nov: «ابداها باداء شيخه وشما». Today's real numbers for both assistants. */
 export async function assistantScorecard(): Promise<string> {
   const q = async (sql: string) => (await pool.query(sql).catch(() => ({ rows: [{}] as any[] }))).rows[0] ?? {};
-  const D = `(now() AT TIME ZONE 'Asia/Dubai')::date`;
-  const day = (c: string) => `(${c} AT TIME ZONE 'Asia/Dubai')::date = ${D}`;
+  // Audit 30 Nov: «اليوم» by calendar day showed all zeros when she asked after midnight. Last 24 hours instead.
+  const day = (c: string) => `${c} > now() - interval '24 hours'`;
   const one = async (tail: string, offlineLike: string) => q(`
     WITH i AS (SELECT created_at t FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'in' AND COALESCE(line,'') <> '0777' AND ${day('created_at')})
     SELECT (SELECT count(*) FROM i)::int AS asked,
            (SELECT round(avg(extract(epoch FROM (SELECT min(o.created_at) FROM whatsapp_messages o WHERE right(o.phone,9) = '${tail}' AND o.direction = 'out' AND COALESCE(o.line,'') <> '0777' AND o.created_at > i.t) - i.t))) FROM i)::int AS avg_s,
            (SELECT count(*) FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'out' AND ${day('created_at')} AND body ILIKE '${offlineLike}')::int AS offline,
-           (SELECT count(*) FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'out' AND ${day('created_at')}
-               AND (body ILIKE '%sultan%' OR body ILIKE '%سلطان%' OR body ILIKE '%logged it%' OR body ILIKE '% API%' OR body ILIKE '%whatsapp web%'))::int AS process_talk,
+           (SELECT count(*) FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'out' AND sent_by = 'agent' AND ${day('created_at')}
+               AND body ~* '(sultan|سلطان|logged it|\\mAPI\\M|whatsapp web|laptop|لابتوب|360dialog|\\mreq [0-9]|مهمة رقم|the system|النظام)')::int AS process_talk,
+           -- Owner, 29 Nov: at most 6 short lines. Count the messages that broke it.
+           (SELECT count(*) FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'out' AND sent_by = 'agent' AND ${day('created_at')}
+               AND length(body) - length(replace(body, chr(10), '')) >= 9)::int AS long_msgs,
            (SELECT count(*) FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'out' AND ${day('created_at')} AND body ILIKE '%✅ Sent to the customer%')::int AS customer_replies`);
-  const sh = await one('566069616', 'شمّا متوقفة%');
+  const sh = await one('566069616', 'ما قدرت أرد على رسالتج%'); // Shamma's fallback line (owner.ts)
   const sk = await one('564500777', '%offline%');
   const sec = (x: number | null | undefined) => (x == null ? '؟' : x >= 90 ? `${Math.round(x / 60)} دقيقة` : `${x} ثانية`);
   const line = (n: number, good: string, bad: string) => (n ? `⚠️ ${bad}: ${n}` : `✅ ${good}`);
   const { todaySpend, DAILY_ALERT_USD } = await import('../integrations/anthropic.js');
   const sp = await todaySpend();
   return [
-    '🤖 أداء شمّا وشيخة اليوم',
+    '🤖 أداء شمّا وشيخة (آخر ٢٤ ساعة)',
     `💸 صرف الذكاء الاصطناعي اليوم: ${sp.usd.toFixed(2)} دولار (${sp.calls} طلب) · التنبيه عند ${DAILY_ALERT_USD}`,
     '',
     `*📋 شمّا*`,
     `• رسايلج: ${sh.asked ?? 0} · متوسط الرد: ${sec(sh.avg_s)}`,
     `• ${line(Number(sh.offline ?? 0), 'ولا مرة توقفت', 'مرات توقفت')}`,
     `• ${line(Number(sh.process_talk ?? 0), 'ما شرحت أي طريقة تقنية', 'رسايل فيها كلام تقني')}`,
+    `• ${line(Number(sh.long_msgs ?? 0), 'كل الرسايل قصيرة', 'رسايل طويلة')}`,
     '',
     `*🎨 شيخة*`,
     `• رسايل مارشا: ${sk.asked ?? 0} · متوسط الرد: ${sec(sk.avg_s)}`,
     `• ردود طرشتها للزباين: ${sk.customer_replies ?? 0}`,
     `• ${line(Number(sk.offline ?? 0), 'ولا مرة توقفت', 'مرات توقفت')}`,
     `• ${line(Number(sk.process_talk ?? 0), 'ما ذكرت سلطان ولا أي طريقة تقنية', 'رسايل فيها سلطان أو كلام تقني')}`,
+    `• ${line(Number(sk.long_msgs ?? 0), 'كل الرسايل قصيرة', 'رسايل طويلة')}`,
   ].join('\n');
 }
 

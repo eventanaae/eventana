@@ -19,6 +19,13 @@ export async function followupCandidates(limit = 15): Promise<Array<{ phone: str
       WHERE l.last_at BETWEEN now() - interval '5 days' AND now() - interval '3 days'
         AND COALESCE(wl.status, 'new') NOT IN ('booked', 'confirmed')
         AND NOT EXISTS (SELECT 1 FROM ai_followup_offers f WHERE f.phone9 = right(l.phone, 9))
+        -- Audit 30 Nov: the one-time offer's AI check already said "not a customer" (supplier, staff,
+        -- cancelled, complained, not interested). The 3-day offer respects that and never re-offers.
+        AND NOT EXISTS (SELECT 1 FROM ai_offer_blast b WHERE b.phone9 = right(l.phone, 9) AND b.status IN ('skipped', 'sent'))
+        -- Sheikha already sent them the offer by hand (Marsha asked, since 29 Nov): the offer goes once, never twice.
+        AND NOT EXISTS (SELECT 1 FROM whatsapp_messages o WHERE right(o.phone, 9) = right(l.phone, 9)
+                         AND o.direction = 'out' AND o.sent_by = 'agent' AND o.created_at > '2026-11-29'
+                         AND o.body ~ '10 ?%')
         AND NOT EXISTS (SELECT 1 FROM events e JOIN customers c ON c.id = e.customer_id
                          WHERE right(regexp_replace(COALESCE(c.phone, ''), '\\D', '', 'g'), 9) = right(l.phone, 9)
                            AND e.created_at > now() - interval '120 days')

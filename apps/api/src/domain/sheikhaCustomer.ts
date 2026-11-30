@@ -154,7 +154,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage): Promise<void>
     if (reply) {
       const r = await sendFrom0777(msg.phone, reply);
       if (r.ok) {
-        await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by) VALUES ($1,$2,'out',$3,'agent') ON CONFLICT (wa_message_id) DO NOTHING`,
+        await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
           [msg.phone, r.messageId ?? `sheikha-${id}`, reply]).catch(() => {});
       } else { status = 'send_failed'; error = r.error ?? 'failed'; }
     }

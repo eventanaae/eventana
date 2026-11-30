@@ -54,7 +54,8 @@ const ROUTES: { who: string; dept: string; re: RegExp }[] = [
   { who: 'مهرة', dept: 'المحتوى والإنتاج', re: /ستوري|story|stories/i },
   { who: 'ميثا', dept: 'المحتوى والإنتاج', re: /محتوى|كابشن|أفكار|افكار|caption|content|هوك/i },
   { who: 'مايد', dept: 'المحتوى والإنتاج', re: /تصوير|لقطات|صور الحفل|footage/i },
-  { who: 'حصة', dept: 'خدمة الزباين', re: /زبون|زباين|عميل|متابع|follow|lead|استفسار|تعليق|كومنت|دي ?ام/i },
+  // Owner, 29 Nov: customer service = شيخة (not حصة, who is paused). Customer tasks go to her.
+  { who: 'شيخة', dept: 'خدمة الزباين', re: /زبون|زباين|عميل|متابع|follow|lead|استفسار|تعليق|كومنت|دي ?ام/i },
   { who: 'شيخة', dept: 'العمليات', re: /مارشا|marsha|مخزون|موردين|مورد|طباعة|حجز|فاتور|رسيت|receipt|booking/i },
   { who: 'خليفة', dept: 'المالية', re: /ربح|أرباح|ارباح|مصاريف|مالي|حساب|كويك|quickbooks|finance|دخل|تكلف/i },
   { who: 'مطر', dept: 'الشركات', re: /شرك[ةه]|شركات|مدارس|مدرسة|b2b|تابي|تمارا|tabby|tamara|عقد/i },
