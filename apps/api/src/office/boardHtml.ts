@@ -75,6 +75,8 @@ h1 .sub{font-family:Nunito,sans-serif;font-size:2.4vh;color:var(--dim);font-weig
 .q{padding:3vh 1.8vw;display:flex;flex-direction:column;gap:1.4vh;min-height:30vh}
 .q .st{font-size:3.4vh;letter-spacing:.2vw}.q .tx{font-size:2.8vh;font-weight:700;line-height:1.35}
 .q .tx.big{font-family:Fredoka,sans-serif;font-size:3.6vh}
+.q .who{font-size:2.3vh;font-weight:700;color:var(--dim);line-height:1.5}.q .who b{color:var(--ink)}
+.q .crew{font-size:2.3vh;font-weight:800;color:var(--mint)}
 .q .by{margin-top:auto;display:flex;align-items:center;gap:.8vw;font-size:2vh;color:var(--dim);font-weight:800}
 /* month */
 .mw{display:grid;grid-template-columns:1.2fr 1fr;gap:2.4vw;height:calc(100% - 9vh)}
@@ -160,7 +162,9 @@ function families() {
   if (!l.length) return '<h1>💖 What families say</h1><div class="empty">New reviews from the last 10 days will show here.</div>';
   return '<h1>💖 What families say<span class="sub">last 10 days</span></h1><div class="fam">' + l.map((r) => '<div class="card q"><div class="st">' + '⭐'.repeat(r.stars) + '</div>' +
     (r.feedback ? '<div class="tx">“' + esc(String(r.feedback).slice(0, 180)) + '”</div>' : '<div class="tx big">' + (r.stars === 5 ? 'Full marks! 🎉' : 'Happy family 😊') + '</div>') +
-    '<div class="by"><span class="chip c-dim">' + (r.src === 'google' ? 'Google review' : 'Eventana app') + '</span>' + (r.theme ? esc(r.theme) + (r.emirate ? ' · ' + esc(r.emirate) : '') : '') + '</div></div>').join('') + '</div>';
+    '<div class="who">' + (r.theme ? '<b>' + esc(r.theme) + '</b>' + (r.emirate ? ' · ' + esc(r.emirate) : '') : '') + (r.day ? '<br>📅 ' + esc(r.day) : '') + '</div>' +
+    (r.crew ? '<div class="crew">👥 ' + esc(r.crew) + '</div>' : '') +
+    '<div class="by"><span class="chip c-dim">' + (r.src === 'google' ? 'Google review' : 'Eventana app') + '</span></div></div>').join('') + '</div>';
 }
 function month() {
   const m = D.month, pct = Math.min(100, Math.round(100 * m.booked / m.goal));
