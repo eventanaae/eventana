@@ -250,7 +250,7 @@ export async function plainForOwner(text: string): Promise<string> {
   if (lines.length <= 8 && !TECH_TALK.test(text)) return text;
   const { generateText } = await import('../integrations/anthropic.js');
   const out = await generateText({
-    priority: 'essential', maxTokens: 700,
+    priority: 'essential', maxTokens: 3000, // room for the model's thinking, or no text comes back
     system: 'أعد كتابة رسالة الواتساب هذي لشيم (صاحبة الشركة) باللهجة الخليجية: ٨ سطور قصيرة بالأكثر. خل كل رقم ومبلغ واسم عميل وتاريخ وأي سؤال تحتاج تجاوب عليه. شيل أي اسم داخلي أو خطوة تقنية (سلطان، اللابتوب، الواتساب ويب، الـAPI، 360dialog، «النظام»، أرقام المهام والطلبات): قول النتيجة بس. لا تضيف شي جديد. رد بالرسالة بس.',
     prompt: text.slice(0, 5000),
   }).catch(() => null);

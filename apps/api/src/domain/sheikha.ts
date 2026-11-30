@@ -961,7 +961,7 @@ export async function shortenForMarsha(text: string): Promise<string> {
   if (lines.length <= 6 && text.length <= 500 && !TECH_TALK.test(text)) return text;
   const { generateText } = await import('../integrations/anthropic.js');
   const out = await generateText({
-    priority: 'essential', maxTokens: 400,
+    priority: 'essential', maxTokens: 3000, // room for the model's thinking, or no text comes back
     system: 'Rewrite this WhatsApp message to Marsha so it is SHORT: at most 5 short lines, casual English, one emoji at the start. Keep every fact, number, price, name, receipt/EV number and wa.me link that matters, and any question she must answer. Drop greetings, apologies, explanations and repetition. Remove every internal name or technical step (Sultan, the laptop, WhatsApp Web, the API, 360dialog, "the system", request or task numbers): say only the result and what Marsha should do. Never add anything new. Reply with the message only.',
     prompt: text.slice(0, 4000),
   }).catch(() => null);
