@@ -67,7 +67,11 @@ function show(i) { document.querySelectorAll('.slide').forEach((s, k) => s.class
   document.getElementById('dots').innerHTML = [0, 1, 2, 3, 4].map((k) => \`<i class="\${k === i ? 'on' : ''}"></i>\`).join(''); }
 async function load() { try { const r = await fetch(\`/board/\${KEY}/data\`); if (r.ok) { D = await r.json(); render(); } } catch {} }
 function tick() { document.getElementById('clock').textContent = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dubai', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
-load(); setInterval(load, 60000); tick(); setInterval(tick, 10000); show(0);
+load(); setInterval(load, 60000);
+// Pick up any new version of the board by itself (owner: «الابديت اول باول»).
+setTimeout(() => location.reload(), 3600000);
+// Keep the screen awake where the browser allows it.
+try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch {} tick(); setInterval(tick, 10000); show(0);
 setInterval(() => { cur = (cur + 1) % 5; show(cur); }, 20000);
 </script></body></html>
 `;
