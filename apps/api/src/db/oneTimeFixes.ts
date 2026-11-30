@@ -17,6 +17,58 @@ export async function runOneTimeFixes(): Promise<void> {
   await syncEventCelebrationFromReceipt();
   await backfillAddonMoneyDays();
   await marshaDayOffThursday();
+  await dianaLeftTeam();
+}
+
+/**
+ * Owner, 1 Dec 2026: Diana is no longer with the team. Once (app_kv marker):
+ * - share her open prep tasks (parties from today on) among the crew who have that skill,
+ *   fewest open tasks first, skipping whoever is off on the due day;
+ * - open her future crew slots (assignee cleared, back to "to confirm") so Marsha re-staffs them;
+ * - mark her inactive with today as her end date (history, points and salaries are kept).
+ */
+async function dianaLeftTeam(): Promise<void> {
+  try {
+    const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('diana_left_v1') ON CONFLICT (k) DO NOTHING RETURNING k`);
+    if (!m.rowCount) return;
+    const { PREP_SKILLS, setPrepAssignees } = await import('../domain/prep.js');
+    const d = await pool.query<{ id: string }>(`SELECT id FROM team_members WHERE lower(name) = 'diana' LIMIT 1`);
+    const diana = d.rows[0]?.id;
+    if (!diana) return;
+    const crew = (await pool.query<{ id: string; name: string; off: number | null }>(
+      `SELECT id, name, weekly_day_off AS off FROM team_members WHERE active AND id <> $1 AND lower(name) IN ('dindo','gloria','jane')`, [diana])).rows;
+    const load = new Map<string, number>();
+    for (const c of crew) {
+      const r = await pool.query<{ n: number }>(`SELECT count(*)::int n FROM prep_tasks p JOIN prep_task_staff s ON s.task_id = p.id
+         JOIN events e ON e.id = p.event_id WHERE s.member_id = $1 AND p.status <> 'completed' AND e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date`, [c.id]);
+      load.set(c.id, r.rows[0]?.n ?? 0);
+    }
+    const tasks = (await pool.query<{ id: string; skill: string | null; dow: number; due: string }>(
+      `SELECT p.id, p.skill, EXTRACT(DOW FROM COALESCE(p.due_date, e.event_date))::int AS dow, to_char(COALESCE(p.due_date, e.event_date), 'YYYY-MM-DD') AS due
+         FROM prep_tasks p JOIN prep_task_staff s ON s.task_id = p.id JOIN events e ON e.id = p.event_id
+        WHERE s.member_id = $1 AND p.status <> 'completed' AND e.cancelled_at IS NULL
+          AND e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date
+        ORDER BY COALESCE(p.due_date, e.event_date), p.id`, [diana])).rows;
+    let moved = 0;
+    for (const t of tasks) {
+      const skilled = crew.filter((c) => !t.skill || (PREP_SKILLS[c.name] ?? []).includes(t.skill));
+      let pool2 = skilled.length ? skilled : crew;
+      const onLeave = new Set((await pool.query<{ member_id: string }>(`SELECT member_id FROM staff_days_off WHERE status = 'approved' AND $1::date BETWEEN start_date AND end_date`, [t.due])).rows.map((r) => r.member_id));
+      const working = pool2.filter((c) => Number(c.off) !== t.dow && !onLeave.has(c.id));
+      if (working.length) pool2 = working;
+      const pick = pool2.slice().sort((a, b) => (load.get(a.id) ?? 0) - (load.get(b.id) ?? 0) || a.name.localeCompare(b.name))[0];
+      if (!pick) continue;
+      await setPrepAssignees(String(t.id), [pick.id], 'system (owner: Diana left, 1 Dec)');
+      load.set(pick.id, (load.get(pick.id) ?? 0) + 1);
+      moved++;
+    }
+    const slots = await pool.query(`UPDATE event_staff es SET assignee_id = NULL, status = 'to_confirm', reason = 'Diana left — re-staff'
+       FROM events e WHERE e.id = es.event_id AND es.assignee_id = $1 AND e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date`, [diana]);
+    await pool.query(`UPDATE team_members SET active = false, employment_end_date = COALESCE(employment_end_date, (now() AT TIME ZONE 'Asia/Dubai')::date) WHERE id = $1`, [diana]);
+    console.log(`[fix] Diana left: ${moved} prep tasks shared out, ${slots.rowCount} crew slot(s) reopened, marked inactive`);
+  } catch (err) {
+    console.error('[fix] dianaLeftTeam failed:', err);
+  }
 }
 
 /** Owner, 1 Dec 2026: Marsha's weekly day off is Thursday, not Tuesday. Once (app_kv marker). */
