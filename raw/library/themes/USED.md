@@ -30,12 +30,12 @@
 - raw/library/themes/themes/Ballerina/WhatsApp Image 2026-07-30 at 11.36.31 PM.jpeg | story 2026-12-05/08 | 2026-12-05
 - raw/library/themes/themes/Ballerina/WhatsApp Image 2026-07-30 at 11.36.31 PM (1).jpeg | story 2026-12-05/09 | 2026-12-05
 - raw/library/themes/themes/Ballerina/WhatsApp Image 2026-07-30 at 11.36.28 PM (1).jpeg | story 2026-12-05/10 | 2026-12-05
-- raw/library/themes/themes/Polo/WhatsApp Image 2026-07-30 at 11.41.25 PM (1).jpeg | story 2026-12-06/01 | 2026-12-06
-- raw/library/themes/themes/Polo/WhatsApp Image 2026-07-30 at 11.41.24 PM.jpeg | story 2026-12-06/02 | 2026-12-06
+- raw/library/themes/themes/Polo/WhatsApp Image 2026-07-30 at 11.41.25 PM (1).jpeg | story 2026-12-06/01 (re-cropped 30 Nov: cake on pedestal kept out of frame) | 2026-12-06
+- raw/library/themes/themes/Polo/WhatsApp Image 2026-07-30 at 11.41.24 PM.jpeg | story 2026-12-06/02 (re-cropped 30 Nov: cake on pedestal kept out of frame) | 2026-12-06
 - raw/library/themes/themes/Polo/WhatsApp Image 2026-07-30 at 11.41.26 PM.jpeg | story 2026-12-06/03 | 2026-12-06
 - raw/library/themes/themes/cars/WhatsApp Image 2026-07-31 at 12.02.30 AM.jpeg | story 2026-12-06/04 | 2026-12-06
 - raw/library/themes/themes/cars/WhatsApp Image 2026-07-31 at 12.02.32 AM (1).jpeg | story 2026-12-06/05 | 2026-12-06
-- raw/library/themes/themes/Polo/WhatsApp Image 2026-07-30 at 11.41.25 PM (2).jpeg | story 2026-12-06/06 | 2026-12-06
+- raw/library/themes/themes/Polo/WhatsApp Image 2026-07-30 at 11.41.25 PM (2).jpeg | story 2026-12-06/06 (re-cropped 30 Nov: cake on pedestal kept out of frame) | 2026-12-06
 - raw/library/themes/themes/cars/WhatsApp Image 2026-07-31 at 12.02.33 AM.jpeg | story 2026-12-06/07 | 2026-12-06
 - raw/library/themes/themes/cars/WhatsApp Image 2026-07-31 at 12.02.32 AM (2).jpeg | story 2026-12-06/08 | 2026-12-06
 - raw/library/themes/themes/Minions/WhatsApp Image 2026-10-09 at 5.36.01 PM.jpeg | story 2026-12-06/09 | 2026-12-06
