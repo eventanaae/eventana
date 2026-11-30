@@ -118,6 +118,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         'كل طلباتها من التيم (آخر ١٤ يوم + المفتوحة):', await openTasksText(), '',
         'إذا طلبت «ابديت» أو «شو صار» أو «وين وصلتوا» عن طلباتها: لا تعطينها أخبار عامة. عطيها طلباتها هي بالذات، كل طلب بسطر: شو طلبت، والحالة (خلص / شغالين / متوقف وليش)، والنتيجة. الأهم والمتوقف أول. بدون أرقام مهام.',
         await (await import('../integrations/waMedia.js')).recentPhotosText(), '',
+        'الرواتب (شيم، ٣٠ نوفمبر): إذا قالت راتب شخص لشهر أو شهور، سجليه بنفسج على طول، لا تفتحين طلب للفريق: {"type":"record_salaries","lines":[{"name":"<الاسم بالإنجليزي مثل المسجل>","month":"YYYY-MM","aed":<رقم>}, ...]} سطر لكل شخص ولكل شهر. المسجل من قبل ما يتغير. النتيجة تنضاف لردج، فلا تقولين انسجل قبلها.',
         'أسئلة الفريق لشيم اللي للحين ما ردت عليها (رقم: السؤال). إذا رسالتها ترد على وحد منها، أضيفي {"type":"ask_answered","id":<الرقم>,"answer":"<ردها باختصار>"} وحطي الشغل المطلوب في team:',
         (await (await import('./ownerUpdate.js')).openOwnerAsks()).map((a) => `${a.id}: ${a.question}`).join('\n') || 'ولا سؤال مفتوح.', '',
         /(اعلان|إعلان|ميتا|حمدان|صرف|ads?)/i.test(msg.text) ? await (await import('./adsWeekly.js')).adsWeeklyText().catch(() => '') : '', '',
@@ -169,6 +170,13 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
                 const ok = await ca.rejectCampaignByOwner(Number(a.id), String(a.reason ?? ''));
                 reply = `${reply}\n\n${ok ? `↩️ رجعت الحملة ${a.id} للفريق بالتعديل اللي تبينه.` : 'ما لقيت الحملة.'}`.trim();
               }
+              continue;
+            }
+            if (a?.type === 'record_salaries' && Array.isArray(a?.lines)) {
+              // Owner, 30 Nov: salaries she dictates are recorded at once, never left as a task.
+              const { recordSalaries } = await import('./salaries.js');
+              const r = await recordSalaries(a.lines as any[]);
+              reply = `${reply}\n\n${r.added.length ? `✅ انسجل: ${r.added.length} راتب` : ''}${r.kept.length ? `\n• موجود من قبل وخليته: ${r.kept.length}` : ''}${r.bad.length ? `\n⚠️ ما فهمت: ${r.bad.join('، ')}` : ''}`.trim();
               continue;
             }
             if (a?.type === 'ask_answered' && Number(a?.id) > 0) {

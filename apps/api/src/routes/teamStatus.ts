@@ -354,6 +354,15 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   });
   // Voice check: is speech-to-text set up, and does it work on the latest real voice note?
   // Owner, 29 Nov: a WhatsApp-approved offer message on 0777. POST creates it; GET shows approval.
+  // Owner-dictated salaries (30 Nov): recorded as expenses; existing months are kept.
+  app.post('/api/team/salaries', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { lines?: unknown };
+    if (!Array.isArray(b.lines)) return reply.code(400).send({ error: 'lines required' });
+    const { recordSalaries } = await import('../domain/salaries.js');
+    return recordSalaries(b.lines as any[], 'owner-dictated');
+  });
   app.post('/api/team/offer-template', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
