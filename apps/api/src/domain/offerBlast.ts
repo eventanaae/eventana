@@ -7,7 +7,7 @@ import { pool } from '../db/pool.js';
  * Sent in daily batches (newest chats first) so the main number keeps its good standing.
  */
 const DAILY_CAP = 100;
-const OFFER = { ar: 'توصيل مجاني + خصم 10% زيادة', en: 'free delivery + extra 10% off' };
+const OFFER = { ar: 'توصيل مجاني + خصم 10%', en: 'Free delivery + 10% off' };
 
 /** Everyone who wrote to us, minus anyone with a booking/order (incl. cancelled) and the team, suppliers, drivers. */
 async function rawCandidates(): Promise<Array<{ phone: string; p9: string; last_at: string }>> {

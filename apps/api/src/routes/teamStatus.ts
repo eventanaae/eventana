@@ -361,7 +361,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     // Re-submitting replaces the current wording (a pending template can't be edited).
     const current = (await (await import('../integrations/d360.js')).listTemplates360()).filter((t) => t.name === OFFER_TEMPLATE);
     if (current.length) return { already: current }; // Meta blocks re-using a deleted name for weeks: never delete it here
-    const removedOld = [await deleteTemplate360(OLD_OFFER_TEMPLATE), await deleteTemplate360('eventana_followup_offer')];
+    const removedOld = [await deleteTemplate360(OLD_OFFER_TEMPLATE), await deleteTemplate360('eventana_followup_offer'), await deleteTemplate360('eventana_offer_3000')];
     return { removedOld, results: await createOfferTemplates() };
   });
   app.get('/api/team/offer-template', async (request, reply) => {

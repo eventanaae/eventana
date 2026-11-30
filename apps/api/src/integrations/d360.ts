@@ -44,14 +44,14 @@ async function sendOnce(k: string, to: string, body: string): Promise<{ ok: bool
  * Owner, 29 Nov («تمام رسالة عرض جاهزه»): a WhatsApp-approved offer message on 0777, so an offer
  * reaches a customer even when they haven't written to us in the last 24 hours.
  */
-export const OFFER_TEMPLATE = 'eventana_offer_3000'; // a deleted name can't be reused for weeks
+export const OFFER_TEMPLATE = 'eventana_offer_short'; // owner, 30 Nov: short, so WhatsApp never hides it behind «Read more» // a deleted name can't be reused for weeks
 export const OLD_OFFER_TEMPLATE = 'eventana_offer';
 /** Owner, 29 Nov: for people who messaged us and didn't book. Min AED 3,000; always ends tomorrow 11 PM. */
 const OFFER_BODIES: Record<'en' | 'ar', { text: string; example: [string, string, string]; buttons: [string, string] }> = {
-  ar: { text: 'هلا {{1}} 💕\nتواصلتوا ويانا عن حفلتكم الياية، حابين تأكدون حجزكم؟ 🎈\n\nجهزنا لكم عرض خاص:\n🎁 {{2}}\nعلى الحجوزات من 3,000 درهم وفوق.\n\nالعرض يخلص باجر {{3}} الساعة 11 المسا ⏳ والمواعيد قاعدة تمتلي.\nردوا علينا ونثبت لكم الموعد 🎉',
-        example: ['فاطمة', 'توصيل مجاني + خصم 10% زيادة', 'الثلاثاء 1 ديسمبر'], buttons: ['ايه أبي أحجز', 'عندي سؤال'] },
-  en: { text: "Hi {{1}} 💕\nYou reached out to us about your upcoming party. Would you like to confirm your booking? 🎈\n\nWe've prepared a special offer for you:\n🎁 {{2}}\nOn bookings of AED 3,000 and above.\n\nThe offer ends tomorrow, {{3}}, at 11 PM ⏳ and dates are filling up.\nReply and we'll lock in your date 🎉",
-        example: ['Fatima', 'free delivery + extra 10% off', 'Tue 1 Dec'], buttons: ['Yes, book it', 'I have a question'] },
+  ar: { text: 'هلا {{1}} 💕 عرض خاص لحفلتكم الياية من إيفنتانا 🎈\n🎁 {{2}} على الحجوزات من 3,000 درهم وفوق\n⏳ العرض يخلص باجر {{3}} الساعة 11 المسا',
+        example: ['فاطمة', 'توصيل مجاني + خصم 10%', 'الثلاثاء 1 ديسمبر'], buttons: ['ايه أبي أحجز', 'عندي سؤال'] },
+  en: { text: "Hi {{1}} 💕 A special offer from Eventana for your upcoming party 🎈\n🎁 {{2}} on bookings of AED 3,000+\n⏳ Ends tomorrow {{3}} at 11 PM",
+        example: ['Fatima', 'Free delivery + 10% off', 'Tue 1 Dec'], buttons: ['Yes, book it', 'I have a question'] },
 };
 
 /** Tomorrow's date in Dubai, written for the customer («الثلاثاء ١ ديسمبر» / «Tue 1 Dec»). */
