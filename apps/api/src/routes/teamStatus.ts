@@ -381,6 +381,13 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     void m.prepareOfferBlast().then((r) => console.log('[offer-blast] prepared', r)).catch((e) => console.error('[offer-blast] prepare failed', e));
     return { started: true, status: await m.offerBlastStatus() };
   });
+  app.post('/api/team/offer-blast/pause', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const m = await import('../domain/offerBlast.js');
+    await m.setOfferPaused((request.body as { paused?: unknown } | null)?.paused !== false);
+    return { paused: await m.offerPaused() };
+  });
   app.get('/api/team/offer-blast', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

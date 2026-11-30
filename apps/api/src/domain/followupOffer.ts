@@ -46,6 +46,7 @@ export async function followupCandidates(limit = 15): Promise<Array<{ phone: str
 export async function sweepFollowupOffer(): Promise<void> {
   const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
   if (h < 11 || h >= 20) return;
+  if (await (await import('./offerBlast.js')).offerPaused()) return;
   const { listTemplates360, OFFER_TEMPLATE, sendOffer0777 } = await import('../integrations/d360.js');
   const approved = new Set((await listTemplates360()).filter((t) => t.name === OFFER_TEMPLATE && /approved/i.test(t.status)).map((t) => t.language));
   if (!approved.size) return;
