@@ -22,6 +22,20 @@ export async function runOneTimeFixes(): Promise<void> {
   await completePastEventTasks();
   await fixCandyNote();
   await fixCandyNote2();
+  await fixCandyNote3();
+}
+
+/** Owner, 1 Dec 2026 (3rd): drop the "each cart a different colour" line. */
+async function fixCandyNote3(): Promise<void> {
+  try {
+    const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('candy_note_0293_v3') ON CONFLICT (k) DO NOTHING RETURNING k`);
+    if (!m.rowCount) return;
+    const r = await pool.query(`UPDATE events SET team_note = $2 WHERE id = $1 AND team_note ILIKE 'Food stations:%'`,
+      ['EV-2026-0293', 'Food stations:\nPopcorn (yellow)\nCotton candy (pink)\nCorn (purple)\nIce cream (wooden cart, or green)']);
+    console.log(`[fix] Candy note v3: ${r.rowCount}`);
+  } catch (err) {
+    console.error('[fix] fixCandyNote3 failed:', err);
+  }
 }
 
 /** Owner, 1 Dec 2026 (2nd): colours in brackets so they don't mix up; ice cream on the wooden cart or green. */
