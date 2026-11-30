@@ -27,7 +27,7 @@
 - RECOVERY PLAN (owner, 28 Nov 23:55, «موافقة على كل شي»): the whole plan in raw/office/recovery/2026-11-29_recovery_plan.md is approved — all phases in order. Shamma reports each phase's result to the owner on WhatsApp (very short).
 - Instagram + Meta ads (owner, 28 Nov): run them from the main chat's connectors / Chrome where it's logged in. NO Windsor API-key form. Scheduled Instagram/ads jobs stay on the existing connector-based tasks until a cloud route exists without a new key.
 - Customer chats retention (owner, 28 Nov): keep ALL customer conversations, literally all, forever. Never delete chat history.
-- B2B outreach (owner, 28 Nov): ON. Use what already exists in the Eventana system; «مطر» runs it (owner-approved templates for first contact).
+- B2B outreach: OFF (owner, 29 Nov; replaces the 28 Nov «ON» line). We only reply to companies that contact us. Before big seasons «مطر» prepares one campaign a month ahead and it is sent to Sheem on WhatsApp to approve.
 - EXECUTIVE DECISIONS (owner, 29 Nov 00:30):
   1. A NEW dedicated executive: «راشد», General Manager (مدير عام) — single accountable executive for business performance, planning, KPIs, management reviews, improvement register and corrective actions. Shamma stays Secretary (the only voice to the owner) and reports to the owner; Rashid works through Shamma for owner communication. Owner = Founder & CEO, final authority on strategy and money.
   2. Operations lead = Marsha (human), Sheikha = her coordinator. Growth lead = Hamdan. Finance = Khalifa.
