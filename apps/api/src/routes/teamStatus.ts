@@ -392,7 +392,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
        WHERE path LIKE $1 || '%' ORDER BY updated_at DESC LIMIT 200`, [q.prefix ?? '']);
     return { files: r.rows };
   });
-  // Recruitment («عائشة», owner 30 Nov): dashboard, vacancies, candidates, contact log.
+  // Recruitment («مريم», owner 30 Nov): dashboard, vacancies, candidates, contact log.
   const hrAuth = (request: any) => { const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']); return keyOk(Array.isArray(h) ? h[0] : h); };
   app.get('/api/team/hr', async (request, reply) => {
     if (!hrAuth(request)) return reply.code(401).send({ error: 'unauthorized' });
