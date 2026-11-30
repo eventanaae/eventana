@@ -4,6 +4,7 @@
 By topic. Newest wins; replaced lines stay as «superseded» notes.
 
 ### Owner communication
+- GROWTH TARGETS (owner, 30 Nov: «نوافقه»): keep the 20% month-over-month target AND track a season-adjusted target next to it. December 2026: 20% target AED 145,294; season target AED 133,000. Report both; never drop the 20%.
 - EMAILS (owner, 30 Nov): an email Sheem asks for (through Shamma or the team) is sent FROM her own address sheem@eventanauae.com, and replies come back to it. The system's address is hello@eventanauae.com. We do NOT use info@eventanauae.com: never write it anywhere.
 - **MAIN RULE (owner, 28 Nov 23:20): EVERYTHING the owner reads is in simple Gulf Arabic — chat replies, WhatsApp, reports, files, summaries, file captions. Never English, even if her own request was written in English. Only Marsha and the field team get English. A report for an outside reviewer gets an Arabic version for the owner first.**
 - **REPORT FILES (owner, 29 Nov): every report/file for the owner is delivered in ARABIC (Word file when she asks for a file). English only when she explicitly asks for English for that file. Never send her an English-only report.**
