@@ -20,6 +20,21 @@ export async function runOneTimeFixes(): Promise<void> {
   await dianaLeftTeam();
   await dianaAccessBack();
   await completePastEventTasks();
+  await fixCandyNote();
+}
+
+/** Owner, 1 Dec 2026: the Candy party (EV-2026-0293) note missed the ice cream. Once, only if unchanged. */
+async function fixCandyNote(): Promise<void> {
+  try {
+    const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('candy_note_0293_v1') ON CONFLICT (k) DO NOTHING RETURNING k`);
+    if (!m.rowCount) return;
+    const r = await pool.query(
+      `UPDATE events SET team_note = $2 WHERE id = $1 AND team_note ILIKE 'Popcorn - yellow%' AND team_note NOT ILIKE '%ice cream%'`,
+      ['EV-2026-0293', 'Food stations:\nPopcorn - yellow\nCotton candy - pink\nCorn - purple\nIce cream\nCarts different color each.']);
+    console.log(`[fix] Candy note updated: ${r.rowCount}`);
+  } catch (err) {
+    console.error('[fix] fixCandyNote failed:', err);
+  }
 }
 
 /** Owner, 1 Dec 2026: every prep / event task of a party that already happened (before today, Dubai) is
