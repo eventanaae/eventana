@@ -58,9 +58,9 @@ ENBD. وقبل المواسم الكبيرة … نطرش حملة وحدة تو
   refund rules, liability. Prices only from the live catalogue.
 
 ### 2. Season campaign calendar (check every Monday)
-`email_campaigns` (status, scheduled_for). On 30 Nov, 9 campaigns sat in `pending_approval`
-past their send date (Diwali, Flag Day, Children's Day, Men's Day, National Day,
-Commemoration Day), 1 was stuck `scheduled` (Halloween corp, 21 Oct), 2 `failed` (0 of
+`email_campaigns` (status, scheduled_for). On 30 Nov, 11 campaigns sat in `pending_approval`
+past their send date (ids 10, 13, 15, 17–24: Pink October, Diwali, Flag Day, Children's
+Day, Men's Day, National Day, Commemoration Day …), 1 was stuck `scheduled` (Halloween corp, 21 Oct), 2 `failed` (0 of
 649/676 sent) and the one sent (171 recipients) shows 0 opens / 0 clicks. For each upcoming
 season: does a draft exist ≥ 30 days ahead? Has it reached the owner? Anything expired → note
 it once in the log as missed, never send late.

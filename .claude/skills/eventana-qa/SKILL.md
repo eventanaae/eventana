@@ -150,6 +150,9 @@ they are merged by the team once green, not parked for «موافقة». A fix t
 waiting is a defect: on 30 Nov PR #195 (Monday shopping SQL) was green at 05:27Z and still
 open, so the 12:00 Monday ask was at risk.
 
+### Review gate for raw SQL
+Every new or changed raw SQL string in a PR is run once, read-only, through `/api/team/query` (SELECT parts) before merge. Type-check does not see SQL: PR #167 shipped a bare `day` column label that Postgres rejects, and it broke the Monday/Tuesday shopping sweeps for a day.
+
 ### Daily 09:23 check (never "not checked")
 1. `curl` status + time: `/`, `/kids-birthday/`, `/book`, Ops, API `/health` (providers).
 2. `/api/catalogue` counts, `/api/quote` for one package + emirate, `/api/promo/check`
