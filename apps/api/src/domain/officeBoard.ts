@@ -42,7 +42,8 @@ export async function boardData() {
            COALESCE(pk.name, (SELECT es.label FROM event_services es WHERE es.event_id = e.id AND es.label ILIKE '%package%' ORDER BY es.id LIMIT 1)) AS pkg,
            COALESCE((SELECT json_agg(es.label || CASE WHEN COALESCE(es.quantity, 1) > 1 THEN ' ×' || es.quantity ELSE '' END ORDER BY es.id)
                        FROM event_services es WHERE es.event_id = e.id AND es.label NOT ILIKE '%package%'), '[]') AS extras,
-           COALESCE(e.extra_hours, 0) AS extra_hours
+           COALESCE(e.extra_hours, 0) AS extra_hours,
+           NULLIF(trim(COALESCE(e.team_note, '')), '') AS note
       FROM events e LEFT JOIN themes th ON th.id = e.theme_id LEFT JOIN packages pk ON pk.id = e.package_id
      WHERE e.cancelled_at IS NULL AND e.phase <> 'Cancelled' AND NOT COALESCE(e.date_tbd, false)
        AND e.event_date BETWEEN ${D} AND ${D} + 7
