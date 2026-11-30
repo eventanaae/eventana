@@ -26,24 +26,28 @@ h1 .sub{font-family:Nunito,sans-serif;font-size:2.4vh;color:var(--dim);font-weig
 .c-red{background:var(--redSoft);color:var(--red)}.c-dim{background:var(--pinkSoft);color:var(--pink)}
 .empty{font-size:3.2vh;color:var(--dim);padding:6vh 0;text-align:center}
 /* parties */
-.pw{display:grid;grid-template-columns:1.05fr 1fr;gap:2vw;height:calc(100% - 9vh)}
-.hero{display:flex;flex-direction:column;gap:2vh}
-.hero .card{padding:3vh 2.2vw;flex:1;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
+.pw{display:grid;grid-template-columns:1fr 1.35fr;gap:1.6vw;height:calc(100% - 9vh)}
+.hero{display:flex;flex-direction:column;gap:1.6vh;min-height:0}
+.hero .card{padding:2.4vh 1.8vw;flex:1;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden;min-height:0}
 .hero .card{background:linear-gradient(135deg,rgba(255,121,180,.24),rgba(185,162,255,.12));border-color:rgba(255,121,180,.35)}
-.when{font-family:Fredoka,sans-serif;font-weight:700;font-size:2.4vh;letter-spacing:.14em;color:var(--pink)}
-.hero .th{font-family:Fredoka,sans-serif;font-size:6vh;font-weight:700;line-height:1.05;margin:.6vh 0 .8vh}
-.hero .meta{font-size:2.6vh;color:var(--dim);font-weight:700;margin-bottom:1.6vh}
+.when{font-family:Fredoka,sans-serif;font-weight:700;font-size:2.2vh;letter-spacing:.1em;color:var(--pink)}
+.hero .th{font-family:Fredoka,sans-serif;font-size:5vh;font-weight:700;line-height:1.05;margin:.4vh 0 .4vh}
+.hero .meta{font-size:2.3vh;color:var(--dim);font-weight:700;margin-bottom:1vh}
 .row{display:flex;flex-wrap:wrap;gap:.6vw}
-.list{display:flex;flex-direction:column;gap:1.3vh;overflow:hidden}
-.item{display:grid;grid-template-columns:8.5vw 1fr;align-items:center;gap:1.2vw;padding:1.5vh 1.4vw}
+.list{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:1.4vh 1vw;min-height:0;position:relative}
+.item{display:flex;flex-direction:column;padding:1.6vh 1.2vw;min-width:0;overflow:hidden}
+.when2{font-family:Fredoka,sans-serif;font-weight:700;font-size:1.9vh;letter-spacing:.08em;color:var(--pink)}
+.pk3{font-size:2vh;font-weight:800;color:var(--ink)}.ex3{font-size:1.75vh;font-weight:700;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .dd{font-family:Fredoka,sans-serif;text-align:center;line-height:1.05}
 .item .dd b{display:block;font-size:4vh;font-weight:700}.item .dd span{font-size:1.8vh;color:var(--pink);font-weight:700;letter-spacing:.1em}
-.item .th{font-size:2.8vh;font-weight:800}.item .meta{font-size:1.9vh;color:var(--dim);font-weight:700;margin:.2vh 0 .7vh}
+.item .th{font-size:2.7vh;font-weight:800;margin:.2vh 0 0}.item .meta{font-size:1.8vh;color:var(--dim);font-weight:700;margin:0 0 .5vh}
 .pk{font-size:2.2vh;font-weight:800;color:var(--ink);margin:.2vh 0 .3vh}.ex{font-size:1.9vh;font-weight:700;color:var(--dim);margin-bottom:.8vh;line-height:1.35}
-.hero .pk{font-size:3vh;margin-bottom:.6vh}.hero .ex{font-size:2.3vh;margin-bottom:1.6vh}
+.hero .pk{font-size:2.6vh;margin-bottom:.4vh}.hero .ex{font-size:2.1vh;margin-bottom:1vh}
 .item .th,.item .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item>div{min-width:0}
 .pk2{font-size:2.1vh;font-weight:800;color:var(--pink);margin-left:.6vw}
-.item{padding:1.2vh 1.4vw}.list{gap:1.1vh}.morep{font-size:2vh;color:var(--dim);font-weight:800;text-align:center}
+/* */.morep{position:absolute;right:0;bottom:-3.4vh;font-size:2vh;color:var(--dim);font-weight:800;text-align:center}
+.nt{font-size:2.1vh;font-weight:700;color:var(--amber);background:var(--amberSoft);border-radius:1.4vh;padding:.8vh 1vw;margin:0 0 1vh;line-height:1.35}
+.nt1{font-size:1.8vh;font-weight:700;color:var(--amber);margin:.4vh 0 .6vh;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 /* team today */
 .team{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:1.8vh 1.4vw;height:calc(100% - 9vh)}
 .person{padding:2vh 1.4vw;display:flex;flex-direction:column;overflow:hidden}
@@ -132,19 +136,23 @@ const t12 = (t) => { const m = /^(\\d{1,2}):(\\d{2})/.exec(String(t || '')); if 
 function parties() {
   const p = D.parties;
   if (!p.length) return '<h1>🎉 Parties this week</h1><div class="empty">No parties in the next 7 days.</div>';
-  const hot = p.filter((e) => e.today || e.tomorrow).slice(0, 2), restAll = p.filter((e) => !hot.includes(e)), rest = restAll.slice(0, 5);
+  const hot = p.filter((e) => e.today || e.tomorrow).slice(0, 2), restAll = p.filter((e) => !hot.includes(e)), rest = restAll.slice(0, 6);
   const heroCard = (e) => '<div class="card"><div class="when">' + (e.today ? 'TODAY' : 'TOMORROW') + ' · ' + esc(String(e.day).toUpperCase()) + (e.time ? ' · ' + esc(t12(e.time)) : '') + '</div>' +
     '<div class="th">' + esc(e.theme) + '</div><div class="meta">📍 ' + esc(e.emirate || '') + (e.kids ? ' · ' + e.kids + ' kids' : '') + '</div>' +
     order(e, 6) +
+    (e.note ? '<div class="nt">📝 ' + esc(String(e.note).replace(/\\s*\\n\\s*/g, ' · ').slice(0, 220)) + '</div>' : '') +
     '<div class="row">' + crewChip(e) + designChip(e) + '</div></div>';
-  const item = (e) => { const [dw, dn, mo] = String(e.day).split(' ');
-    return '<div class="card item"><div class="dd"><span>' + esc(dw).toUpperCase() + '</span><b>' + esc(dn) + '</b><span>' + esc(mo).toUpperCase() + '</span></div>' +
-      '<div><div class="th">' + esc(e.theme) + (e.pkg ? ' <span class="pk2">📦 ' + esc(String(e.pkg).replace(/ Package$/i, '')) + '</span>' : '') + '</div><div class="meta">📍 ' + esc(e.emirate || '') + (e.time ? ' · ' + esc(t12(e.time)) : '') +
-      (((e.extras || []).length || Number(e.extra_hours) > 0) ? ' · ➕ ' + esc([...(e.extras || []), ...(Number(e.extra_hours) > 0 ? ['+' + e.extra_hours + 'h'] : [])].join(' · ')) : (!e.pkg ? ' · 📦 order not set' : '')) + '</div>' +
-      '<div class="row">' + crewChip(e) + designChip(e) + '</div></div></div>'; };
+  const item = (e) => {
+    const x = [...(e.extras || []), ...(Number(e.extra_hours) > 0 ? ['+' + e.extra_hours + 'h extra'] : [])];
+    return '<div class="card item"><div class="when2">' + esc(String(e.day).toUpperCase()) + (e.time ? ' · ' + esc(t12(e.time)) : '') + '</div>' +
+      '<div class="th">' + esc(e.theme) + '</div><div class="meta">📍 ' + esc(e.emirate || '') + '</div>' +
+      '<div class="pk3">' + (e.pkg ? '📦 ' + esc(String(e.pkg).replace(/ Package$/i, '')) : (x.length ? '' : '📦 Order not set yet')) + '</div>' +
+      (x.length ? '<div class="ex3">➕ ' + esc(x.join(' · ')) + '</div>' : '') +
+      (e.note ? '<div class="nt1">📝 ' + esc(String(e.note).replace(/\\s*\\n\\s*/g, ' · ')) + '</div>' : '') +
+      '<div class="row" style="margin-top:auto">' + crewChip(e) + designChip(e) + '</div></div>'; };
   return '<h1>🎉 Parties this week<span class="sub">' + p.length + ' in the next 7 days</span></h1><div class="pw"><div class="hero">' +
     (hot.length ? hot.map(heroCard).join('') : '<div class="card"><div class="when">TODAY</div><div class="th">No party today</div><div class="meta">Perfect day to get ahead on prep 💪</div></div>') +
-    '</div><div class="list">' + (rest.length ? rest.map(item).join('') + (restAll.length > 5 ? '<div class="morep">+ ' + (restAll.length - 5) + ' more this week</div>' : '') : '<div class="empty">Nothing else this week.</div>') + '</div></div>';
+    '</div><div class="list">' + (rest.length ? rest.map(item).join('') + (restAll.length > 6 ? '<div class="morep">+ ' + (restAll.length - 6) + ' more this week</div>' : '') : '<div class="empty">Nothing else this week.</div>') + '</div></div>';
 }
 function team() {
   const people = D.people || [];
@@ -182,7 +190,8 @@ function perf() {
     : '<div class="card empty">New reviews will show here.</div>') + '</div>';
   return '<h1>📈 Performance<span class="sub">by points · 20 per party · 40 per 5★ · 40 per Glam Doll</span></h1><div class="pf"><div class="stack">' + week + month + '</div>' + fam + '</div>';
 }
-const SLIDES = [parties, team, perf], SECS = [60, 20, 15];
+// Owner, 1 Dec: only the parties page for now (today's work and performance are paused, not deleted).
+const SLIDES = [parties], SECS = [60];
 function render() { if (!D) return; SLIDES.forEach((f, i) => { try { document.getElementById('s' + i).innerHTML = f(); } catch (e) {} });
   const bd = (D.birthdays || []).filter((b) => b.today);
   document.getElementById('bday').innerHTML = bd.length ? '<div class="bday"><div class="e">🎂</div><div><div class="n">Happy Birthday ' + bd.map((b) => esc(b.name)).join(' & ') + '! 🎉</div><div class="s">from all of Eventana 💖</div></div></div>' : '';
@@ -190,7 +199,7 @@ function render() { if (!D) return; SLIDES.forEach((f, i) => { try { document.ge
   document.getElementById('off').innerHTML = off.length ? '<span>🌴 Off today: ' + off.map((o) => '<b style="color:var(--ink)">' + esc(o.name) + '</b>' + (o.why === 'leave' ? ' (leave)' : '')).join(', ') + '</span>' : '';
   document.getElementById('upd').textContent = 'Updated ' + new Date(D.at).toLocaleTimeString('en-US', { timeZone: 'Asia/Dubai', hour: 'numeric', minute: '2-digit', hour12: true }); }
 function show(i) { document.querySelectorAll('.slide').forEach((s, k) => s.classList.toggle('on', k === i));
-  document.getElementById('dots').innerHTML = SLIDES.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join(''); }
+  document.getElementById('dots').innerHTML = SLIDES.length < 2 ? '' : SLIDES.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join(''); }
 function next() { show(cur); setTimeout(() => { cur = (cur + 1) % SLIDES.length; next(); }, SECS[cur] * 1000); }
 async function load() { try { const r = await fetch('/board/' + KEY + '/data', { cache: 'no-store' }); if (r.ok) { D = await r.json(); if (D.v && D.v !== VER) { location.reload(); return; } render(); } } catch (e) {} }
 function tick() { const n = new Date(), o = { timeZone: 'Asia/Dubai' };
