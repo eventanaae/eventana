@@ -99,8 +99,18 @@ export async function boardData() {
     const last = await stars(`(date_trunc('month', ${D}) - interval '1 month')::date`, `(date_trunc('month', ${D}) - interval '1 day')::date`);
     return { starsMonth: last, starsMonthLabel: 'last month' };
   };
-  const tipsWeek = await q(`SELECT split_part(tm.name, ' ', 1) AS name, count(*)::int AS tips FROM tips t JOIN team_members tm ON tm.id = t.member_id
-     WHERE t.status = 'paid' AND t.created_at > now() - interval '7 days' GROUP BY 1 ORDER BY 2 DESC LIMIT 5`);
+  // Owner, 1 Dec: tips for THIS MONTH (names + how many, never amounts).
+  const tipsMonth = await q(`SELECT split_part(tm.name, ' ', 1) AS name, count(*)::int AS tips FROM tips t JOIN team_members tm ON tm.id = t.member_id
+     WHERE t.status = 'paid' AND (t.created_at AT TIME ZONE 'Asia/Dubai')::date >= date_trunc('month', ${D})::date
+     GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 6`);
+  // Who is off today: weekly rest day or approved leave (same rule as the Ops "Off today" panel).
+  const offToday = await q(`SELECT DISTINCT split_part(tm.name, ' ', 1) AS name,
+       CASE WHEN EXISTS (SELECT 1 FROM staff_days_off d WHERE d.member_id = tm.id AND d.status = 'approved'
+                          AND ${D} BETWEEN d.start_date AND d.end_date) THEN 'leave' ELSE 'day off' END AS why
+     FROM team_members tm WHERE tm.active AND lower(tm.name) NOT IN ('shan','sheem') AND (
+       tm.weekly_day_off = EXTRACT(DOW FROM ${D})::int
+       OR EXISTS (SELECT 1 FROM staff_days_off d WHERE d.member_id = tm.id AND d.status = 'approved' AND ${D} BETWEEN d.start_date AND d.end_date))
+     ORDER BY 1`);
   // Owner, 1 Dec: what families said in the LAST 10 DAYS — the app's own ratings and Google reviews.
   // Praise only on the office TV (4★+); never a customer's name.
   const love = await q(`
@@ -119,10 +129,11 @@ export async function boardData() {
       count(*) FILTER (WHERE date_trunc('month', event_date) = date_trunc('month', ${D} - interval '1 month'))::int AS last_month
       FROM events WHERE cancelled_at IS NULL AND NOT COALESCE(date_tbd, false)`))[0] ?? {};
   const goal = Math.max(1, Math.ceil(Number(month.last_month ?? 0) * 1.2));
-  const birthdays = await q(`SELECT split_part(name, ' ', 1) AS name, to_char(birthday, 'DD Mon') AS day FROM team_members
+  const birthdays = await q(`SELECT split_part(name, ' ', 1) AS name, to_char(birthday, 'DD Mon') AS day,
+       (extract(month FROM birthday) = extract(month FROM ${D}) AND extract(day FROM birthday) = extract(day FROM ${D})) AS today FROM team_members
      WHERE active AND birthday IS NOT NULL
        AND (make_date(extract(year FROM ${D})::int, extract(month FROM birthday)::int, extract(day FROM birthday)::int) BETWEEN ${D} AND ${D} + 14)
      ORDER BY extract(month FROM birthday), extract(day FROM birthday)`);
-  return { at: new Date().toISOString(), parties, prep, missing, people, starsWeek: await stars(`${D} - 6`), ...(await monthStars()), tipsWeek, love,
+  return { at: new Date().toISOString(), parties, prep, missing, people, starsWeek: await stars(`${D} - 6`), ...(await monthStars()), tipsMonth, offToday, love,
     month: { booked: month.this_month ?? 0, done: month.done ?? 0, goal }, birthdays };
 }

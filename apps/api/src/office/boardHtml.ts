@@ -3,32 +3,34 @@
 export const BOARD_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Eventana · Office Board</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg1:#1B1330;--bg2:#2A1B47;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.12);--ink:#FFF7FC;--dim:#BFB2DA;
---pink:#FF79B4;--lilac:#B9A2FF;--mint:#5BE3A8;--amber:#FFB54D;--red:#FF6B7A}
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);
-font-family:Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-background:radial-gradient(1200px 700px at 85% -10%,rgba(255,121,180,.28),transparent 60%),radial-gradient(1000px 700px at -10% 110%,rgba(185,162,255,.25),transparent 60%),linear-gradient(160deg,var(--bg1),var(--bg2))}
+:root{--bg:#FFFDFA;--card:#fff;--line:#f0dce7;--ink:#3B3641;--dim:#96888f;
+--pink:#E94F9C;--pink2:#F06CA8;--pinkSoft:#FDEFF6;--mint:#2e9e7e;--mintSoft:#E3F6EF;--amber:#a8752a;--amberSoft:#FFF3D6;--red:#c2453a;--redSoft:#FCE9E5;--lilac:#F06CA8}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);background:var(--bg);
+font-family:Quicksand,Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:600}
+body:before,body:after{content:"";position:fixed;border-radius:50%;z-index:-1}
+body:before{width:46vh;height:46vh;right:-12vh;top:-16vh;background:#FCEBF3}
+body:after{width:34vh;height:34vh;left:-10vh;bottom:-12vh;background:#E9F8F5}
 h1,h2,.brand,.f{font-family:Fredoka,Nunito,system-ui,sans-serif}
 header{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:2.6vh 3.2vw}
 .brand{font-weight:700;font-size:3.2vh;letter-spacing:.08em}
-.brand b{background:linear-gradient(90deg,var(--pink),var(--lilac));-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand b{color:var(--pink)}
 .clock{text-align:right}.clock .t{font-family:Fredoka,sans-serif;font-size:4.4vh;font-weight:600;line-height:1}.clock .d{font-size:2vh;color:var(--dim);font-weight:700}
 .slide{position:absolute;inset:11vh 3.2vw 6vh;opacity:0;transform:translateY(1.5vh);transition:opacity .9s,transform .9s}
 .slide.on{opacity:1;transform:none}
 h1{font-size:5.6vh;font-weight:700;margin:0 0 2.6vh;display:flex;align-items:center;gap:1.2vw}
 h1 .sub{font-family:Nunito,sans-serif;font-size:2.4vh;color:var(--dim);font-weight:700;margin-left:auto}
-.card{background:var(--card);border:1px solid var(--line);border-radius:2.6vh;backdrop-filter:blur(6px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:2.6vh;box-shadow:0 .4vh 1.8vh rgba(233,79,156,.08)}
 .chip{display:inline-flex;align-items:center;gap:.4vw;padding:.5vh 1vw;border-radius:99px;font-size:1.9vh;font-weight:800;white-space:nowrap}
-.c-ok{background:rgba(91,227,168,.16);color:var(--mint)}.c-warn{background:rgba(255,181,77,.16);color:var(--amber)}
-.c-red{background:rgba(255,107,122,.18);color:var(--red)}.c-dim{background:rgba(255,255,255,.08);color:var(--dim)}
+.c-ok{background:var(--mintSoft);color:var(--mint)}.c-warn{background:var(--amberSoft);color:var(--amber)}
+.c-red{background:var(--redSoft);color:var(--red)}.c-dim{background:var(--pinkSoft);color:var(--pink)}
 .empty{font-size:3.2vh;color:var(--dim);padding:6vh 0;text-align:center}
 /* parties */
 .pw{display:grid;grid-template-columns:1.05fr 1fr;gap:2vw;height:calc(100% - 9vh)}
 .hero{display:flex;flex-direction:column;gap:2vh}
 .hero .card{padding:3vh 2.2vw;flex:1;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
-.hero .card:before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,121,180,.22),rgba(185,162,255,.10));pointer-events:none}
+.hero .card{background:var(--pinkSoft);border-color:#f0c4da}
 .when{font-family:Fredoka,sans-serif;font-weight:700;font-size:2.4vh;letter-spacing:.14em;color:var(--pink)}
 .hero .th{font-family:Fredoka,sans-serif;font-size:6vh;font-weight:700;line-height:1.05;margin:.6vh 0 .8vh}
 .hero .meta{font-size:2.6vh;color:var(--dim);font-weight:700;margin-bottom:1.6vh}
@@ -42,7 +44,7 @@ h1 .sub{font-family:Nunito,sans-serif;font-size:2.4vh;color:var(--dim);font-weig
 .team{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:1.8vh 1.4vw;height:calc(100% - 9vh)}
 .person{padding:2vh 1.4vw;display:flex;flex-direction:column;overflow:hidden}
 .ph{display:flex;align-items:center;gap:1vw;margin-bottom:1.4vh}
-.av{width:6vh;height:6vh;border-radius:50%;display:grid;place-items:center;font-family:Fredoka,sans-serif;font-weight:700;font-size:3vh;color:#1B1330;flex:none}
+.av{width:6vh;height:6vh;border-radius:50%;display:grid;place-items:center;font-family:Fredoka,sans-serif;font-weight:700;font-size:3vh;color:#fff;flex:none}
 .pn{font-family:Fredoka,sans-serif;font-size:3.2vh;font-weight:700;line-height:1}.pr{font-size:1.7vh;color:var(--dim);font-weight:700}
 .ph .chip{margin-left:auto}
 .todo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.9vh}
@@ -58,7 +60,7 @@ h1 .sub{font-family:Nunito,sans-serif;font-size:2.4vh;color:var(--dim);font-weig
 .podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;align-items:end;gap:1.4vw;height:100%}
 .pod{padding:3vh 1vw 2.6vh;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
 .pod .medal{font-size:7vh;line-height:1}.pod .nm{font-family:Fredoka,sans-serif;font-size:4.2vh;font-weight:700;margin:.8vh 0 .2vh}
-.pod .pts{font-family:Fredoka,sans-serif;font-size:6vh;font-weight:700;background:linear-gradient(90deg,var(--pink),var(--lilac));-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1}
+.pod .pts{font-family:Fredoka,sans-serif;font-size:6vh;font-weight:700;color:var(--pink);line-height:1}
 .pod .pl{font-size:1.8vh;color:var(--dim);font-weight:800;letter-spacing:.12em}
 .pod .why{font-size:1.9vh;color:var(--dim);font-weight:700;margin-top:1.2vh}
 .p1{height:100%}.p2{height:82%}.p3{height:70%}
@@ -77,25 +79,31 @@ h1 .sub{font-family:Nunito,sans-serif;font-size:2.4vh;color:var(--dim);font-weig
 .mw{display:grid;grid-template-columns:1.2fr 1fr;gap:2.4vw;height:calc(100% - 9vh)}
 .goal{padding:4vh 2.6vw;display:flex;flex-direction:column;justify-content:center}
 .huge{font-family:Fredoka,sans-serif;font-size:15vh;font-weight:700;line-height:.95}.huge span{font-size:6vh;color:var(--dim)}
-.bar{height:4.4vh;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin:3vh 0 2vh}
-.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pink),var(--lilac));border-radius:99px;transition:width 1.2s}
+.bar{height:4.4vh;background:var(--pinkSoft);border-radius:99px;overflow:hidden;margin:3vh 0 2vh}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pink2),var(--pink));border-radius:99px;transition:width 1.2s}
 .big2{font-size:2.8vh;font-weight:800;color:var(--dim)}
 .stack{display:flex;flex-direction:column;gap:2vh}.stack .card{padding:2.4vh 1.8vw}
 .stack h2{font-size:3vh;margin:0 0 1.2vh;font-weight:700}
 .mi{display:flex;justify-content:space-between;gap:1vw;font-size:2.2vh;font-weight:700;padding:.6vh 0}
 .mi span{color:var(--dim)}
 footer{position:absolute;left:3.2vw;right:3.2vw;bottom:2.2vh;display:flex;align-items:center;gap:1vw}
-.dots{display:flex;gap:.6vw}.dots i{width:1vh;height:1vh;border-radius:99px;background:rgba(255,255,255,.2);transition:all .4s}.dots i.on{width:4vh;background:var(--pink)}
+.dots{display:flex;gap:.6vw}.dots i{width:1vh;height:1vh;border-radius:99px;background:#f0c4da;transition:all .4s}.dots i.on{width:4vh;background:var(--pink)}
+.bday{position:fixed;left:50%;top:2vh;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:1vw;background:#fff;border:.3vh solid var(--pink);
+border-radius:99px;padding:1vh 2vw 1vh 1.2vw;box-shadow:0 .8vh 3vh rgba(233,79,156,.22);animation:bob 3s ease-in-out infinite}
+.bday .e{font-size:4.4vh;line-height:1}.bday .n{font-family:Fredoka,sans-serif;font-size:3vh;font-weight:700;color:var(--pink);line-height:1.1}.bday .s{font-size:1.7vh;color:var(--dim);font-weight:700}
+@keyframes bob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-.6vh)}}
+.off{display:flex;align-items:center;gap:.8vw;flex-wrap:wrap;font-size:2vh;font-weight:700;color:var(--dim)}
+.person.isoff{opacity:.55}
 .upd{margin-left:auto;font-size:1.7vh;color:var(--dim);font-weight:700}
 </style></head><body>
 <header><div class="brand"><b>EVENTANA</b> · TEAM BOARD</div><div class="clock"><div class="t" id="ct"></div><div class="d" id="cd"></div></div></header>
 <section class="slide" id="s0"></section><section class="slide" id="s1"></section><section class="slide" id="s2"></section>
 <section class="slide" id="s3"></section><section class="slide" id="s4"></section>
-<footer><div class="dots" id="dots"></div><div class="upd" id="upd"></div></footer>
+<div id="bday"></div><footer><div class="dots" id="dots"></div><div class="off" id="off"></div><div class="upd" id="upd"></div></footer>
 <script>
 const KEY = location.pathname.split('/').filter(Boolean).pop();
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const COLORS = ['#FF79B4', '#B9A2FF', '#5BE3A8', '#FFB54D', '#7CC8FF', '#FF9E80'];
+const COLORS = ['#F06CA8', '#5BCFC5', '#F7C948', '#B48CE0', '#7CB8F0', '#F49A7A'];
 const LABEL = { ready: 'ready to start', waiting_design: 'waiting for design', in_progress: 'in progress', issue: 'issue' };
 let D = null, cur = 0;
 const crewChip = (e) => e.crew ? '<span class="chip c-ok">👥 ' + esc(e.crew_names || e.crew + ' crew') + '</span>' : '<span class="chip c-warn">⚠️ No crew yet</span>';
@@ -117,16 +125,17 @@ function parties() {
 }
 function team() {
   const people = D.people || [];
-  const box = (x, i) => { const todo = x.todo || [], show = todo.slice(0, 5), N = 5;
-    return '<div class="card person"><div class="ph"><div class="av" style="background:' + COLORS[i % COLORS.length] + '">' + esc(String(x.name)[0] || '') + '</div>' +
+  const offSet = new Set((D.offToday || []).map((o) => o.name));
+  const box = (x, i) => { const todo = x.todo || [], show = todo.slice(0, 5), N = 5, isOff = offSet.has(x.name);
+    return '<div class="card person' + (isOff ? ' isoff' : '') + '"><div class="ph"><div class="av" style="background:' + COLORS[i % COLORS.length] + '">' + esc(String(x.name)[0] || '') + '</div>' +
       '<div><div class="pn">' + esc(x.name) + '</div><div class="pr">' + esc(x.role || '') + '</div></div>' +
-      (x.done_today ? '<span class="chip c-ok">✅ ' + x.done_today + ' done</span>' : '') + '</div>' +
+      (isOff ? '<span class="chip c-dim">🌴 Off today</span>' : x.done_today ? '<span class="chip c-ok">✅ ' + x.done_today + ' done</span>' : '') + '</div>' +
       (show.length ? '<ul class="todo">' + show.map((t) => '<li class="' + (t.late ? 'late' : '') + '"><i></i><div>' + esc(t.title) +
         ' <small>· ' + esc(t.theme) + ' ' + esc(t.day) + (t.late ? ' · overdue' : '') + (LABEL[t.status] && !t.late ? ' · ' + LABEL[t.status] : '') + '</small></div></li>').join('') + '</ul>'
         : '<div class="allgood">All done for today 🎉</div>') +
       (todo.length > 5 ? '<div class="more">+ ' + (todo.length - 5) + ' more</div>' : '') + '</div>'; };
   const miss = D.missing || [];
-  const missBox = '<div class="card person"><div class="ph"><div class="av" style="background:#FFB54D">🛒</div><div><div class="pn">Missing items</div><div class="pr">' +
+  const missBox = '<div class="card person"><div class="ph"><div class="av" style="background:#FFF3D6">🛒</div><div><div class="pn">Missing items</div><div class="pr">' +
     (new Date().getDay() === 2 ? 'Tuesday = shopping day!' : 'to buy or order') + '</div></div></div>' +
     (miss.length ? '<ul class="todo">' + miss.slice(0, 6).map((m) => '<li><i></i><div>' + esc(m.item) + ' ×' + m.quantity + (m.status === 'ordered' ? ' <small>· ordered ✓</small>' : '') + '</div></li>').join('') + '</ul>'
       : '<div class="allgood">Nothing missing 🎉</div>') + '</div>';
@@ -141,7 +150,7 @@ function stars() {
     : '<div class="card empty">Points from this week\\'s parties will show here.</div>';
   const side = '<div class="card side"><h2>🏅 Stars of ' + esc(D.starsMonthLabel || 'the month') + '</h2>' +
     (m.length ? m.slice(0, 5).map((s, i) => '<div class="rank"><span class="n">' + (i + 1) + '</span>' + esc(s.name) + '<span class="p">' + s.points + ' pts</span></div>').join('') : '<div class="empty">Soon ✨</div>') +
-    '<div class="note">20 per party · 40 per 5★ · 40 per Glam Doll' + (D.tipsWeek && D.tipsWeek.length ? '<br>💝 Tips this week: ' + D.tipsWeek.map((t) => esc(t.name)).join(', ') : '') + '</div></div>';
+    '<div class="note">20 per party · 40 per 5★ · 40 per Glam Doll' + '<br>💝 Tips this month: ' + (D.tipsMonth && D.tipsMonth.length ? D.tipsMonth.map((t) => esc(t.name) + ' ×' + t.tips).join(' · ') : 'none yet, go get them! 💪') + '</div></div>';
   return '<h1>🏆 Stars of the week<span class="sub">last 7 days · by points</span></h1><div class="sw">' + pod + side + '</div>';
 }
 function families() {
@@ -162,6 +171,10 @@ function month() {
 }
 const SLIDES = [parties, team, stars, families, month], SECS = [20, 30, 18, 15, 15];
 function render() { if (!D) return; SLIDES.forEach((f, i) => { try { document.getElementById('s' + i).innerHTML = f(); } catch (e) {} });
+  const bd = (D.birthdays || []).filter((b) => b.today);
+  document.getElementById('bday').innerHTML = bd.length ? '<div class="bday"><div class="e">🎂</div><div><div class="n">Happy Birthday ' + bd.map((b) => esc(b.name)).join(' & ') + '! 🎉</div><div class="s">from all of Eventana 💖</div></div></div>' : '';
+  const off = D.offToday || [];
+  document.getElementById('off').innerHTML = off.length ? '<span>🌴 Off today: ' + off.map((o) => '<b style="color:var(--ink)">' + esc(o.name) + '</b>' + (o.why === 'leave' ? ' (leave)' : '')).join(', ') + '</span>' : '';
   document.getElementById('upd').textContent = 'Updated ' + new Date(D.at).toLocaleTimeString('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit' }); }
 function show(i) { document.querySelectorAll('.slide').forEach((s, k) => s.classList.toggle('on', k === i));
   document.getElementById('dots').innerHTML = SLIDES.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join(''); }

@@ -16,6 +16,19 @@ export async function runOneTimeFixes(): Promise<void> {
   await alignFinanceSequences();
   await syncEventCelebrationFromReceipt();
   await backfillAddonMoneyDays();
+  await marshaDayOffThursday();
+}
+
+/** Owner, 1 Dec 2026: Marsha's weekly day off is Thursday, not Tuesday. Once (app_kv marker). */
+async function marshaDayOffThursday(): Promise<void> {
+  try {
+    const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('marsha_day_off_thu_v1') ON CONFLICT (k) DO NOTHING RETURNING k`);
+    if (!m.rowCount) return;
+    await pool.query(`UPDATE team_members SET weekly_day_off = 4 WHERE lower(name) = 'marsha' AND active`);
+    console.log('[fix] Marsha weekly day off → Thursday');
+  } catch (err) {
+    console.error('[fix] marshaDayOffThursday failed:', err);
+  }
 }
 
 /**
