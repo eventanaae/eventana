@@ -1,3 +1,4 @@
+import './maskLogs.js';
 import { assertProductionReady, config } from './config.js';
 import { buildServer } from './server.js';
 import { startReconciliation, stopReconciliation } from './domain/reconcile.js';
