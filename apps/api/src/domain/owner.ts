@@ -255,5 +255,8 @@ export async function plainForOwner(text: string): Promise<string> {
     prompt: text.slice(0, 5000),
   }).catch(() => null);
   const t = String(out ?? '').trim();
-  return t && t.length <= text.length * 1.1 && !t.startsWith('{') ? t : text;
+  const n = (x: string) => x.split('\n').filter((l) => l.trim()).length;
+  const better = !!t && !t.startsWith('{') && (n(t) < n(text) || (TECH_TALK.test(text) && !TECH_TALK.test(t)));
+  console.log(`[owner] plain rewrite: ${n(text)} → ${t ? n(t) : 'none'} lines, tech ${TECH_TALK.test(text)} → ${t ? TECH_TALK.test(t) : '-'}, used ${better}`);
+  return better ? t : text;
 }
