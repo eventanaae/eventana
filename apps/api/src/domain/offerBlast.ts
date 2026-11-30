@@ -97,6 +97,7 @@ export async function offerBlastStatus(): Promise<Record<string, number>> {
 export async function sweepOfferBlast(): Promise<void> {
   const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
   if (h < 11 || h >= 20) return;
+  if (await offerPaused()) return;
   const today = await pool.query<{ n: string }>(`SELECT count(*) n FROM ai_offer_blast WHERE status IN ('sent','failed') AND sent_at > now() - interval '20 hours'`);
   const room = DAILY_CAP - Number(today.rows[0]?.n ?? 0);
   if (room <= 0) return;
@@ -136,4 +137,14 @@ export async function sweepOfferBlast(): Promise<void> {
     await sendWhatsAppText({ to: COMPANY, fromStaff: true, allowCompanyPhone: true,
       body: `🎁 Sheem's offer: sent to ${sent} more people who messaged us and didn't book${failed ? ` (${failed} couldn't be reached)` : ''}. ${Number(left.rows[0]?.n ?? 0)} left, they go in the next batches. Their replies come to you as usual 💕` }).catch(() => {});
   }
+}
+
+/** Owner, 30 Nov: pause/resume all offer sends (one-time and 3-day) while the wording is reviewed. */
+export async function offerPaused(): Promise<boolean> {
+  const r = await pool.query(`SELECT 1 FROM app_kv WHERE k = 'offer_sends_paused'`).catch(() => ({ rowCount: 0 }));
+  return Boolean(r.rowCount);
+}
+export async function setOfferPaused(paused: boolean): Promise<void> {
+  if (paused) await pool.query(`INSERT INTO app_kv (k) VALUES ('offer_sends_paused') ON CONFLICT DO NOTHING`);
+  else await pool.query(`DELETE FROM app_kv WHERE k = 'offer_sends_paused'`);
 }
