@@ -49,3 +49,50 @@ Do this through the laptop's Remote Control connection, which Marsha opens via S
 6. **`Eventana/INDEX.md`:** what each folder holds and where key documents are. Give file names and locations only, never the contents of IDs or passports.
 7. **Privacy:** passports, IDs and the licence stay on the laptop. Never upload them, commit them, email them, or paste their contents anywhere, unless the owner asks for one specific use (e.g. Meta business verification).
 8. **From now on,** every new file to keep goes into this folder, and `INDEX.md` is updated each time.
+
+---
+
+## Master-audit upgrade (30 Nov 2026): Sultan's reliability standard
+Corrections to the text above (owner decisions win):
+- **QuickBooks is not a system we use** (owner, 29 Nov: Ops is the only book of record).
+  Ignore it in "Connected today" and priority 4 (keep the imported history only).
+- **Website/app/API changes need no owner approval** (RULES, 28 Nov 22:20): merge and deploy
+  after type-check + API unit tests pass, then Shamma tells the owner. "Merge only after the
+  owner's «موافقة»" above is outdated.
+- Nothing goes to the owner's WhatsApp except what she asked for (campaign approvals); news
+  waits for Shamma's 5:30 meeting (owner digest).
+
+### A run that fired is not a job that finished
+For every scheduled job: expected slots vs `ai_runs` (succeeded with deliverables / unverified
+/ missed / blocked). Daily check: `GET /api/team/runs/health?days=1`. Any `missed` twice in a
+row → owner-task with a root cause. On 29–30 Nov all 22 Eventana scheduled tasks still fired
+into the old chat (session_01RpnLCvGnFFjpdTAksJQmm8) that restarts every 1–2 steps; that is
+why hamdan_daily, majid_daily, sheikha_hourly and sultan_meta were missed.
+
+### Production error watch (daily, read-only)
+Render `list_logs` for srv-d9uesf0n74is73dkdef0, level error, last 24 h. Group by message.
+A message repeating every 5 minutes is a broken sweep in `domain/reconcile.ts`. Example,
+29 Nov 19:18Z → 30 Nov: `[team-reminder] syntax error at or near "day"` (bare `day` column
+label in `staffRelay.ts`), which blocked the Monday shopping ask, the Tuesday lists and the
+day-off message (fix: PR #195). Other live signals to watch: `[anthropic] credit balance is
+too low` (29 Nov 19:18Z, Sheikha/Shamma offline), `[google-reviews] invalid_grant`.
+Before a PR that adds raw SQL is merged: run each new query once read-only through
+`/api/team/query` (it catches syntax errors like the bare `day` label).
+
+### Integration health table (weekly, Wednesday gap audit)
+| Link | Check | Healthy when |
+|---|---|---|
+| 0777 inbound | whatsapp_messages line 0777 last 24 h | > 0 rows |
+| Ad → chat | whatsapp_leads with ctwa_clid / source_ad_id, last 7 d | > 0 |
+| Chat → booking | whatsapp_leads status booked with order_id | grows with receipts |
+| Booking → Meta | META_PIXEL_ID + token set; META_WABA_ID set to the WABA that **0777's** click-to-WhatsApp chats arrive on (0777 is on 360dialog; the Cloud-API WABA 1422442143139962 holds 4077) | events accepted |
+| Bank inbox | bank_transactions pending, oldest decision | no row pending > 7 days |
+| AI credit | Anthropic errors in logs; daily counter | no credit error |
+| Google reviews | `[google-reviews]` errors | none |
+| Payments | `/health` providers | Stripe/Tamara live; Tabby status known |
+
+### KPIs
+- Verified-run rate: succeeded-with-deliverables ÷ expected slots (baseline 29 Nov: 5 of 11).
+- Repeating production errors > 1 h old (baseline 30 Nov: 1, the team-reminder SQL).
+- Mean time from first error log to fix merged.
+- Jobs still on the old chat (baseline: 22).
