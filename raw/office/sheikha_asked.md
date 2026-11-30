@@ -11,3 +11,4 @@
 - relayed 43 (2026-11-29 18:15, covered with 38)
 - 2026-11-30 16:15 asked Marsha crew names for 1, 2, 3, 4 Dec (owner task 85)
 - relayed 55 (2026-11-30 17:20, waiting-customers list sent, 13 chats)
+- 2026-11-30 21:15 OWNER (19:41): NO waiting-customer lists to Marsha anymore unless Sheem asks.
