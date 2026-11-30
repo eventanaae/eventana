@@ -31,7 +31,8 @@ export async function waitingCustomers(): Promise<Array<{ phone: string; name: s
 export async function sweepWaitingCustomers(): Promise<number> {
   const now = new Date(Date.now() + 4 * 3600 * 1000);
   const h = now.getUTCHours();
-  if (h < 10 || h > 22 || h % 2 !== 0) return 0;
+  // Owner, 30 Nov: too many messages to Marsha. Twice a day (11:00 and 17:00), short.
+  if (h !== 11 && h !== 17) return 0;
   const slot = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`waiting_customers_${now.toISOString().slice(0, 13)}`]);
   if (!slot.rowCount) return 0;
   const list = await waitingCustomers();
@@ -42,8 +43,10 @@ export async function sweepWaitingCustomers(): Promise<number> {
   }
   if (!fresh.length) return 0;
   const wait = (m: number) => (m >= 120 ? `${Math.round(m / 60)}h` : `${m} min`);
-  const lines = fresh.slice(0, 12).map((w) => `• ${w.name ?? `…${w.phone.slice(-4)}`} (${w.at}, waiting ${wait(w.mins)}): "${w.last || 'photo / voice'}"`);
-  const text = `⏳ ${fresh.length === 1 ? '1 customer is' : `${fresh.length} customers are`} waiting for a reply on 0777:\n\n${lines.join('\n')}\n\nShall I reply to them instead of you? Say "yes, reply to all" or "reply to …" 🌸`;
+  const cut = (t: string) => { const a = Array.from(t); return a.length > 35 ? a.slice(0, 34).join('') + '…' : t; };
+  const lines = fresh.slice(0, 4).map((w) => `• ${w.name ?? `…${w.phone.slice(-4)}`} (${wait(w.mins)}): "${cut(w.last || 'photo / voice')}"`);
+  if (fresh.length > 4) lines.push(`• +${fresh.length - 4} more`);
+  const text = `⏳ ${fresh.length} waiting on 0777:\n${lines.join('\n')}\nShall I reply for you? 🌸`;
   const { sendBrief } = await import('./sheikha.js');
   await sendBrief(text, 'Customers waiting ⏳');
   return fresh.length;

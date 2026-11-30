@@ -166,12 +166,10 @@ export async function designsBrief(): Promise<{ count: number; text: string }> {
      GROUP BY e.id, e.event_date, e.start_time, th.name, e.custom_theme
      ORDER BY e.event_date, e.start_time LIMIT 15`);
   if (!r.rows.length) return { count: 0, text: '' };
-  const lines = r.rows.map((x: any, i: number) => `${i + 1}. ${x.day} · ${x.theme ?? 'theme not set'}${x.kid ? ` · ${x.kid}` : ''} (${x.id})\n   ✏️ ${x.designs}`);
-  const text = [
-    `Hi Marsha ☀️ These parties still have designs not marked done:`,
-    lines.join('\n'),
-    'If any are finished, just tell me which and I\'ll mark them done in the system ✅ If not, want us to start working on them?',
-  ].join('\n\n');
+  // Owner, 30 Nov: «وايد رسائل وكلها طويلة». One short line per party, at most 5.
+  const lines = r.rows.slice(0, 5).map((x: any) => `• ${x.day} · ${x.theme ?? 'theme not set'} (${String(x.designs).split(',').length} designs)`);
+  if (r.rows.length > 5) lines.push(`• +${r.rows.length - 5} more`);
+  const text = [`✏️ Designs not done yet:`, lines.join('\n'), 'Done ones? Tell me which ✅'].join('\n');
   return { count: r.rows.length, text };
 }
 
@@ -850,6 +848,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       reply = `${reply}\n\n⚠️ Correction: nothing has been sent to any customer yet. Say "go" and I'll send it.`;
     }
     if (!reply) return;
+    reply = await shortenForMarsha(reply);
     if (dry) { dry.reply = reply; dry.team = team; return; }
     const r = await sendWhatsAppText({ to: COMPANY, body: reply.slice(0, 1500), fromStaff: true, allowCompanyPhone: true });
     if (r.ok) await recordOutboundMessage({ phone: COMPANY, body: reply, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
@@ -947,4 +946,21 @@ export async function sweepTwoDayCheck(): Promise<void> {
   } catch (err) {
     console.error('[sheikha] two-day check failed:', (err as Error).message);
   }
+}
+
+/**
+ * Owner, 30 Nov: «الرسائل اللي طرشتها الشيخة لمارشا وايد وكلها طويلة، تعبت وأنا أقراها».
+ * A reply longer than 6 lines / 500 characters is rewritten short before it goes out.
+ */
+export async function shortenForMarsha(text: string): Promise<string> {
+  const lines = text.split('\n').filter((l) => l.trim());
+  if (lines.length <= 6 && text.length <= 500) return text;
+  const { generateText } = await import('../integrations/anthropic.js');
+  const out = await generateText({
+    priority: 'essential', maxTokens: 400,
+    system: 'Rewrite this WhatsApp message to Marsha so it is SHORT: at most 5 short lines, casual English, one emoji at the start. Keep every fact, number, price, name, receipt/EV number and wa.me link that matters, and any question she must answer. Drop greetings, apologies, explanations and repetition. Never add anything new. Reply with the message only.',
+    prompt: text.slice(0, 4000),
+  }).catch(() => null);
+  const t = String(out ?? '').trim();
+  return t && t.length < text.length ? t : text;
 }
