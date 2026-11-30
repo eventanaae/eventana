@@ -1,77 +1,180 @@
-// The office TV page (owner, 30 Nov). Kept as a TS string so the build ships it.
+// The office TV page (owner, 30 Nov; redesigned 1 Dec). Kept as a TS string so the build ships it.
+// Five slides that rotate by themselves; data refreshes every minute; no money anywhere.
 export const BOARD_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Eventana · Office Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--pink:#F06CA8;--lilac:#B9A7F2;--ink:#2B2340;--soft:#FFF6FB;--ok:#2FB37A;--warn:#F29B38}
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:linear-gradient(135deg,#FFF0F7,#EFEAFF);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);overflow:hidden}
-header{display:flex;justify-content:space-between;align-items:center;padding:2.2vh 3vw 0}
-.brand{font-weight:900;font-size:3.4vh;letter-spacing:.06em;background:linear-gradient(90deg,var(--pink),#8E7BEA);-webkit-background-clip:text;color:transparent}
-.clock{font-size:3vh;font-weight:700;opacity:.8}
-.dots{display:flex;gap:.8vw}.dots i{width:1.1vh;height:1.1vh;border-radius:50%;background:#d9cfee}.dots i.on{background:var(--pink)}
-.slide{position:absolute;inset:10vh 3vw 4vh;opacity:0;transition:opacity .8s}.slide.on{opacity:1}
-h1{font-size:5.4vh;margin:0 0 2.4vh}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1.6vh 1.6vw}
-.card{background:#fff;border-radius:2vh;padding:1.8vh 1.6vw;box-shadow:0 .6vh 2vh rgba(120,80,160,.10);display:flex;gap:1.4vw;align-items:center}
-.card.hot{border:.4vh solid var(--pink)}
-.date{min-width:9vw;text-align:center;font-weight:800;font-size:2.6vh;color:var(--pink)}
-.date small{display:block;font-size:1.8vh;color:#8a7fa6;font-weight:700}
-.t{font-size:2.8vh;font-weight:800}.s{font-size:2vh;color:#6d6488;margin-top:.4vh}
-.tag{display:inline-block;padding:.3vh .8vw;border-radius:99px;font-size:1.8vh;font-weight:700;margin-right:.5vw}
-.ok{background:#E3F7EE;color:var(--ok)}.warn{background:#FFF0DF;color:#C96F0B}
-.list{font-size:2.8vh;line-height:1.6}.list div{background:#fff;border-radius:1.6vh;padding:1.2vh 1.4vw;margin-bottom:1.1vh}
-.stars{display:grid;grid-template-columns:repeat(3,1fr);gap:2vh 2vw}
-.star{background:#fff;border-radius:2.4vh;padding:2.6vh 1.6vw;text-align:center}
-.star .n{font-size:4vh;font-weight:900}.star .big{font-size:6vh}.star .m{font-size:2.2vh;color:#6d6488}
-.quote{background:#fff;border-radius:2.4vh;padding:2.6vh 2vw;font-size:3vh;margin-bottom:2vh}
-.quote b{color:var(--pink)}
-.bar{height:6vh;background:#fff;border-radius:99px;overflow:hidden;margin:3vh 0}
-.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pink),#8E7BEA);border-radius:99px}
-.huge{font-size:12vh;font-weight:900;line-height:1}.muted{color:#8a7fa6;font-size:2.6vh}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:3vw}
-.empty{font-size:3vh;color:#8a7fa6}
+:root{--bg1:#1B1330;--bg2:#2A1B47;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.12);--ink:#FFF7FC;--dim:#BFB2DA;
+--pink:#FF79B4;--lilac:#B9A2FF;--mint:#5BE3A8;--amber:#FFB54D;--red:#FF6B7A}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);
+font-family:Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+background:radial-gradient(1200px 700px at 85% -10%,rgba(255,121,180,.28),transparent 60%),radial-gradient(1000px 700px at -10% 110%,rgba(185,162,255,.25),transparent 60%),linear-gradient(160deg,var(--bg1),var(--bg2))}
+h1,h2,.brand,.f{font-family:Fredoka,Nunito,system-ui,sans-serif}
+header{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:2.6vh 3.2vw}
+.brand{font-weight:700;font-size:3.2vh;letter-spacing:.08em}
+.brand b{background:linear-gradient(90deg,var(--pink),var(--lilac));-webkit-background-clip:text;background-clip:text;color:transparent}
+.clock{text-align:right}.clock .t{font-family:Fredoka,sans-serif;font-size:4.4vh;font-weight:600;line-height:1}.clock .d{font-size:2vh;color:var(--dim);font-weight:700}
+.slide{position:absolute;inset:11vh 3.2vw 6vh;opacity:0;transform:translateY(1.5vh);transition:opacity .9s,transform .9s}
+.slide.on{opacity:1;transform:none}
+h1{font-size:5.6vh;font-weight:700;margin:0 0 2.6vh;display:flex;align-items:center;gap:1.2vw}
+h1 .sub{font-family:Nunito,sans-serif;font-size:2.4vh;color:var(--dim);font-weight:700;margin-left:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:2.6vh;backdrop-filter:blur(6px)}
+.chip{display:inline-flex;align-items:center;gap:.4vw;padding:.5vh 1vw;border-radius:99px;font-size:1.9vh;font-weight:800;white-space:nowrap}
+.c-ok{background:rgba(91,227,168,.16);color:var(--mint)}.c-warn{background:rgba(255,181,77,.16);color:var(--amber)}
+.c-red{background:rgba(255,107,122,.18);color:var(--red)}.c-dim{background:rgba(255,255,255,.08);color:var(--dim)}
+.empty{font-size:3.2vh;color:var(--dim);padding:6vh 0;text-align:center}
+/* parties */
+.pw{display:grid;grid-template-columns:1.05fr 1fr;gap:2vw;height:calc(100% - 9vh)}
+.hero{display:flex;flex-direction:column;gap:2vh}
+.hero .card{padding:3vh 2.2vw;flex:1;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
+.hero .card:before{content:"";position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,121,180,.22),rgba(185,162,255,.10));pointer-events:none}
+.when{font-family:Fredoka,sans-serif;font-weight:700;font-size:2.4vh;letter-spacing:.14em;color:var(--pink)}
+.hero .th{font-family:Fredoka,sans-serif;font-size:6vh;font-weight:700;line-height:1.05;margin:.6vh 0 .8vh}
+.hero .meta{font-size:2.6vh;color:var(--dim);font-weight:700;margin-bottom:1.6vh}
+.row{display:flex;flex-wrap:wrap;gap:.6vw}
+.list{display:flex;flex-direction:column;gap:1.3vh;overflow:hidden}
+.item{display:grid;grid-template-columns:8.5vw 1fr;align-items:center;gap:1.2vw;padding:1.5vh 1.4vw}
+.item .dd{font-family:Fredoka,sans-serif;text-align:center;line-height:1.05}
+.item .dd b{display:block;font-size:4vh;font-weight:700}.item .dd span{font-size:1.8vh;color:var(--pink);font-weight:700;letter-spacing:.1em}
+.item .th{font-size:2.8vh;font-weight:800}.item .meta{font-size:1.9vh;color:var(--dim);font-weight:700;margin:.2vh 0 .7vh}
+/* team today */
+.team{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:1.8vh 1.4vw;height:calc(100% - 9vh)}
+.person{padding:2vh 1.4vw;display:flex;flex-direction:column;overflow:hidden}
+.ph{display:flex;align-items:center;gap:1vw;margin-bottom:1.4vh}
+.av{width:6vh;height:6vh;border-radius:50%;display:grid;place-items:center;font-family:Fredoka,sans-serif;font-weight:700;font-size:3vh;color:#1B1330;flex:none}
+.pn{font-family:Fredoka,sans-serif;font-size:3.2vh;font-weight:700;line-height:1}.pr{font-size:1.7vh;color:var(--dim);font-weight:700}
+.ph .chip{margin-left:auto}
+.todo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.9vh}
+.todo li{display:flex;gap:.7vw;align-items:baseline;font-size:2.1vh;font-weight:700;line-height:1.3;min-width:0}
+.todo li div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.todo li i{flex:none;width:1.3vh;height:1.3vh;border-radius:50%;border:.3vh solid var(--lilac);transform:translateY(.15vh)}
+.todo li.late i{border-color:var(--red);background:var(--red)}
+.todo li small{color:var(--dim);font-weight:700;font-size:1.7vh;white-space:nowrap}
+.allgood{margin:auto;text-align:center;font-size:2.6vh;color:var(--mint);font-weight:800}
+.more{margin-top:auto;padding-top:.8vh;font-size:1.8vh;color:var(--dim);font-weight:800}
+/* stars */
+.sw{display:grid;grid-template-columns:1.35fr 1fr;gap:2.4vw;height:calc(100% - 9vh)}
+.podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;align-items:end;gap:1.4vw;height:100%}
+.pod{padding:3vh 1vw 2.6vh;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.pod .medal{font-size:7vh;line-height:1}.pod .nm{font-family:Fredoka,sans-serif;font-size:4.2vh;font-weight:700;margin:.8vh 0 .2vh}
+.pod .pts{font-family:Fredoka,sans-serif;font-size:6vh;font-weight:700;background:linear-gradient(90deg,var(--pink),var(--lilac));-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1}
+.pod .pl{font-size:1.8vh;color:var(--dim);font-weight:800;letter-spacing:.12em}
+.pod .why{font-size:1.9vh;color:var(--dim);font-weight:700;margin-top:1.2vh}
+.p1{height:100%}.p2{height:82%}.p3{height:70%}
+.side{padding:2.6vh 1.8vw;display:flex;flex-direction:column}
+.side h2{font-size:3.2vh;margin:0 0 1.6vh;font-weight:700}
+.rank{display:flex;align-items:center;gap:1vw;padding:1.3vh 0;border-bottom:1px solid var(--line);font-size:2.6vh;font-weight:800}
+.rank:last-child{border:0}.rank .n{width:3.4vh;color:var(--dim)}.rank .p{margin-left:auto;font-family:Fredoka,sans-serif;color:var(--pink)}
+.note{font-size:1.8vh;color:var(--dim);font-weight:700;margin-top:auto;padding-top:1.4vh}
+/* families */
+.fam{display:grid;grid-template-columns:repeat(3,1fr);gap:2vh 1.6vw}
+.q{padding:3vh 1.8vw;display:flex;flex-direction:column;gap:1.4vh;min-height:30vh}
+.q .st{font-size:3.4vh;letter-spacing:.2vw}.q .tx{font-size:2.8vh;font-weight:700;line-height:1.35}
+.q .tx.big{font-family:Fredoka,sans-serif;font-size:3.6vh}
+.q .by{margin-top:auto;display:flex;align-items:center;gap:.8vw;font-size:2vh;color:var(--dim);font-weight:800}
+/* month */
+.mw{display:grid;grid-template-columns:1.2fr 1fr;gap:2.4vw;height:calc(100% - 9vh)}
+.goal{padding:4vh 2.6vw;display:flex;flex-direction:column;justify-content:center}
+.huge{font-family:Fredoka,sans-serif;font-size:15vh;font-weight:700;line-height:.95}.huge span{font-size:6vh;color:var(--dim)}
+.bar{height:4.4vh;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin:3vh 0 2vh}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pink),var(--lilac));border-radius:99px;transition:width 1.2s}
+.big2{font-size:2.8vh;font-weight:800;color:var(--dim)}
+.stack{display:flex;flex-direction:column;gap:2vh}.stack .card{padding:2.4vh 1.8vw}
+.stack h2{font-size:3vh;margin:0 0 1.2vh;font-weight:700}
+.mi{display:flex;justify-content:space-between;gap:1vw;font-size:2.2vh;font-weight:700;padding:.6vh 0}
+.mi span{color:var(--dim)}
+footer{position:absolute;left:3.2vw;right:3.2vw;bottom:2.2vh;display:flex;align-items:center;gap:1vw}
+.dots{display:flex;gap:.6vw}.dots i{width:1vh;height:1vh;border-radius:99px;background:rgba(255,255,255,.2);transition:all .4s}.dots i.on{width:4vh;background:var(--pink)}
+.upd{margin-left:auto;font-size:1.7vh;color:var(--dim);font-weight:700}
 </style></head><body>
-<header><div class="brand">EVENTANA · TEAM BOARD</div><div class="dots" id="dots"></div><div class="clock" id="clock"></div></header>
+<header><div class="brand"><b>EVENTANA</b> · TEAM BOARD</div><div class="clock"><div class="t" id="ct"></div><div class="d" id="cd"></div></div></header>
 <section class="slide" id="s0"></section><section class="slide" id="s1"></section><section class="slide" id="s2"></section>
 <section class="slide" id="s3"></section><section class="slide" id="s4"></section>
+<footer><div class="dots" id="dots"></div><div class="upd" id="upd"></div></footer>
 <script>
 const KEY = location.pathname.split('/').filter(Boolean).pop();
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const COLORS = ['#FF79B4', '#B9A2FF', '#5BE3A8', '#FFB54D', '#7CC8FF', '#FF9E80'];
+const LABEL = { ready: 'ready to start', waiting_design: 'waiting for design', in_progress: 'in progress', issue: 'issue' };
 let D = null, cur = 0;
-function render() {
-  if (!D) return;
+const crewChip = (e) => e.crew ? '<span class="chip c-ok">👥 ' + esc(e.crew_names || e.crew + ' crew') + '</span>' : '<span class="chip c-warn">⚠️ No crew yet</span>';
+const designChip = (e) => e.designs_open ? '<span class="chip c-warn">✏️ ' + e.designs_open + (e.designs_open === 1 ? ' design' : ' designs') + ' to do</span>' : '<span class="chip c-ok">✅ Designs ready</span>';
+function parties() {
   const p = D.parties;
-  document.getElementById('s0').innerHTML = '<h1>🎉 Parties this week</h1>' + (p.length ? '<div class="grid">' + p.map((e) =>
-    \`<div class="card \${e.today || e.tomorrow ? 'hot' : ''}"><div class="date">\${esc(e.day)}<small>\${e.today ? 'TODAY' : e.tomorrow ? 'TOMORROW' : esc(e.time || '')}</small></div>
-     <div><div class="t">\${esc(e.theme)}</div><div class="s">\${esc(e.emirate || '')}\${e.time && (e.today || e.tomorrow) ? ' · ' + esc(e.time) : ''}\${e.kids ? ' · ' + e.kids + ' kids' : ''}</div>
-     <div style="margin-top:.8vh"><span class="tag \${e.crew ? 'ok' : 'warn'}">\${e.crew ? '👥 ' + esc(e.crew_names || e.crew + ' crew') : '⚠️ No crew yet'}</span>
-     <span class="tag \${e.designs_open ? 'warn' : 'ok'}">\${e.designs_open ? '✏️ ' + e.designs_open + (e.designs_open === 1 ? ' design to do' : ' designs to do') : '✅ Designs ready'}</span></div></div></div>\`).join('') + '</div>'
-    : '<div class="empty">No parties in the next 7 days.</div>');
-  document.getElementById('s1').innerHTML = '<h1>✅ Today\\'s work</h1><div class="two"><div><div class="muted">Prep due today & tomorrow</div><div class="list">' +
-    (D.prep.length ? D.prep.map((t) => \`<div>• \${esc(t.title)} <span class="muted">(\${esc(t.theme)}, \${esc(t.day)})</span></div>\`).join('') : '<div>All prep done 👏</div>') +
-    '</div></div><div><div class="muted">Missing items' + (new Date().getDay() === 2 ? ' · 🛒 Shopping day!' : '') + '</div><div class="list">' +
-    (D.missing.length ? D.missing.map((m) => \`<div>• \${esc(m.item)} ×\${m.quantity}\${m.who ? ' <span class="muted">→ ' + esc(m.who) + '</span>' : ''}\${m.status === 'ordered' ? ' <span class="tag ok">ordered</span>' : ''}</div>\`).join('') : '<div>Nothing missing 🎉</div>') + '</div></div></div>';
-  const star = (list, title) => '<h1>' + title + '</h1>' + (list.length ? '<div class="stars">' + list.map((s, i) =>
-    \`<div class="star"><div class="big">\${['🥇', '🥈', '🥉', '⭐', '⭐', '⭐'][i]}</div><div class="n">\${esc(s.name)}</div>
-     <div class="m">\${s.parties} parties\${s.ratings ? ' · ' + s.stars + '★ from ' + s.ratings + (s.ratings === 1 ? ' family' : ' families') : ''}</div></div>\`).join('') + '</div>' : '<div class="empty">The stars will show here soon.</div>');
-  document.getElementById('s2').innerHTML = star(D.starsWeek, '🏆 Stars of the week') +
-    (D.tipsWeek.length ? '<div class="muted" style="margin-top:3vh">💝 Tips this week: ' + D.tipsWeek.map((t) => esc(t.name)).join(', ') + '</div>' : '');
-  document.getElementById('s3').innerHTML = '<h1>⭐ What families say</h1>' + (D.love.length ? D.love.map((r) =>
-    \`<div class="quote">\${'⭐'.repeat(r.stars)}<br>“\${esc(String(r.feedback).slice(0, 220))}”<br><span class="muted"><b>\${esc(r.theme)}</b> · \${esc(r.emirate || '')}</span></div>\`).join('') : '<div class="empty">New reviews will show here.</div>');
-  const m = D.month, pct = Math.min(100, Math.round(100 * m.booked / m.goal));
-  document.getElementById('s4').innerHTML = \`<h1>🎯 This month</h1><div class="two"><div><div class="huge">\${m.booked}<span class="muted" style="font-size:5vh"> / \${m.goal}</span></div>
-    <div class="muted">parties booked this month · goal \${m.goal}</div><div class="bar"><i style="width:\${pct}%"></i></div>
-    <div class="muted">\${m.done} done so far · \${Math.max(0, m.goal - m.booked)} more to reach the goal 💪</div></div>
-    <div>\${star(D.starsMonth.slice(0, 3), '🏅 Stars of the month')}\${D.birthdays.length ? '<div class="quote">🎂 Birthdays: ' + D.birthdays.map((b) => '<b>' + esc(b.name) + '</b> ' + esc(b.day)).join(', ') + '</div>' : ''}</div></div>\`;
+  if (!p.length) return '<h1>🎉 Parties this week</h1><div class="empty">No parties in the next 7 days.</div>';
+  const hot = p.filter((e) => e.today || e.tomorrow).slice(0, 2), rest = p.filter((e) => !hot.includes(e)).slice(0, 6);
+  const heroCard = (e) => '<div class="card"><div class="when">' + (e.today ? 'TODAY' : 'TOMORROW') + (e.time ? ' · ' + esc(e.time) : '') + '</div>' +
+    '<div class="th">' + esc(e.theme) + '</div><div class="meta">📍 ' + esc(e.emirate || '') + (e.kids ? ' · ' + e.kids + ' kids' : '') + '</div>' +
+    '<div class="row">' + crewChip(e) + designChip(e) + '</div></div>';
+  const item = (e) => { const [dw, dn, mo] = String(e.day).split(' ');
+    return '<div class="card item"><div class="dd"><span>' + esc(dw).toUpperCase() + '</span><b>' + esc(dn) + '</b><span>' + esc(mo).toUpperCase() + '</span></div>' +
+      '<div><div class="th">' + esc(e.theme) + '</div><div class="meta">📍 ' + esc(e.emirate || '') + (e.time ? ' · ' + esc(e.time) : '') + '</div>' +
+      '<div class="row">' + crewChip(e) + designChip(e) + '</div></div></div>'; };
+  return '<h1>🎉 Parties this week<span class="sub">' + p.length + ' in the next 7 days</span></h1><div class="pw"><div class="hero">' +
+    (hot.length ? hot.map(heroCard).join('') : '<div class="card"><div class="when">TODAY</div><div class="th">No party today</div><div class="meta">Perfect day to get ahead on prep 💪</div></div>') +
+    '</div><div class="list">' + (rest.length ? rest.map(item).join('') : '<div class="empty">Nothing else this week.</div>') + '</div></div>';
 }
+function team() {
+  const people = D.people || [];
+  const box = (x, i) => { const todo = x.todo || [], show = todo.slice(0, 5), N = 5;
+    return '<div class="card person"><div class="ph"><div class="av" style="background:' + COLORS[i % COLORS.length] + '">' + esc(String(x.name)[0] || '') + '</div>' +
+      '<div><div class="pn">' + esc(x.name) + '</div><div class="pr">' + esc(x.role || '') + '</div></div>' +
+      (x.done_today ? '<span class="chip c-ok">✅ ' + x.done_today + ' done</span>' : '') + '</div>' +
+      (show.length ? '<ul class="todo">' + show.map((t) => '<li class="' + (t.late ? 'late' : '') + '"><i></i><div>' + esc(t.title) +
+        ' <small>· ' + esc(t.theme) + ' ' + esc(t.day) + (t.late ? ' · overdue' : '') + (LABEL[t.status] && !t.late ? ' · ' + LABEL[t.status] : '') + '</small></div></li>').join('') + '</ul>'
+        : '<div class="allgood">All done for today 🎉</div>') +
+      (todo.length > 5 ? '<div class="more">+ ' + (todo.length - 5) + ' more</div>' : '') + '</div>'; };
+  const miss = D.missing || [];
+  const missBox = '<div class="card person"><div class="ph"><div class="av" style="background:#FFB54D">🛒</div><div><div class="pn">Missing items</div><div class="pr">' +
+    (new Date().getDay() === 2 ? 'Tuesday = shopping day!' : 'to buy or order') + '</div></div></div>' +
+    (miss.length ? '<ul class="todo">' + miss.slice(0, 6).map((m) => '<li><i></i><div>' + esc(m.item) + ' ×' + m.quantity + (m.status === 'ordered' ? ' <small>· ordered ✓</small>' : '') + '</div></li>').join('') + '</ul>'
+      : '<div class="allgood">Nothing missing 🎉</div>') + '</div>';
+  return '<h1>✅ Today\\'s work<span class="sub">tick it in Ops and it updates here</span></h1><div class="team">' + people.slice(0, 5).map(box).join('') + missBox + '</div>';
+}
+function stars() {
+  const w = D.starsWeek || [], m = D.starsMonth || [];
+  const medal = ['🥇', '🥈', '🥉'], order = [1, 0, 2], cls = ['p1', 'p2', 'p3'];
+  const why = (s) => [s.parties ? s.parties + (s.parties === 1 ? ' party' : ' parties') : '', s.five ? s.five + ' × 5★' : '', s.glam ? s.glam + ' Glam' : ''].filter(Boolean).join(' · ');
+  const pod = w.length ? '<div class="podium">' + order.filter((k) => w[k]).map((k) => '<div class="card pod ' + cls[k] + '"><div class="medal">' + medal[k] + '</div>' +
+    '<div class="nm">' + esc(w[k].name) + '</div><div class="pts">' + w[k].points + '</div><div class="pl">POINTS</div><div class="why">' + why(w[k]) + '</div></div>').join('') + '</div>'
+    : '<div class="card empty">Points from this week\\'s parties will show here.</div>';
+  const side = '<div class="card side"><h2>🏅 Stars of ' + esc(D.starsMonthLabel || 'the month') + '</h2>' +
+    (m.length ? m.slice(0, 5).map((s, i) => '<div class="rank"><span class="n">' + (i + 1) + '</span>' + esc(s.name) + '<span class="p">' + s.points + ' pts</span></div>').join('') : '<div class="empty">Soon ✨</div>') +
+    '<div class="note">20 per party · 40 per 5★ · 40 per Glam Doll' + (D.tipsWeek && D.tipsWeek.length ? '<br>💝 Tips this week: ' + D.tipsWeek.map((t) => esc(t.name)).join(', ') : '') + '</div></div>';
+  return '<h1>🏆 Stars of the week<span class="sub">last 7 days · by points</span></h1><div class="sw">' + pod + side + '</div>';
+}
+function families() {
+  const l = D.love || [];
+  if (!l.length) return '<h1>💖 What families say</h1><div class="empty">New reviews from the last 10 days will show here.</div>';
+  return '<h1>💖 What families say<span class="sub">last 10 days</span></h1><div class="fam">' + l.map((r) => '<div class="card q"><div class="st">' + '⭐'.repeat(r.stars) + '</div>' +
+    (r.feedback ? '<div class="tx">“' + esc(String(r.feedback).slice(0, 180)) + '”</div>' : '<div class="tx big">' + (r.stars === 5 ? 'Full marks! 🎉' : 'Happy family 😊') + '</div>') +
+    '<div class="by"><span class="chip c-dim">' + (r.src === 'google' ? 'Google review' : 'Eventana app') + '</span>' + (r.theme ? esc(r.theme) + (r.emirate ? ' · ' + esc(r.emirate) : '') : '') + '</div></div>').join('') + '</div>';
+}
+function month() {
+  const m = D.month, pct = Math.min(100, Math.round(100 * m.booked / m.goal));
+  const bd = D.birthdays || [];
+  return '<h1>🎯 This month</h1><div class="mw"><div class="card goal"><div class="huge">' + m.booked + '<span> / ' + m.goal + '</span></div>' +
+    '<div class="big2">parties booked · goal ' + m.goal + '</div><div class="bar"><i style="width:' + pct + '%"></i></div>' +
+    '<div class="big2">' + (m.booked >= m.goal ? 'Goal reached! 🎉' : (m.goal - m.booked) + ' more to reach the goal 💪') + ' · ' + m.done + ' done so far</div></div>' +
+    '<div class="stack">' + (bd.length ? '<div class="card"><h2>🎂 Birthdays</h2>' + bd.map((b) => '<div class="mi"><b>' + esc(b.name) + '</b><span>' + esc(b.day) + '</span></div>').join('') + '</div>' : '') +
+    '<div class="card"><h2>📅 Coming up</h2>' + (D.parties || []).slice(0, 4).map((e) => '<div class="mi"><b>' + esc(e.theme) + '</b><span>' + esc(e.day) + ' · ' + esc(e.emirate || '') + '</span></div>').join('') + '</div></div></div>';
+}
+const SLIDES = [parties, team, stars, families, month], SECS = [20, 30, 18, 15, 15];
+function render() { if (!D) return; SLIDES.forEach((f, i) => { try { document.getElementById('s' + i).innerHTML = f(); } catch (e) {} });
+  document.getElementById('upd').textContent = 'Updated ' + new Date(D.at).toLocaleTimeString('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit' }); }
 function show(i) { document.querySelectorAll('.slide').forEach((s, k) => s.classList.toggle('on', k === i));
-  document.getElementById('dots').innerHTML = [0, 1, 2, 3, 4].map((k) => \`<i class="\${k === i ? 'on' : ''}"></i>\`).join(''); }
-async function load() { try { const r = await fetch(\`/board/\${KEY}/data\`); if (r.ok) { D = await r.json(); render(); } } catch {} }
-function tick() { document.getElementById('clock').textContent = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dubai', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+  document.getElementById('dots').innerHTML = SLIDES.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join(''); }
+function next() { show(cur); setTimeout(() => { cur = (cur + 1) % SLIDES.length; next(); }, SECS[cur] * 1000); }
+async function load() { try { const r = await fetch('/board/' + KEY + '/data', { cache: 'no-store' }); if (r.ok) { D = await r.json(); render(); } } catch (e) {} }
+function tick() { const n = new Date(), o = { timeZone: 'Asia/Dubai' };
+  document.getElementById('ct').textContent = n.toLocaleTimeString('en-GB', { ...o, hour: '2-digit', minute: '2-digit' });
+  document.getElementById('cd').textContent = n.toLocaleDateString('en-GB', { ...o, weekday: 'long', day: 'numeric', month: 'long' }); }
 load(); setInterval(load, 60000);
 // Pick up any new version of the board by itself (owner: «الابديت اول باول»).
 setTimeout(() => location.reload(), 3600000);
 // Keep the screen awake where the browser allows it.
-try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch {} tick(); setInterval(tick, 10000); show(0);
-setInterval(() => { cur = (cur + 1) % 5; show(cur); }, 20000);
+try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
+tick(); setInterval(tick, 10000); next();
 </script></body></html>
 `;
