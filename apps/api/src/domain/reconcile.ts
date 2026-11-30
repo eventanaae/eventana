@@ -397,10 +397,11 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
     .then(({ sweepStaffWaQueue }) => sweepStaffWaQueue())
     .catch((err) => console.error('[team-reminder] failed:', err));
 
-  // Sheikha's reminders to Marsha (AI team).
-  await import('./sheikha.js')
-    .then(async ({ sweepSheikhaReminders, sweepTomorrowBrief, sweepDesignsBrief, sweepTwoDayCheck }) => { await sweepSheikhaReminders(); await sweepDesignsBrief(); await sweepTomorrowBrief(); await sweepTwoDayCheck(); await (await import('./waitingCustomers.js')).sweepWaitingCustomers(); await (await import('./adsWeekly.js')).sweepAdsWeekly().catch(() => {}); await (await import('./customerQueue.js')).sweepCustomerQueue().catch((e) => console.error('[customer-queue]', e)); await (await import('./followupOffer.js')).sweepFollowupOffer().catch((e) => console.error('[followup-offer]', e)); await (await import('./offerBlast.js')).sweepOfferBlast().catch((e) => console.error('[offer-blast]', e)); })
-    .catch((err) => console.error('[sheikha] sweep failed:', err));
+  // Sheikha's reminders to Marsha (AI team), the customer queue and the offers.
+  // Audit 30 Nov: each step runs on its own. They used to be one chain, so a single failing
+  // brief (e.g. a WhatsApp error in the tomorrow brief) silently skipped the customer queue,
+  // the 3-day follow-up offer and the offer blast for that whole sweep.
+  await runSheikhaSweeps();
 
   // Owner task protocol (28 Nov): results, blocks and delays of the owner's tasks → Shamma → owner.
   await import('./ownerTasks.js')
@@ -463,6 +464,31 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
     .catch((err) => console.error('[sale-backfill] failed:', err));
 
   return report;
+}
+
+/**
+ * The Sheikha / customer-message sweeps, in order, each isolated: one step failing is logged
+ * and never stops the steps after it. Returns the labels of the steps that failed (for tests).
+ */
+export async function runSheikhaSweeps(
+  steps?: Array<[string, () => Promise<unknown>]>,
+): Promise<string[]> {
+  const list: Array<[string, () => Promise<unknown>]> = steps ?? [
+    ['sheikha-reminders', async () => (await import('./sheikha.js')).sweepSheikhaReminders()],
+    ['designs-brief', async () => (await import('./sheikha.js')).sweepDesignsBrief()],
+    ['tomorrow-brief', async () => (await import('./sheikha.js')).sweepTomorrowBrief()],
+    ['two-day-check', async () => (await import('./sheikha.js')).sweepTwoDayCheck()],
+    ['waiting-customers', async () => (await import('./waitingCustomers.js')).sweepWaitingCustomers()],
+    ['ads-weekly', async () => (await import('./adsWeekly.js')).sweepAdsWeekly()],
+    ['customer-queue', async () => (await import('./customerQueue.js')).sweepCustomerQueue()],
+    ['followup-offer', async () => (await import('./followupOffer.js')).sweepFollowupOffer()],
+    ['offer-blast', async () => (await import('./offerBlast.js')).sweepOfferBlast()],
+  ];
+  const failed: string[] = [];
+  for (const [label, run] of list) {
+    try { await run(); } catch (err) { failed.push(label); console.error(`[${label}] sweep failed:`, err); }
+  }
+  return failed;
 }
 
 let timer: NodeJS.Timeout | null = null;
