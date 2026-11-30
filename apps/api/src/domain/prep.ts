@@ -21,9 +21,10 @@ import { celebrationLabel } from '@eventana/shared';
 export const PREP_SKILLS: Record<string, string[]> = {
   Marsha: ['design'],
   Dindo: ['backdrop', 'cake_stand', 'inflatable', 'foam', 'ice_cream_machine', 'braid_corner', 'balloons'],
-  Diana: ['inflatable', 'popcorn', 'cotton_candy', 'table_setup', 'robes', 'braid_corner', 'food_station', 'balloons'],
-  Gloria: ['entertainer_costume', 'inflatable', 'tables_chairs', 'speaker', 'foam', 'kids_pedicure', 'food_station', 'glam_dolls'],
-  Jane: ['face_painting_prep', 'inflatable', 'entrance_stand', 'table_setup', 'giveaways', 'instant_camera', 'slide_balls', 'kids_manicure', 'spa_tables', 'food_station'],
+  // Owner, 1 Dec 2026: Diana left the team. Her skills moved to Gloria (popcorn, cotton candy,
+  // table setup) and Jane (robes); her open prep tasks were shared out (oneTimeFixes).
+  Gloria: ['entertainer_costume', 'inflatable', 'tables_chairs', 'speaker', 'foam', 'kids_pedicure', 'food_station', 'glam_dolls', 'popcorn', 'cotton_candy', 'table_setup'],
+  Jane: ['face_painting_prep', 'inflatable', 'entrance_stand', 'table_setup', 'giveaways', 'instant_camera', 'slide_balls', 'kids_manicure', 'spa_tables', 'food_station', 'robes'],
 };
 
 // How many days before the event each kind of task is due.
