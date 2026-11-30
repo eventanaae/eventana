@@ -31,6 +31,7 @@ const PayLink = lazy(() => import('./screens/PayLink').then((m) => ({ default: m
 const TermsSheet = lazy(() => import('./screens/Terms').then((m) => ({ default: m.TermsSheet })));
 const PrivacySheet = lazy(() => import('./screens/Privacy').then((m) => ({ default: m.PrivacySheet })));
 import { landingFromPath, LANDING_ROUTES, type LandingRoute } from './landing';
+import { navBack, syncHistory } from './nav';
 
 /** On a laptop, the bare home shows this full marketing page (a real website)
  *  instead of the mobile app in a phone frame. The flagship "Party organizer in
@@ -518,6 +519,26 @@ export default function App() {
     } catch { /* storage blocked */ }
   }, [screen, orderId, orderToken]);
 
+  // Browser history: every screen is its own history entry, so the phone's
+  // Back button returns to the previous step instead of leaving the site (see
+  // nav.ts). The checkout wizard adds one entry per step on top of this.
+  useEffect(() => { syncHistory(screen); }, [screen]);
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const s = (e.state as { evS?: unknown } | null)?.evS;
+      if (typeof s !== 'string') return; // not one of ours (e.g. a #hash change)
+      // Only screens that rebuild from the saved draft/state are re-opened by
+      // Back/Forward. A payment confirmation, pay link or feedback link is never
+      // re-entered from history: it falls back to the home screen.
+      const target: Screen = s === 'home' || s === 'profile' || s === 'myevent' || RESTORABLE.has(s) ? (s as Screen) : 'home';
+      if (target !== s) { try { history.replaceState({ evS: target }, ''); } catch { /* ignore */ } }
+      setScreen(target);
+      document.getElementById('screen-scroll')?.scrollTo({ top: 0 });
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   const update = useCallback((patch: Partial<Draft>) => {
     setDraft((d) => ({ ...d, ...patch }));
   }, []);
@@ -598,6 +619,9 @@ export default function App() {
    */
   const go = useCallback((next: Screen) => {
     const target = next === 'build' && !draftRef.current.buildAnswered ? 'buildIntake' : next;
+    // Going to the screen right under this one in the history (an on-screen
+    // Back): step back through the history so the phone's Back stays in sync.
+    if (navBack(target)) return;
     setScreen(target);
     document.getElementById('screen-scroll')?.scrollTo({ top: 0 });
   }, []);

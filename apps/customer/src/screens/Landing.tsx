@@ -115,7 +115,7 @@ export function Landing({
             <ul className="lp-badges">
               <li>{ar ? 'حجز ودفع أونلاين' : 'Book & pay online'}</li>
               <li>{ar ? 'تجهيز في موقعك' : 'Set up at your venue'}</li>
-              <li>{ar ? 'كل الإمارات' : 'All emirates'}</li>
+              <li>{ar ? 'كل الإمارات ما عدا الغربية' : 'All emirates except Al Gharbia'}</li>
             </ul>
           </div>
           <div className="lp-hero-art" aria-hidden="true">

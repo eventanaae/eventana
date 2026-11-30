@@ -10,6 +10,7 @@ import { loadProfile } from '../profile';
 import { MapPicker } from '../MapPicker';
 import { svcName } from '../serviceAr';
 import { thName } from '../pkgAr';
+import { navBack, navState, syncHistory } from '../nav';
 import { TermsSheet } from './Terms';
 import { uaeMobile } from './ShopCheckout';
 
@@ -116,6 +117,16 @@ export function Checkout({
   });
   useEffect(() => {
     try { sessionStorage.setItem('ev_co_step', String(step)); } catch { /* ignore */ }
+  }, [step]);
+  // Each wizard step is its own browser-history entry, so the phone's Back
+  // button goes from step 3 to step 2 (not out of the site). On mount the
+  // checkout entry is updated in place — a fresh checkout that starts at step 1
+  // must not stack on top of an older step-4 entry.
+  const stepSynced = useRef(false);
+  useEffect(() => {
+    const first = !stepSynced.current;
+    stepSynced.current = true;
+    syncHistory('checkout', step, { replace: first && navState()?.evS === 'checkout' });
   }, [step]);
 
   const [account, setAccount] = useState<Account | null>(() => loadAccount());
@@ -630,7 +641,36 @@ export function Checkout({
       : true;
   const scrollTop = () => { try { document.getElementById('screen-scroll')?.scrollTo(0, 0); } catch { /* noop */ } };
   const goNext = () => { if (step < 6 && canAdvance) { setStep(step + 1); scrollTop(); } };
-  const goStepBack = () => { if (step > 1) { setStep(step - 1); scrollTop(); } };
+  const goStepBack = () => {
+    if (step <= 1) return;
+    if (navBack('checkout', step - 1)) return; // the popstate listener below sets the step
+    setStep(step - 1);
+    scrollTop();
+  };
+  // Phone Back / Forward between wizard steps. Back is always allowed; Forward
+  // only one step at a time and only when this step's gate is open, so history
+  // can never skip a required step (Pay stays gated by `canPay` regardless).
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  const canAdvanceRef = useRef(canAdvance);
+  canAdvanceRef.current = canAdvance;
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const st = e.state as { evS?: unknown; evSt?: unknown } | null;
+      if (st?.evS !== 'checkout' || typeof st.evSt !== 'number') return;
+      const target = st.evSt;
+      const cur = stepRef.current;
+      if (target === cur) return;
+      if (target < cur || (target === cur + 1 && canAdvanceRef.current)) {
+        setStep(Math.min(6, Math.max(1, target)));
+      } else {
+        try { history.replaceState({ ...st, evSt: cur }, ''); } catch { /* ignore */ }
+      }
+      scrollTop();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   const stepTitles = lang === 'ar'
     ? ['شو اسم صاحب المناسبة؟ 🎈', 'وين بتكون الحفلة؟ 📍', 'متى موعد الحفلة؟ 🗓️', 'معلومات التواصل 💬', 'تبين تضيفين شي لحفلتك؟ ✨', 'باقي تفاصيل بسيطة ونجهّز كل شي على ذوقك 💛']
     : ["Who's the star of the party? 🎈", "Where's the party? 📍", 'When is the party? 🗓️', 'Your contact details 💬', 'Want to add anything to your party? ✨', "A few last details, then you're set 💛"];

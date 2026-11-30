@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ScreenProps } from '../App';
 import { C, fredoka, money, Notice, PrimaryButton, Sheet, itemIcon, wasPriceFils, cld } from '../ui';
 import { pkgName, itemNameAr } from '../pkgAr';
+import { packageRating } from '../rating';
 
 export function PackageDetail({ catalogue, draft, update, go, t, social, lang }: ScreenProps) {
   const pkg = catalogue.packages.find((p) => p.id === draft.packageId);
@@ -23,6 +24,7 @@ export function PackageDetail({ catalogue, draft, update, go, t, social, lang }:
   // Fixed-concept packages skip the normal theme step.
   const isSpa = pkg.id === 'spa';
   const isMovie = pkg.id === 'movie';
+  const rating = packageRating(social, pkg.id);
 
   return (
     <div style={{ animation: 'rise .35s ease', paddingBottom: 30 }}>
@@ -62,10 +64,12 @@ export function PackageDetail({ catalogue, draft, update, go, t, social, lang }:
             <span style={{ display: 'inline-block', marginTop: 3, fontSize: 10, fontWeight: 800, color: '#fff', background: C.pink, borderRadius: 8, padding: '2px 8px' }}>{t('pkg.percentOff')}</span>
           </div>
         </div>
-        {social?.packages[pkg.id] && social.packages[pkg.id].count > 0 && (
+        {rating && (
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, color: C.yellowInk, background: C.yellowSoft, borderRadius: 12, padding: '5px 11px', fontSize: 12.5, marginBottom: 14 }}>
-            ⭐ {social.packages[pkg.id].avg}
-            <span style={{ fontWeight: 600, color: C.muted }}>· {social.packages[pkg.id].count} {social.packages[pkg.id].count === 1 ? t('pkg.review') : t('pkg.reviews')}</span>
+            ⭐ {rating.avg}
+            <span style={{ fontWeight: 600, color: C.muted }}>
+              · {rating.count} {rating.overall ? t('pkg.overallReviews') : rating.count === 1 ? t('pkg.review') : t('pkg.reviews')}
+            </span>
           </div>
         )}
 
