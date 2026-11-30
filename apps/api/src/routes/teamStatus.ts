@@ -388,6 +388,12 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const sample = await pool.query(`SELECT right(phone,4) last4, lang, status, reason FROM ai_offer_blast ORDER BY random() LIMIT 30`);
     return { status: await m.offerBlastStatus(), sample: sample.rows };
   });
+  // Preview of Shamma's 09:00 good-morning (sends nothing).
+  app.get('/api/team/shamma-morning', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    return { text: await (await import('../domain/shammaMorning.js')).shammaMorningText() };
+  });
   app.post('/api/team/stt/test', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

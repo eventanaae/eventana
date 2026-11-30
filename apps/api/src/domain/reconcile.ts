@@ -483,6 +483,7 @@ export async function runSheikhaSweeps(
     ['customer-queue', async () => (await import('./customerQueue.js')).sweepCustomerQueue()],
     ['followup-offer', async () => (await import('./followupOffer.js')).sweepFollowupOffer()],
     ['offer-blast', async () => (await import('./offerBlast.js')).sweepOfferBlast()],
+    ['shamma-morning', async () => (await import('./shammaMorning.js')).sweepShammaMorning()],
   ];
   const failed: string[] = [];
   for (const [label, run] of list) {
