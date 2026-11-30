@@ -64,7 +64,7 @@ export async function notifyMissingAssigned(memberId: string, itemIds: string[])
 export async function sweepMondayShopping(): Promise<number> {
   const { rows: t } = await pool.query<{ dow: number; hr: number; day: string }>(
     `SELECT extract(dow from now() AT TIME ZONE 'Asia/Dubai')::int dow, extract(hour from now() AT TIME ZONE 'Asia/Dubai')::int hr,
-            to_char((now() AT TIME ZONE 'Asia/Dubai')::date,'YYYY-MM-DD') day`);
+            to_char((now() AT TIME ZONE 'Asia/Dubai')::date,'YYYY-MM-DD') AS day`);
   const { dow, hr, day } = t[0] ?? { dow: -1, hr: -1, day: '' };
   if (dow !== 1 || hr < 10 || hr >= 12) return 0;
   const mark = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`monday_shopping_${day}`]);
@@ -163,7 +163,7 @@ export async function staffRelayInbound(msg: InboundMessage): Promise<boolean> {
 export async function sweepTuesdayShoppingLists(): Promise<number> {
   const { rows: t } = await pool.query<{ dow: number; hr: number; day: string }>(
     `SELECT extract(dow from now() AT TIME ZONE 'Asia/Dubai')::int dow, extract(hour from now() AT TIME ZONE 'Asia/Dubai')::int hr,
-            to_char((now() AT TIME ZONE 'Asia/Dubai')::date,'YYYY-MM-DD') day`);
+            to_char((now() AT TIME ZONE 'Asia/Dubai')::date,'YYYY-MM-DD') AS day`);
   const { dow, hr, day } = t[0] ?? { dow: -1, hr: -1, day: '' };
   if (dow !== 2 || hr < 10 || hr >= 12) return 0;
   const mark = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`tuesday_lists_${day}`]);
