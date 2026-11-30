@@ -6,23 +6,21 @@ const RAW = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta na
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#FFFDFA;--card:#fff;--line:#f0dce7;--ink:#3B3641;--dim:#96888f;
---pink:#E94F9C;--pink2:#F06CA8;--pinkSoft:#FDEFF6;--mint:#2e9e7e;--mintSoft:#E3F6EF;--amber:#a8752a;--amberSoft:#FFF3D6;--red:#c2453a;--redSoft:#FCE9E5;--lilac:#F06CA8}
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);background:var(--bg);
-font-family:Quicksand,Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:600}
-body:before,body:after{content:"";position:fixed;border-radius:50%;z-index:-1}
-body:before{width:46vh;height:46vh;right:-12vh;top:-16vh;background:#FCEBF3}
-body:after{width:34vh;height:34vh;left:-10vh;bottom:-12vh;background:#E9F8F5}
+:root{--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.12);--ink:#FFF7FC;--dim:#BFB2DA;
+--pink:#FF79B4;--pink2:#B9A2FF;--pinkSoft:rgba(255,121,180,.16);--mint:#5BE3A8;--mintSoft:rgba(91,227,168,.16);--amber:#FFB54D;--amberSoft:rgba(255,181,77,.16);--red:#FF6B7A;--redSoft:rgba(255,107,122,.18);--lilac:#B9A2FF}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;color:var(--ink);
+font-family:Quicksand,Nunito,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:600;
+background:radial-gradient(1200px 700px at 85% -10%,rgba(255,121,180,.28),transparent 60%),radial-gradient(1000px 700px at -10% 110%,rgba(185,162,255,.25),transparent 60%),linear-gradient(160deg,#1B1330,#2A1B47)}
 h1,h2,.brand,.f{font-family:Fredoka,Nunito,system-ui,sans-serif}
 header{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:2.6vh 3.2vw}
 .brand{font-weight:700;font-size:3.2vh;letter-spacing:.08em}
-.brand b{color:var(--pink)}
+.brand b{background:linear-gradient(90deg,var(--pink),var(--lilac));-webkit-background-clip:text;background-clip:text;color:transparent}
 .clock{text-align:right}.clock .t{font-family:Fredoka,sans-serif;font-size:4.4vh;font-weight:600;line-height:1}.clock .d{font-size:2vh;color:var(--dim);font-weight:700}
 .slide{position:absolute;inset:11vh 3.2vw 6vh;opacity:0;transform:translateY(1.5vh);transition:opacity .9s,transform .9s}
 .slide.on{opacity:1;transform:none}
 h1{font-size:5.6vh;font-weight:700;margin:0 0 2.6vh;display:flex;align-items:center;gap:1.2vw}
 h1 .sub{font-family:Nunito,sans-serif;font-size:2.4vh;color:var(--dim);font-weight:700;margin-left:auto}
-.card{background:var(--card);border:1px solid var(--line);border-radius:2.6vh;box-shadow:0 .4vh 1.8vh rgba(233,79,156,.08)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:2.6vh;backdrop-filter:blur(6px)}
 .chip{display:inline-flex;align-items:center;gap:.4vw;padding:.5vh 1vw;border-radius:99px;font-size:1.9vh;font-weight:800;white-space:nowrap}
 .c-ok{background:var(--mintSoft);color:var(--mint)}.c-warn{background:var(--amberSoft);color:var(--amber)}
 .c-red{background:var(--redSoft);color:var(--red)}.c-dim{background:var(--pinkSoft);color:var(--pink)}
@@ -31,7 +29,7 @@ h1 .sub{font-family:Nunito,sans-serif;font-size:2.4vh;color:var(--dim);font-weig
 .pw{display:grid;grid-template-columns:1.05fr 1fr;gap:2vw;height:calc(100% - 9vh)}
 .hero{display:flex;flex-direction:column;gap:2vh}
 .hero .card{padding:3vh 2.2vw;flex:1;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
-.hero .card{background:var(--pinkSoft);border-color:#f0c4da}
+.hero .card{background:linear-gradient(135deg,rgba(255,121,180,.24),rgba(185,162,255,.12));border-color:rgba(255,121,180,.35)}
 .when{font-family:Fredoka,sans-serif;font-weight:700;font-size:2.4vh;letter-spacing:.14em;color:var(--pink)}
 .hero .th{font-family:Fredoka,sans-serif;font-size:6vh;font-weight:700;line-height:1.05;margin:.6vh 0 .8vh}
 .hero .meta{font-size:2.6vh;color:var(--dim);font-weight:700;margin-bottom:1.6vh}
@@ -98,8 +96,8 @@ h1 .sub{font-family:Nunito,sans-serif;font-size:2.4vh;color:var(--dim);font-weig
 .mi{display:flex;justify-content:space-between;gap:1vw;font-size:2.2vh;font-weight:700;padding:.6vh 0}
 .mi span{color:var(--dim)}
 footer{position:absolute;left:3.2vw;right:3.2vw;bottom:2.2vh;display:flex;align-items:center;gap:1vw}
-.dots{display:flex;gap:.6vw}.dots i{width:1vh;height:1vh;border-radius:99px;background:#f0c4da;transition:all .4s}.dots i.on{width:4vh;background:var(--pink)}
-.bday{position:fixed;left:50%;top:2vh;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:1vw;background:#fff;border:.3vh solid var(--pink);
+.dots{display:flex;gap:.6vw}.dots i{width:1vh;height:1vh;border-radius:99px;background:rgba(255,255,255,.2);transition:all .4s}.dots i.on{width:4vh;background:var(--pink)}
+.bday{position:fixed;left:50%;top:2vh;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:1vw;background:#2A1B47;border:.3vh solid var(--pink);
 border-radius:99px;padding:1vh 2vw 1vh 1.2vw;box-shadow:0 .8vh 3vh rgba(233,79,156,.22);animation:bob 3s ease-in-out infinite}
 .bday .e{font-size:4.4vh;line-height:1}.bday .n{font-family:Fredoka,sans-serif;font-size:3vh;font-weight:700;color:var(--pink);line-height:1.1}.bday .s{font-size:1.7vh;color:var(--dim);font-weight:700}
 @keyframes bob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-.6vh)}}
@@ -147,7 +145,7 @@ function team() {
         : '<div class="allgood">All done for today 🎉</div>') +
       (todo.length > 5 ? '<div class="more">+ ' + (todo.length - 5) + ' more</div>' : '') + '</div>'; };
   const miss = D.missing || [];
-  const missBox = '<div class="card person"><div class="ph"><div class="av" style="background:#FFF3D6">🛒</div><div><div class="pn">Missing items</div><div class="pr">' +
+  const missBox = '<div class="card person"><div class="ph"><div class="av" style="background:rgba(255,181,77,.25)">🛒</div><div><div class="pn">Missing items</div><div class="pr">' +
     (new Date().getDay() === 2 ? 'Tuesday = shopping day!' : 'to buy or order') + '</div></div></div>' +
     (miss.length ? '<ul class="todo">' + miss.slice(0, 6).map((m) => '<li><i></i><div>' + esc(m.item) + ' ×' + m.quantity + (m.status === 'ordered' ? ' <small>· ordered ✓</small>' : '') + '</div></li>').join('') + '</ul>'
       : '<div class="allgood">Nothing missing 🎉</div>') + '</div>';
