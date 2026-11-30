@@ -23,10 +23,21 @@ export async function setBoardBase(location: string): Promise<void> {
   cache.clear();
 }
 
-export function destinationOf(e: { map_lat?: number | null; map_lng?: number | null; location_note?: string | null; address?: string | null; emirate?: string | null }): string | null {
+/** events.address is jsonb {area, villa, street, details}; location_note is free text. */
+function addressText(a: unknown): string {
+  if (!a) return '';
+  if (typeof a === 'string') return a.trim();
+  if (typeof a !== 'object') return '';
+  const o = a as Record<string, unknown>;
+  const details = String(o.details ?? '').trim();
+  if (/united arab emirates|dubai|sharjah|abu dhabi|ajman|al ain|ras al|fujairah|umm al/i.test(details) && details.length > 12) return details;
+  return [o.villa ? `Villa ${o.villa}` : '', o.street, o.area, details].map((x) => String(x ?? '').trim()).filter(Boolean).join(', ');
+}
+
+export function destinationOf(e: { map_lat?: number | null; map_lng?: number | null; location_note?: string | null; address?: unknown; emirate?: string | null }): string | null {
   const lat = Number(e.map_lat), lng = Number(e.map_lng);
   if (lat && lng && Math.abs(lat) > 1 && Math.abs(lng) > 1) return `${lat},${lng}`;
-  const txt = [String(e.address ?? '').trim(), String(e.location_note ?? '').trim()].find((x) => x.length >= 6);
+  const txt = [addressText(e.address), String(e.location_note ?? '').trim()].find((x) => x.length >= 6);
   if (!txt) return null;
   return /uae|united arab emirates/i.test(txt) ? txt : `${txt}, ${e.emirate ?? ''}, UAE`;
 }
