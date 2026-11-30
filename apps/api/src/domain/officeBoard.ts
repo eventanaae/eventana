@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { pool } from '../db/pool.js';
 
 /**
@@ -18,6 +18,11 @@ export async function boardTokenOk(t: string): Promise<boolean> {
   if (!/^[\w-]{20,40}$/.test(t)) return false;
   const r = await pool.query(`SELECT 1 FROM app_kv WHERE k = $1`, [`board_token:${t}`]);
   return Boolean(r.rowCount);
+}
+
+/** Short 4-digit code for the office TV (owner, 30 Nov: the long link is too hard to type with a remote). */
+export function boardShortCode(token: string): string {
+  return String(parseInt(createHash('sha256').update(`tv:${token}`).digest('hex').slice(0, 8), 16) % 9000 + 1000);
 }
 
 const D = `(now() AT TIME ZONE 'Asia/Dubai')::date`;

@@ -22,6 +22,7 @@ function apiBase(): string {
 }
 
 const BASE = apiBase();
+export const API_BASE = BASE;
 
 /**
  * Certification helper: a `?qa=<token>` in the page URL reveals the Tabby
