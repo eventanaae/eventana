@@ -25,3 +25,11 @@
 - Replies 0, shares 0 again.
 - Lessons: (1) S1 must be real footage, not a text card; (2) post all 10 together at 10:00 sharp; (3) the website/booking line keeps people re-reading, so keep it near the end.
 - 30 Nov set kept as already built (public/s/2026-11-30/, 10 stories); the story engine is still not restored, so no re-render tonight.
+
+## 29 Nov: correction (audit 30 Nov, Windsor read ~24 h after posting)
+- Full-day reach by story 1→10: 101, 80, 76, 72, 69, 65, 65, 65, 60, 59, so completion was **58%**, not 61%. The 22:40 read came only ~8.5 h after the 14:02 posting.
+- S1→S2 loss was 20.8%; exits S1 15, S10 20; replies 0, shares 0.
+- Story 05 **was published** (id 17979701720933551, 10:05 UTC). The log's "timed out, not re-sent" was right not to repost.
+- Method from now on (production skill, PR #198):
+  - read story numbers about 20–23 h after posting;
+  - verify the posted count with get_data.
