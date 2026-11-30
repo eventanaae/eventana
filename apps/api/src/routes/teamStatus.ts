@@ -392,6 +392,23 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
        WHERE path LIKE $1 || '%' ORDER BY updated_at DESC LIMIT 200`, [q.prefix ?? '']);
     return { files: r.rows };
   });
+  // Recruitment («عائشة», owner 30 Nov): dashboard, vacancies, candidates, contact log.
+  const hrAuth = (request: any) => { const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']); return keyOk(Array.isArray(h) ? h[0] : h); };
+  app.get('/api/team/hr', async (request, reply) => {
+    if (!hrAuth(request)) return reply.code(401).send({ error: 'unauthorized' });
+    const q = (request.query ?? {}) as { candidate?: string };
+    const m = await import('../domain/recruitment.js');
+    if (q.candidate) return (await m.candidateFile(Number(q.candidate))) ?? reply.code(404).send({ error: 'not found' });
+    return m.hrDashboard();
+  });
+  for (const [path, fn] of [['vacancy', 'saveVacancy'], ['candidate', 'saveCandidate'], ['event', 'addHrEvent']] as const) {
+    app.post(`/api/team/hr/${path}`, async (request, reply) => {
+      if (!hrAuth(request)) return reply.code(401).send({ error: 'unauthorized' });
+      const m = await import('../domain/recruitment.js');
+      try { return { ok: true, row: await (m as any)[fn]((request.body ?? {}) as Record<string, unknown>) }; }
+      catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
+    });
+  }
   app.post('/api/team/offer-template', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

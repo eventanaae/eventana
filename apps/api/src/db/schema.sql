@@ -2143,3 +2143,54 @@ CREATE TABLE IF NOT EXISTS ai_office_files (
   updated_by  TEXT,
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Owner, 30 Nov: «عائشة», Talent Acquisition & Recruitment Manager. Vacancies, candidates and every
+-- contact with them. Candidate data is personal: team-key access only; rejected candidates are
+-- purged after 6 months unless they consented to stay on file.
+CREATE TABLE IF NOT EXISTS hr_vacancies (
+  id           BIGSERIAL PRIMARY KEY,
+  title        TEXT NOT NULL,
+  department   TEXT,
+  status       TEXT NOT NULL DEFAULT 'draft',   -- draft | approved | advertised | on_hold | closed
+  salary_min   INT,
+  salary_max   INT,
+  headcount    INT NOT NULL DEFAULT 1,
+  brief        TEXT,
+  channels     JSONB NOT NULL DEFAULT '[]',
+  approved_at  TIMESTAMPTZ,
+  closed_at    TIMESTAMPTZ,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS hr_candidates (
+  id             BIGSERIAL PRIMARY KEY,
+  vacancy_id     BIGINT REFERENCES hr_vacancies(id),
+  name           TEXT NOT NULL,
+  phone          TEXT,
+  email          TEXT,
+  source         TEXT,
+  stage          TEXT NOT NULL DEFAULT 'applied',
+  next_action    TEXT,
+  owner          TEXT NOT NULL DEFAULT 'عائشة',
+  follow_up_at   TIMESTAMPTZ,
+  salary_expect  INT,
+  notice         TEXT,
+  location       TEXT,
+  work_auth      TEXT,
+  cv_url         TEXT,
+  scores         JSONB NOT NULL DEFAULT '{}',
+  notes          TEXT,
+  keep_on_file   BOOLEAN NOT NULL DEFAULT false,
+  rejected_at    TIMESTAMPTZ,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS hr_candidates_vac ON hr_candidates (vacancy_id, stage);
+CREATE TABLE IF NOT EXISTS hr_events (
+  id            BIGSERIAL PRIMARY KEY,
+  candidate_id  BIGINT REFERENCES hr_candidates(id) ON DELETE CASCADE,
+  vacancy_id    BIGINT REFERENCES hr_vacancies(id),
+  kind          TEXT NOT NULL,           -- note | email_out | email_in | wa_out | wa_in | stage | interview | assessment
+  body          TEXT,
+  at            TIMESTAMPTZ NOT NULL DEFAULT now()
+);
