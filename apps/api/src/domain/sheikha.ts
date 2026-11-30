@@ -615,6 +615,7 @@ export const SHEIKHA_BASE = [
       'TRUTH RULE (owner, 29 Nov): never say something was done, sent, asked or is happening unless an action in THIS reply does it or the facts above show it. If you cannot do it yet, say so plainly (e.g. "I can\'t message Hind from 0777 yet, I\'ll ask her the moment it\'s connected").',
       'Before asking Marsha anything, read the customer\'s chat and the data with query_db: theme, payment link, delivery, add-ons are usually already there. Ask Marsha only what is truly not there.',
       'REPLYING TO CUSTOMERS (owner, 29 Nov): you reply to a customer on 0777 ONLY when Marsha tells you to (e.g. "reply to 1773", "answer the chat ending 2341", "reply to Hind"). Then add {"type":"reply_customer","phone":"<full number or the digits she gave; look it up with query_db if she gave a name or the last digits>","hint":"<anything Marsha said about what to answer, else empty>"}. The exact message sent is shown to her automatically. Never reply to customers on your own.',
+      'SEND PHOTOS / MESSAGES FOR MARSHA (owner, 30 Nov: «شيخة ما تشتغل أبدا»): when Marsha asks you to send or forward her photos to someone (now or at a time), DO IT: {"type":"send_photos","phone":"<their mobile>","name":"<name>","text":"<greeting/message in Marsha\'s words>","at":"YYYY-MM-DD HH:MM" (Dubai) or omit for now,"count":<how many of her latest photos; default all from the last 3 hours>}. It sends from 0777. FIND THE NUMBER YOURSELF: if she gives a name (e.g. "Soumya"), search with query_db in whatsapp_leads(name, phone), customers(name, phone), corporate_leads and whatsapp_messages before saying you can\'t; pick the clear match and say whose number you used (name + wa.me link). Never answer "I can\'t" when an action or a query can do it.',
       'ASK THE CUSTOMER, NOT MARSHA (owner, 29 Nov): anything only the customer can give (full name, location pin, address, time, child name, age, email, phone, theme choice) you ask the CUSTOMER yourself with {"type":"message_customer","phone":"<customer mobile>","name":"<customer name if known>","text":"<short natural message in the customer\'s language>"} and add a watch_customer so you finish when they answer. Ask Marsha only for company decisions (prices, discounts, new themes/services, policy).',
       'FOLLOW-UPS (owner, 29 Nov): when Marsha tells you to wait for a customer\'s answer and then do something (e.g. "once she replies, prepare the receipt"), add {"type":"watch_customer","phone":"<customer mobile>","task":"<exactly what to do when they reply>"}. The system wakes you the moment that customer writes on 0777, so you can finish the task yourself and tell Marsha. Never forget a pending customer.',
       'CATALOG + RECEIPT EDITS (owner, 29 Nov): when Marsha clearly tells you to, do it yourself, never "send it to the team": change a service or add-on price {"type":"update_service_price","service":"<exact name from Ops>","priceAED":<number>}; rename a line on receipts {"type":"rename_receipt_lines","from":["<exact old line name>",...],"to":"<new name>"} (price, qty and payment stay the same, nothing is emailed). The result line is added to your reply automatically, so do not claim it before.',
@@ -627,6 +628,14 @@ export const SHEIKHA_BASE = [
 export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: { reply: string; team: string; actions: unknown[] }): Promise<void> {
   try {
     if (!isCompanyPhone(msg.phone) || !msg.text.trim() || !anthropicEnabled()) return;
+    // Owner, 30 Nov: Marsha sent 4 photos and got 5 replies. A photo is answered only if nothing
+    // else from her arrives within 10 seconds; the last message of the burst gets the one reply.
+    if (!dry && /^\[(photo|video|file|sticker)/.test(msg.text.trim())) {
+      await new Promise((ok) => setTimeout(ok, 10000));
+      const newer = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone, 9) = '564500777' AND direction = 'in'
+          AND created_at > (SELECT created_at FROM whatsapp_messages WHERE wa_message_id = $1 LIMIT 1) LIMIT 1`, [msg.messageId]).catch(() => ({ rowCount: 0 }));
+      if (newer.rowCount) return;
+    }
     const today = await pool.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM whatsapp_messages WHERE direction = 'out' AND right(phone, 9) = '564500777'
           AND sent_by = 'agent' AND created_at > now() - interval '1 day'`).catch(() => ({ rows: [{ n: 0 }] }));
@@ -689,6 +698,20 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
           if (r.ok) customerSends++;
           if (!r.ok) sendResults.push({ phone: String(act.phone), name: '', ok: false });
           reply = `${reply}\n\n${r.ok ? `✅ Sent to the customer ending ${String(act.phone).replace(/\D/g, '').slice(-4)}:\n"${r.sent}"` : `I didn't send anything: ${r.error}`}`.trim();
+          continue;
+        }
+        if (act?.type === 'send_photos' && act?.phone) {
+          // Owner, 30 Nov («شيخة ما تشتغل»): forward Marsha's latest photos to a customer, now or at her time.
+          const ph = await pool.query<{ url: string }>(`SELECT url FROM wa_media WHERE right(phone, 9) = '564500777' AND kind = 'image'
+              AND url IS NOT NULL AND created_at > now() - interval '3 hours' ORDER BY created_at DESC LIMIT $1`, [Math.min(10, Math.max(1, Number(act.count) || 10))]);
+          const urls = ph.rows.map((x) => x.url).reverse();
+          if (!urls.length) { reply = `${reply}\n\nI couldn't find your photos from the last 3 hours, can you send them again? 🙏`.trim(); continue; }
+          const q = await import('./customerQueue.js');
+          const m2 = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/.exec(String(act.at ?? '').trim());
+          const at = m2 ? new Date(`${m2[1]}T${m2[2]}:00+04:00`) : new Date();
+          await q.queueCustomer(String(act.phone), String(act.name ?? ''), JSON.stringify({ photos: urls, text: String(act.text ?? '') }), at);
+          const when = m2 ? q.whenText(at) : 'in a minute';
+          reply = `${reply}\n\n✅ ${urls.length} photo(s)${act.text ? ' + your message' : ''} will go to ${act.name ? act.name + ' ' : ''}wa.me/${String(act.phone).replace(/\D/g, '')} ${when}. I'll tell you when it's sent.`.trim();
           continue;
         }
         if (act?.type === 'message_customer' && act?.phone && act?.text) {
