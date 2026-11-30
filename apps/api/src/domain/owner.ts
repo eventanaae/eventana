@@ -209,6 +209,8 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
     if (!reply || reply.startsWith('{')) { const { todaySpend, dailyCaps } = await import('../integrations/anthropic.js'); const capped = (await todaySpend()).usd >= dailyCaps().essential; reply = capped ? `🛑 وصلنا الحد اليومي للذكاء الاصطناعي (${dailyCaps().essential} دولار)، فما أقدر أرد لين باجر.` : 'ما قدرت أرد على رسالتج الحين 🙏 وصلت للفريق، وبرد عليج بأقرب وقت.'; team = team || msg.text.slice(0, 480); }
     // Owner task protocol (28 Nov): every request becomes a tracked task with one responsible
     // employee; Shamma tells her who has it, and the result/delay reaches her automatically.
+    // Owner, 30 Nov: Shamma's chat answers stay short and plain (the update she asks for is long by design).
+    if (!isUpdateAsk(msg.text)) reply = await plainForOwner(reply);
     if (dry) { dry.reply = reply; dry.team = team; return; }
     if (team) {
       const req = await pool.query<{ id: number }>(`INSERT INTO ai_team_requests (source, text, marsha_said) VALUES ('owner', $1, $2) RETURNING id`,
@@ -235,4 +237,23 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
   } catch (err) {
     console.error('[owner] reply failed:', (err as Error).message);
   }
+}
+
+/**
+ * Owner, 30 Nov («شمّا عندها أخطاء»): a chat answer longer than 8 real lines, or one that names
+ * Sultan / the laptop / the API / a task number, is rewritten once: same facts and numbers,
+ * at most 8 short lines, Gulf Arabic, no internal names or technical steps.
+ */
+export async function plainForOwner(text: string): Promise<string> {
+  const { TECH_TALK } = await import('./sheikha.js');
+  const lines = text.split('\n').filter((l) => l.trim());
+  if (lines.length <= 8 && !TECH_TALK.test(text)) return text;
+  const { generateText } = await import('../integrations/anthropic.js');
+  const out = await generateText({
+    priority: 'essential', maxTokens: 700,
+    system: 'أعد كتابة رسالة الواتساب هذي لشيم (صاحبة الشركة) باللهجة الخليجية: ٨ سطور قصيرة بالأكثر. خل كل رقم ومبلغ واسم عميل وتاريخ وأي سؤال تحتاج تجاوب عليه. شيل أي اسم داخلي أو خطوة تقنية (سلطان، اللابتوب، الواتساب ويب، الـAPI، 360dialog، «النظام»، أرقام المهام والطلبات): قول النتيجة بس. لا تضيف شي جديد. رد بالرسالة بس.',
+    prompt: text.slice(0, 5000),
+  }).catch(() => null);
+  const t = String(out ?? '').trim();
+  return t && t.length <= text.length * 1.1 && !t.startsWith('{') ? t : text;
 }
