@@ -182,7 +182,7 @@ function perf() {
     : '<div class="card empty">New reviews will show here.</div>') + '</div>';
   return '<h1>📈 Performance<span class="sub">by points · 20 per party · 40 per 5★ · 40 per Glam Doll</span></h1><div class="pf"><div class="stack">' + week + month + '</div>' + fam + '</div>';
 }
-const SLIDES = [parties, team, perf], SECS = [45, 25, 20];
+const SLIDES = [parties, team, perf], SECS = [60, 20, 15];
 function render() { if (!D) return; SLIDES.forEach((f, i) => { try { document.getElementById('s' + i).innerHTML = f(); } catch (e) {} });
   const bd = (D.birthdays || []).filter((b) => b.today);
   document.getElementById('bday').innerHTML = bd.length ? '<div class="bday"><div class="e">🎂</div><div><div class="n">Happy Birthday ' + bd.map((b) => esc(b.name)).join(' & ') + '! 🎉</div><div class="s">from all of Eventana 💖</div></div></div>' : '';
