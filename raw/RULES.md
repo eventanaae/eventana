@@ -4,6 +4,7 @@
 By topic. Newest wins; replaced lines stay as «superseded» notes.
 
 ### Owner communication
+- EMAILS (owner, 30 Nov): an email Sheem asks for (through Shamma or the team) is sent FROM her own address sheem@eventanauae.com, and replies come back to it. The system's address is hello@eventanauae.com. We do NOT use info@eventanauae.com: never write it anywhere.
 - **MAIN RULE (owner, 28 Nov 23:20): EVERYTHING the owner reads is in simple Gulf Arabic — chat replies, WhatsApp, reports, files, summaries, file captions. Never English, even if her own request was written in English. Only Marsha and the field team get English. A report for an outside reviewer gets an Arabic version for the owner first.**
 - **REPORT FILES (owner, 29 Nov): every report/file for the owner is delivered in ARABIC (Word file when she asks for a file). English only when she explicitly asks for English for that file. Never send her an English-only report.**
 - Daily owner WhatsApp: every news item + 21:07 «شغل التيم اليوم» (28 Nov) (superseded 29 Nov 00:50: see MEETING ONLY)
