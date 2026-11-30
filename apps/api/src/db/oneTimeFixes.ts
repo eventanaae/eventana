@@ -21,6 +21,20 @@ export async function runOneTimeFixes(): Promise<void> {
   await dianaAccessBack();
   await completePastEventTasks();
   await fixCandyNote();
+  await fixCandyNote2();
+}
+
+/** Owner, 1 Dec 2026 (2nd): colours in brackets so they don't mix up; ice cream on the wooden cart or green. */
+async function fixCandyNote2(): Promise<void> {
+  try {
+    const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('candy_note_0293_v2') ON CONFLICT (k) DO NOTHING RETURNING k`);
+    if (!m.rowCount) return;
+    const r = await pool.query(`UPDATE events SET team_note = $2 WHERE id = $1 AND team_note ILIKE 'Food stations:%'`,
+      ['EV-2026-0293', 'Food stations:\nPopcorn (yellow)\nCotton candy (pink)\nCorn (purple)\nIce cream (wooden cart, or green)\nEach cart a different colour.']);
+    console.log(`[fix] Candy note v2: ${r.rowCount}`);
+  } catch (err) {
+    console.error('[fix] fixCandyNote2 failed:', err);
+  }
 }
 
 /** Owner, 1 Dec 2026: the Candy party (EV-2026-0293) note missed the ice cream. Once, only if unchanged. */
