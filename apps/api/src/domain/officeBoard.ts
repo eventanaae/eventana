@@ -116,11 +116,13 @@ export async function boardData() {
   const love = await q(`
     SELECT * FROM (
       SELECT r.stars, NULLIF(trim(COALESCE(r.feedback, '')), '') AS feedback, COALESCE(th.name, 'Custom') AS theme, e.emirate,
-             'app' AS src, r.created_at AS at
+             'app' AS src, r.created_at AS at, to_char(e.event_date, 'Dy DD Mon') AS day,
+             (SELECT string_agg(DISTINCT split_part(COALESCE(tm.name, s.part_time_name), ' ', 1), ', ') FROM event_staff s
+                LEFT JOIN team_members tm ON tm.id = s.assignee_id WHERE s.event_id = e.id) AS crew
         FROM event_ratings r JOIN events e ON e.id = r.event_id LEFT JOIN themes th ON th.id = e.theme_id
        WHERE r.stars >= 4 AND r.created_at > now() - interval '10 days'
       UNION ALL
-      SELECT g.rating, NULLIF(trim(COALESCE(g.comment, '')), ''), NULL, NULL, 'google', g.review_created_at
+      SELECT g.rating, NULLIF(trim(COALESCE(g.comment, '')), ''), NULL, NULL, 'google', g.review_created_at, to_char(g.review_created_at AT TIME ZONE 'Asia/Dubai', 'Dy DD Mon'), NULL
         FROM google_reviews g WHERE g.rating >= 4 AND g.review_created_at > now() - interval '10 days'
     ) x ORDER BY (feedback IS NULL), at DESC LIMIT 6`);
   const month = (await q(`SELECT
