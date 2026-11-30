@@ -126,11 +126,18 @@ export async function sendMetaEvent(args: {
   }
 
   const hasValue = typeof args.valueFils === 'number';
+  // A booking made by hand from a WhatsApp chat (Ops / Sheikha) has no browser behind it:
+  // no user agent, no landing URL. Meta requires client_user_agent for 'website' events, so
+  // reporting it as 'website' mislabels it and risks rejection. Report it as 'chat' instead.
+  const offlineChat = !messaging && !attr.userAgent && !attr.landingUrl;
+  const actionSource = messaging
+    ? { action_source: 'business_messaging', messaging_channel: 'whatsapp' }
+    : { action_source: offlineChat ? 'chat' : 'website' };
   const event = {
     event_name: args.eventName,
     event_time: Math.floor((args.occurredAt ?? new Date()).getTime() / 1000),
     event_id: args.eventId,
-    ...(messaging ? { action_source: 'business_messaging', messaging_channel: 'whatsapp' } : { action_source: 'website' }),
+    ...actionSource,
     ...(!messaging && attr.landingUrl ? { event_source_url: attr.landingUrl } : {}),
     user_data: userData,
     custom_data: {

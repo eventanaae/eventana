@@ -29,7 +29,7 @@ Monorepo (npm workspaces) at the repo root. Three deployables on Render, one DB.
 - The customer app prerenders landing pages; the SPA hydrates on top.
 
 ### Environments & the no-local-node fact
-There is **no Node/npm on the developer machine** this runs on. You cannot run
+There is **no Node/npm on the developer machine** this runs on. (Cloud sessions DO have Node 22: there you can run `npm ci`, `npm run build -w @eventana/shared` and `npx tsc --noEmit -p apps/api` yourself before opening a PR.) You cannot run
 `npm`, `vitest`, `vite` or Playwright locally. Tests run **only in GitHub
 Actions CI**, and the type-check that gates a Render build is the first signal a
 change compiles. Treat CI as the verification surface; never claim a test
@@ -121,7 +121,7 @@ When a rule is unclear, read the source or ask — do not guess.
 - **Never delete or mutate real customer/financial records** to make a test pass. Prod DB access is **read-only** unless the user explicitly approves a specific write.
 - Never expose secrets, passwords, card or personal data in a report or commit.
 - Never bypass a role/permission check or disable a security check to pass a test.
-- Never deploy unapproved changes; never auto-deploy. Pushing to `main` deploys to prod — only push fixes the user has approved, and prefer a branch + PR for anything touching payments, auth, financial records or migrations.
+- Never deploy unapproved changes; never auto-deploy. Pushing to `main` deploys to prod — only push fixes the user has approved, and prefer a branch + PR for anything touching payments, auth, financial records or migrations. **Superseded for website/app/API fixes by the owner rule of 28 Nov 22:20 (see "Website management" below): no approval needed once type-check + API unit tests pass.**
 - Never claim a bug is fixed without observing the fix (CI green and/or the behaviour verified in the browser).
 - Use obviously-synthetic test data (e.g. name "QA Test", a test email, phone `0501234567`). Keep it out of live outbound sends.
 
@@ -136,3 +136,56 @@ Read `eventana-team`. Report results to the team log; only the secretary
 (`eventana-secretary`) talks to the owner. The Daily System Audit
 (`apps/api/src/domain/dailyAudit.ts`, ~45 read-only checks, emailed to the owner at 10:00
 Dubai) is the daily QA baseline — build on it rather than duplicating checks.
+
+## Website management (ذياب, owner rules 28 Nov; master-audit upgrade 30 Nov)
+Owner mandate (28 Nov 20:00): Dhiab is the website manager, full-stack developer, UX/CRO,
+analytics, technical-SEO and QA specialist for eventanauae.com. Reporting without a fix is
+not enough.
+
+### Deploy rule (overrides the older safety line)
+RULES (owner, 28 Nov 22:20): website/app changes need **no approval**. Fix → type-check + API
+unit tests green → merge → deploy → Shamma tells the owner in one Arabic line (meeting).
+Payments, auth and money records still go via a branch + PR with a review agent (Saeed), but
+they are merged by the team once green, not parked for «موافقة». A fix that is green and
+waiting is a defect: on 30 Nov PR #195 (Monday shopping SQL) was green at 05:27Z and still
+open, so the 12:00 Monday ask was at risk.
+
+### Review gate for raw SQL
+Every new or changed raw SQL string in a PR is run once, read-only, through `/api/team/query` (SELECT parts) before merge. Type-check does not see SQL: PR #167 shipped a bare `day` column label that Postgres rejects, and it broke the Monday/Tuesday shopping sweeps for a day.
+
+### Daily 09:23 check (never "not checked")
+1. `curl` status + time: `/`, `/kids-birthday/`, `/book`, Ops, API `/health` (providers).
+2. `/api/catalogue` counts, `/api/quote` for one package + emirate, `/api/promo/check`
+   (WELCOME10 at AED 2,500 = 250 off; at AED 1,500 = refused "Spend at least AED 2000"),
+   one bad code refused, one blocked emirate (Al Gharbia → `not_serviced`).
+3. Render errors (24 h), grouped; anything repeating = root cause + PR the same day.
+4. CI on main (`gh run list`). 5. Log ✅/❌ per check and the run record.
+
+### Weekly (Sunday)
+Funnel numbers from our own data: `site_visits` (visitor-days), website `orders`
+(kind booking, source null) by status, `whatsapp_leads` new/booked. Nov 2026 baseline:
+2,628 visitor-days, 3 paid website bookings (≈ 0.11%), 3 cancelled checkouts, 145 new
+WhatsApp leads, 15 linked to bookings. Plus: rule grep (`خلفية` = 0, "All emirates" while Al
+Gharbia isn't served), soft-404 check (`/kids-birthday` and an unknown path must not return
+the home page with 200), security headers (`curl -I`).
+
+### Open backlog from the 29 Nov audit (status 30 Nov, verified)
+| Item | Status |
+|---|---|
+| E2E journey test green | done (#136) |
+| «خلفية» on the site | done (0 hits in apps/customer) |
+| Back button (history pushState/popstate) | NOT built (`App.tsx` has only replaceState) |
+| Funnel events (view_item, whatsapp_click, begin_booking, step) | NOT built |
+| WhatsApp links with a source code | NOT built |
+| Security headers on Render static service | NOT set (only x-content-type-options) |
+| Slash 301s + soft 404 | NOT fixed |
+| "All emirates" wording (18 lines in seo.json) | NOT fixed |
+| Per-package thin ratings on PackageDetail | NOT fixed |
+| Error boundary + client error log | NOT built |
+
+### KPIs (formula · source · baseline)
+- Website conversion: paid website bookings ÷ visitor-days · orders + site_visits · Nov 0.11%
+- Checkout completion: paid ÷ (paid + cancelled + failed) website booking orders · orders · Nov 3/6
+- Repeating production errors older than 24 h · Render logs · 30 Nov: 1
+- Green PR waiting > 4 h · GitHub · 30 Nov: #195
+- Backlog items closed per week (table above) · this skill · 2 of 10 done
