@@ -24,6 +24,20 @@ export async function runOneTimeFixes(): Promise<void> {
   await fixCandyNote2();
   await fixCandyNote3();
   await fixCandyNote4();
+  await fixCandyNote5();
+}
+
+/** Owner, 1 Dec 2026 (5th): ice cream = green wooden cart (not "or"). */
+async function fixCandyNote5(): Promise<void> {
+  try {
+    const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('candy_note_0293_v5') ON CONFLICT (k) DO NOTHING RETURNING k`);
+    if (!m.rowCount) return;
+    const r = await pool.query(`UPDATE events SET team_note = $2 WHERE id = $1 AND team_note ILIKE 'Food stations:%'`,
+      ['EV-2026-0293', 'Food stations:\nPopcorn (yellow)\nCotton candy (purple)\nCorn (pink)\nIce cream (green wooden cart)']);
+    console.log(`[fix] Candy note v5: ${r.rowCount}`);
+  } catch (err) {
+    console.error('[fix] fixCandyNote5 failed:', err);
+  }
 }
 
 /** Owner, 1 Dec 2026 (4th): corn is pink, cotton candy is purple. */
