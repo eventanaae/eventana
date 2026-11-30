@@ -392,7 +392,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
        WHERE path LIKE $1 || '%' ORDER BY updated_at DESC LIMIT 200`, [q.prefix ?? '']);
     return { files: r.rows };
   });
-  // Recruitment («عائشة», owner 30 Nov): dashboard, vacancies, candidates, contact log.
+  // Recruitment («مريم», owner 30 Nov): dashboard, vacancies, candidates, contact log.
   const hrAuth = (request: any) => { const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']); return keyOk(Array.isArray(h) ? h[0] : h); };
   app.get('/api/team/hr', async (request, reply) => {
     if (!hrAuth(request)) return reply.code(401).send({ error: 'unauthorized' });
@@ -409,6 +409,25 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
       catch (e) { return reply.code(400).send({ error: (e as Error).message }); }
     });
   }
+  // Office TV board (owner, 30 Nov): a private link (token) the office screen opens once.
+  app.post('/api/team/board-link', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const t = await (await import('../domain/officeBoard.js')).boardToken(true);
+    return { path: `/board/${t}` };
+  });
+  app.get('/board/:t', async (request, reply) => {
+    const { t } = request.params as { t: string };
+    if (!(await (await import('../domain/officeBoard.js')).boardTokenOk(t))) return reply.code(404).send('Not found');
+    const { BOARD_HTML } = await import('../office/boardHtml.js');
+    return reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex').type('text/html; charset=utf-8').send(BOARD_HTML);
+  });
+  app.get('/board/:t/data', async (request, reply) => {
+    const { t } = request.params as { t: string };
+    const m = await import('../domain/officeBoard.js');
+    if (!(await m.boardTokenOk(t))) return reply.code(404).send({ error: 'not found' });
+    return reply.header('cache-control', 'no-store').send(await m.boardData());
+  });
   app.post('/api/team/offer-template', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

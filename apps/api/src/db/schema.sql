@@ -2144,7 +2144,7 @@ CREATE TABLE IF NOT EXISTS ai_office_files (
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Owner, 30 Nov: «عائشة», Talent Acquisition & Recruitment Manager. Vacancies, candidates and every
+-- Owner, 30 Nov: «مريم», Talent Acquisition & Recruitment Manager. Vacancies, candidates and every
 -- contact with them. Candidate data is personal: team-key access only; rejected candidates are
 -- purged after 6 months unless they consented to stay on file.
 CREATE TABLE IF NOT EXISTS hr_vacancies (
@@ -2171,7 +2171,7 @@ CREATE TABLE IF NOT EXISTS hr_candidates (
   source         TEXT,
   stage          TEXT NOT NULL DEFAULT 'applied',
   next_action    TEXT,
-  owner          TEXT NOT NULL DEFAULT 'عائشة',
+  owner          TEXT NOT NULL DEFAULT 'مريم',
   follow_up_at   TIMESTAMPTZ,
   salary_expect  INT,
   notice         TEXT,
@@ -2194,3 +2194,4 @@ CREATE TABLE IF NOT EXISTS hr_events (
   body          TEXT,
   at            TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE hr_candidates ALTER COLUMN owner SET DEFAULT 'مريم';
