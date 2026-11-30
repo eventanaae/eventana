@@ -478,7 +478,7 @@ export async function runSheikhaSweeps(
     ['designs-brief', async () => (await import('./sheikha.js')).sweepDesignsBrief()],
     ['tomorrow-brief', async () => (await import('./sheikha.js')).sweepTomorrowBrief()],
     ['two-day-check', async () => (await import('./sheikha.js')).sweepTwoDayCheck()],
-    ['waiting-customers', async () => (await import('./waitingCustomers.js')).sweepWaitingCustomers()],
+    // Owner, 30 Nov: «وقف هالمسجات من شيخه احسها ازعاج». The waiting-customers list to Marsha is off.
     ['ads-weekly', async () => (await import('./adsWeekly.js')).sweepAdsWeekly()],
     ['customer-queue', async () => (await import('./customerQueue.js')).sweepCustomerQueue()],
     ['followup-offer', async () => (await import('./followupOffer.js')).sweepFollowupOffer()],
