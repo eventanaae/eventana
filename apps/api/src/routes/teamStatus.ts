@@ -414,7 +414,15 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
     const t = await (await import('../domain/officeBoard.js')).boardToken(true);
-    return { path: `/board/${t}` };
+    return { path: `/board/${t}`, short: `/tv/${(await import('../domain/officeBoard.js')).boardShortCode(t ?? '')}` };
+  });
+  // Short link for typing with the TV remote: eventanauae.com/tv/<4 digits> lands here, then the real board.
+  app.get('/tv/:code', async (request, reply) => {
+    const { code } = request.params as { code: string };
+    const m = await import('../domain/officeBoard.js');
+    const t = await m.boardToken(false);
+    if (!t || !/^\d{4}$/.test(code) || m.boardShortCode(t) !== code) return reply.code(404).send('Not found');
+    return reply.header('cache-control', 'no-store').redirect(`/board/${t}`);
   });
   app.get('/board/:t', async (request, reply) => {
     const { t } = request.params as { t: string };
