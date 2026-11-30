@@ -81,3 +81,62 @@ Lessons: theme-emotion videos give the cheapest chats; price-list images are 30�
 ## WhatsApp destination rule (owner, 27 Nov): FIXED
 - Ads ALWAYS send people to the main number **+971 56 450 0777** (Marsha's phone). NEVER change an ad's WhatsApp number. The owner was firm about this.
 - To trace ads to bookings, link 0777 to the system (coexistence, after Meta verification) instead of moving the ads.
+
+## Owner decisions since 17 Nov that update the rules above (newest wins)
+- **Budget (owner, 29 Nov, RULES «EXECUTIVE DECISIONS» #9):** you MAY raise the budget on evidence: measured cost per booking inside target AND operations capacity confirmed by Marsha/Sheikha (free weekend slots in Ops). Shamma tells the owner in one line BEFORE it takes effect. This replaces "Tell the owner before raising budget" above. The 2,000 AED/month cap stays the default until such a raise is logged.
+- **Campaigns one month ahead (owner, 29 Nov 19:17):** «الحملات لازم تتجهز قبل الايفنت بشهر، ولازم هو بعد يعطيني ريكومنديشن اذا في شيء نحن ناسين نحطه». Every season/occasion ad is ready 30 days before the date and goes to the owner (Shamma's meeting) with "what we may have forgotten".
+- **Meeting only (owner, 29 Nov 00:50):** nothing goes to the owner on WhatsApp; `POST /api/team/notify {to:"Sheem"}` is queued for the 5:30 meeting by the API. Write for the meeting.
+- **Bookings report:** call `/api/marketing/report` with the `x-office-key` header. Never put a key in a URL (`?key=` is deprecated and leaks into logs).
+
+## Expert standard and continuous improvement
+(The daily scheduled task points here. Audit 30 Nov: this section was missing.)
+
+### One set of decision rules (replaces the two different thresholds in the skill and the daily prompt)
+| Situation (last 7 days unless stated) | Action |
+|---|---|
+| Ad spent ≥ 60 AED and 0 chats | Pause. |
+| Ad has ≥ 3 days and ≥ 60 AED, cost/chat > 1.3× the best live ad | Replace it with a new version (same footage, fix the measured drop), then pause it. |
+| Blended cost/chat > 1.5× the previous 30-day blended cost/chat | Treat as an incident the same day: compare campaign/ad-set structure, audience, creative, CPM. Write the cause and the fix. Never write "change: none" without this comparison. |
+| Frequency > 3 | Creative refresh brief to ميثا/كفو. |
+| Ad set in learning (< 50 results since the last edit) | Don't edit it; add ads only. |
+| A winner has cost/booking ≤ 100 AED and capacity exists | Scale up to +20% per step (owner decision #9 above). |
+
+### Weekly review checklist (Thursday)
+1. `GET /api/team/ads-weekly`. If `spendAed` is null (Meta read permission, owner task 68), fill spend per ad yourself from Windsor `facebook` 638060898452533 (`ad_name, spend, impressions, cpm, ctr, frequency, actions_onsite_conversion_messaging_conversation_started_7d`). Never send the owner a table with "؟" for spend.
+2. Compare this week, last week, the last 30 days and EVERY campaign that ran in the period (on 1–16 Nov the old «اختبار - الزيارات» campaign delivered 128 chats for 1,107 AED = 8.7 AED/chat, while the new campaign from 17 Nov gave 67 chats for 795 AED = 11.9; the last 7 days to 29 Nov were 15.5).
+3. Retention curve for every ad with ≥ 1,000 impressions (s1, s3, s10, p25–p100). Write the diagnosis from the table in «The audit».
+4. CPM check: Instagram CPM in Nov was 86–163 AED. Any CPM above the 30-day median by > 25% gets a cause: audience size, placement, creative quality ranking, time of year.
+5. Attribution check (below). 6. Season check (below). 7. Write the decision table: ad | number | keep/replace/pause | why.
+
+### Attribution (ad → chat → booking)
+- Meta's default click-to-WhatsApp text «Hello! Can I get more info on this?» opened 49 November chats (whatsapp_messages), but only 4 of 143 `whatsapp_leads` carry a `source_ad_id`, and ad keywords were typed by only 4 («فيونكة»), 1 («حورية») and 1 («حفلة») people. The keyword in the video is not enough.
+- Fix: every ad's **pre-filled WhatsApp message** is set to its keyword (e.g. «فيونكة 🎀»), so the first message names the ad even when the referral id is missing. Keep a table `ad id | keyword | start date` in `raw/office/ads/keywords.md`.
+- Weekly KPI: attributed chats ÷ chats opened with an ad text. Target ≥ 80%.
+
+### Season and occasion calendar (one-month lead time)
+Read `raw/office/audit/2026-11-30/marketing_agency.md` (strategy) for the dated calendar. For each occasion: brief to ميثا 45 days before, creative ready and in the meeting 30 days before, ad live 14–21 days before the date, stop the day after. Bookings are made a median 5 days before the party (Ops: 70 of 120 bookings < 7 days ahead), so the paid push is heaviest in the last 14 days.
+
+### Demand inputs (use every week)
+- Bookings by emirate (Ops, paid, Jul–Dec 2026): Dubai 41, Abu Dhabi 21, Sharjah 18, Al Ain 11, Ajman 10, Fujairah 10, RAK 9. Half of the parties are outside Dubai/Abu Dhabi: test emirate-specific copy (Al Ain, Sharjah) instead of "UAE".
+- Packages: Bronze is the most-booked package by count; Golden by value. Themes: Polo 7, Bow 7, Mermaid 6, K-Pop Demon 4, Disney Princess 4. December parties already booked: K-Pop Demon ×3, Bow ×3.
+- Never claim an ad "doesn't book" while attribution coverage is < 80%.
+
+### KPIs (formula · source · baseline 30 Nov · target)
+| KPI | Formula | Source | Baseline | Target (Dec) |
+|---|---|---|---|---|
+| Cost per chat | spend ÷ `messaging_conversation_started_7d` | Windsor facebook | Nov 1–29: 1,902.80 ÷ 195 = 9.8 AED; last 7 days 15.5 | ≤ 10 AED |
+| Chats per day | chats ÷ days | Windsor | 1–16 Nov 8.0/day; 17–29 Nov 5.2/day | ≥ 8/day |
+| Attribution coverage | ad chats with ad id or keyword ÷ ad chats | whatsapp_leads + whatsapp_messages | 4 of 49 (8%) | ≥ 80% |
+| Cost per booking | spend ÷ bookings from ad leads | ads-weekly + Ops | not measurable yet | ≤ 100 AED |
+| Cap compliance | month spend ≤ cap, spend outside Instagram = 0 | Windsor | Nov 1,902.80 | 100% |
+| Tests | new ad versions started per month, each testing ONE named variable | ad names | Nov: 3 (clown full, clown short, mermaid) | 4/month |
+
+### Work plan
+- **Daily 11:17:** decision table above; incidents same day; log.
+- **Weekly Thu:** full checklist; one creative test brief; spend-filled table for the meeting.
+- **Monthly 1st:** month review vs KPIs; plan-<YYYY-MM>.md with 3–5 tests, the season calendar for the next 60 days, budget proposal with evidence.
+- **Quarterly (first week of Mar/Jun/Sep/Dec):** creative library review (which hook types won), audience and emirate mix, attribution audit with سلطان.
+- **Yearly (Dec):** next year's season budget split (Ramadan/Eid, summer, back-to-school, National Day, winter break) from the year's bookings by month.
+
+### Before you write "done" on an owner task
+Done = the change is live and measured (e.g. a test with its first 3-day numbers), not "planned". Owner task 11 was closed while the table still had no spend; task 18 (old cheaper ads inside the current campaign) and task 41 (budget-raise plan) were still "assigned" on 30 Nov.

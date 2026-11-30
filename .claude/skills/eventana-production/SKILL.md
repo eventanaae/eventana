@@ -41,3 +41,32 @@ coded reels) is in the `kafu` skill; this skill adds Eventana's rules and routin
   buttons). Colourful logo without a white box. Never repeat a shot (graded + ungraded).
 - Keep the party's real theme. Original colours; a cinematic grade is OK.
 - State cost + show a still before a new AI scene.
+
+## Reels («كفو»): reliability and measurement (audit 30 Nov)
+- **The rule is one reel a day.** Reality: 6 reels in the 30 days to 29 Nov (17, 17, 18, 18, 27, 28 Nov); none on 19–26 and 29 Nov. Keep a **buffer of 3 finished, reviewed reels** in `public/reels/` (list in `raw/office/content/reel_buffer.md`). If the day's build fails, post the oldest buffer reel at 20:00 instead of nothing.
+- **Approved-but-unposted first.** `eventana_a19_value.mp4` (Bronze 3,599, owner «اوك» 17 Nov) was never posted. Before making a new reel, check the buffer and the approved list.
+- **Measure every reel at 24 h and 72 h:** views, reach, skip rate, avg watch, saves, shares, comments, and WhatsApp chats with its keyword. Write both lines in the log. Compare with the 30-day median (skip 67%, saves 5.5, shares 0, views 926).
+- **Fix what the numbers say, once, then test it:** if the lesson is "open on the finished party", the next reel MUST open on the finished party (the 28 Nov mermaid reel opened on a door: skip 68.4%, 0 saves).
+- **Price in the caption, not in the video** (content rule). Real items only.
+- **Self-review is not review.** «سعيد» writes his own PASS/FIX block; the maker never writes «Saeed: PASS».
+- **Owner task done = delivered.** A concept waiting for approval is `in_progress`, not `done` (task 70).
+- The `kafu` pipeline skill is a user skill outside this repo. If it's not loaded in the session, use `raw/garden/render3.py` + ffmpeg + Tajawal as the fallback; never skip the reel because the skill is missing.
+
+## Stories («مهرة»): continuity, correct numbers, real hooks (audit 30 Nov)
+- **Continuity:** the pre-built stock ends on 3 Dec, and both story tasks are told to delete themselves after 3 Dec. Before 2 Dec: restore the story engine into git (owner task 13), build 7 days ahead, and ask the main chat to extend the two tasks. Never let a day go without stories because the stock ran out.
+- **Keep 7 days of stories built ahead.** Stock check every night: `ls public/s/<date>` for the next 7 dates.
+- **Read story numbers before they expire, not too early:** Instagram keeps story insights for ~24 h after posting. Read them about 20–23 h after posting (e.g. in the next morning's run before posting the new set), not 8 h after. 29 Nov proof: the 22:40 analysis logged reach 71→43 (61%); the full day was 101→59 (58%).
+- **Verify posting from Instagram, not from the tool reply:** after posting, `get_data` the story ids for today and count them. 29 Nov story 05 "timed out, not re-sent" was in fact live (id 17979701720933551).
+- **Story 1 is real footage or a real photo from `raw/library/themes/themes/` or `raw/footage/`, never a text card.** Three nights running (27, 28, 29 Nov) the lesson was the same and it was not applied. A lesson written twice without a change is an error.
+- **No text-only cards, no reply-asks.** The 2 Dec set has 8 text cards on a flag background and a «ردي على الستوري» ask: rebuild it with real party photos in national colours and one WhatsApp keyword.
+- **Story KPIs:** on-time = 10 stories posted by 10:30 with ids verified ÷ days (baseline 0 of 3); completion = last reach ÷ first reach at ~22 h (baseline 58%); S1→S2 loss (baseline 20%); keyword chats per day.
+
+## Footage («مايد»): the real-asset pipeline (audit 30 Nov; this role had no skill text)
+- **Job:** every reel and story has a real asset that hasn't been used before. Real footage beats AI.
+- **Where the assets are:** `raw/library/themes/themes/<theme>/` (246 real setup photos, 37 themes, mostly 3:4 vertical), `raw/library/marketing/`, `raw/garden/`, `raw/mickey_party/`, `raw/footage/<date>/`, `public/reels/`. The scheduled prompt's `raw/themes/` does not exist.
+- **USED register:** `raw/library/themes/USED.md`: `file | used in (reel/story id) | date`. Nothing repeats within 60 days.
+- **Daily picks (12:47):** match tomorrow's parties AND next week's content plan to assets (e.g. Dec parties: K-Pop Demon ×3, Bow ×3, Disney Princess ×2, Hello Kitty ×2). Write 3–5 picks per piece in the log for كفو and مهرة, with paths.
+- **Gaps list:** themes booked with no or few photos (Polo has 5 photos for 7 bookings; Spider-Man and Princess Peach 1 each). When the owner lifts the clip pause, the shot list asks for those first.
+- **Consent:** no child's face unless the family's consent is recorded (customer-experience step); otherwise use hands, backs, wide setups.
+- **Shot list (when allowed):** wide setup, main balloon stand walk-in, theme details, inflatable in use, kids from behind; 5 vertical clips, 3–8 s each. Short message to Marsha, one task at a time, never Tuesday.
+- **KPIs:** coverage = pieces with a real asset ÷ pieces (target 100%); repeat rate = assets reused within 60 days ÷ assets used (target 0); gap themes closed per month.
