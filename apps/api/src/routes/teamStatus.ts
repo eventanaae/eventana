@@ -428,6 +428,19 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (!(await m.boardTokenOk(t))) return reply.code(404).send({ error: 'not found' });
     return reply.header('cache-control', 'no-store').send(await m.boardData());
   });
+  // Schedule a customer message / Marsha's photos from 0777 for a set time (what Marsha asked Sheikha).
+  app.post('/api/team/customer-queue', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { phone?: string; name?: string; text?: string; photos?: unknown; at?: string };
+    const at = b.at ? new Date(b.at) : new Date();
+    if (!b.phone || Number.isNaN(at.getTime())) return reply.code(400).send({ error: 'phone and a valid at required' });
+    const q = await import('../domain/customerQueue.js');
+    const payload = Array.isArray(b.photos) ? JSON.stringify({ photos: b.photos.map(String).slice(0, 10), text: String(b.text ?? '') }) : String(b.text ?? '');
+    if (!payload) return reply.code(400).send({ error: 'text or photos required' });
+    await q.queueCustomer(String(b.phone), String(b.name ?? ''), payload, at);
+    return { ok: true, at: at.toISOString() };
+  });
   app.post('/api/team/offer-template', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
