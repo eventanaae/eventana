@@ -19,6 +19,29 @@ export async function runOneTimeFixes(): Promise<void> {
   await marshaDayOffThursday();
   await dianaLeftTeam();
   await dianaAccessBack();
+  await completePastEventTasks();
+}
+
+/** Owner, 1 Dec 2026: every prep / event task of a party that already happened (before today, Dubai) is
+ *  completed — for the whole team. Upcoming parties (today included) are left as they are. Once (app_kv). */
+async function completePastEventTasks(): Promise<void> {
+  try {
+    const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('complete_past_event_tasks_v1') ON CONFLICT (k) DO NOTHING RETURNING k`);
+    if (!m.rowCount) return;
+    const prep = await pool.query(
+      `UPDATE prep_tasks p SET status = 'completed', completed_at = COALESCE(p.completed_at, now()), completed_by = COALESCE(p.completed_by, 'system (owner: past party)')
+         FROM events e WHERE e.id = p.event_id AND p.status <> 'completed'
+          AND e.event_date < (now() AT TIME ZONE 'Asia/Dubai')::date RETURNING p.id, p.event_id`);
+    for (const r of prep.rows as Array<{ id: number; event_id: string }>) {
+      await pool.query(`INSERT INTO prep_task_log (task_id, event_id, action, detail, actor) VALUES ($1, $2, 'completed', 'Party already happened', 'system (owner, 1 Dec)')`, [r.id, r.event_id]).catch(() => {});
+    }
+    const et = await pool.query(
+      `UPDATE event_tasks t SET status = 'done' FROM events e WHERE e.id = t.event_id AND t.status <> 'done'
+          AND e.event_date < (now() AT TIME ZONE 'Asia/Dubai')::date`);
+    console.log(`[fix] past parties: ${prep.rowCount} prep tasks + ${et.rowCount} event tasks completed`);
+  } catch (err) {
+    console.error('[fix] completePastEventTasks failed:', err);
+  }
 }
 
 /** Owner, 1 Dec 2026 (correction): Diana did NOT leave — she runs the shop. Give her access back as it was

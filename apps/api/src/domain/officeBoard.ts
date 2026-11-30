@@ -43,11 +43,20 @@ export async function boardData() {
            COALESCE((SELECT json_agg(es.label || CASE WHEN COALESCE(es.quantity, 1) > 1 THEN ' ×' || es.quantity ELSE '' END ORDER BY es.id)
                        FROM event_services es WHERE es.event_id = e.id AND es.label NOT ILIKE '%package%'), '[]') AS extras,
            COALESCE(e.extra_hours, 0) AS extra_hours,
-           NULLIF(trim(COALESCE(e.team_note, '')), '') AS note
+           NULLIF(trim(COALESCE(e.team_note, '')), '') AS note,
+           e.map_lat, e.map_lng, e.location_note, e.address
       FROM events e LEFT JOIN themes th ON th.id = e.theme_id LEFT JOIN packages pk ON pk.id = e.package_id
      WHERE e.cancelled_at IS NULL AND e.phase <> 'Cancelled' AND NOT COALESCE(e.date_tbd, false)
        AND e.event_date BETWEEN ${D} AND ${D} + 7
      ORDER BY e.event_date, e.start_time LIMIT 14`);
+  {
+    const { driveEta, destinationOf } = await import('./boardEta.js');
+    for (const e of parties as any[]) {
+      e.eta = await driveEta(destinationOf(e), Boolean(e.today || e.tomorrow));
+      e.has_location = Boolean(destinationOf(e));
+      delete e.map_lat; delete e.map_lng; delete e.location_note; delete e.address; // never on the TV
+    }
+  }
   const prep = await q(`
     SELECT p.title, to_char(e.event_date, 'Dy DD') AS day, COALESCE(th.name, 'Custom') AS theme, p.status
       FROM prep_tasks p JOIN events e ON e.id = p.event_id LEFT JOIN themes th ON th.id = e.theme_id
