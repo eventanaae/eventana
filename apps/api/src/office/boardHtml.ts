@@ -44,7 +44,7 @@ function render() {
     \`<div class="card \${e.today || e.tomorrow ? 'hot' : ''}"><div class="date">\${esc(e.day)}<small>\${e.today ? 'TODAY' : e.tomorrow ? 'TOMORROW' : esc(e.time || '')}</small></div>
      <div><div class="t">\${esc(e.theme)}</div><div class="s">\${esc(e.emirate || '')}\${e.time && (e.today || e.tomorrow) ? ' · ' + esc(e.time) : ''}\${e.kids ? ' · ' + e.kids + ' kids' : ''}</div>
      <div style="margin-top:.8vh"><span class="tag \${e.crew ? 'ok' : 'warn'}">\${e.crew ? '👥 ' + esc(e.crew_names || e.crew + ' crew') : '⚠️ No crew yet'}</span>
-     <span class="tag \${e.designs_open ? 'warn' : 'ok'}">\${e.designs_open ? '✏️ ' + e.designs_open + ' designs to do' : '✅ Designs ready'}</span></div></div></div>\`).join('') + '</div>'
+     <span class="tag \${e.designs_open ? 'warn' : 'ok'}">\${e.designs_open ? '✏️ ' + e.designs_open + (e.designs_open === 1 ? ' design to do' : ' designs to do') : '✅ Designs ready'}</span></div></div></div>\`).join('') + '</div>'
     : '<div class="empty">No parties in the next 7 days.</div>');
   document.getElementById('s1').innerHTML = '<h1>✅ Today\\'s work</h1><div class="two"><div><div class="muted">Prep due today & tomorrow</div><div class="list">' +
     (D.prep.length ? D.prep.map((t) => \`<div>• \${esc(t.title)} <span class="muted">(\${esc(t.theme)}, \${esc(t.day)})</span></div>\`).join('') : '<div>All prep done 👏</div>') +

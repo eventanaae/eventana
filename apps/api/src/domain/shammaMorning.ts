@@ -20,6 +20,9 @@ export async function shammaMorningText(): Promise<string> {
     SELECT count(*)::int n, COALESCE(round(sum(total_fils) / 100.0), 0)::int aed FROM orders
      WHERE status IN ('paid', 'partially_refunded', 'processing')
        AND (created_at AT TIME ZONE 'Asia/Dubai')::date = ${D} - 1`);
+  // Audit E14: the sales funnel in one line — new chats yesterday, and yesterday's bookings above.
+  const chats = await one<{ n: number }>(`SELECT count(DISTINCT right(phone, 9))::int n FROM whatsapp_messages
+     WHERE line = '0777' AND direction = 'in' AND (created_at AT TIME ZONE 'Asia/Dubai')::date = ${D} - 1`);
   const crew = await one<{ n: number }>(`
     SELECT count(*)::int n FROM events e WHERE e.cancelled_at IS NULL AND e.event_date BETWEEN ${D} AND ${D} + 2
        AND NOT EXISTS (SELECT 1 FROM event_staff s WHERE s.event_id = e.id)`);
@@ -29,6 +32,7 @@ export async function shammaMorningText(): Promise<string> {
     '☀️ صباح الخير شيم',
     '',
     `🎉 حفلات اليوم: ${ar(ev.today ?? 0)}${ev.today && ev.today_em ? ` (${ev.today_em})` : ''} · باجر: ${ar(ev.tomorrow ?? 0)}`,
+    `💬 زباين كلمونا أمس: ${ar(chats.n ?? 0)}`,
     `📥 حجوزات أمس: ${ar(bk.n ?? 0)}${bk.n ? ` (${Number(bk.aed).toLocaleString('en-US')} درهم)` : ''}`,
   ];
   if (crew.n) lines.push(`⚠️ ${ar(crew.n)} حفلة خلال يومين ما عليها فريق، مارشا تعرف`);
