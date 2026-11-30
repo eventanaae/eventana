@@ -36,8 +36,13 @@ export async function boardData() {
            (SELECT count(*) FROM event_staff s WHERE s.event_id = e.id AND (s.assignee_id IS NOT NULL OR s.part_time_name IS NOT NULL))::int AS crew,
            (SELECT string_agg(DISTINCT COALESCE(tm.name, s.part_time_name), ', ') FROM event_staff s LEFT JOIN team_members tm ON tm.id = s.assignee_id
               WHERE s.event_id = e.id) AS crew_names,
-           (SELECT count(*) FROM prep_tasks p WHERE p.event_id = e.id AND p.category = 'design' AND p.status <> 'completed')::int AS designs_open
-      FROM events e LEFT JOIN themes th ON th.id = e.theme_id
+           (SELECT count(*) FROM prep_tasks p WHERE p.event_id = e.id AND p.category = 'design' AND p.status <> 'completed')::int AS designs_open,
+           -- Owner, 1 Dec: show what was ordered — the package, then every add-on (event_services).
+           COALESCE(pk.name, (SELECT es.label FROM event_services es WHERE es.event_id = e.id AND es.label ILIKE '%package%' ORDER BY es.id LIMIT 1)) AS pkg,
+           COALESCE((SELECT json_agg(es.label || CASE WHEN COALESCE(es.quantity, 1) > 1 THEN ' ×' || es.quantity ELSE '' END ORDER BY es.id)
+                       FROM event_services es WHERE es.event_id = e.id AND es.label NOT ILIKE '%package%'), '[]') AS extras,
+           COALESCE(e.extra_hours, 0) AS extra_hours
+      FROM events e LEFT JOIN themes th ON th.id = e.theme_id LEFT JOIN packages pk ON pk.id = e.package_id
      WHERE e.cancelled_at IS NULL AND e.phase <> 'Cancelled' AND NOT COALESCE(e.date_tbd, false)
        AND e.event_date BETWEEN ${D} AND ${D} + 7
      ORDER BY e.event_date, e.start_time LIMIT 14`);

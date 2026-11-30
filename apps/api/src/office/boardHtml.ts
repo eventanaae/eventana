@@ -39,6 +39,11 @@ h1 .sub{font-family:Nunito,sans-serif;font-size:2.4vh;color:var(--dim);font-weig
 .item .dd{font-family:Fredoka,sans-serif;text-align:center;line-height:1.05}
 .item .dd b{display:block;font-size:4vh;font-weight:700}.item .dd span{font-size:1.8vh;color:var(--pink);font-weight:700;letter-spacing:.1em}
 .item .th{font-size:2.8vh;font-weight:800}.item .meta{font-size:1.9vh;color:var(--dim);font-weight:700;margin:.2vh 0 .7vh}
+.pk{font-size:2.2vh;font-weight:800;color:var(--ink);margin:.2vh 0 .3vh}.ex{font-size:1.9vh;font-weight:700;color:var(--dim);margin-bottom:.8vh;line-height:1.35}
+.hero .pk{font-size:3vh;margin-bottom:.6vh}.hero .ex{font-size:2.3vh;margin-bottom:1.6vh}
+.item .th,.item .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item>div{min-width:0}
+.pk2{font-size:2.1vh;font-weight:800;color:var(--pink);margin-left:.6vw}
+.item{padding:1.2vh 1.4vw}.list{gap:1.1vh}.morep{font-size:2vh;color:var(--dim);font-weight:800;text-align:center}
 /* team today */
 .team{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:1.8vh 1.4vw;height:calc(100% - 9vh)}
 .person{padding:2vh 1.4vw;display:flex;flex-direction:column;overflow:hidden}
@@ -118,20 +123,26 @@ const LABEL = { ready: 'ready to start', waiting_design: 'waiting for design', i
 let D = null, cur = 0;
 const crewChip = (e) => e.crew ? '<span class="chip c-ok">👥 ' + esc(e.crew_names || e.crew + ' crew') + '</span>' : '<span class="chip c-warn">⚠️ No crew yet</span>';
 const designChip = (e) => e.designs_open ? '<span class="chip c-warn">✏️ ' + e.designs_open + (e.designs_open === 1 ? ' design' : ' designs') + ' to do</span>' : '<span class="chip c-ok">✅ Designs ready</span>';
+const order = (e, max) => { const x = (e.extras || []).slice(); if (Number(e.extra_hours) > 0) x.push('+' + e.extra_hours + 'h extra');
+  const more = x.length > max ? ' +' + (x.length - max) + ' more' : '';
+  return (e.pkg ? '<div class="pk">📦 ' + esc(e.pkg) + '</div>' : '') + (x.length ? '<div class="ex">➕ ' + x.slice(0, max).map(esc).join(' · ') + more + '</div>' : '') +
+    (!e.pkg && !x.length ? '<div class="ex">📦 Order not set yet</div>' : ''); };
 function parties() {
   const p = D.parties;
   if (!p.length) return '<h1>🎉 Parties this week</h1><div class="empty">No parties in the next 7 days.</div>';
-  const hot = p.filter((e) => e.today || e.tomorrow).slice(0, 2), rest = p.filter((e) => !hot.includes(e)).slice(0, 6);
+  const hot = p.filter((e) => e.today || e.tomorrow).slice(0, 2), restAll = p.filter((e) => !hot.includes(e)), rest = restAll.slice(0, 5);
   const heroCard = (e) => '<div class="card"><div class="when">' + (e.today ? 'TODAY' : 'TOMORROW') + (e.time ? ' · ' + esc(e.time) : '') + '</div>' +
     '<div class="th">' + esc(e.theme) + '</div><div class="meta">📍 ' + esc(e.emirate || '') + (e.kids ? ' · ' + e.kids + ' kids' : '') + '</div>' +
+    order(e, 6) +
     '<div class="row">' + crewChip(e) + designChip(e) + '</div></div>';
   const item = (e) => { const [dw, dn, mo] = String(e.day).split(' ');
     return '<div class="card item"><div class="dd"><span>' + esc(dw).toUpperCase() + '</span><b>' + esc(dn) + '</b><span>' + esc(mo).toUpperCase() + '</span></div>' +
-      '<div><div class="th">' + esc(e.theme) + '</div><div class="meta">📍 ' + esc(e.emirate || '') + (e.time ? ' · ' + esc(e.time) : '') + '</div>' +
+      '<div><div class="th">' + esc(e.theme) + (e.pkg ? ' <span class="pk2">📦 ' + esc(String(e.pkg).replace(/ Package$/i, '')) + '</span>' : '') + '</div><div class="meta">📍 ' + esc(e.emirate || '') + (e.time ? ' · ' + esc(e.time) : '') +
+      (((e.extras || []).length || Number(e.extra_hours) > 0) ? ' · ➕ ' + esc([...(e.extras || []), ...(Number(e.extra_hours) > 0 ? ['+' + e.extra_hours + 'h'] : [])].join(' · ')) : (!e.pkg ? ' · 📦 order not set' : '')) + '</div>' +
       '<div class="row">' + crewChip(e) + designChip(e) + '</div></div></div>'; };
   return '<h1>🎉 Parties this week<span class="sub">' + p.length + ' in the next 7 days</span></h1><div class="pw"><div class="hero">' +
     (hot.length ? hot.map(heroCard).join('') : '<div class="card"><div class="when">TODAY</div><div class="th">No party today</div><div class="meta">Perfect day to get ahead on prep 💪</div></div>') +
-    '</div><div class="list">' + (rest.length ? rest.map(item).join('') : '<div class="empty">Nothing else this week.</div>') + '</div></div>';
+    '</div><div class="list">' + (rest.length ? rest.map(item).join('') + (restAll.length > 5 ? '<div class="morep">+ ' + (restAll.length - 5) + ' more this week</div>' : '') : '<div class="empty">Nothing else this week.</div>') + '</div></div>';
 }
 function team() {
   const people = D.people || [];
