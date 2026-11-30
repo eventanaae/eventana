@@ -434,7 +434,8 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const { t } = request.params as { t: string };
     const m = await import('../domain/officeBoard.js');
     if (!(await m.boardTokenOk(t))) return reply.code(404).send({ error: 'not found' });
-    return reply.header('cache-control', 'no-store').send(await m.boardData());
+    const { BOARD_VERSION } = await import('../office/boardHtml.js');
+    return reply.header('cache-control', 'no-store').send({ ...(await m.boardData()), v: BOARD_VERSION });
   });
   // Schedule a customer message / Marsha's photos from 0777 for a set time (what Marsha asked Sheikha).
   app.post('/api/team/customer-queue', async (request, reply) => {

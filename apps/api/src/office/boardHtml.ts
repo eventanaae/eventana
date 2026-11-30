@@ -1,6 +1,7 @@
 // The office TV page (owner, 30 Nov; redesigned 1 Dec). Kept as a TS string so the build ships it.
 // Five slides that rotate by themselves; data refreshes every minute; no money anywhere.
-export const BOARD_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+import { createHash } from 'node:crypto';
+const RAW = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Eventana · Office Board</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
@@ -57,7 +58,7 @@ h1 .sub{font-family:Nunito,sans-serif;font-size:2.4vh;color:var(--dim);font-weig
 .more{margin-top:auto;padding-top:.8vh;font-size:1.8vh;color:var(--dim);font-weight:800}
 /* stars */
 .sw{display:grid;grid-template-columns:1.35fr 1fr;gap:2.4vw;height:calc(100% - 9vh)}
-.podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;align-items:end;gap:1.4vw;height:100%}
+.podium{display:grid;grid-template-columns:1.15fr 1fr 1fr;align-items:end;gap:1.4vw;height:100%}
 .pod{padding:3vh 1vw 2.6vh;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
 .pod .medal{font-size:7vh;line-height:1}.pod .nm{font-family:Fredoka,sans-serif;font-size:4.2vh;font-weight:700;margin:.8vh 0 .2vh}
 .pod .pts{font-family:Fredoka,sans-serif;font-size:6vh;font-weight:700;color:var(--pink);line-height:1}
@@ -101,6 +102,7 @@ border-radius:99px;padding:1vh 2vw 1vh 1.2vw;box-shadow:0 .8vh 3vh rgba(233,79,1
 <section class="slide" id="s3"></section><section class="slide" id="s4"></section>
 <div id="bday"></div><footer><div class="dots" id="dots"></div><div class="off" id="off"></div><div class="upd" id="upd"></div></footer>
 <script>
+const VER = '__BOARD_VERSION__';
 const KEY = location.pathname.split('/').filter(Boolean).pop();
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const COLORS = ['#F06CA8', '#5BCFC5', '#F7C948', '#B48CE0', '#7CB8F0', '#F49A7A'];
@@ -143,8 +145,8 @@ function team() {
 }
 function stars() {
   const w = D.starsWeek || [], m = D.starsMonth || [];
-  const medal = ['🥇', '🥈', '🥉'], order = [1, 0, 2], cls = ['p1', 'p2', 'p3'];
-  const why = (s) => [s.parties ? s.parties + (s.parties === 1 ? ' party' : ' parties') : '', s.five ? s.five + ' × 5★' : '', s.glam ? s.glam + ' Glam' : ''].filter(Boolean).join(' · ');
+  const medal = ['🥇', '🥈', '🥉'], order = [0, 1, 2], cls = ['p1', 'p2', 'p3'];
+  const why = (s) => [s.parties ? s.parties + (s.parties === 1 ? ' party' : ' parties') + ' = ' + s.parties * 20 : '', s.five ? s.five + ' × 5★ = ' + s.five * 40 : '', s.glam ? s.glam + ' Glam = ' + s.glam * 40 : ''].filter(Boolean).join('<br>');
   const pod = w.length ? '<div class="podium">' + order.filter((k) => w[k]).map((k) => '<div class="card pod ' + cls[k] + '"><div class="medal">' + medal[k] + '</div>' +
     '<div class="nm">' + esc(w[k].name) + '</div><div class="pts">' + w[k].points + '</div><div class="pl">POINTS</div><div class="why">' + why(w[k]) + '</div></div>').join('') + '</div>'
     : '<div class="card empty">Points from this week\\'s parties will show here.</div>';
@@ -179,7 +181,7 @@ function render() { if (!D) return; SLIDES.forEach((f, i) => { try { document.ge
 function show(i) { document.querySelectorAll('.slide').forEach((s, k) => s.classList.toggle('on', k === i));
   document.getElementById('dots').innerHTML = SLIDES.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join(''); }
 function next() { show(cur); setTimeout(() => { cur = (cur + 1) % SLIDES.length; next(); }, SECS[cur] * 1000); }
-async function load() { try { const r = await fetch('/board/' + KEY + '/data', { cache: 'no-store' }); if (r.ok) { D = await r.json(); render(); } } catch (e) {} }
+async function load() { try { const r = await fetch('/board/' + KEY + '/data', { cache: 'no-store' }); if (r.ok) { D = await r.json(); if (D.v && D.v !== VER) { location.reload(); return; } render(); } } catch (e) {} }
 function tick() { const n = new Date(), o = { timeZone: 'Asia/Dubai' };
   document.getElementById('ct').textContent = n.toLocaleTimeString('en-GB', { ...o, hour: '2-digit', minute: '2-digit' });
   document.getElementById('cd').textContent = n.toLocaleDateString('en-GB', { ...o, weekday: 'long', day: 'numeric', month: 'long' }); }
@@ -191,3 +193,6 @@ try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {})
 tick(); setInterval(tick, 10000); next();
 </script></body></html>
 `;
+// Every change to this page gets a new version; open TVs see it in /data and reload themselves.
+export const BOARD_VERSION = createHash('sha256').update(RAW).digest('hex').slice(0, 12);
+export const BOARD_HTML = RAW.replace('__BOARD_VERSION__', BOARD_VERSION);
