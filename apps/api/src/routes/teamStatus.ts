@@ -417,6 +417,16 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return { path: `/board/${t}`, short: `/tv/${(await import('../domain/officeBoard.js')).boardShortCode(t ?? '')}` };
   });
   // Short link for typing with the TV remote: eventanauae.com/tv/<4 digits> lands here, then the real board.
+  // Where the team drives from (office TV drive times). Owner-given; office key only.
+  app.post('/api/team/board-base', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const loc = String(((request.body ?? {}) as { location?: string }).location ?? '').trim();
+    if (loc.length < 4) return reply.code(400).send({ error: 'location required' });
+    const m = await import('../domain/boardEta.js');
+    await m.setBoardBase(loc);
+    return { ok: true, test: await m.driveEta('Dubai Mall, Dubai, UAE', false) };
+  });
   app.get('/tv/:code', async (request, reply) => {
     const { code } = request.params as { code: string };
     const m = await import('../domain/officeBoard.js');

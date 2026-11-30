@@ -48,6 +48,7 @@ h1 .sub{font-family:Nunito,sans-serif;font-size:2.4vh;color:var(--dim);font-weig
 /* */.morep{position:absolute;right:0;bottom:-3.4vh;font-size:2vh;color:var(--dim);font-weight:800;text-align:center}
 .nt{font-size:2.1vh;font-weight:700;color:var(--amber);background:var(--amberSoft);border-radius:1.4vh;padding:.8vh 1vw;margin:0 0 1vh;line-height:1.35}
 .nt1{font-size:1.8vh;font-weight:700;color:var(--amber);margin:.4vh 0 .6vh;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.eta{color:var(--mint);font-weight:800}.eta.no{color:var(--amber)}
 /* team today */
 .team{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:1.8vh 1.4vw;height:calc(100% - 9vh)}
 .person{padding:2vh 1.4vw;display:flex;flex-direction:column;overflow:hidden}
@@ -133,19 +134,21 @@ const order = (e, max) => { const x = (e.extras || []).slice(); if (Number(e.ext
     (!e.pkg && !x.length ? '<div class="ex">📦 Order not set yet</div>' : ''); };
 // Owner, 1 Dec: 12-hour times everywhere ("6:00 PM"), never 24-hour.
 const t12 = (t) => { const m = /^(\\d{1,2}):(\\d{2})/.exec(String(t || '')); if (!m) return String(t || ''); let h = Number(m[1]); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + m[2] + ' ' + ap; };
+const etaTxt = (e) => e.eta ? ' · <span class="eta">🚐 ~' + (e.eta.min >= 60 ? Math.floor(e.eta.min / 60) + 'h ' + (e.eta.min % 60) + 'm' : e.eta.min + ' min') + ' (' + e.eta.km + ' km)</span>'
+  : (e.has_location === false ? ' · <span class="eta no">📍 no location yet</span>' : '');
 function parties() {
   const p = D.parties;
   if (!p.length) return '<h1>🎉 Parties this week</h1><div class="empty">No parties in the next 7 days.</div>';
   const hot = p.filter((e) => e.today || e.tomorrow).slice(0, 2), restAll = p.filter((e) => !hot.includes(e)), rest = restAll.slice(0, 6);
   const heroCard = (e) => '<div class="card"><div class="when">' + (e.today ? 'TODAY' : 'TOMORROW') + ' · ' + esc(String(e.day).toUpperCase()) + (e.time ? ' · ' + esc(t12(e.time)) : '') + '</div>' +
-    '<div class="th">' + esc(e.theme) + '</div><div class="meta">📍 ' + esc(e.emirate || '') + (e.kids ? ' · ' + e.kids + ' kids' : '') + '</div>' +
+    '<div class="th">' + esc(e.theme) + '</div><div class="meta">📍 ' + esc(e.emirate || '') + (e.kids ? ' · ' + e.kids + ' kids' : '') + etaTxt(e) + '</div>' +
     order(e, 6) +
     (e.note ? '<div class="nt">📝 ' + esc(String(e.note).replace(/\\s*\\n\\s*/g, ' · ').slice(0, 220)) + '</div>' : '') +
     '<div class="row">' + crewChip(e) + designChip(e) + '</div></div>';
   const item = (e) => {
     const x = [...(e.extras || []), ...(Number(e.extra_hours) > 0 ? ['+' + e.extra_hours + 'h extra'] : [])];
     return '<div class="card item"><div class="when2">' + esc(String(e.day).toUpperCase()) + (e.time ? ' · ' + esc(t12(e.time)) : '') + '</div>' +
-      '<div class="th">' + esc(e.theme) + '</div><div class="meta">📍 ' + esc(e.emirate || '') + '</div>' +
+      '<div class="th">' + esc(e.theme) + '</div><div class="meta">📍 ' + esc(e.emirate || '') + etaTxt(e) + '</div>' +
       '<div class="pk3">' + (e.pkg ? '📦 ' + esc(String(e.pkg).replace(/ Package$/i, '')) : (x.length ? '' : '📦 Order not set yet')) + '</div>' +
       (x.length ? '<div class="ex3">➕ ' + esc(x.join(' · ')) + '</div>' : '') +
       (e.note ? '<div class="nt1">📝 ' + esc(String(e.note).replace(/\\s*\\n\\s*/g, ' · ')) + '</div>' : '') +
