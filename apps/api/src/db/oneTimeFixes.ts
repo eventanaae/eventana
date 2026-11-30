@@ -18,10 +18,24 @@ export async function runOneTimeFixes(): Promise<void> {
   await backfillAddonMoneyDays();
   await marshaDayOffThursday();
   await dianaLeftTeam();
+  await dianaAccessBack();
+}
+
+/** Owner, 1 Dec 2026 (correction): Diana did NOT leave — she runs the shop. Give her access back as it was
+ *  (active, no end date). Her prep tasks and party crew stay with the team (PREP_SKILLS / STAFF_SKILLS). */
+async function dianaAccessBack(): Promise<void> {
+  try {
+    const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('diana_access_back_v1') ON CONFLICT (k) DO NOTHING RETURNING k`);
+    if (!m.rowCount) return;
+    await pool.query(`UPDATE team_members SET active = true, employment_end_date = NULL WHERE lower(name) = 'diana'`);
+    console.log('[fix] Diana active again (shop); no prep tasks or crew');
+  } catch (err) {
+    console.error('[fix] dianaAccessBack failed:', err);
+  }
 }
 
 /**
- * Owner, 1 Dec 2026: Diana is no longer with the team. Once (app_kv marker):
+ * Owner, 1 Dec 2026: Diana moved to the shop (no party prep). Once (app_kv marker):
  * - share her open prep tasks (parties from today on) among the crew who have that skill,
  *   fewest open tasks first, skipping whoever is off on the due day;
  * - open her future crew slots (assignee cleared, back to "to confirm") so Marsha re-staffs them;
