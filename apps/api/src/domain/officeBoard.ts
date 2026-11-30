@@ -47,24 +47,72 @@ export async function boardData() {
      WHERE p.status <> 'completed' AND e.cancelled_at IS NULL AND COALESCE(p.due_date, e.event_date) <= ${D} + 1 AND e.event_date >= ${D}
      ORDER BY COALESCE(p.due_date, e.event_date), p.id LIMIT 10`);
   const missing = await q(`SELECT item, quantity, COALESCE(assigned_name, '') AS who, status FROM missing_items
-     WHERE status IN ('requested','ordered') ORDER BY created_at DESC LIMIT 10`);
-  const stars = async (days: number) => q(`
-    WITH work AS (
-      SELECT COALESCE(tm.name, s.part_time_name) AS who, e.id AS event_id
-        FROM event_staff s JOIN events e ON e.id = s.event_id LEFT JOIN team_members tm ON tm.id = s.assignee_id
-       WHERE e.cancelled_at IS NULL AND e.event_date BETWEEN ${D} - ${days} AND ${D} AND COALESCE(tm.name, s.part_time_name) IS NOT NULL
-       GROUP BY 1, 2)
-    SELECT split_part(w.who, ' ', 1) AS name, count(*)::int AS parties,
-           -- Only praise on the TV: a rating shows when the person's average is 4★ or more.
-           CASE WHEN avg(r.stars) >= 4 THEN round(avg(r.stars)::numeric, 1) END AS stars,
-           CASE WHEN avg(r.stars) >= 4 THEN count(r.stars)::int ELSE 0 END AS ratings
-      FROM work w LEFT JOIN event_ratings r ON r.event_id = w.event_id
-     GROUP BY 1 ORDER BY parties DESC, stars DESC NULLS LAST LIMIT 6`);
+     WHERE status IN ('requested','ordered') ORDER BY created_at DESC LIMIT 8`);
+  // Owner, 1 Dec: one box per employee with what THEY do today (their prep tasks due today or
+  // overdue, for parties still ahead) + what they already ticked done today. Only real staff.
+  const people = await q(`
+    WITH staff AS (SELECT id, split_part(name, ' ', 1) AS name, role FROM team_members
+                    WHERE active AND lower(name) NOT IN ('shan','sheem')),
+    open AS (SELECT s.member_id, p.title, p.status, COALESCE(th.name, 'Custom') AS theme, to_char(e.event_date, 'Dy DD') AS day,
+                    (COALESCE(p.due_date, e.event_date) < ${D}) AS late, COALESCE(p.due_date, e.event_date) AS due, e.event_date, p.id
+               FROM prep_tasks p JOIN prep_task_staff s ON s.task_id = p.id JOIN events e ON e.id = p.event_id
+               LEFT JOIN themes th ON th.id = e.theme_id
+              WHERE p.status <> 'completed' AND e.cancelled_at IS NULL AND e.phase <> 'Cancelled'
+                AND e.event_date >= ${D} AND COALESCE(p.due_date, e.event_date) <= ${D})
+    SELECT st.name, st.role,
+           COALESCE((SELECT json_agg(json_build_object('title', o.title, 'theme', o.theme, 'day', o.day, 'late', o.late, 'status', o.status)
+                              ORDER BY o.due, o.event_date, o.id) FROM open o WHERE o.member_id = st.id), '[]') AS todo,
+           (SELECT count(*) FROM prep_tasks p JOIN prep_task_staff s ON s.task_id = p.id
+             WHERE s.member_id = st.id AND p.status = 'completed'
+               AND (p.completed_at AT TIME ZONE 'Asia/Dubai')::date = ${D})::int AS done_today
+      FROM staff st ORDER BY st.name`);
+  // Stars = the SAME points as the Ops competition (admin /kpis, owner spec 1 Sep, doubled 8 Oct):
+  // 20 per completed party (real roster, no imports/tests), 40 per 5★, 40 per Glam Doll party,
+  // AED 1 = 1 point on parties brought in with their code. A points-wiping warning zeroes the month.
+  // Only real team members (no part-timers), Sheem excluded. No money on the TV.
+  const stars = async (from: string, to = D) => q(`
+    WITH staff AS (SELECT id, split_part(name, ' ', 1) AS name FROM team_members WHERE active AND lower(name) NOT IN ('shan','sheem')),
+    ev AS (SELECT DISTINCT et.member_id, e.id FROM event_team et JOIN events e ON e.id = et.event_id LEFT JOIN customers c ON c.id = e.customer_id
+            WHERE e.event_date BETWEEN ${from} AND ${to} AND e.event_date >= DATE '2026-09-01'
+              AND EXISTS (SELECT 1 FROM event_staff es WHERE es.event_id = e.id AND es.assignee_id IS NOT NULL)
+              AND e.source IS DISTINCT FROM 'quickbooks_import' AND COALESCE(c.name,'') !~* '(test|demo)'
+              AND e.phase = 'Event Completed'),
+    pts AS (SELECT st.name,
+       (SELECT count(*) FROM ev WHERE ev.member_id = st.id)::int AS parties,
+       (SELECT count(*) FROM event_ratings r JOIN ev ON ev.id = r.event_id AND ev.member_id = st.id WHERE r.stars = 5)::int AS five,
+       (SELECT count(DISTINCT e.id) FROM events e JOIN event_staff gs ON gs.event_id = e.id AND (gs.source ILIKE '%glam%' OR gs.role ILIKE '%glam%')
+          JOIN event_staff crew ON crew.event_id = e.id AND crew.assignee_id = st.id LEFT JOIN customers c ON c.id = e.customer_id
+         WHERE e.phase = 'Event Completed' AND e.event_date BETWEEN ${from} AND ${to} AND e.event_date >= DATE '2026-09-01'
+           AND e.source IS DISTINCT FROM 'quickbooks_import' AND COALESCE(c.name,'') !~* '(test|demo)')::int AS glam,
+       (SELECT COALESCE(SUM(event_value_fils), 0) / 100 FROM staff_referral_events x
+         WHERE x.member_id = st.id AND (x.created_at AT TIME ZONE 'Asia/Dubai')::date BETWEEN ${from} AND ${to})::int AS ref,
+       EXISTS (SELECT 1 FROM staff_warnings w WHERE w.member_id = st.id AND w.affects_points = true
+                AND w.ym = to_char(${from}, 'YYYY-MM') AND ${from} = date_trunc('month', ${from})::date) AS wiped
+      FROM staff st)
+    SELECT name, parties, five, glam, CASE WHEN wiped THEN 0 ELSE parties * 20 + five * 40 + glam * 40 + ref END AS points
+      FROM pts ORDER BY points DESC, five DESC, name`)
+    .then((r) => r.filter((x: any) => Number(x.points) > 0).slice(0, 6));
+  // On the 1st nobody has points yet: show last month's stars until this month has some.
+  const monthStars = async () => {
+    const now = await stars(`date_trunc('month', ${D})::date`);
+    if (now.length) return { starsMonth: now, starsMonthLabel: 'this month' };
+    const last = await stars(`(date_trunc('month', ${D}) - interval '1 month')::date`, `(date_trunc('month', ${D}) - interval '1 day')::date`);
+    return { starsMonth: last, starsMonthLabel: 'last month' };
+  };
   const tipsWeek = await q(`SELECT split_part(tm.name, ' ', 1) AS name, count(*)::int AS tips FROM tips t JOIN team_members tm ON tm.id = t.member_id
      WHERE t.status = 'paid' AND t.created_at > now() - interval '7 days' GROUP BY 1 ORDER BY 2 DESC LIMIT 5`);
-  const love = await q(`SELECT r.stars, r.feedback, COALESCE(th.name, 'Custom') AS theme, e.emirate
-      FROM event_ratings r JOIN events e ON e.id = r.event_id LEFT JOIN themes th ON th.id = e.theme_id
-     WHERE r.stars >= 4 AND length(COALESCE(r.feedback, '')) >= 8 ORDER BY r.created_at DESC LIMIT 4`);
+  // Owner, 1 Dec: what families said in the LAST 10 DAYS — the app's own ratings and Google reviews.
+  // Praise only on the office TV (4★+); never a customer's name.
+  const love = await q(`
+    SELECT * FROM (
+      SELECT r.stars, NULLIF(trim(COALESCE(r.feedback, '')), '') AS feedback, COALESCE(th.name, 'Custom') AS theme, e.emirate,
+             'app' AS src, r.created_at AS at
+        FROM event_ratings r JOIN events e ON e.id = r.event_id LEFT JOIN themes th ON th.id = e.theme_id
+       WHERE r.stars >= 4 AND r.created_at > now() - interval '10 days'
+      UNION ALL
+      SELECT g.rating, NULLIF(trim(COALESCE(g.comment, '')), ''), NULL, NULL, 'google', g.review_created_at
+        FROM google_reviews g WHERE g.rating >= 4 AND g.review_created_at > now() - interval '10 days'
+    ) x ORDER BY (feedback IS NULL), at DESC LIMIT 6`);
   const month = (await q(`SELECT
       count(*) FILTER (WHERE date_trunc('month', event_date) = date_trunc('month', ${D}))::int AS this_month,
       count(*) FILTER (WHERE date_trunc('month', event_date) = date_trunc('month', ${D}) AND event_date <= ${D})::int AS done,
@@ -75,6 +123,6 @@ export async function boardData() {
      WHERE active AND birthday IS NOT NULL
        AND (make_date(extract(year FROM ${D})::int, extract(month FROM birthday)::int, extract(day FROM birthday)::int) BETWEEN ${D} AND ${D} + 14)
      ORDER BY extract(month FROM birthday), extract(day FROM birthday)`);
-  return { at: new Date().toISOString(), parties, prep, missing, starsWeek: await stars(7), starsMonth: await stars(30), tipsWeek, love,
+  return { at: new Date().toISOString(), parties, prep, missing, people, starsWeek: await stars(`${D} - 6`), ...(await monthStars()), tipsWeek, love,
     month: { booked: month.this_month ?? 0, done: month.done ?? 0, goal }, birthdays };
 }
