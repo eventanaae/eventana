@@ -44,7 +44,8 @@ export const STAFF_SKILLS: Record<string, Skill[]> = {
   Jane: ['balloon_artist', 'clown', 'face_painting', 'helper', 'balloon_twisting'],
   Dindo: ['balloon_artist'],
   Gloria: ['clown', 'helper'],
-  Diana: ['clown', 'helper'],
+  // Owner, 1 Dec 2026: Diana runs the shop now. She keeps her login and access, but is never put on a party crew.
+  Diana: [],
   Marsha: ['design'],
   // Shan (the salaried own-van driver) left Eventana — last day 2 Oct 2026, and
   // the owner deactivated his account. Driving is now freelance, assigned

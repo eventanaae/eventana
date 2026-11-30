@@ -28,6 +28,7 @@ export function boardShortCode(token: string): string {
 const D = `(now() AT TIME ZONE 'Asia/Dubai')::date`;
 const q = async (sql: string) => (await pool.query(sql).catch((e) => { console.error('[board]', e.message); return { rows: [] as any[] }; })).rows;
 
+// Not on the office TV: the owner, and Diana (runs the shop since 1 Dec, no party work).
 export async function boardData() {
   const parties = await q(`
     SELECT e.id, to_char(e.event_date, 'Dy DD Mon') AS day, (e.event_date = ${D}) AS today, (e.event_date = ${D} + 1) AS tomorrow,
@@ -57,7 +58,7 @@ export async function boardData() {
   // overdue, for parties still ahead) + what they already ticked done today. Only real staff.
   const people = await q(`
     WITH staff AS (SELECT id, split_part(name, ' ', 1) AS name, role FROM team_members
-                    WHERE active AND lower(name) NOT IN ('shan','sheem')),
+                    WHERE active AND lower(name) NOT IN ('shan','sheem','diana')),
     open AS (SELECT s.member_id, p.title, p.status, COALESCE(th.name, 'Custom') AS theme, to_char(e.event_date, 'Dy DD') AS day,
                     (COALESCE(p.due_date, e.event_date) < ${D}) AS late, COALESCE(p.due_date, e.event_date) AS due, e.event_date, p.id
                FROM prep_tasks p JOIN prep_task_staff s ON s.task_id = p.id JOIN events e ON e.id = p.event_id
@@ -76,7 +77,7 @@ export async function boardData() {
   // AED 1 = 1 point on parties brought in with their code. A points-wiping warning zeroes the month.
   // Only real team members (no part-timers), Sheem excluded. No money on the TV.
   const stars = async (from: string, to = D) => q(`
-    WITH staff AS (SELECT id, split_part(name, ' ', 1) AS name FROM team_members WHERE active AND lower(name) NOT IN ('shan','sheem')),
+    WITH staff AS (SELECT id, split_part(name, ' ', 1) AS name FROM team_members WHERE active AND lower(name) NOT IN ('shan','sheem','diana')),
     ev AS (SELECT DISTINCT et.member_id, e.id FROM event_team et JOIN events e ON e.id = et.event_id LEFT JOIN customers c ON c.id = e.customer_id
             WHERE e.event_date BETWEEN ${from} AND ${to} AND e.event_date >= DATE '2026-09-01'
               AND EXISTS (SELECT 1 FROM event_staff es WHERE es.event_id = e.id AND es.assignee_id IS NOT NULL)
@@ -112,7 +113,7 @@ export async function boardData() {
   const offToday = await q(`SELECT DISTINCT split_part(tm.name, ' ', 1) AS name,
        CASE WHEN EXISTS (SELECT 1 FROM staff_days_off d WHERE d.member_id = tm.id AND d.status = 'approved'
                           AND ${D} BETWEEN d.start_date AND d.end_date) THEN 'leave' ELSE 'day off' END AS why
-     FROM team_members tm WHERE tm.active AND lower(tm.name) NOT IN ('shan','sheem') AND (
+     FROM team_members tm WHERE tm.active AND lower(tm.name) NOT IN ('shan','sheem','diana') AND (
        tm.weekly_day_off = EXTRACT(DOW FROM ${D})::int
        OR EXISTS (SELECT 1 FROM staff_days_off d WHERE d.member_id = tm.id AND d.status = 'approved' AND ${D} BETWEEN d.start_date AND d.end_date))
      ORDER BY 1`);
