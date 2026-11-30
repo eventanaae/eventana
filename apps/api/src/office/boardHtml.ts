@@ -107,7 +107,7 @@ border-radius:99px;padding:1vh 2vw 1vh 1.2vw;box-shadow:0 .8vh 3vh rgba(233,79,1
 </style></head><body>
 <header><div class="brand"><b>EVENTANA</b> · TEAM BOARD</div><div class="clock"><div class="t" id="ct"></div><div class="d" id="cd"></div></div></header>
 <section class="slide" id="s0"></section><section class="slide" id="s1"></section><section class="slide" id="s2"></section>
-<section class="slide" id="s3"></section>
+
 <div id="bday"></div><footer><div class="dots" id="dots"></div><div class="off" id="off"></div><div class="upd" id="upd"></div></footer>
 <script>
 const VER = '__BOARD_VERSION__';
@@ -169,16 +169,7 @@ function perf() {
     : '<div class="card empty">New reviews will show here.</div>') + '</div>';
   return '<h1>📈 Performance<span class="sub">by points · 20 per party · 40 per 5★ · 40 per Glam Doll</span></h1><div class="pf"><div class="stack">' + week + month + '</div>' + fam + '</div>';
 }
-function month() {
-  const m = D.month, pct = Math.min(100, Math.round(100 * m.booked / m.goal));
-  const bd = D.birthdays || [];
-  return '<h1>🎯 This month</h1><div class="mw"><div class="card goal"><div class="huge">' + m.booked + '<span> / ' + m.goal + '</span></div>' +
-    '<div class="big2">parties booked · goal ' + m.goal + '</div><div class="bar"><i style="width:' + pct + '%"></i></div>' +
-    '<div class="big2">' + (m.booked >= m.goal ? 'Goal reached! 🎉' : (m.goal - m.booked) + ' more to reach the goal 💪') + ' · ' + m.done + ' done so far</div></div>' +
-    '<div class="stack">' + (bd.length ? '<div class="card"><h2>🎂 Birthdays</h2>' + bd.map((b) => '<div class="mi"><b>' + esc(b.name) + '</b><span>' + esc(b.day) + '</span></div>').join('') + '</div>' : '') +
-    '<div class="card"><h2>📅 Coming up</h2>' + (D.parties || []).slice(0, 4).map((e) => '<div class="mi"><b>' + esc(e.theme) + '</b><span>' + esc(e.day) + ' · ' + esc(e.emirate || '') + '</span></div>').join('') + '</div></div></div>';
-}
-const SLIDES = [parties, team, perf, month], SECS = [20, 30, 25, 15];
+const SLIDES = [parties, team, perf], SECS = [20, 30, 25];
 function render() { if (!D) return; SLIDES.forEach((f, i) => { try { document.getElementById('s' + i).innerHTML = f(); } catch (e) {} });
   const bd = (D.birthdays || []).filter((b) => b.today);
   document.getElementById('bday').innerHTML = bd.length ? '<div class="bday"><div class="e">🎂</div><div><div class="n">Happy Birthday ' + bd.map((b) => esc(b.name)).join(' & ') + '! 🎉</div><div class="s">from all of Eventana 💖</div></div></div>' : '';
