@@ -127,17 +127,19 @@ const order = (e, max) => { const x = (e.extras || []).slice(); if (Number(e.ext
   const more = x.length > max ? ' +' + (x.length - max) + ' more' : '';
   return (e.pkg ? '<div class="pk">📦 ' + esc(e.pkg) + '</div>' : '') + (x.length ? '<div class="ex">➕ ' + x.slice(0, max).map(esc).join(' · ') + more + '</div>' : '') +
     (!e.pkg && !x.length ? '<div class="ex">📦 Order not set yet</div>' : ''); };
+// Owner, 1 Dec: 12-hour times everywhere ("6:00 PM"), never 24-hour.
+const t12 = (t) => { const m = /^(\\d{1,2}):(\\d{2})/.exec(String(t || '')); if (!m) return String(t || ''); let h = Number(m[1]); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ':' + m[2] + ' ' + ap; };
 function parties() {
   const p = D.parties;
   if (!p.length) return '<h1>🎉 Parties this week</h1><div class="empty">No parties in the next 7 days.</div>';
   const hot = p.filter((e) => e.today || e.tomorrow).slice(0, 2), restAll = p.filter((e) => !hot.includes(e)), rest = restAll.slice(0, 5);
-  const heroCard = (e) => '<div class="card"><div class="when">' + (e.today ? 'TODAY' : 'TOMORROW') + (e.time ? ' · ' + esc(e.time) : '') + '</div>' +
+  const heroCard = (e) => '<div class="card"><div class="when">' + (e.today ? 'TODAY' : 'TOMORROW') + ' · ' + esc(String(e.day).toUpperCase()) + (e.time ? ' · ' + esc(t12(e.time)) : '') + '</div>' +
     '<div class="th">' + esc(e.theme) + '</div><div class="meta">📍 ' + esc(e.emirate || '') + (e.kids ? ' · ' + e.kids + ' kids' : '') + '</div>' +
     order(e, 6) +
     '<div class="row">' + crewChip(e) + designChip(e) + '</div></div>';
   const item = (e) => { const [dw, dn, mo] = String(e.day).split(' ');
     return '<div class="card item"><div class="dd"><span>' + esc(dw).toUpperCase() + '</span><b>' + esc(dn) + '</b><span>' + esc(mo).toUpperCase() + '</span></div>' +
-      '<div><div class="th">' + esc(e.theme) + (e.pkg ? ' <span class="pk2">📦 ' + esc(String(e.pkg).replace(/ Package$/i, '')) + '</span>' : '') + '</div><div class="meta">📍 ' + esc(e.emirate || '') + (e.time ? ' · ' + esc(e.time) : '') +
+      '<div><div class="th">' + esc(e.theme) + (e.pkg ? ' <span class="pk2">📦 ' + esc(String(e.pkg).replace(/ Package$/i, '')) + '</span>' : '') + '</div><div class="meta">📍 ' + esc(e.emirate || '') + (e.time ? ' · ' + esc(t12(e.time)) : '') +
       (((e.extras || []).length || Number(e.extra_hours) > 0) ? ' · ➕ ' + esc([...(e.extras || []), ...(Number(e.extra_hours) > 0 ? ['+' + e.extra_hours + 'h'] : [])].join(' · ')) : (!e.pkg ? ' · 📦 order not set' : '')) + '</div>' +
       '<div class="row">' + crewChip(e) + designChip(e) + '</div></div></div>'; };
   return '<h1>🎉 Parties this week<span class="sub">' + p.length + ' in the next 7 days</span></h1><div class="pw"><div class="hero">' +
@@ -186,13 +188,13 @@ function render() { if (!D) return; SLIDES.forEach((f, i) => { try { document.ge
   document.getElementById('bday').innerHTML = bd.length ? '<div class="bday"><div class="e">🎂</div><div><div class="n">Happy Birthday ' + bd.map((b) => esc(b.name)).join(' & ') + '! 🎉</div><div class="s">from all of Eventana 💖</div></div></div>' : '';
   const off = D.offToday || [];
   document.getElementById('off').innerHTML = off.length ? '<span>🌴 Off today: ' + off.map((o) => '<b style="color:var(--ink)">' + esc(o.name) + '</b>' + (o.why === 'leave' ? ' (leave)' : '')).join(', ') + '</span>' : '';
-  document.getElementById('upd').textContent = 'Updated ' + new Date(D.at).toLocaleTimeString('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit' }); }
+  document.getElementById('upd').textContent = 'Updated ' + new Date(D.at).toLocaleTimeString('en-US', { timeZone: 'Asia/Dubai', hour: 'numeric', minute: '2-digit', hour12: true }); }
 function show(i) { document.querySelectorAll('.slide').forEach((s, k) => s.classList.toggle('on', k === i));
   document.getElementById('dots').innerHTML = SLIDES.map((_, k) => '<i class="' + (k === i ? 'on' : '') + '"></i>').join(''); }
 function next() { show(cur); setTimeout(() => { cur = (cur + 1) % SLIDES.length; next(); }, SECS[cur] * 1000); }
 async function load() { try { const r = await fetch('/board/' + KEY + '/data', { cache: 'no-store' }); if (r.ok) { D = await r.json(); if (D.v && D.v !== VER) { location.reload(); return; } render(); } } catch (e) {} }
 function tick() { const n = new Date(), o = { timeZone: 'Asia/Dubai' };
-  document.getElementById('ct').textContent = n.toLocaleTimeString('en-GB', { ...o, hour: '2-digit', minute: '2-digit' });
+  document.getElementById('ct').textContent = n.toLocaleTimeString('en-US', { ...o, hour: 'numeric', minute: '2-digit', hour12: true });
   document.getElementById('cd').textContent = n.toLocaleDateString('en-GB', { ...o, weekday: 'long', day: 'numeric', month: 'long' }); }
 load(); setInterval(load, 60000);
 // Pick up any new version of the board by itself (owner: «الابديت اول باول»).
