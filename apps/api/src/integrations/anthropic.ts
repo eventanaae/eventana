@@ -80,6 +80,11 @@ async function recordUsage(model: string, usage: any): Promise<void> {
         await sendWhatsAppText({ to: OWNER_PHONE, body: `💸 صرف الذكاء الاصطناعي اليوم وصل ${total.toFixed(1)} دولار (الحد ${DAILY_ALERT_USD}).\n\nالتفاصيل في الابديت عند شمّا.`, fromStaff: true }).catch(() => {});
       }
     }
+    // Owner, 30 Nov: a «credit ran out» note waiting for her meeting must not reach her once the
+    // AI answers again; it becomes «رجع» with the times, so the meeting tells the truth.
+    await pool.query(`UPDATE ai_owner_digest SET headline = 'رصيد الذكاء الاصطناعي رجع ✅',
+        details = 'خلص الساعة ' || to_char(created_at AT TIME ZONE 'Asia/Dubai','HH24:MI') || ' ورجع الساعة ' || to_char(now() AT TIME ZONE 'Asia/Dubai','HH24:MI') || '. شمّا وشيخة شغالين.'
+      WHERE sent_at IS NULL AND headline = 'رصيد الذكاء الاصطناعي خلص'`).catch(() => {});
   } catch { /* counting must never break a reply */ }
 }
 

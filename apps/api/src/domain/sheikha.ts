@@ -952,13 +952,17 @@ export async function sweepTwoDayCheck(): Promise<void> {
  * Owner, 30 Nov: «الرسائل اللي طرشتها الشيخة لمارشا وايد وكلها طويلة، تعبت وأنا أقراها».
  * A reply longer than 6 lines / 500 characters is rewritten short before it goes out.
  */
+/** Internal names / technical steps the owner never wants Marsha or Sheem to read (same list as the scorecard). */
+export const TECH_TALK = /(sultan|سلطان|logged it|\bAPI\b|whatsapp web|laptop|لابتوب|360dialog|\breq(uest)? ?#?[0-9]|مهمة رقم|the system|النظام)/i;
+
 export async function shortenForMarsha(text: string): Promise<string> {
   const lines = text.split('\n').filter((l) => l.trim());
-  if (lines.length <= 6 && text.length <= 500) return text;
+  // Owner, 30 Nov: also rewrite when it slips into internal names or technical steps.
+  if (lines.length <= 6 && text.length <= 500 && !TECH_TALK.test(text)) return text;
   const { generateText } = await import('../integrations/anthropic.js');
   const out = await generateText({
     priority: 'essential', maxTokens: 400,
-    system: 'Rewrite this WhatsApp message to Marsha so it is SHORT: at most 5 short lines, casual English, one emoji at the start. Keep every fact, number, price, name, receipt/EV number and wa.me link that matters, and any question she must answer. Drop greetings, apologies, explanations and repetition. Never add anything new. Reply with the message only.',
+    system: 'Rewrite this WhatsApp message to Marsha so it is SHORT: at most 5 short lines, casual English, one emoji at the start. Keep every fact, number, price, name, receipt/EV number and wa.me link that matters, and any question she must answer. Drop greetings, apologies, explanations and repetition. Remove every internal name or technical step (Sultan, the laptop, WhatsApp Web, the API, 360dialog, "the system", request or task numbers): say only the result and what Marsha should do. Never add anything new. Reply with the message only.',
     prompt: text.slice(0, 4000),
   }).catch(() => null);
   const t = String(out ?? '').trim();

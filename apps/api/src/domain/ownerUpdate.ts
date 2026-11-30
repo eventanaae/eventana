@@ -13,6 +13,8 @@ const TEAM: Record<string, string> = {
   'شمّا': '📋', 'شيخة': '🎨', 'سلطان': '🧠', 'ذياب': '💻', 'حمدان': '📣', 'خليفة': '💰',
   'حصة': '💬', 'راشد': '👔', 'مهرة': '✨', 'كفو': '🎬', 'مايد': '📸',
 };
+// Owner rule (29 Nov): never «سلطان» in anything Sheem sees; his work shows as «التقنية».
+const SHOW = (n: string): string => (n === 'سلطان' ? 'التقنية' : n);
 const ORDER: Record<string, number> = { blocked: 0, in_progress: 1, assigned: 2, failed: 3, done: 4 };
 
 type T = { id: number; title: string; assignee: string; status: string; outcome: string | null; issue: string | null; today: boolean; recent: boolean };
@@ -28,7 +30,7 @@ function line(t: T, withWho: boolean): string {
   const extra = t.status === 'done' && t.outcome ? `: ${short(t.outcome, 70)}`
     : t.status === 'blocked' && t.issue ? ` (السبب: ${short(t.issue, 70)})`
     : ` (${WORD[t.status] ?? t.status})`;
-  return `${ICON[t.status] ?? '•'} ${short(t.title)}${extra}${withWho ? ` · ${t.assignee}` : ''}`;
+  return `${ICON[t.status] ?? '•'} ${short(t.title)}${extra}${withWho ? ` · ${SHOW(t.assignee)}` : ''}`;
 }
 
 /** Is this message just "give me the update"? */
@@ -88,7 +90,9 @@ export async function assistantScorecard(): Promise<string> {
                AND body ~* '(sultan|سلطان|logged it|\\mAPI\\M|whatsapp web|laptop|لابتوب|360dialog|\\mreq [0-9]|مهمة رقم|the system|النظام)')::int AS process_talk,
            -- Owner, 29 Nov: at most 6 short lines. Count the messages that broke it.
            (SELECT count(*) FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'out' AND sent_by = 'agent' AND ${day('created_at')}
-               AND length(body) - length(replace(body, chr(10), '')) >= 9)::int AS long_msgs,
+               -- Count real lines (blank lines are spacing), and skip the update / daily lists she asked for (long by design).
+               AND (SELECT count(*) FROM regexp_split_to_table(body, E'\\n') l WHERE btrim(l) <> '') > 8
+               AND body !~ '^(📋 ابديت|🟣 طلباتج|❓ نحتاج منج|🤖 أداء|📋 [^\\n]{1,20} · |Hi Marsha)')::int AS long_msgs,
            (SELECT count(*) FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'out' AND ${day('created_at')} AND body ILIKE '%✅ Sent to the customer%')::int AS customer_replies`);
   const sh = await one('566069616', 'ما قدرت أرد على رسالتج%'); // Shamma's fallback line (owner.ts)
   const sk = await one('564500777', '%offline%');
@@ -110,7 +114,7 @@ export async function assistantScorecard(): Promise<string> {
     `• رسايل مارشا: ${sk.asked ?? 0} · متوسط الرد: ${sec(sk.avg_s)}`,
     `• ردود طرشتها للزباين: ${sk.customer_replies ?? 0}`,
     `• ${line(Number(sk.offline ?? 0), 'ولا مرة توقفت', 'مرات توقفت')}`,
-    `• ${line(Number(sk.process_talk ?? 0), 'ما ذكرت سلطان ولا أي طريقة تقنية', 'رسايل فيها سلطان أو كلام تقني')}`,
+    `• ${line(Number(sk.process_talk ?? 0), 'ما شرحت أي طريقة تقنية', 'رسايل فيها كلام تقني')}`,
     `• ${line(Number(sk.long_msgs ?? 0), 'كل الرسايل قصيرة', 'رسايل طويلة')}`,
   ].join('\n');
 }
@@ -156,7 +160,7 @@ export async function ownerUpdate(): Promise<string> {
     for (const [who, list] of teams) {
       list.sort((a, b) => (ORDER[a.status] ?? 9) - (ORDER[b.status] ?? 9) || a.id - b.id);
       const open = list.filter((x) => x.status !== 'done').length, done = list.length - open;
-      out.push('', `${TEAM[who] ?? '👤'} ${who} · ${done ? `${done} خلص` : ''}${done && open ? ' · ' : ''}${open ? `${open} مفتوح` : ''}`);
+      out.push('', `${TEAM[who] ?? '👤'} ${SHOW(who)} · ${done ? `${done} خلص` : ''}${done && open ? ' · ' : ''}${open ? `${open} مفتوح` : ''}`);
       const shown = list.slice(0, 5);
       out.push(shown.map((t) => line(t, false)).join('\n'));
       if (list.length > shown.length) out.push(`… و${list.length - shown.length} غيرها`);
