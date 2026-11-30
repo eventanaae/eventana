@@ -675,18 +675,22 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/team/notify', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const b = (request.body ?? {}) as { to?: unknown; headline?: unknown; details?: unknown };
-    const to = String(b.to ?? '').trim(), headline = String(b.headline ?? '').trim().slice(0, 60), details = String(b.details ?? '').trim().slice(0, 600);
+    const b = (request.body ?? {}) as { to?: unknown; headline?: unknown; details?: unknown; direct?: unknown };
+    const to = String(b.to ?? '').trim(), headline = String(b.headline ?? '').trim().slice(0, 60);
+    // A direct message the owner asked for may be a little longer (her list of decisions).
+    const details = String(b.details ?? '').trim().slice(0, b.direct === true ? 1500 : 600);
     if (!to || !headline || !details) return reply.code(400).send({ error: 'to, headline and details are required' });
     // Shamma -> the owner «شيم» on her own WhatsApp (owner, 28 Nov).
-    if (['sheem', 'owner', 'شيم'].includes(to.toLowerCase())) {
+    if (['sheem', 'owner', 'شيم'].includes(to.toLowerCase()) && b.direct !== true) {
       // Owner rule (29 Nov): no WhatsApp to the owner — everything waits for the 5:30 meeting
       // on the office floor (Shamma reads GET /api/team/owner-digest).
       const { queueOwnerDigest } = await import('../domain/ownerTasks.js');
       await queueOwnerDigest(headline, details);
       return { ok: true, to: 'Sheem', via: 'meeting', queued: true };
     }
-    if (false as boolean) {
+    // Owner, 30 Nov: «قول لشما تطرش لي شو تحتاجون وعقب انا ارد». Only when she asked for it
+    // (direct: true): Shamma sends it on WhatsApp now (09:00-23:00, max 10 a day).
+    if (['sheem', 'owner', 'شيم'].includes(to.toLowerCase()) && b.direct === true) {
       const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
       if (h < 9 || h >= 23) return reply.code(409).send({ error: 'owner messages only 09:00-23:00 Dubai' });
       const sentO = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ai_team_notify_log WHERE to_name = 'Sheem' AND created_at > now() - interval '1 day'`);
