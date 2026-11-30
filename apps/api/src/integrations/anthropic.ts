@@ -53,6 +53,7 @@ const PRICE: Record<string, [number, number, number, number]> = {
   'claude-opus-5-5': [4, 20, 0.20, 5],
 };
 export const DAILY_ALERT_USD = 10;
+let lastCreditSweep = 0;
 async function recordUsage(model: string, usage: any): Promise<void> {
   try {
     if (!usage) return;
@@ -82,9 +83,16 @@ async function recordUsage(model: string, usage: any): Promise<void> {
     }
     // Owner, 30 Nov: a «credit ran out» note waiting for her meeting must not reach her once the
     // AI answers again; it becomes «رجع» with the times, so the meeting tells the truth.
+    if (Date.now() - lastCreditSweep > 600_000) {
+      lastCreditSweep = Date.now();
+      // Same for today's meeting asks («نشحن رصيد الذكاء الاصطناعي…?») once the AI works again.
+      await pool.query(`UPDATE ai_meetings SET data = jsonb_set(data, '{ask}', COALESCE((SELECT jsonb_agg(a) FROM jsonb_array_elements(data->'ask') a
+          WHERE a::text NOT LIKE '%رصيد الذكاء%'), '[]'::jsonb))
+        WHERE day = (now() AT TIME ZONE 'Asia/Dubai')::date AND jsonb_typeof(data->'ask') = 'array' AND (data->'ask')::text LIKE '%رصيد الذكاء%'`).catch(() => {});
     await pool.query(`UPDATE ai_owner_digest SET headline = 'رصيد الذكاء الاصطناعي رجع ✅',
         details = 'خلص الساعة ' || to_char(created_at AT TIME ZONE 'Asia/Dubai','HH24:MI') || ' ورجع الساعة ' || to_char(now() AT TIME ZONE 'Asia/Dubai','HH24:MI') || '. شمّا وشيخة شغالين.'
       WHERE sent_at IS NULL AND headline = 'رصيد الذكاء الاصطناعي خلص'`).catch(() => {});
+    }
   } catch { /* counting must never break a reply */ }
 }
 
