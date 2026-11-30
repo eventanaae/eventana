@@ -1,6 +1,7 @@
 import type { ScreenProps } from '../App';
 import { C, fredoka, money, Notice, wasPriceFils, cld } from '../ui';
 import { pkgName, pkgCapacity, pkgTag, COMING_AR, thName } from '../pkgAr';
+import { MIN_PACKAGE_REVIEWS } from '../rating';
 
 /** Owner-chosen package order (cheapest tier first, then specials). */
 const PKG_SORT = ['bronze', 'silver', 'golden', 'summer', 'spa', 'movie'];
@@ -145,7 +146,7 @@ export function Explore({ catalogue, draft, update, go, t, social, lang }: Scree
                   </div>
                   <div style={{ fontSize: 12, fontWeight: 600, color: C.muted, margin: '4px 0 0', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span>{pkgCapacity(p.id, p.capacity, lang === 'ar')} · {p.durationHours} {t('home.hours')}</span>
-                    {social?.packages[p.id] && social.packages[p.id].count > 0 && (
+                    {social?.packages[p.id] && social.packages[p.id].count >= MIN_PACKAGE_REVIEWS && (
                       <span style={{ fontWeight: 800, color: C.yellowInk, background: C.yellowSoft, borderRadius: 10, padding: '2px 8px', whiteSpace: 'nowrap' }}>
                         ⭐ {social.packages[p.id].avg} ({social.packages[p.id].count})
                       </span>

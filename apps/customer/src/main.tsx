@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { ErrorBoundary } from './ErrorBoundary';
 import { captureAttribution, initPixel } from './attribution';
 import { initGoogleTag } from './googleTag';
 import { trackVisit } from './api';
@@ -16,6 +17,8 @@ trackVisit();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );
