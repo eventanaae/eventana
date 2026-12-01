@@ -15,7 +15,9 @@ const fmtNum = (v: any) => (v == null ? '—' : Number(v).toLocaleString('en-US'
 
 export function MarshaKpis() {
   const [d, setD] = useState<any>(null);
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < 640);
   useEffect(() => { api.marshaKpis().then(setD).catch(() => setD(null)); }, []);
+  useEffect(() => { const f = () => setNarrow(window.innerWidth < 640); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
   if (!d?.months?.length) return null;
   const months: Row[] = d.months;
   const t = d.targets ?? {};
@@ -55,6 +57,36 @@ export function MarshaKpis() {
           Working time only: 11 AM – 11 PM, day off excluded. Crew and designs count from 1 Dec — tick them in Ops when done, or they count as late.
         </div>
       </div>
+      {narrow ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {rows.map((r) => {
+            // This month, or the latest month that has a value.
+            const latest = [...months].reverse().find((m) => m[r.k] != null) ?? cur;
+            const g = good(r.k, latest[r.k]);
+            const past = months.filter((m) => m !== latest).slice(-6);
+            return (
+              <div key={r.k} style={{ border: `1px solid ${C.line}`, borderRadius: 14, padding: '10px 12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ fontSize: 13, fontWeight: 800, flex: 1 }}>{r.label}</div>
+                  <div style={{ ...fredoka(18), color: g == null ? C.ink : g ? C.green : C.red, background: g == null ? 'transparent' : g ? C.greenSoft : C.redSoft,
+                    borderRadius: 10, padding: '2px 10px' }}>{r.fmt(latest[r.k])}</div>
+                </div>
+                <div style={{ fontSize: 11, color: C.muted2, fontWeight: 700, marginTop: 3 }}>
+                  {MON[Number(String(latest.month).slice(5, 7)) - 1]}{r.target ? ` · target ${r.target}` : ''}
+                </div>
+                <div style={{ display: 'flex', gap: 4, marginTop: 7, flexWrap: 'wrap' }}>
+                  {past.map((m) => {
+                    const pg = good(r.k, m[r.k]);
+                    return <span key={String(m.month)} style={{ fontSize: 10.5, fontWeight: 800, padding: '3px 6px', borderRadius: 7,
+                      background: pg == null ? C.lineSoft : pg ? C.greenSoft : C.redSoft, color: pg == null ? C.muted2 : pg ? C.green : C.red }}>
+                      {MON[Number(String(m.month).slice(5, 7)) - 1]} {r.fmt(m[r.k])}</span>;
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
       <div style={{ overflowX: 'auto' }}>
         <table style={{ borderCollapse: 'separate', borderSpacing: '3px 4px', width: '100%', minWidth: 640 }}>
           <thead><tr>
@@ -73,6 +105,7 @@ export function MarshaKpis() {
           </tbody>
         </table>
       </div>
+      )}
     </Panel>
   );
 }
