@@ -56,7 +56,7 @@ const COMPLETE_SQL = `
       ((abs(COALESCE(e.map_lat, 0)) > 1 AND abs(COALESCE(e.map_lng, 0)) > 1)
         OR length(trim(COALESCE(e.location_note, ''))) >= 6
         OR length(trim(concat_ws(' ', e.address->>'details', e.address->>'area', e.address->>'street'))) >= 6) AS location_ok,
-      (e.theme_id IS NOT NULL OR (COALESCE(e.custom_theme, false) AND length(trim(COALESCE(e.custom_theme_brief, ''))) > 0)
+      (e.theme_id IS NOT NULL OR (COALESCE(e.custom_theme, false) AND length(trim(COALESCE(e.custom_theme_brief::text, ''))) > 2)
         OR e.celebration_type NOT IN ('kids')) AS theme_ok,
       (e.package_id IS NOT NULL OR EXISTS (SELECT 1 FROM event_services es WHERE es.event_id = e.id)) AS order_ok
     FROM events e
