@@ -143,6 +143,8 @@ export async function marshaKpis(): Promise<unknown> {
            NOT EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(p.checklist, '[]'::jsonb)) x WHERE NOT COALESCE((x->>'done')::boolean, false)) steps
       FROM prep_tasks p JOIN events e ON e.id = p.event_id
      WHERE p.category = 'design' AND e.cancelled_at IS NULL AND p.due_date >= DATE '${FROM_TICKING}'
+       -- owner, 1 Dec: tasks ticked before 1 Dec (the bulk ticking) are not counted at all
+       AND (p.completed_at IS NULL OR p.completed_at >= TIMESTAMPTZ '2026-12-01 00:00:00+04')
        -- a design due TODAY only counts once it is ticked or the day is over (she still has today)
        AND (p.due_date < (now() AT TIME ZONE 'Asia/Dubai')::date
             OR (p.status = 'completed' AND p.due_date < (now() AT TIME ZONE 'Asia/Dubai')::date + 1))`)).rows;
