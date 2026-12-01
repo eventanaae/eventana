@@ -2,7 +2,7 @@
 
 Role: Operations & Sales Coordinator. Everything is measured on HER working time only:
 11:00–23:00 Dubai, her weekly day off excluded (Tuesday until 30 Nov, Thursday from 1 Dec).
-Customer ratings are NOT hers (field crew) — removed by the owner.
+Customer ratings and cancellations are NOT her KPIs — removed by the owner (1 Dec).
 
 | # | KPI | Definition | Target |
 |---|---|---|---|
@@ -14,7 +14,6 @@ Customer ratings are NOT hers (field crew) — removed by the owner.
 | 6 | Booking value | average receipt total | up via add-ons |
 | 7 | Crew assigned early | parties with crew assigned ≥2 days before | 100% — MEASURED FROM 1 DEC 2026 ONLY |
 | 8 | Designs on time | design prep tasks ticked done by their due date | 95% — MEASURED FROM 1 DEC 2026 ONLY |
-| 9 | Cancellations | cancelled parties / all parties | low |
 
 KPIs 7 and 8 have no fair history: Marsha did not tick tasks in Ops before (owner, 1 Dec), so the past
 numbers are not used. From 1 Dec she ticks each design and crew assignment when done.
@@ -29,5 +28,5 @@ numbers are not used. From 1 Dec she ticks each design and crew assignment when 
 | Oct | 7.7 | 49% | 11% | 30 | 3,684 | 130 | 26 | 20% |
 | Nov | 7.0 | 38% | 24% | 27 | 5,106 | 410 | 19 | 5% (window open) |
 
-*June counts every chatter as new (message history starts 1 Jun). Cancellations 0–5% per month.
+*June counts every chatter as new (message history starts 1 Jun).
 Scripts: scratchpad kpi_page.py / kpi_calc.py (working-hours logic: 11–23, day off excluded).
