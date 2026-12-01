@@ -84,7 +84,6 @@ export function MarshaKpis() {
           </div>;
         })}
       </div>
-      {d.updatedAt && <div style={{ fontSize: 11, color: C.muted2, fontWeight: 700, margin: '0 2px 8px' }}>🔄 Updated {new Date(d.updatedAt).toLocaleString('en-US', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · refreshes every 15 min</div>}
       <div style={{ fontSize: 12, fontWeight: 800, color: C.muted2, margin: '4px 2px 6px' }}>⭐ These 4 make your score (out of 100)</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{rows.filter((r) => r.scored).map(card)}</div>
       <div style={{ fontSize: 12, fontWeight: 800, color: C.muted2, margin: '14px 2px 6px' }}>📈 Good to know (not in the score)</div>
@@ -94,10 +93,10 @@ export function MarshaKpis() {
       </button>
       {help && (
         <div style={{ fontSize: 12, color: C.inkSoft, fontWeight: 600, lineHeight: 1.6, marginTop: 6 }}>
-          • Only her working time: 11 AM – 11 PM, not her day off.<br />
-          • Only her own replies (not Sheikha). "Thanks" / emoji messages are not counted.<br />
-          • Score: replies in 2 min 40% · no reply 20% · booking complete 20% · designs 20%.<br />
-          • A design counts when designed, printed and handed to the team, all ticked in Ops before the due date.
+          • Only your working time counts: 11 AM – 11 PM, never your day off.<br />
+          • Only your own replies count (not Sheikha's). "Thanks" or emoji messages are not counted.<br />
+          • Your score: fast replies 40% · customers left waiting 20% · party details ready 20% · designs 20%.<br />
+          • A design counts when you tick designed, printed and given to the team in Ops before its due date.
         </div>
       )}
     </Panel>
