@@ -166,7 +166,7 @@ export async function marshaKpis(): Promise<unknown> {
       designsDue: m >= FROM_TICKING.slice(0, 7) ? ds.length : null,
       bookingCompletePct: m >= FROM_TICKING.slice(0, 7) ? pct(cr.filter((c) => c.full).length, cr.filter((c) => c.full != null).length) : null,
       addonPct: (() => { const a = addons.filter((x) => x.bd.startsWith(m)); return pct(a.filter((x) => x.has).length, a.length); })(),
-      reply2minTarget: m <= '2026-12' ? 55 : m === '2027-01' ? 65 : 80,
+      reply2minTarget: m === '2026-12' ? 55 : m === '2027-01' ? 65 : 80, // past months stay on the full 80% target
     };
     // Score 0–100 (owner, 1 Dec): reply ≤2 min 40% (target steps 55% Dec → 65% Jan → 80% Feb), unanswered ≤5% 20%,
     // complete booking 2 days before 20%, designs on time ≥95% 20%. Missing parts are skipped and weights re-spread.
