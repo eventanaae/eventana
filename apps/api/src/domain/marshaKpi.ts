@@ -71,7 +71,7 @@ const COMPLETE_SQL = `
       (e.package_id IS NOT NULL OR EXISTS (SELECT 1 FROM event_services es WHERE es.event_id = e.id)) AS order_ok
     FROM events e
     WHERE e.cancelled_at IS NULL AND e.phase <> 'Cancelled' AND NOT COALESCE(e.date_tbd, false)
-      AND e.event_date >= DATE '${FROM_TICKING}' + 2 AND e.event_date <= (now() AT TIME ZONE 'Asia/Dubai')::date + 2)`; // first fair party: 3 Dec (its 2-day mark is 1 Dec)
+      AND e.event_date >= DATE '${FROM_TICKING}' + 2 AND e.event_date <= (now() AT TIME ZONE 'Asia/Dubai')::date + 1)`; // checked at the END of the day 2 days before (she has that whole day) // first fair party: 3 Dec (its 2-day mark is 1 Dec)
 
 /** Snapshot (daily sweep): each party 2 days ahead — crew full? whole booking complete? Recorded once. */
 export async function logDayOff(): Promise<void> {
@@ -82,6 +82,10 @@ export async function logDayOff(): Promise<void> {
 }
 
 export async function sweepCrewCheck(): Promise<void> {
+  // Owner, 1 Dec: a snapshot taken early on the deadline day was unfair — drop any taken before the day ended (once).
+  await pool.query(`CREATE TABLE IF NOT EXISTS ops_crew_checks (event_id TEXT PRIMARY KEY, event_date DATE NOT NULL, checked_at TIMESTAMPTZ NOT NULL DEFAULT now(), crew_complete BOOLEAN NOT NULL)`);
+  const fix = await pool.query(`INSERT INTO app_kv (k) VALUES ('crew_checks_eod_v1') ON CONFLICT (k) DO NOTHING RETURNING k`);
+  if (fix.rowCount) await pool.query(`DELETE FROM ops_crew_checks WHERE (checked_at AT TIME ZONE 'Asia/Dubai')::date >= event_date - 2`);
   await (await import('./staffDays.js')).restoreMarshaTuesday().catch((e) => console.error('[day-off-restore]', e.message));
   await logDayOff().catch((e) => console.error('[day-off-log]', e.message));
   await pool.query(`CREATE TABLE IF NOT EXISTS ops_crew_checks (event_id TEXT PRIMARY KEY, event_date DATE NOT NULL, checked_at TIMESTAMPTZ NOT NULL DEFAULT now(), crew_complete BOOLEAN NOT NULL)`);
