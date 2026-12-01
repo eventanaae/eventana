@@ -155,6 +155,10 @@ export async function marshaKpis(): Promise<unknown> {
            EXISTS (SELECT 1 FROM event_services es WHERE es.event_id = r.event_id AND es.label NOT ILIKE '%package%') has
       FROM finance_receipts r WHERE r.event_id IS NOT NULL AND coalesce(r.booked_on, r.date) >= $1::date`, [since])).rows;
 
+  // Parties ON the calendar per month (by party date) — December shows its booked parties from day 1.
+  const partyRows = (await pool.query<{ m: string; n: number }>(`SELECT to_char(event_date,'YYYY-MM') m, count(*)::int n FROM events
+     WHERE cancelled_at IS NULL AND phase <> 'Cancelled' AND NOT COALESCE(date_tbd, false) AND event_date >= $1::date GROUP BY 1`, [since])).rows;
+  const partiesBy = new Map(partyRows.map((r) => [r.m, Number(r.n)]));
   const byPhone = new Map<string, number[]>();
   for (const r of rec) for (const p of r.phones) { const t = new Date(`${r.bd}T08:00:00Z`).getTime(); (byPhone.get(p) ?? byPhone.set(p, []).get(p)!).push(t); }
 
@@ -185,6 +189,7 @@ export async function marshaKpis(): Promise<unknown> {
       bookingRatePct: pct(booked, fresh.length),
       daysToBook: median(days),
       bookings: rs.length,
+      partiesInMonth: partiesBy.get(m) ?? 0,
       avgBookingAed: rs.length ? Math.round(rs.reduce((x, r) => x + Number(r.total), 0) / rs.length / 100) : null,
       crewEarlyPct: m >= FROM_TICKING.slice(0, 7) ? pct(cr.filter((c) => c.ok).length, cr.length) : null,
       crewChecked: m >= FROM_TICKING.slice(0, 7) ? cr.length : null,
@@ -206,6 +211,7 @@ export async function marshaKpis(): Promise<unknown> {
     return row;
   });
   const v = {
+    updatedAt: new Date().toISOString(),
     months: out,
     targets: { reply2minPct: 80, replyAvgMin: 30, unansweredPct: 5, crewEarlyPct: 100, designsOnTimePct: 95, bookingCompletePct: 100 },
     rules: 'Working time only: 11 AM – 11 PM Dubai, her day off excluded. Crew and designs count from 1 Dec 2026; not ticked in Ops = late.',

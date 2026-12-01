@@ -41,7 +41,8 @@ export function MarshaKpis() {
     { k: 'crewEarlyPct', label: '👥 Crew ready 2 days before', fmt: fmtPct, target: '100%' },
     { k: 'bookingRatePct', label: '🎯 Chats that booked', fmt: fmtPct },
     { k: 'daysToBook', label: '⏱️ Days to book', fmt: (v) => (v == null ? '—' : String(v)) },
-    { k: 'bookings', label: '🎉 Bookings', fmt: fmtNum },
+    { k: 'partiesInMonth', label: '🎈 Parties in the month', fmt: fmtNum },
+    { k: 'bookings', label: '🎉 New bookings made', fmt: fmtNum },
     { k: 'avgBookingAed', label: '💰 Average booking (AED)', fmt: fmtNum },
   ];
   // A month's score needs real data: at least 20 chats (reply KPIs) — otherwise "not enough yet".
@@ -57,7 +58,7 @@ export function MarshaKpis() {
     <div key={r.k} style={{ border: `1px solid ${C.line}`, borderRadius: 14, padding: '10px 12px' }}>
       <div style={{ fontSize: 13.5, fontWeight: 800 }}>{r.label}</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 7, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 11, color: C.muted2, fontWeight: 800 }}>{mName(cur)}</span>{pill(r.k, cur[r.k], cur, r.fmt, true)}
+        <span style={{ fontSize: 11, color: C.muted2, fontWeight: 800 }}>{mName(cur)} so far</span>{cur[r.k] == null ? <span style={{ fontSize: 12, fontWeight: 800, color: C.muted2, background: C.lineSoft, borderRadius: 10, padding: '3px 10px' }}>{['reply2minPct', 'unansweredPct', 'replyAvgMin', 'bookingRatePct', 'daysToBook'].includes(r.k) ? 'no chats yet' : r.k === 'avgBookingAed' ? 'no bookings yet' : 'not yet'}</span> : pill(r.k, cur[r.k], cur, r.fmt, true)}
         <span style={{ fontSize: 11, color: C.muted2, fontWeight: 800, marginLeft: 6 }}>{mName(prev)}</span>{pill(r.k, prev[r.k], prev, r.fmt, false)}
         {r.target && <span style={{ fontSize: 11, color: C.muted2, fontWeight: 800, marginLeft: 'auto' }}>🎯 {r.target}</span>}
       </div>
@@ -81,6 +82,7 @@ export function MarshaKpis() {
           </div>;
         })}
       </div>
+      {d.updatedAt && <div style={{ fontSize: 11, color: C.muted2, fontWeight: 700, margin: '0 2px 8px' }}>🔄 Updated {new Date(d.updatedAt).toLocaleString('en-US', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · refreshes every 15 min</div>}
       <div style={{ fontSize: 12, fontWeight: 800, color: C.muted2, margin: '4px 2px 6px' }}>⭐ Counted in the score</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{rows.filter((r) => r.scored).map(card)}</div>
       <div style={{ fontSize: 12, fontWeight: 800, color: C.muted2, margin: '14px 2px 6px' }}>📈 For information</div>
