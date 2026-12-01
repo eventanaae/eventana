@@ -43,7 +43,6 @@ export function MarshaKpis() {
     { k: 'daysToBook', label: '⏱️ Days to book', fmt: (v) => (v == null ? '—' : String(v)) },
     { k: 'bookings', label: '🎉 Bookings', fmt: fmtNum },
     { k: 'avgBookingAed', label: '💰 Average booking (AED)', fmt: fmtNum },
-    { k: 'addonPct', label: '➕ Bookings with add-ons', fmt: fmtPct },
   ];
   // A month's score needs real data: at least 20 chats (reply KPIs) — otherwise "not enough yet".
   const scoreOf = (m: Row) => (Number(m.conversations ?? 0) >= 20 && m.score != null ? Number(m.score) : null);
