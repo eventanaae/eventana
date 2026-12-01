@@ -34,8 +34,15 @@ export function whenText(at: Date, now = new Date()): string {
 }
 
 export async function queueCustomer(phone: string, name: string, text: string, due: Date, template = false): Promise<void> {
+  const p = phone.replace(/\D/g, ''), body = text.slice(0, 1500);
+  // Never queue the same message to the same customer twice (1 Dec: Soumya got the same photos twice) —
+  // skip if it is already waiting, or was sent in the last 24 hours.
+  const dup = await pool.query(
+    `SELECT 1 FROM ai_customer_queue WHERE right(phone, 9) = right($1, 9) AND text = $2
+        AND (status = 'pending' OR (status = 'sent' AND sent_at > now() - interval '24 hours')) LIMIT 1`, [p, body]);
+  if (dup.rowCount) return;
   await pool.query(`INSERT INTO ai_customer_queue (phone, name, text, due_at, template) VALUES ($1,$2,$3,$4,$5)`,
-    [phone.replace(/\D/g, ''), name || null, text.slice(0, 1500), due, template]);
+    [p, name || null, body, due, template]);
 }
 
 /** Every few minutes: send what is due, then tell Marsha the real result in one short message. */
