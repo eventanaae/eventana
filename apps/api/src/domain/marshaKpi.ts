@@ -61,7 +61,7 @@ const COMPLETE_SQL = `
       (e.package_id IS NOT NULL OR EXISTS (SELECT 1 FROM event_services es WHERE es.event_id = e.id)) AS order_ok
     FROM events e
     WHERE e.cancelled_at IS NULL AND e.phase <> 'Cancelled' AND NOT COALESCE(e.date_tbd, false)
-      AND e.event_date >= DATE '${FROM_TICKING}' AND e.event_date <= (now() AT TIME ZONE 'Asia/Dubai')::date + 2)`;
+      AND e.event_date >= DATE '${FROM_TICKING}' + 2 AND e.event_date <= (now() AT TIME ZONE 'Asia/Dubai')::date + 2)`; // first fair party: 3 Dec (its 2-day mark is 1 Dec)
 
 /** Snapshot (daily sweep): each party 2 days ahead — crew full? whole booking complete? Recorded once. */
 export async function sweepCrewCheck(): Promise<void> {
@@ -122,7 +122,7 @@ export async function marshaKpis(): Promise<unknown> {
             OR (p.status = 'completed' AND p.due_date < (now() AT TIME ZONE 'Asia/Dubai')::date + 1))`)).rows;
   await pool.query(`CREATE TABLE IF NOT EXISTS ops_crew_checks (event_id TEXT PRIMARY KEY, event_date DATE NOT NULL, checked_at TIMESTAMPTZ NOT NULL DEFAULT now(), crew_complete BOOLEAN NOT NULL)`);
   await pool.query(`ALTER TABLE ops_crew_checks ADD COLUMN IF NOT EXISTS booking_complete BOOLEAN, ADD COLUMN IF NOT EXISTS missing TEXT[]`);
-  const crew = (await pool.query<{ d: string; ok: boolean; full: boolean | null }>(`SELECT to_char(event_date, 'YYYY-MM-DD') d, crew_complete ok, booking_complete full FROM ops_crew_checks`)).rows;
+  const crew = (await pool.query<{ d: string; ok: boolean; full: boolean | null }>(`SELECT to_char(event_date, 'YYYY-MM-DD') d, crew_complete ok, booking_complete full FROM ops_crew_checks WHERE event_date >= DATE '${FROM_TICKING}' + 2`)).rows;
   // Add-on attach: bookings whose party has at least one add-on (not the package line).
   const addons = (await pool.query<{ bd: string; has: boolean }>(`
     SELECT to_char(coalesce(r.booked_on, r.date), 'YYYY-MM-DD') bd,
