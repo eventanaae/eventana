@@ -70,7 +70,7 @@ export async function sweepFollowupOffer(): Promise<void> {
     sent.length ? `🎁 Offer sent to ${sent.length} who messaged 3 days ago and didn't book:\n${sent.join('\n')}` : '',
     failed.length ? `❌ Couldn't reach (${failed.length}):\n${failed.join('\n')}` : '',
   ].filter(Boolean).join('\n\n');
-  const tuesday = new Date(Date.now() + 4 * 3600 * 1000).getUTCDay() === 2;
+  const tuesday = (await (await import('./staffDays.js')).marshaOff()).off; // her day off, from the system
   if (body && !tuesday) {
     const { sendWhatsAppText } = await import('../integrations/whatsapp.js');
     const { COMPANY } = await import('./sheikha.js');

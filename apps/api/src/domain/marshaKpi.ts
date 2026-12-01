@@ -82,6 +82,7 @@ export async function logDayOff(): Promise<void> {
 }
 
 export async function sweepCrewCheck(): Promise<void> {
+  await (await import('./staffDays.js')).restoreMarshaTuesday().catch((e) => console.error('[day-off-restore]', e.message));
   await logDayOff().catch((e) => console.error('[day-off-log]', e.message));
   await pool.query(`CREATE TABLE IF NOT EXISTS ops_crew_checks (event_id TEXT PRIMARY KEY, event_date DATE NOT NULL, checked_at TIMESTAMPTZ NOT NULL DEFAULT now(), crew_complete BOOLEAN NOT NULL)`);
   await pool.query(`ALTER TABLE ops_crew_checks ADD COLUMN IF NOT EXISTS booking_complete BOOLEAN, ADD COLUMN IF NOT EXISTS missing TEXT[]`);

@@ -199,7 +199,7 @@ export async function sendBrief(text: string, title: string): Promise<void> {
 export async function sweepDesignsBrief(): Promise<void> {
   try {
     const now = new Date(Date.now() + 4 * 3600 * 1000);
-    if (now.getUTCHours() !== 11 || now.getUTCDay() === 2) return;
+    if (now.getUTCHours() !== 11 || (await (await import('./staffDays.js')).marshaOff()).off) return;
     const sent = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'out' AND right(phone, 9) = '564500777'
         AND body LIKE 'Hi Marsha ☀️ These parties%' AND created_at > now() - interval '20 hours' LIMIT 1`);
     if (sent.rows.length) return;
@@ -219,7 +219,7 @@ export async function sweepTomorrowBrief(): Promise<void> {
         AND body LIKE 'Hi Marsha 🌙%' AND created_at > now() - interval '20 hours' LIMIT 1`);
     if (sent.rows.length) return;
     const brief = await tomorrowBrief();
-    if (now.getUTCDay() === 2 && brief.count === 0) return; // Tuesday off: only if there are parties tomorrow
+    if ((await (await import('./staffDays.js')).marshaOff()).off && brief.count === 0) return; // her day off: only if there are parties tomorrow
     await sendBrief(brief.text, 'Tomorrow\'s parties 🌙');
   } catch (err) {
     console.error('[sheikha] tomorrow brief failed:', (err as Error).message);
@@ -237,7 +237,9 @@ export async function livePrompt(who: 'sheikha' | 'shamma', fallback: string): P
   const r = await pool.query<{ text: string }>(`SELECT text FROM ai_prompts WHERE who = $1`, [who]).catch(() => ({ rows: [] as { text: string }[] }));
   const t = String(r.rows[0]?.text ?? '').trim();
   const now = new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
-  return (t || fallback).split('{{NOW_DUBAI}}').join(now);
+  let out = (t || fallback).split('{{NOW_DUBAI}}').join(now);
+  if (out.includes('{{MARSHA_OFF}}')) out = out.split('{{MARSHA_OFF}}').join(await (await import('./staffDays.js')).marshaOffLine());
+  return out;
 }
 
 export async function teamRules(): Promise<string> {
@@ -592,7 +594,7 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
 /** Sheikha's base instructions (first version; the live copy in ai_prompts wins). */
 export const SHEIKHA_BASE = [
       "You are Sheikha, the assistant on Eventana's AI team (a kids' party company in the UAE). You are chatting on WhatsApp with Marsha, who runs operations and design. She only speaks English.",
-      'Marsha is OFF every Tuesday. On Tuesdays never push work on her; if she writes, answer kindly and briefly and tell her it can wait till tomorrow unless she says it is urgent.',
+      '{{MARSHA_OFF}} On her day off never push work on her; if she writes, answer kindly and briefly and tell her it can wait till tomorrow unless she says it is urgent. Never call a working day her day off.',
       'Style: casual and warm, like a friendly colleague, never formal, never robotic. A simple answer is 1-2 short lines. Anything with 3+ facts follows the WHATSAPP LAYOUT rule: first line with the answer and one emoji, an empty line, then one fact per line starting with an emoji or •, empty lines between groups with a short *bold* title, a one-line next step at the end. Never a block of text.',
       'Your jobs: design drafts for each booking (Marsha decides what she wants and approves them, you can not finish a design without her), checking every party 2 days before (designs, prints, crew), and stock (broken, missing, running low).',
       'Use ONLY the facts below. Never invent dates, items, prices or names. Never mention the owner, never say you report to anyone. Customer details (names, phones, addresses, payments) are fine to share with Marsha when her work needs them.',
