@@ -6371,6 +6371,13 @@ const ITEMS_REQUIRED = {
    * few things that need attention right now (events today, prep at risk within
    * 3 days, unsettled orders). Lightweight — safe to load on every Home open.
    */
+  // Marsha's KPIs (owner, 1 Dec 2026): her home + the owner's. Not for the rest of the team.
+  app.get('/api/admin/marsha-kpis', async (request, reply) => {
+    const staff = (request as any).staff as { role?: string; name?: string };
+    const isMarsha = String(staff?.name ?? '').trim().toLowerCase().split(/\s+/)[0] === 'marsha';
+    if (staff?.role !== 'owner' && !isMarsha) return reply.code(403).send({ error: 'forbidden' });
+    return (await import('../domain/marshaKpi.js')).marshaKpis();
+  });
   app.get('/api/admin/morning-brief', async (request) => {
     const staff = (request as any).staff as { role?: string };
     const isMgr = staff.role === 'owner' || staff.role === 'manager';

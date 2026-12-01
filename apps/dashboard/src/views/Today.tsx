@@ -4,6 +4,7 @@ import type { View } from '../App';
 import { api } from '../api';
 import { ACCENTS, Button, C, fredoka, Panel, QuickAction, SectionHeader, Spinner } from '../ui';
 import { dubaiToday } from '../locale';
+import { MarshaKpis } from './MarshaKpis';
 
 /**
  * The operational home — a warm, lively landing that answers, at a glance:
@@ -188,6 +189,9 @@ export function Today({ onOpenEvent, onOpenShop, onGoto, staffName, role }: { on
           </div>
         );
       })()}
+
+      {/* 📊 Marsha's KPIs — her home + the owner's (owner, 1 Dec 2026) */}
+      {(role === 'owner' || first.toLowerCase() === 'marsha') && <MarshaKpis />}
 
       {/* Quick actions — only the ones this role can actually open */}
       {(() => {
