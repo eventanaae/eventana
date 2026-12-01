@@ -25,6 +25,20 @@ export async function runOneTimeFixes(): Promise<void> {
   await fixCandyNote3();
   await fixCandyNote4();
   await fixCandyNote5();
+  await designChecklist();
+}
+
+/** Owner, 1 Dec 2026: open design tasks get the 3 steps (designed, printed, handed to the team). Once. */
+async function designChecklist(): Promise<void> {
+  try {
+    const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('design_checklist_v1') ON CONFLICT (k) DO NOTHING RETURNING k`);
+    if (!m.rowCount) return;
+    const r = await pool.query(`UPDATE prep_tasks SET checklist = '[{"label":"Designed","done":false},{"label":"Printed","done":false},{"label":"Handed to the team","done":false}]'::jsonb
+       WHERE category = 'design' AND status <> 'completed' AND (checklist IS NULL OR checklist = '[]'::jsonb)`);
+    console.log(`[fix] design checklist added to ${r.rowCount} open design tasks`);
+  } catch (err) {
+    console.error('[fix] designChecklist failed:', err);
+  }
 }
 
 /** Owner, 1 Dec 2026 (5th): ice cream = green wooden cart (not "or"). */

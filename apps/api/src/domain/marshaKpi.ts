@@ -12,7 +12,17 @@ const FROM_TICKING = '2026-12-01';
 const dxb = (d: Date) => new Date(d.getTime() + 4 * 3_600_000); // shift so getUTC* = Dubai wall time
 const ymd = (d: Date) => dxb(d).toISOString().slice(0, 10);
 
-function offDay(dayYmd: string, thursdayFrom: string): number { return dayYmd < thursdayFrom ? 2 : 4; }
+// Her days off, from the system (owner, 1 Dec): weekly_day_off as it was on each day (daily log), approved
+// leave (staff_days_off) and one-off swaps. Before the log started: Tuesday (until 30 Nov 2026).
+let OFF_LOG = new Map<string, number | null>();   // ymd → weekly day off that day
+let OFF_NOW: number | null = 4;
+let LEAVE: Array<[string, string]> = [];
+function isOff(dayYmd: string, dow: number): boolean {
+  if (LEAVE.some(([a, b]) => dayYmd >= a && dayYmd <= b)) return true;
+  const w = OFF_LOG.has(dayYmd) ? OFF_LOG.get(dayYmd) : dayYmd < '2026-12-01' ? 2 : OFF_NOW;
+  return w != null && dow === w;
+}
+function offDay(dayYmd: string, _x: string): number { return -1; } // kept for signature; isOff() decides
 
 /** Working minutes between a and b. */
 export function workMinutes(a: Date, b: Date, thursdayFrom = FROM_TICKING): number {
@@ -23,7 +33,7 @@ export function workMinutes(a: Date, b: Date, thursdayFrom = FROM_TICKING): numb
   for (let i = 0; i < 400; i++) {
     const key = day.toISOString().slice(0, 10);
     if (key > endDay) break;
-    if (day.getUTCDay() !== offDay(key, thursdayFrom)) {
+    if (!isOff(key, day.getUTCDay())) {
       const s = new Date(day.getTime() + (OPEN - 4) * 3_600_000), e = new Date(day.getTime() + (CLOSE - 4) * 3_600_000);
       const lo = Math.max(a.getTime(), s.getTime()), hi = Math.min(b.getTime(), e.getTime());
       if (hi > lo) tot += (hi - lo) / 60_000;
@@ -38,7 +48,7 @@ function workDays(a: Date, b: Date): number {
   for (let i = 0; i < 400; i++) {
     d.setUTCDate(d.getUTCDate() + 1); const k = d.toISOString().slice(0, 10);
     if (k > end) break;
-    if (d.getUTCDay() !== offDay(k, FROM_TICKING)) n++;
+    if (!isOff(k, d.getUTCDay())) n++;
   }
   return n;
 }
@@ -64,7 +74,15 @@ const COMPLETE_SQL = `
       AND e.event_date >= DATE '${FROM_TICKING}' + 2 AND e.event_date <= (now() AT TIME ZONE 'Asia/Dubai')::date + 2)`; // first fair party: 3 Dec (its 2-day mark is 1 Dec)
 
 /** Snapshot (daily sweep): each party 2 days ahead — crew full? whole booking complete? Recorded once. */
+export async function logDayOff(): Promise<void> {
+  await pool.query(`CREATE TABLE IF NOT EXISTS staff_day_off_log (member_id TEXT NOT NULL, day DATE NOT NULL, weekly_day_off SMALLINT, PRIMARY KEY (member_id, day))`);
+  await pool.query(`INSERT INTO staff_day_off_log (member_id, day, weekly_day_off)
+    SELECT id, (now() AT TIME ZONE 'Asia/Dubai')::date, weekly_day_off FROM team_members WHERE active
+    ON CONFLICT (member_id, day) DO UPDATE SET weekly_day_off = EXCLUDED.weekly_day_off`);
+}
+
 export async function sweepCrewCheck(): Promise<void> {
+  await logDayOff().catch((e) => console.error('[day-off-log]', e.message));
   await pool.query(`CREATE TABLE IF NOT EXISTS ops_crew_checks (event_id TEXT PRIMARY KEY, event_date DATE NOT NULL, checked_at TIMESTAMPTZ NOT NULL DEFAULT now(), crew_complete BOOLEAN NOT NULL)`);
   await pool.query(`ALTER TABLE ops_crew_checks ADD COLUMN IF NOT EXISTS booking_complete BOOLEAN, ADD COLUMN IF NOT EXISTS missing TEXT[]`);
   await pool.query(`${COMPLETE_SQL}
@@ -90,6 +108,12 @@ let cache: { at: number; v: unknown } | null = null;
 
 export async function marshaKpis(): Promise<unknown> {
   if (cache && Date.now() - cache.at < 15 * 60_000) return cache.v;
+  await logDayOff().catch(() => {});
+  const mid = (await pool.query<{ id: string; w: number | null }>(`SELECT id, weekly_day_off w FROM team_members WHERE lower(split_part(name,' ',1)) = 'marsha' LIMIT 1`)).rows[0];
+  OFF_NOW = mid?.w ?? null;
+  OFF_LOG = new Map((await pool.query<{ d: string; w: number | null }>(`SELECT to_char(day,'YYYY-MM-DD') d, weekly_day_off w FROM staff_day_off_log WHERE member_id = $1`, [mid?.id ?? ''])).rows.map((r) => [r.d, r.w]));
+  // OFF_LOG only has days the system saw; fill the gaps after a logged day with that day's value.
+  LEAVE = (await pool.query<{ a: string; b: string }>(`SELECT to_char(start_date,'YYYY-MM-DD') a, to_char(end_date,'YYYY-MM-DD') b FROM staff_days_off WHERE member_id = $1 AND status = 'approved'`, [mid?.id ?? ''])).rows.map((r) => [r.a, r.b]);
   const now = new Date();
   const months: string[] = [];
   for (let i = 6; i >= 0; i--) { const d = dxb(now); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - i); months.push(d.toISOString().slice(0, 7)); }
@@ -113,8 +137,10 @@ export async function marshaKpis(): Promise<unknown> {
              right(regexp_replace(coalesce((SELECT c.phone FROM events e JOIN customers c ON c.id = e.customer_id WHERE e.id = r.event_id),''),'\\D','','g'),9)], '') phones
       FROM finance_receipts r LEFT JOIN historical_customers hc ON hc.id = r.customer_id
      WHERE coalesce(r.booked_on, r.date) >= ($1::date - interval '40 days')`, [since])).rows;
-  const designs = (await pool.query<{ due: string; done: string | null; by: string | null }>(`
-    SELECT to_char(p.due_date, 'YYYY-MM-DD') due, to_char(p.completed_at AT TIME ZONE 'Asia/Dubai', 'YYYY-MM-DD') done, p.completed_by by
+  const designs = (await pool.query<{ due: string; done: string | null; by: string | null; steps: boolean }>(`
+    SELECT to_char(p.due_date, 'YYYY-MM-DD') due, to_char(p.completed_at AT TIME ZONE 'Asia/Dubai', 'YYYY-MM-DD') done, p.completed_by by,
+           -- designed + printed + handed to the team, all ticked (owner, 1 Dec)
+           NOT EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(p.checklist, '[]'::jsonb)) x WHERE NOT COALESCE((x->>'done')::boolean, false)) steps
       FROM prep_tasks p JOIN events e ON e.id = p.event_id
      WHERE p.category = 'design' AND e.cancelled_at IS NULL AND p.due_date >= DATE '${FROM_TICKING}'
        -- a design due TODAY only counts once it is ticked or the day is over (she still has today)
@@ -145,7 +171,7 @@ export async function marshaKpis(): Promise<unknown> {
     }
     const rs = rec.filter((r) => r.bd.startsWith(m));
     const ds = designs.filter((d) => d.due.startsWith(m));
-    const onTime = ds.filter((d) => d.done && !String(d.by ?? '').startsWith('system') && d.done <= d.due).length;
+    const onTime = ds.filter((d) => d.done && d.steps && !String(d.by ?? '').startsWith('system') && d.done <= d.due).length;
     const cr = crew.filter((c) => c.d.startsWith(m));
     const row: Month = {
       month: m,

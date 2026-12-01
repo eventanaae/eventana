@@ -18,6 +18,9 @@ import { celebrationLabel } from '@eventana/shared';
 // ── Prep skills per employee (from the owner's spec) ─────────────────────────
 // Distinct from the day-of performer skills in staff_skills: these are the
 // behind-the-scenes preparation abilities.
+// Owner, 1 Dec 2026: a design is only done when it is designed, printed and handed to the team.
+const DESIGN_STEPS = ['Designed', 'Printed', 'Handed to the team'];
+
 export const PREP_SKILLS: Record<string, string[]> = {
   Marsha: ['design'],
   Dindo: ['backdrop', 'cake_stand', 'inflatable', 'foam', 'ice_cream_machine', 'braid_corner', 'balloons'],
@@ -59,12 +62,12 @@ const TEMPLATES: Template[] = [
   // ── Design (Marsha) — gate the physical prep that follows ──
   // A Main Backdrop (in a package OR ordered on its own) needs a Cricut cut for
   // the guest-of-honour name + character cutouts — always a design task for Marsha.
-  { key: 'design_cricut', title: 'Cricut', category: 'design', skill: 'design', people: 1, when: (c) => c.isDesignPackage || c.cat('backdrop') || c.has('backdrop') },
-  { key: 'design_plate_papers', title: 'Plate Papers (design)', category: 'design', skill: 'design', people: 1, when: (c) => c.isDesignPackage },
-  { key: 'design_water_labels', title: 'Water Labels', category: 'design', skill: 'design', people: 1, when: (c) => c.isDesignPackage && c.packageKey !== 'spa' },
-  { key: 'design_entrance_stand', title: 'Entrance Stand Design', category: 'design', skill: 'design', people: 1, when: (c) => (c.isDesignPackage || c.has('entrance')) && !c.noEntranceStand },
-  { key: 'design_new_backdrop', title: 'New Backdrop Design (New Theme)', category: 'design', skill: 'design', people: 1, when: (c) => c.customTheme },
-  { key: 'design_giveaways', title: 'Giveaways Design + print', category: 'design', skill: 'design', people: 1, when: (c) => c.cat('giveaways') },
+  { key: 'design_cricut', title: 'Cricut', category: 'design', skill: 'design', people: 1, checklist: DESIGN_STEPS, when: (c) => c.isDesignPackage || c.cat('backdrop') || c.has('backdrop') },
+  { key: 'design_plate_papers', title: 'Plate Papers (design)', category: 'design', skill: 'design', people: 1, checklist: DESIGN_STEPS, when: (c) => c.isDesignPackage },
+  { key: 'design_water_labels', title: 'Water Labels', category: 'design', skill: 'design', people: 1, checklist: DESIGN_STEPS, when: (c) => c.isDesignPackage && c.packageKey !== 'spa' },
+  { key: 'design_entrance_stand', title: 'Entrance Stand Design', category: 'design', skill: 'design', people: 1, checklist: DESIGN_STEPS, when: (c) => (c.isDesignPackage || c.has('entrance')) && !c.noEntranceStand },
+  { key: 'design_new_backdrop', title: 'New Backdrop Design (New Theme)', category: 'design', skill: 'design', people: 1, checklist: DESIGN_STEPS, when: (c) => c.customTheme },
+  { key: 'design_giveaways', title: 'Giveaways Design + print', category: 'design', skill: 'design', people: 1, checklist: DESIGN_STEPS, when: (c) => c.cat('giveaways') },
 
   // ── Physical preparation ──
   { key: 'prep_backdrop', title: 'Main Backdrop — clean & ready', category: 'physical', skill: 'backdrop', people: 1,
