@@ -92,7 +92,9 @@ export async function marshaKpis(): Promise<unknown> {
     SELECT to_char(p.due_date, 'YYYY-MM-DD') due, to_char(p.completed_at AT TIME ZONE 'Asia/Dubai', 'YYYY-MM-DD') done, p.completed_by by
       FROM prep_tasks p JOIN events e ON e.id = p.event_id
      WHERE p.category = 'design' AND e.cancelled_at IS NULL AND p.due_date >= DATE '${FROM_TICKING}'
-       AND p.due_date < (now() AT TIME ZONE 'Asia/Dubai')::date + 1`)).rows;
+       -- a design due TODAY only counts once it is ticked or the day is over (she still has today)
+       AND (p.due_date < (now() AT TIME ZONE 'Asia/Dubai')::date
+            OR (p.status = 'completed' AND p.due_date < (now() AT TIME ZONE 'Asia/Dubai')::date + 1))`)).rows;
   await pool.query(`CREATE TABLE IF NOT EXISTS ops_crew_checks (event_id TEXT PRIMARY KEY, event_date DATE NOT NULL, checked_at TIMESTAMPTZ NOT NULL DEFAULT now(), crew_complete BOOLEAN NOT NULL)`);
   const crew = (await pool.query<{ d: string; ok: boolean }>(`SELECT to_char(event_date, 'YYYY-MM-DD') d, crew_complete ok FROM ops_crew_checks`)).rows;
 
