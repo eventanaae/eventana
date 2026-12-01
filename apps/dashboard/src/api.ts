@@ -570,6 +570,7 @@ export const api = {
   setChat: (id: string, open: boolean) =>
     request<any>(`/api/admin/events/${id}/chat`, { method: 'POST', body: JSON.stringify({ open }) }),
 
+  marshaKpis: () => request<any>('/api/admin/marsha-kpis'),
   morningBrief: () => request<{ birthdays: string[]; offToday: string[]; alerts: Array<{ level: string; icon: string; text: string }> }>('/api/admin/morning-brief'),
   needsStaffing: () => request<Array<{ eventId: string; date: string; startTime: string | null; emirate: string | null; celebrationType: string | null; customer: string; package: string | null; assigned: number; open: number; openRoles: string[] }>>('/api/admin/needs-staffing'),
 
