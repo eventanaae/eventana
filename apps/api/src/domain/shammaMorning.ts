@@ -42,7 +42,8 @@ export async function shammaMorningText(): Promise<string> {
 
 export async function sweepShammaMorning(): Promise<void> {
   const now = new Date(Date.now() + 4 * 3600 * 1000);
-  if (now.getUTCHours() !== 9) return;
+  // 9:00, or as soon as the system is back if it was down at 9 (1 Dec outage) — but never after noon.
+  if (now.getUTCHours() < 9 || now.getUTCHours() >= 12) return;
   const day = now.toISOString().slice(0, 10);
   const mark = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`shamma_morning_${day}`]);
   if (!mark.rowCount) return;
