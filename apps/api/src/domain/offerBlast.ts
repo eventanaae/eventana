@@ -130,7 +130,7 @@ export async function sweepOfferBlast(): Promise<void> {
     await new Promise((ok) => setTimeout(ok, 3000));
   }
   const left = await pool.query<{ n: string }>(`SELECT count(*) n FROM ai_offer_blast WHERE status = 'pending'`);
-  const tuesday = new Date(Date.now() + 4 * 3600 * 1000).getUTCDay() === 2;
+  const tuesday = (await (await import('./staffDays.js')).marshaOff()).off; // her day off, from the system
   if (!tuesday && (sent || failed)) {
     const { sendWhatsAppText } = await import('../integrations/whatsapp.js');
     const { COMPANY } = await import('./sheikha.js');
