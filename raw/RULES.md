@@ -120,7 +120,7 @@ OWNER (26 Nov): does not want to use the chat; talks to Shamma inside the Eventa
 - (27 Nov) The owner's name is «شيم» (Shaim), NOT «شيماء». Always write and say «شيم».
 - (27 Nov) Stories: any story that mentions the website or the app must show «eventanauae.com» written clearly on the image (auto-posted stories cannot carry a link sticker).
 - (27 Nov) No waiting loops: agents do the work themselves; anything nobody can answer goes to the secretary once and she asks the owner at the 5:30 meeting.
-- (27 Nov) Marsha is off every Tuesday: nobody contacts her unless urgent. [Exception 30 Nov: reminders she asked for, see Reminders for Marsha.]
+- Marsha's day off is in the system (team_members.weekly_day_off): normally Tuesday; the week of 1 Dec ONLY it is Thursday (owner, 1 Dec), back to Tuesday from 4 Dec automatically. On her day off nobody contacts her unless urgent. Never call a working day her day off. [Exception 30 Nov: reminders she asked for, see Reminders for Marsha.]
 - Messages to Marsha: 1–2 lines, few, batched (27 Nov) (superseded 30 Nov: see FEWER, SHORTER MESSAGES TO MARSHA)
 - (27 Nov) Ads ALWAYS go to +971 56 450 0777. Never move ads to another number.
 - (27 Nov, update) Marsha: more than one message a day is fine; keep each short.
