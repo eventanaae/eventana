@@ -25,11 +25,25 @@ export async function marshaOffLine(): Promise<string> {
   return `${day} TODAY she is ${today.off ? 'OFF' : 'WORKING — never tell her it is her day off'}.`;
 }
 
-/** This week only (owner, 1 Dec): Thursday off; from Friday 4 Dec her day off is Tuesday again. Once. */
-export async function restoreMarshaTuesday(): Promise<void> {
-  if (dubaiYmd() < '2026-12-04') return;
-  const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('marsha_dayoff_back_tuesday_v1') ON CONFLICT (k) DO NOTHING RETURNING k`);
+/**
+ * Week of 1 Dec 2026 ONLY (owner, 1 Dec): Dindo off Wed 2 Dec; Gloria, Jane and Marsha off Thu 3 Dec.
+ * Applied once now; from Fri 4 Dec everyone's usual day comes back (Dindo/Gloria/Marsha Tuesday, Jane Wednesday).
+ */
+const THIS_WEEK: Record<string, number> = { dindo: 3, gloria: 4, jane: 4, marsha: 4 };
+const USUAL: Record<string, number> = { dindo: 2, gloria: 2, jane: 3, marsha: 2 };
+export async function applyWeekDayOffs(): Promise<void> {
+  const today = dubaiYmd();
+  if (today < '2026-12-04') {
+    const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('dayoffs_week_1dec_v1') ON CONFLICT (k) DO NOTHING RETURNING k`);
+    if (!m.rowCount) return;
+    for (const [n, d] of Object.entries(THIS_WEEK)) await pool.query(`UPDATE team_members SET weekly_day_off = $2 WHERE active AND lower(split_part(name,' ',1)) = $1`, [n, d]);
+    console.log('[day-off] week of 1 Dec: Dindo Wed 2 Dec; Gloria, Jane, Marsha Thu 3 Dec');
+    return;
+  }
+  const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('dayoffs_week_1dec_restored_v1') ON CONFLICT (k) DO NOTHING RETURNING k`);
   if (!m.rowCount) return;
-  await pool.query(`UPDATE team_members SET weekly_day_off = 2 WHERE active AND lower(split_part(name,' ',1)) = 'marsha'`);
-  console.log('[day-off] Marsha back to Tuesday (Thursday was for the week of 1 Dec only)');
+  for (const [n, d] of Object.entries(USUAL)) await pool.query(`UPDATE team_members SET weekly_day_off = $2 WHERE active AND lower(split_part(name,' ',1)) = $1`, [n, d]);
+  console.log('[day-off] usual days back: Dindo, Gloria, Marsha Tuesday; Jane Wednesday');
 }
+/** Kept for callers: now handled by applyWeekDayOffs(). */
+export async function restoreMarshaTuesday(): Promise<void> { await applyWeekDayOffs(); }
