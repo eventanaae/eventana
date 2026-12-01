@@ -22,8 +22,9 @@ export function MarshaKpis() {
   const months: Row[] = d.months;
   const t = d.targets ?? {};
   const cur = months[months.length - 1];
-  const good = (k: string, v: any) => {
+  const good = (k: string, v: any, m?: Row) => {
     if (v == null) return null;
+    if (k === 'reply2minPct' && m?.reply2minTarget != null) return Number(v) >= Number(m.reply2minTarget);
     if (k === 'unansweredPct') return Number(v) <= t.unansweredPct;
     if (k === 'replyAvgMin') return Number(v) <= t.replyAvgMin;
     if (k in t) return Number(v) >= t[k];
@@ -31,17 +32,19 @@ export function MarshaKpis() {
   };
   const rows: Array<{ k: string; label: string; fmt: (v: any) => string; target?: string }> = [
     { k: 'replyAvgMin', label: '💬 Average reply time', fmt: fmtMin, target: `≤ ${t.replyAvgMin} min` },
-    { k: 'reply2minPct', label: '⚡ Replied within 2 min', fmt: fmtPct, target: `≥ ${t.reply2minPct}%` },
+    { k: 'reply2minPct', label: '⚡ Replied within 2 min', fmt: fmtPct, target: `≥ ${cur.reply2minTarget ?? t.reply2minPct}% now → 80% Feb` },
     { k: 'unansweredPct', label: '🔕 No reply in 1 working day', fmt: fmtPct, target: `≤ ${t.unansweredPct}%` },
     { k: 'bookingRatePct', label: '🎯 New chats that booked (30 days)', fmt: fmtPct },
     { k: 'daysToBook', label: '⏱️ Working days to book', fmt: (v) => (v == null ? '—' : String(v)) },
     { k: 'bookings', label: '🎉 Bookings', fmt: fmtNum },
     { k: 'avgBookingAed', label: '💰 Average booking (AED)', fmt: fmtNum },
+    { k: 'addonPct', label: '➕ Bookings with add-ons', fmt: fmtPct },
+    { k: 'bookingCompletePct', label: '📋 Booking complete 2 days before', fmt: fmtPct, target: '100%' },
     { k: 'crewEarlyPct', label: '👥 Crew set 2 days before', fmt: fmtPct, target: `${t.crewEarlyPct}%` },
     { k: 'designsOnTimePct', label: '✏️ Designs ticked on time', fmt: fmtPct, target: `≥ ${t.designsOnTimePct}%` },
   ];
-  const cell = (k: string, v: any, f: (v: any) => string) => {
-    const g = good(k, v);
+  const cell = (k: string, v: any, f: (v: any) => string, m?: Row) => {
+    const g = good(k, v, m);
     return <td style={{ padding: '7px 8px', textAlign: 'center', fontWeight: 800, fontSize: 12.5, whiteSpace: 'nowrap',
       color: g == null ? C.ink : g ? C.green : C.red, background: g == null ? 'transparent' : g ? C.greenSoft : C.redSoft, borderRadius: 8 }}>{f(v)}</td>;
   };
@@ -54,7 +57,7 @@ export function MarshaKpis() {
             borderRadius: 14, padding: '8px 14px', ...fredoka(20) }}>{score}<span style={{ fontSize: 12 }}> / 100 this month</span></div>
         )}
         <div style={{ fontSize: 11.5, color: C.muted2, fontWeight: 700, lineHeight: 1.45, flex: 1, minWidth: 200 }}>
-          Working time only: 11 AM – 11 PM, day off excluded. Crew and designs count from 1 Dec — tick them in Ops when done, or they count as late.
+          Score: reply within 2 min 40% · no-reply 20% · booking complete 2 days before (location, theme, order, crew) 20% · designs on time 20%. Working time only: 11 AM – 11 PM, day off excluded. Her own replies only (not Sheikha), “thanks”/emoji messages ignored. Not ticked in Ops = late.
         </div>
       </div>
       {narrow ? (
@@ -62,7 +65,7 @@ export function MarshaKpis() {
           {rows.map((r) => {
             // This month, or the latest month that has a value.
             const latest = [...months].reverse().find((m) => m[r.k] != null) ?? cur;
-            const g = good(r.k, latest[r.k]);
+            const g = good(r.k, latest[r.k], latest);
             const past = months.filter((m) => m !== latest).slice(-6);
             return (
               <div key={r.k} style={{ border: `1px solid ${C.line}`, borderRadius: 14, padding: '10px 12px' }}>
@@ -76,7 +79,7 @@ export function MarshaKpis() {
                 </div>
                 <div style={{ display: 'flex', gap: 4, marginTop: 7, flexWrap: 'wrap' }}>
                   {past.map((m) => {
-                    const pg = good(r.k, m[r.k]);
+                    const pg = good(r.k, m[r.k], m);
                     return <span key={String(m.month)} style={{ fontSize: 10.5, fontWeight: 800, padding: '3px 6px', borderRadius: 7,
                       background: pg == null ? C.lineSoft : pg ? C.greenSoft : C.redSoft, color: pg == null ? C.muted2 : pg ? C.green : C.red }}>
                       {MON[Number(String(m.month).slice(5, 7)) - 1]} {r.fmt(m[r.k])}</span>;
@@ -98,7 +101,7 @@ export function MarshaKpis() {
             {rows.map((r) => (
               <tr key={r.k}>
                 <td style={{ fontSize: 12.5, fontWeight: 700, padding: '6px', whiteSpace: 'nowrap' }}>{r.label}</td>
-                {months.map((m) => <Fragment key={String(m.month)}>{cell(r.k, m[r.k], r.fmt)}</Fragment>)}
+                {months.map((m) => <Fragment key={String(m.month)}>{cell(r.k, m[r.k], r.fmt, m)}</Fragment>)}
                 <td style={{ fontSize: 11.5, color: C.muted2, fontWeight: 800, textAlign: 'center', whiteSpace: 'nowrap' }}>{r.target ?? '—'}</td>
               </tr>
             ))}

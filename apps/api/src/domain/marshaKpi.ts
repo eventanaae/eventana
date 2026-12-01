@@ -46,18 +46,43 @@ const median = (xs: number[]) => { if (!xs.length) return null; const s = [...xs
 const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : null);
 
 /** Snapshot (daily sweep): is each party 2 days ahead fully staffed? Recorded once, so it is fair later. */
+// Owner, 1 Dec 2026: "complete booking" = 2 days before the party it has a location (pin or address),
+// a real theme, its order (package/items) and a full crew. Snapshot once per party, so it is fair later.
+const COMPLETE_SQL = `
+  WITH x AS (
+    SELECT e.id, e.event_date,
+      EXISTS (SELECT 1 FROM event_staff s WHERE s.event_id = e.id)
+        AND NOT EXISTS (SELECT 1 FROM event_staff s WHERE s.event_id = e.id AND s.assignee_id IS NULL AND s.part_time_name IS NULL) AS crew_ok,
+      ((abs(COALESCE(e.map_lat, 0)) > 1 AND abs(COALESCE(e.map_lng, 0)) > 1)
+        OR length(trim(COALESCE(e.location_note, ''))) >= 6
+        OR length(trim(concat_ws(' ', e.address->>'details', e.address->>'area', e.address->>'street'))) >= 6) AS location_ok,
+      (e.theme_id IS NOT NULL OR (COALESCE(e.custom_theme, false) AND length(trim(COALESCE(e.custom_theme_brief, ''))) > 0)
+        OR e.celebration_type NOT IN ('kids')) AS theme_ok,
+      (e.package_id IS NOT NULL OR EXISTS (SELECT 1 FROM event_services es WHERE es.event_id = e.id)) AS order_ok
+    FROM events e
+    WHERE e.cancelled_at IS NULL AND e.phase <> 'Cancelled' AND NOT COALESCE(e.date_tbd, false)
+      AND e.event_date >= DATE '${FROM_TICKING}' AND e.event_date <= (now() AT TIME ZONE 'Asia/Dubai')::date + 2)`;
+
+/** Snapshot (daily sweep): each party 2 days ahead — crew full? whole booking complete? Recorded once. */
 export async function sweepCrewCheck(): Promise<void> {
   await pool.query(`CREATE TABLE IF NOT EXISTS ops_crew_checks (event_id TEXT PRIMARY KEY, event_date DATE NOT NULL, checked_at TIMESTAMPTZ NOT NULL DEFAULT now(), crew_complete BOOLEAN NOT NULL)`);
-  await pool.query(`
-    INSERT INTO ops_crew_checks (event_id, event_date, crew_complete)
-    SELECT e.id, e.event_date,
-           EXISTS (SELECT 1 FROM event_staff s WHERE s.event_id = e.id)
-           AND NOT EXISTS (SELECT 1 FROM event_staff s WHERE s.event_id = e.id AND s.assignee_id IS NULL AND s.part_time_name IS NULL)
-      FROM events e
-     WHERE e.cancelled_at IS NULL AND e.phase <> 'Cancelled' AND NOT COALESCE(e.date_tbd, false)
-       AND e.event_date >= DATE '${FROM_TICKING}'
-       AND e.event_date <= (now() AT TIME ZONE 'Asia/Dubai')::date + 2
-    ON CONFLICT (event_id) DO NOTHING`);
+  await pool.query(`ALTER TABLE ops_crew_checks ADD COLUMN IF NOT EXISTS booking_complete BOOLEAN, ADD COLUMN IF NOT EXISTS missing TEXT[]`);
+  await pool.query(`${COMPLETE_SQL}
+    INSERT INTO ops_crew_checks (event_id, event_date, crew_complete, booking_complete, missing)
+    SELECT id, event_date, crew_ok, crew_ok AND location_ok AND theme_ok AND order_ok,
+           array_remove(ARRAY[CASE WHEN NOT location_ok THEN 'location' END, CASE WHEN NOT theme_ok THEN 'theme' END,
+                              CASE WHEN NOT order_ok THEN 'order' END, CASE WHEN NOT crew_ok THEN 'crew' END], NULL)
+      FROM x
+    ON CONFLICT (event_id) DO UPDATE SET booking_complete = EXCLUDED.booking_complete, missing = EXCLUDED.missing
+      WHERE ops_crew_checks.booking_complete IS NULL`);
+}
+
+/** A first message that needs no answer ("thanks", "ok", only emoji) does not count for or against her. */
+export function needsNoReply(body: string | null | undefined): boolean {
+  const t = String(body ?? '').trim().toLowerCase();
+  if (!t) return false; // media (photo/voice) — needs a look
+  if (t.length <= 30 && /^(thanks?( you)?|thank u|thx|ty|ok(ay|ey)?|okk+|done|noted|sure|great|perfect|welcome|شكرا|شكراً|مشكور[ةه]?|مشكورين|تسلم[ين]?|يعطيك العافيه|يعطيج العافيه|يعطيك العافية|يعطيج العافية|الله يعطيك العافية|اوكي|اوك|تمام|زين|حلو|ممتاز|ان شاء الله|إن شاء الله|ماشي)[\s!.،,🙏❤️💕💖🌹👍😊🥰😍✨]*$/u.test(t)) return true;
+  return /^[\p{Extended_Pictographic}\p{Emoji_Component}\s!.,،?؟]+$/u.test(t);
 }
 
 type Month = Record<string, number | string | null>;
@@ -70,15 +95,15 @@ export async function marshaKpis(): Promise<unknown> {
   for (let i = 6; i >= 0; i--) { const d = dxb(now); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - i); months.push(d.toISOString().slice(0, 7)); }
   const since = `${months[0]}-01`;
   const TEAM = `SELECT right(regexp_replace(coalesce(phone,''),'\\D','','g'),9) FROM team_members WHERE phone IS NOT NULL`;
-  const conv = (await pool.query<{ s: Date; h: Date | null }>(`
-    WITH m AS (SELECT phone, direction, created_at, lag(created_at) OVER (PARTITION BY phone ORDER BY created_at) prev
+  const conv = (await pool.query<{ s: Date; h: Date | null; b: string | null }>(`
+    WITH m AS (SELECT phone, direction, created_at, body, lag(created_at) OVER (PARTITION BY phone ORDER BY created_at) prev
                  FROM whatsapp_messages WHERE line IS NULL AND created_at >= ($1::date - interval '1 day')
                   AND right(regexp_replace(phone,'\\D','','g'),9) NOT IN (${TEAM})),
-         starts AS (SELECT phone, created_at s FROM m WHERE direction = 'in' AND created_at >= $1::date AND (prev IS NULL OR created_at - prev > interval '12 hours'))
-    SELECT st.s, (SELECT min(w.created_at) FROM whatsapp_messages w WHERE w.phone = st.phone AND w.line IS NULL AND w.direction = 'out'
+         starts AS (SELECT phone, created_at s, body b FROM m WHERE direction = 'in' AND created_at >= $1::date AND (prev IS NULL OR created_at - prev > interval '12 hours'))
+    SELECT st.s, st.b, (SELECT min(w.created_at) FROM whatsapp_messages w WHERE w.phone = st.phone AND w.line IS NULL AND w.direction = 'out'
                     AND w.sent_by = 'staff' AND w.created_at > st.s
                     AND COALESCE(w.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(w.body,'') NOT ILIKE '%welcome to Eventana%') h
-      FROM starts st`, [since])).rows;
+      FROM starts st`, [since])).rows.filter((c) => !needsNoReply(c.b));
   const first = (await pool.query<{ p: string; t: Date }>(`
     SELECT right(regexp_replace(phone,'\\D','','g'),9) p, min(created_at) t FROM whatsapp_messages
      WHERE line IS NULL AND direction = 'in' AND right(regexp_replace(phone,'\\D','','g'),9) NOT IN (${TEAM}) GROUP BY 1`)).rows;
@@ -96,7 +121,13 @@ export async function marshaKpis(): Promise<unknown> {
        AND (p.due_date < (now() AT TIME ZONE 'Asia/Dubai')::date
             OR (p.status = 'completed' AND p.due_date < (now() AT TIME ZONE 'Asia/Dubai')::date + 1))`)).rows;
   await pool.query(`CREATE TABLE IF NOT EXISTS ops_crew_checks (event_id TEXT PRIMARY KEY, event_date DATE NOT NULL, checked_at TIMESTAMPTZ NOT NULL DEFAULT now(), crew_complete BOOLEAN NOT NULL)`);
-  const crew = (await pool.query<{ d: string; ok: boolean }>(`SELECT to_char(event_date, 'YYYY-MM-DD') d, crew_complete ok FROM ops_crew_checks`)).rows;
+  await pool.query(`ALTER TABLE ops_crew_checks ADD COLUMN IF NOT EXISTS booking_complete BOOLEAN, ADD COLUMN IF NOT EXISTS missing TEXT[]`);
+  const crew = (await pool.query<{ d: string; ok: boolean; full: boolean | null }>(`SELECT to_char(event_date, 'YYYY-MM-DD') d, crew_complete ok, booking_complete full FROM ops_crew_checks`)).rows;
+  // Add-on attach: bookings whose party has at least one add-on (not the package line).
+  const addons = (await pool.query<{ bd: string; has: boolean }>(`
+    SELECT to_char(coalesce(r.booked_on, r.date), 'YYYY-MM-DD') bd,
+           EXISTS (SELECT 1 FROM event_services es WHERE es.event_id = r.event_id AND es.label NOT ILIKE '%package%') has
+      FROM finance_receipts r WHERE r.event_id IS NOT NULL AND coalesce(r.booked_on, r.date) >= $1::date`, [since])).rows;
 
   const byPhone = new Map<string, number[]>();
   for (const r of rec) for (const p of r.phones) { const t = new Date(`${r.bd}T08:00:00Z`).getTime(); (byPhone.get(p) ?? byPhone.set(p, []).get(p)!).push(t); }
@@ -133,19 +164,24 @@ export async function marshaKpis(): Promise<unknown> {
       crewChecked: m >= FROM_TICKING.slice(0, 7) ? cr.length : null,
       designsOnTimePct: m >= FROM_TICKING.slice(0, 7) ? pct(onTime, ds.length) : null,
       designsDue: m >= FROM_TICKING.slice(0, 7) ? ds.length : null,
+      bookingCompletePct: m >= FROM_TICKING.slice(0, 7) ? pct(cr.filter((c) => c.full).length, cr.filter((c) => c.full != null).length) : null,
+      addonPct: (() => { const a = addons.filter((x) => x.bd.startsWith(m)); return pct(a.filter((x) => x.has).length, a.length); })(),
+      reply2minTarget: m <= '2026-12' ? 55 : m === '2027-01' ? 65 : 80,
     };
-    // Score 0–100 from the parts she controls (targets: 80% ≤2 min, ≤5% unanswered, 100% crew early, 95% designs).
-    const parts: number[] = [];
-    if (row.reply2minPct != null) parts.push(Math.min(100, (Number(row.reply2minPct) / 80) * 100));
-    if (row.unansweredPct != null) parts.push(Math.max(0, Math.min(100, 100 - (Number(row.unansweredPct) - 5) * 5)));
-    if (row.crewEarlyPct != null) parts.push(Number(row.crewEarlyPct));
-    if (row.designsOnTimePct != null) parts.push(Math.min(100, (Number(row.designsOnTimePct) / 95) * 100));
-    row.score = parts.length ? Math.round(parts.reduce((x, y) => x + y, 0) / parts.length) : null;
+    // Score 0–100 (owner, 1 Dec): reply ≤2 min 40% (target steps 55% Dec → 65% Jan → 80% Feb), unanswered ≤5% 20%,
+    // complete booking 2 days before 20%, designs on time ≥95% 20%. Missing parts are skipped and weights re-spread.
+    const parts: Array<[number, number]> = [];
+    if (row.reply2minPct != null) parts.push([Math.min(100, (Number(row.reply2minPct) / Number(row.reply2minTarget)) * 100), 40]);
+    if (row.unansweredPct != null) parts.push([Math.max(0, Math.min(100, 100 - (Number(row.unansweredPct) - 5) * 5)), 20]);
+    if (row.bookingCompletePct != null) parts.push([Number(row.bookingCompletePct), 20]);
+    if (row.designsOnTimePct != null) parts.push([Math.min(100, (Number(row.designsOnTimePct) / 95) * 100), 20]);
+    const w = parts.reduce((x, [, k]) => x + k, 0);
+    row.score = parts.length ? Math.round(parts.reduce((x, [v, k]) => x + v * k, 0) / w) : null;
     return row;
   });
   const v = {
     months: out,
-    targets: { reply2minPct: 80, replyAvgMin: 30, unansweredPct: 5, crewEarlyPct: 100, designsOnTimePct: 95 },
+    targets: { reply2minPct: 80, replyAvgMin: 30, unansweredPct: 5, crewEarlyPct: 100, designsOnTimePct: 95, bookingCompletePct: 100 },
     rules: 'Working time only: 11 AM – 11 PM Dubai, her day off excluded. Crew and designs count from 1 Dec 2026; not ticked in Ops = late.',
   };
   cache = { at: Date.now(), v };

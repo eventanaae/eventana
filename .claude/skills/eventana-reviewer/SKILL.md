@@ -79,3 +79,9 @@ Booking → receipt → confirmation; Marsha reminder → sent at the exact time
 - **Weekly:** the dry-run tests, plus a spot-check of Rashid's and Shamma's numbers against `business-summary`.
 - **Monthly:** escapes review, and checklist pruning (merge duplicates, never drop an owner rule).
 - **Quarterly:** one full end-to-end test of every critical flow.
+
+## Weekly check of Marsha's ticked designs (owner, 1 Dec 2026)
+Every Thursday, pick 5 design tasks Marsha ticked "completed" in Ops that week (prep_tasks, category 'design').
+For each, confirm a real file or photo exists (task photo_url, or the design in the party's files). Log the result
+under "### saeed" in raw/office/updates/<date>.md: "designs checked 5 · real 5/5" or which ones had nothing.
+A tick with no real design counts as NOT on time on her KPI — report it to Rashid, never to Marsha directly.
