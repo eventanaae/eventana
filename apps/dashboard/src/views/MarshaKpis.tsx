@@ -32,18 +32,19 @@ export function MarshaKpis() {
     if (k in t) return Number(v) >= t[k];
     return null;
   };
-  const rows: Array<{ k: string; label: string; fmt: (v: any) => string; target?: string; scored?: boolean }> = [
-    { k: 'reply2minPct', label: '⚡ Replies in 2 min', fmt: fmtPct, target: `${cur.reply2minTarget ?? 80}%`, scored: true },
-    { k: 'unansweredPct', label: '🔕 Chats with no reply', fmt: fmtPct, target: `under ${t.unansweredPct}%`, scored: true },
-    { k: 'bookingCompletePct', label: '📋 Booking complete 2 days before', fmt: fmtPct, target: '100%', scored: true },
-    { k: 'designsOnTimePct', label: '✏️ Designs ready on time', fmt: fmtPct, target: `${t.designsOnTimePct}%`, scored: true },
-    { k: 'replyAvgMin', label: '💬 Average reply time', fmt: fmtMin, target: `${t.replyAvgMin} min` },
-    { k: 'crewEarlyPct', label: '👥 Crew ready 2 days before', fmt: fmtPct, target: '100%' },
-    { k: 'bookingRatePct', label: '🎯 Chats that booked', fmt: fmtPct },
-    { k: 'daysToBook', label: '⏱️ Days to book', fmt: (v) => (v == null ? '—' : String(v)) },
-    { k: 'partiesInMonth', label: '🎈 Parties in the month', fmt: fmtNum },
-    { k: 'bookings', label: '🎉 New bookings made', fmt: fmtNum },
-    { k: 'avgBookingAed', label: '💰 Average booking (AED)', fmt: fmtNum },
+  // Owner, 1 Dec: plain titles + one line that says exactly what is measured.
+  const rows: Array<{ k: string; label: string; desc: string; fmt: (v: any) => string; target?: string; scored?: boolean }> = [
+    { k: 'reply2minPct', label: '⚡ Fast replies', desc: 'Customers you answered within 2 minutes', fmt: fmtPct, target: `${cur.reply2minTarget ?? 80}%`, scored: true },
+    { k: 'unansweredPct', label: '🔕 Customers left waiting', desc: 'Customers with no reply for a full working day', fmt: fmtPct, target: `under ${t.unansweredPct}%`, scored: true },
+    { k: 'bookingCompletePct', label: '📋 Party details ready', desc: 'Location, theme, order and full crew saved 2 days before the party', fmt: fmtPct, target: '100%', scored: true },
+    { k: 'designsOnTimePct', label: '✏️ Designs on time', desc: 'Designed, printed and given to the team before the due date', fmt: fmtPct, target: `${t.designsOnTimePct}%`, scored: true },
+    { k: 'replyAvgMin', label: '💬 Average waiting time', desc: 'How long a customer waits for your reply (working hours only)', fmt: fmtMin, target: `${t.replyAvgMin} min` },
+    { k: 'crewEarlyPct', label: '👥 Crew ready', desc: 'Every crew place filled 2 days before the party', fmt: fmtPct, target: '100%' },
+    { k: 'bookingRatePct', label: '🎯 Chats that became bookings', desc: 'New customers who booked within 30 days of their first message', fmt: fmtPct },
+    { k: 'daysToBook', label: '⏱️ Days to book', desc: 'Working days from the first message to the booking', fmt: (v) => (v == null ? '—' : String(v)) },
+    { k: 'partiesInMonth', label: '🎈 Parties this month', desc: 'Parties on the calendar for this month', fmt: fmtNum },
+    { k: 'bookings', label: '🎉 New bookings', desc: 'Bookings made this month (any party date)', fmt: fmtNum },
+    { k: 'avgBookingAed', label: '💰 Average booking', desc: 'Average amount per booking, in AED', fmt: fmtNum },
   ];
   // A month's score needs real data: at least 20 chats (reply KPIs) — otherwise "not enough yet".
   const scoreOf = (m: Row) => (Number(m.conversations ?? 0) >= 20 && m.score != null ? Number(m.score) : null);
@@ -56,7 +57,8 @@ export function MarshaKpis() {
   };
   const card = (r: typeof rows[number]) => (
     <div key={r.k} style={{ border: `1px solid ${C.line}`, borderRadius: 14, padding: '10px 12px' }}>
-      <div style={{ fontSize: 13.5, fontWeight: 800 }}>{r.label}</div>
+      <div style={{ fontSize: 14, fontWeight: 800 }}>{r.label}</div>
+      <div style={{ fontSize: 11.5, fontWeight: 600, color: C.inkSoft, marginTop: 2 }}>{r.desc}</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 7, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 11, color: C.muted2, fontWeight: 800 }}>{mName(cur)} so far</span>{cur[r.k] == null ? <span style={{ fontSize: 12, fontWeight: 800, color: C.muted2, background: C.lineSoft, borderRadius: 10, padding: '3px 10px' }}>{['reply2minPct', 'unansweredPct', 'replyAvgMin', 'bookingRatePct', 'daysToBook'].includes(r.k) ? 'no chats yet' : r.k === 'avgBookingAed' ? 'no bookings yet' : 'not yet'}</span> : pill(r.k, cur[r.k], cur, r.fmt, true)}
         <span style={{ fontSize: 11, color: C.muted2, fontWeight: 800, marginLeft: 6 }}>{mName(prev)}</span>{pill(r.k, prev[r.k], prev, r.fmt, false)}
@@ -77,15 +79,15 @@ export function MarshaKpis() {
         {[[cur, sc], [prev, scPrev]].map(([m, s]: any, i) => {
           const [bg, fg] = scColor(s);
           return <div key={i} style={{ background: bg, color: fg, borderRadius: 14, padding: '8px 14px' }}>
-            <div style={{ fontSize: 11, fontWeight: 800, opacity: 0.85 }}>Score · {mName(m)}</div>
+            <div style={{ fontSize: 11, fontWeight: 800, opacity: 0.85 }}>{i === 0 ? `${mName(m)} score (so far)` : `${mName(m)} score`}</div>
             <div style={fredoka(i === 0 ? 22 : 18)}>{s == null ? 'Not enough data yet' : `${s} / 100`}</div>
           </div>;
         })}
       </div>
       {d.updatedAt && <div style={{ fontSize: 11, color: C.muted2, fontWeight: 700, margin: '0 2px 8px' }}>🔄 Updated {new Date(d.updatedAt).toLocaleString('en-US', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · refreshes every 15 min</div>}
-      <div style={{ fontSize: 12, fontWeight: 800, color: C.muted2, margin: '4px 2px 6px' }}>⭐ Counted in the score</div>
+      <div style={{ fontSize: 12, fontWeight: 800, color: C.muted2, margin: '4px 2px 6px' }}>⭐ These 4 make your score (out of 100)</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{rows.filter((r) => r.scored).map(card)}</div>
-      <div style={{ fontSize: 12, fontWeight: 800, color: C.muted2, margin: '14px 2px 6px' }}>📈 For information</div>
+      <div style={{ fontSize: 12, fontWeight: 800, color: C.muted2, margin: '14px 2px 6px' }}>📈 Good to know (not in the score)</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{rows.filter((r) => !r.scored).map(card)}</div>
       <button onClick={() => setHelp(!help)} style={{ marginTop: 10, border: 0, background: 'transparent', color: C.pinkDeep, fontWeight: 800, fontSize: 12, cursor: 'pointer', padding: 0 }}>
         {help ? 'Hide' : 'ℹ️ How is it counted?'}
