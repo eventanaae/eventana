@@ -863,7 +863,9 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
         return reply.code(409).send({ error: 'Marsha is off on Tuesdays: send it tomorrow, or pass urgent:true only if it truly cannot wait' });
       }
       const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
-      if (h < 10 || h >= 23) return reply.code(409).send({ error: 'staff messages only 10:00-23:00 Dubai' });
+      // Owner, 2 Dec: «طرش الحين» — only when the owner herself asked for it now (ownerSaysNow).
+      const ownerNow = (request.body as { ownerSaysNow?: unknown } | undefined)?.ownerSaysNow === true;
+      if (!ownerNow && (h < 10 || h >= 23)) return reply.code(409).send({ error: 'staff messages only 10:00-23:00 Dubai' });
       const sentM = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ai_team_notify_log WHERE created_at > now() - interval '1 day'`);
       if ((sentM.rows[0]?.n ?? 0) >= 40) return reply.code(429).send({ error: "daily limit reached" });
       await pool.query(`INSERT INTO ai_team_notify_log (to_name, headline) VALUES ($1, $2)`, ['Marsha', headline]);
