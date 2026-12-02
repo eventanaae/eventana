@@ -126,10 +126,10 @@ export async function marshaKpis(): Promise<unknown> {
   const TEAM = `SELECT right(regexp_replace(coalesce(phone,''),'\\D','','g'),9) FROM team_members WHERE phone IS NOT NULL`;
   const conv = (await pool.query<{ s: Date; h: Date | null; b: string | null }>(`
     WITH m AS (SELECT phone, direction, created_at, body, lag(created_at) OVER (PARTITION BY phone ORDER BY created_at) prev
-                 FROM whatsapp_messages WHERE line IS NULL AND created_at >= ($1::date - interval '1 day')
+                 FROM whatsapp_messages WHERE ((line IS NULL AND created_at < TIMESTAMPTZ '2026-11-30 21:00:00+00') OR (line = '0777' AND created_at >= TIMESTAMPTZ '2026-11-30 21:00:00+00')) AND created_at >= ($1::date - interval '1 day')
                   AND right(regexp_replace(phone,'\\D','','g'),9) NOT IN (${TEAM})),
          starts AS (SELECT phone, created_at s, body b FROM m WHERE direction = 'in' AND created_at >= $1::date AND (prev IS NULL OR created_at - prev > interval '12 hours'))
-    SELECT st.s, st.b, (SELECT min(w.created_at) FROM whatsapp_messages w WHERE w.phone = st.phone AND w.line IS NULL AND w.direction = 'out'
+    SELECT st.s, st.b, (SELECT min(w.created_at) FROM whatsapp_messages w WHERE w.phone = st.phone AND ((w.line IS NULL AND w.created_at < TIMESTAMPTZ '2026-11-30 21:00:00+00') OR (w.line = '0777' AND w.created_at >= TIMESTAMPTZ '2026-11-30 21:00:00+00')) AND w.direction = 'out'
                     AND w.sent_by = 'staff' AND w.created_at > st.s
                     AND COALESCE(w.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(w.body,'') NOT ILIKE '%welcome to Eventana%') h
       FROM starts st`, [since])).rows
@@ -137,7 +137,7 @@ export async function marshaKpis(): Promise<unknown> {
     .filter((c) => !needsNoReply(c.b) && ymd(c.s) !== '2026-12-01');
   const first = (await pool.query<{ p: string; t: Date }>(`
     SELECT right(regexp_replace(phone,'\\D','','g'),9) p, min(created_at) t FROM whatsapp_messages
-     WHERE line IS NULL AND direction = 'in' AND right(regexp_replace(phone,'\\D','','g'),9) NOT IN (${TEAM}) GROUP BY 1`)).rows;
+     WHERE ((line IS NULL AND created_at < TIMESTAMPTZ '2026-11-30 21:00:00+00') OR (line = '0777' AND created_at >= TIMESTAMPTZ '2026-11-30 21:00:00+00')) AND direction = 'in' AND right(regexp_replace(phone,'\\D','','g'),9) NOT IN (${TEAM}) GROUP BY 1`)).rows;
   const rec = (await pool.query<{ bd: string; total: string; phones: string[] }>(`
     SELECT to_char(coalesce(r.booked_on, r.date), 'YYYY-MM-DD') bd, r.total_fils total,
            array_remove(ARRAY[right(regexp_replace(coalesce(hc.phone,''),'\\D','','g'),9), right(regexp_replace(coalesce(hc.phone_alt,''),'\\D','','g'),9),
