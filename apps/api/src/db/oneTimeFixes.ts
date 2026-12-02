@@ -28,6 +28,7 @@ export async function runOneTimeFixes(): Promise<void> {
   await designChecklist();
   await pinsBackfill();
   await notCustomers2Dec();
+  await bouncySupplier();
 }
 
 /** Owner, 1 Dec 2026: open design tasks get the 3 steps (designed, printed, handed to the team). Once. */
@@ -71,6 +72,17 @@ async function notCustomers2Dec(): Promise<void> {
     console.log('[fix] not customers: 6');
   } catch (err) {
     console.error('[fix] notCustomers2Dec failed:', err);
+  }
+}
+
+/** Owner, 2 Dec: +971 58 219 6471 is the bouncy-castle supplier, not a customer. */
+async function bouncySupplier(): Promise<void> {
+  try {
+    const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('bouncy_supplier_6471') ON CONFLICT (k) DO NOTHING RETURNING k`);
+    if (!m.rowCount) return;
+    await pool.query(`INSERT INTO ai_contact_kind (phone9, kind) VALUES ('582196471','supplier') ON CONFLICT (phone9) DO UPDATE SET kind = EXCLUDED.kind, updated_at = now()`);
+  } catch (err) {
+    console.error('[fix] bouncySupplier failed:', err);
   }
 }
 

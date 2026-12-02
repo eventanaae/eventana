@@ -110,6 +110,7 @@ export function needsNoReply(body: string | null | undefined): boolean {
 
 type Month = Record<string, number | string | null>;
 let cache: { at: number; v: unknown } | null = null;
+export function clearKpiCache(): void { cache = null; }
 
 export async function marshaKpis(): Promise<unknown> {
   if (cache && Date.now() - cache.at < 15 * 60_000) return cache.v;
