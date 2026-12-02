@@ -133,7 +133,12 @@ export async function marshaKpis(): Promise<unknown> {
     WITH m AS (SELECT phone, direction, created_at, body, lag(created_at) OVER (PARTITION BY phone ORDER BY created_at) prev
                  FROM whatsapp_messages WHERE ((line IS NULL AND created_at < TIMESTAMPTZ '2026-11-30 21:00:00+00') OR (line = '0777' AND created_at >= TIMESTAMPTZ '2026-11-30 21:00:00+00')) AND created_at >= ($1::date - interval '1 day')
                   AND right(regexp_replace(phone,'\\D','','g'),9) NOT IN (${TEAM})),
-         starts AS (SELECT phone, created_at s, body b FROM m WHERE direction = 'in' AND created_at >= $1::date AND (prev IS NULL OR created_at - prev > interval '12 hours'))
+         -- Owner, 2 Dec: phone re-syncs dumped hundreds of empty "messages" at once (545 on 28 Nov 22:00);
+         -- they are not real chats. A minute where 5+ different numbers got an empty message is a sync.
+         sync AS (SELECT date_trunc('minute', created_at) mi FROM whatsapp_messages WHERE direction = 'in' AND COALESCE(body,'') = ''
+                    AND created_at >= ($1::date - interval '1 day') GROUP BY 1 HAVING count(DISTINCT phone) >= 5),
+         starts AS (SELECT phone, created_at s, body b FROM m WHERE direction = 'in' AND created_at >= $1::date AND (prev IS NULL OR created_at - prev > interval '12 hours')
+                      AND NOT (COALESCE(body,'') = '' AND date_trunc('minute', created_at) IN (SELECT mi FROM sync)))
     SELECT st.s, st.b, (SELECT min(w.created_at) FROM whatsapp_messages w WHERE w.phone = st.phone AND ((w.line IS NULL AND w.created_at < TIMESTAMPTZ '2026-11-30 21:00:00+00') OR (w.line = '0777' AND w.created_at >= TIMESTAMPTZ '2026-11-30 21:00:00+00')) AND w.direction = 'out'
                     AND w.sent_by = 'staff' AND w.created_at > st.s
                     AND COALESCE(w.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(w.body,'') NOT ILIKE '%welcome to Eventana%') h
