@@ -128,7 +128,8 @@ export async function marshaKpis(): Promise<unknown> {
   // as not a customer (spam, workers asking about pay) are left out.
   const TEAM = `SELECT right(regexp_replace(coalesce(phone,''),'\\D','','g'),9) FROM (
       SELECT phone FROM team_members UNION ALL SELECT phone FROM part_timers UNION ALL SELECT phone FROM drivers
-      UNION ALL SELECT phone FROM suppliers UNION ALL SELECT phone9 FROM ai_contact_kind WHERE kind <> 'customer') x WHERE phone IS NOT NULL`;
+      UNION ALL SELECT phone FROM suppliers UNION ALL SELECT phone9 FROM ai_contact_kind WHERE kind <> 'customer'
+      UNION ALL SELECT unnest(ARRAY['971566069616','971564500777','971564534077'])) x WHERE phone IS NOT NULL`;
   const conv = (await pool.query<{ s: Date; h: Date | null; b: string | null }>(`
     WITH m AS (SELECT phone, direction, created_at, body, lag(created_at) OVER (PARTITION BY phone ORDER BY created_at) prev
                  FROM whatsapp_messages WHERE ((line IS NULL AND created_at < TIMESTAMPTZ '2026-11-30 21:00:00+00') OR (line = '0777' AND created_at >= TIMESTAMPTZ '2026-11-30 21:00:00+00')) AND created_at >= ($1::date - interval '1 day')
@@ -145,7 +146,8 @@ export async function marshaKpis(): Promise<unknown> {
                         AND a.body LIKE '%رقم آلي%' AND a.created_at BETWEEN m.created_at AND m.created_at + interval '10 minutes'))
     SELECT st.s, st.b, (SELECT min(w.created_at) FROM whatsapp_messages w WHERE w.phone = st.phone AND (w.line IS NULL OR w.line = '0777') AND w.direction = 'out'
                     AND w.sent_by = 'staff' AND w.created_at > st.s
-                    AND COALESCE(w.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(w.body,'') NOT ILIKE '%welcome to Eventana%') h
+                    AND COALESCE(w.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(w.body,'') NOT ILIKE '%welcome to Eventana%'
+                    AND COALESCE(w.body,'') NOT LIKE 'السعر يختلف حسب الباقة اللي تختارونها%') h
       FROM starts st`, [since])).rows
     // 1 Dec 2026: Render outage (02:30–08:30 UTC). Customer messages sent during it reached us in one
     // backlog at 08:31–08:45 UTC with the arrival time, not the real one; only those chats are not counted.
