@@ -123,7 +123,11 @@ export async function marshaKpis(): Promise<unknown> {
   const months: string[] = [];
   for (let i = 6; i >= 0; i--) { const d = dxb(now); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - i); months.push(d.toISOString().slice(0, 7)); }
   const since = `${months[0]}-01`;
-  const TEAM = `SELECT right(regexp_replace(coalesce(phone,''),'\\D','','g'),9) FROM team_members WHERE phone IS NOT NULL`;
+  // Owner, 2 Dec: only CUSTOMER chats count. Team, part-timers, drivers, suppliers and contacts marked
+  // as not a customer (spam, workers asking about pay) are left out.
+  const TEAM = `SELECT right(regexp_replace(coalesce(phone,''),'\\D','','g'),9) FROM (
+      SELECT phone FROM team_members UNION ALL SELECT phone FROM part_timers UNION ALL SELECT phone FROM drivers
+      UNION ALL SELECT phone FROM suppliers UNION ALL SELECT phone9 FROM ai_contact_kind WHERE kind <> 'customer') x WHERE phone IS NOT NULL`;
   const conv = (await pool.query<{ s: Date; h: Date | null; b: string | null }>(`
     WITH m AS (SELECT phone, direction, created_at, body, lag(created_at) OVER (PARTITION BY phone ORDER BY created_at) prev
                  FROM whatsapp_messages WHERE ((line IS NULL AND created_at < TIMESTAMPTZ '2026-11-30 21:00:00+00') OR (line = '0777' AND created_at >= TIMESTAMPTZ '2026-11-30 21:00:00+00')) AND created_at >= ($1::date - interval '1 day')
