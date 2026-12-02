@@ -15,6 +15,14 @@ export async function d360Key(): Promise<string | null> { return key(); }
 /** Sync check kept for old callers: true only when the env var is set. Prefer d360Ready(). */
 export function d360Enabled(): boolean { return Boolean(process.env.D360_API_KEY) || Boolean(dbKey); }
 
+/** True when the customer wrote to us in the last 24 hours (WhatsApp's free-text window). */
+export async function inWindow24h(phone: string): Promise<boolean> {
+  const { pool } = await import('../db/pool.js');
+  const r = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(regexp_replace(phone,'\\D','','g'), 9) = right($1, 9)
+      AND created_at > now() - interval '23 hours 50 minutes' LIMIT 1`, [String(phone).replace(/\D/g, '')]).catch(() => ({ rowCount: 1 }));
+  return Boolean(r.rowCount);
+}
+
 export async function sendFrom0777(to: string, body: string): Promise<{ ok: boolean; messageId?: string; error?: string }> {
   const k = await key();
   if (!k) return { ok: false, error: 'd360_key_missing' };
