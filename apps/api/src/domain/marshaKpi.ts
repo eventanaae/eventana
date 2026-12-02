@@ -133,9 +133,10 @@ export async function marshaKpis(): Promise<unknown> {
                     AND w.sent_by = 'staff' AND w.created_at > st.s
                     AND COALESCE(w.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(w.body,'') NOT ILIKE '%welcome to Eventana%') h
       FROM starts st`, [since])).rows
-    // 1 Dec 2026: Render outage — late-delivered messages have wrong times; that day is not counted.
-    .filter((c) => !needsNoReply(c.b) && !(c.s >= new Date('2026-11-30T21:00:00Z') && c.s < new Date('2026-12-02T09:00:00Z')));
-    // ↑ 30 Nov 21:00 – 2 Dec 09:00 UTC: 0777 customer messages were saved with late arrival times; not counted.
+    // 1 Dec 2026: Render outage (02:30–08:30 UTC). Customer messages sent during it reached us in one
+    // backlog at 08:31–08:45 UTC with the arrival time, not the real one; only those chats are not counted.
+    // Before and after it, messages arrived live (checked minute by minute, 2 Dec), so their times are real.
+    .filter((c) => !needsNoReply(c.b) && !(c.s >= new Date('2026-12-01T02:30:00Z') && c.s < new Date('2026-12-01T08:46:00Z')));
   const first = (await pool.query<{ p: string; t: Date }>(`
     SELECT right(regexp_replace(phone,'\\D','','g'),9) p, min(created_at) t FROM whatsapp_messages
      WHERE ((line IS NULL AND created_at < TIMESTAMPTZ '2026-11-30 21:00:00+00') OR (line = '0777' AND created_at >= TIMESTAMPTZ '2026-11-30 21:00:00+00')) AND direction = 'in' AND right(regexp_replace(phone,'\\D','','g'),9) NOT IN (${TEAM}) GROUP BY 1`)).rows;
