@@ -104,7 +104,7 @@ export async function sweepCrewCheck(): Promise<void> {
 export function needsNoReply(body: string | null | undefined): boolean {
   const t = String(body ?? '').trim().toLowerCase();
   if (!t) return false; // media (photo/voice) — needs a look
-  if (t.length <= 30 && /^(thanks?( you)?|thank u|thx|ty|ok(ay|ey)?|okk+|done|noted|sure|great|perfect|welcome|شكرا|شكراً|مشكور[ةه]?|مشكورين|تسلم[ين]?|يعطيك العافيه|يعطيج العافيه|يعطيك العافية|يعطيج العافية|الله يعطيك العافية|اوكي|اوك|تمام|زين|حلو|ممتاز|ان شاء الله|إن شاء الله|ماشي)[\s!.،,🙏❤️💕💖🌹👍😊🥰😍✨]*$/u.test(t)) return true;
+  if (t.length <= 40 && /^(thanks?( you)?|thank u|thx|ty|ok(ay|ey)?|okk+|done|noted|sure|great|perfect|welcome|thank (you|u) (very much|so much)|ما تقصرون|م تقصرون|تستاهلون|شكرا|شكراً|مشكور[ةه]?|مشكورين|تسلم[ين]?|يعطيك العافيه|يعطيج العافيه|يعطيك العافية|يعطيج العافية|الله يعطيك العافية|اوكي|اوك|تمام|زين|حلو|ممتاز|ان شاء الله|إن شاء الله|ماشي)[\s!.،,🙏❤️💕💖🌹👍😊🥰😍✨]*$/u.test(t)) return true;
   return /^[\p{Extended_Pictographic}\p{Emoji_Component}\s!.,،?؟]+$/u.test(t);
 }
 
@@ -138,8 +138,12 @@ export async function marshaKpis(): Promise<unknown> {
          sync AS (SELECT date_trunc('minute', created_at) mi FROM whatsapp_messages WHERE direction = 'in' AND COALESCE(body,'') = ''
                     AND created_at >= ($1::date - interval '1 day') GROUP BY 1 HAVING count(DISTINCT phone) >= 5),
          starts AS (SELECT phone, created_at s, body b FROM m WHERE direction = 'in' AND created_at >= $1::date AND (prev IS NULL OR created_at - prev > interval '12 hours')
-                      AND NOT (COALESCE(body,'') = '' AND date_trunc('minute', created_at) IN (SELECT mi FROM sync)))
-    SELECT st.s, st.b, (SELECT min(w.created_at) FROM whatsapp_messages w WHERE w.phone = st.phone AND ((w.line IS NULL AND w.created_at < TIMESTAMPTZ '2026-11-30 21:00:00+00') OR (w.line = '0777' AND w.created_at >= TIMESTAMPTZ '2026-11-30 21:00:00+00')) AND w.direction = 'out'
+                      AND NOT (COALESCE(body,'') = '' AND date_trunc('minute', created_at) IN (SELECT mi FROM sync))
+                      -- Owner review, 2 Dec: a customer who wrote to the notifications number (4077) got the automatic
+                      -- "this number is for notifications only" reply; that chat is not Marsha's.
+                      AND NOT EXISTS (SELECT 1 FROM whatsapp_messages a WHERE a.phone = m.phone AND a.direction = 'out'
+                        AND a.body LIKE '%رقم آلي%' AND a.created_at BETWEEN m.created_at AND m.created_at + interval '10 minutes'))
+    SELECT st.s, st.b, (SELECT min(w.created_at) FROM whatsapp_messages w WHERE w.phone = st.phone AND (w.line IS NULL OR w.line = '0777') AND w.direction = 'out'
                     AND w.sent_by = 'staff' AND w.created_at > st.s
                     AND COALESCE(w.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(w.body,'') NOT ILIKE '%welcome to Eventana%') h
       FROM starts st`, [since])).rows
