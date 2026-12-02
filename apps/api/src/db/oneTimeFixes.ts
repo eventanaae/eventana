@@ -26,9 +26,38 @@ export async function runOneTimeFixes(): Promise<void> {
   await fixCandyNote4();
   await fixCandyNote5();
   await designChecklist();
+  await pinsBackfill();
 }
 
 /** Owner, 1 Dec 2026: open design tasks get the 3 steps (designed, printed, handed to the team). Once. */
+/**
+ * Owner, 2 Dec: pins customers already sent were not saved (EV-2026-0296 sent one on 1 Dec), and
+ * pins saved as short links had no coordinates. Re-save them; EV-2026-0280 gave her address in
+ * October (Villa 1, Street 133, Al Jurf 1, Ajman) but no pin, so the address goes on the party.
+ */
+async function pinsBackfill(): Promise<void> {
+  try {
+    const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('pins_backfill_2dec') ON CONFLICT (k) DO NOTHING RETURNING k`);
+    if (!m.rowCount) return;
+    const { autoPin } = await import('../domain/autoPin.js');
+    const { setEventLocation } = await import('../domain/sheikha.js');
+    // 1) upcoming parties with a short link saved but no coordinates
+    const short = await pool.query<{ id: string; l: string }>(`SELECT id, substring(location_note from 'https?://\\S+') l FROM events
+        WHERE event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date AND COALESCE(map_lat,0) = 0 AND location_note ~ 'https?://'`);
+    for (const r of short.rows) if (r.l) await setEventLocation(r.id, r.l);
+    // 2) pins customers sent in the last 14 days that never reached their party
+    const pins = await pool.query<{ phone: string; body: string }>(`SELECT phone, body FROM whatsapp_messages WHERE direction = 'in'
+        AND created_at > now() - interval '14 days' AND body ~* '(maps\\.app\\.goo\\.gl|maps\\.google|google\\.[a-z.]+/maps)' ORDER BY created_at DESC`);
+    let n = 0;
+    for (const p of pins.rows) if (await autoPin(p.phone, p.body, false)) n++;
+    const aj = await pool.query(`UPDATE events SET location_note = 'Villa 1, Street 133, Al Jurf 1, Ajman'
+        WHERE id = 'EV-2026-0280' AND COALESCE(map_lat,0) = 0 AND COALESCE(location_note,'') = ''`);
+    console.log(`[fix] pins: ${short.rowCount} short links, ${n} sent pins, ${aj.rowCount} address`);
+  } catch (err) {
+    console.error('[fix] pinsBackfill failed:', err);
+  }
+}
+
 async function designChecklist(): Promise<void> {
   try {
     const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('design_checklist_v1') ON CONFLICT (k) DO NOTHING RETURNING k`);
