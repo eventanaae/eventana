@@ -696,7 +696,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
     }
     let reply = '', team = '';
     let customerSends = 0; // messages that really went to customers in this reply
-    const sendResults: Array<{ phone: string; name: string; ok: boolean; queuedAt?: string }> = [];
+    const sendResults: Array<{ phone: string; name: string; ok: boolean; queuedAt?: string; no24h?: boolean }> = [];
     try {
       const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
       reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
@@ -733,6 +733,12 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
             const at = q.nextMorning();
             const okQ = await q.queueCustomer(String(act.phone), String(act.name ?? ''), String(act.text), at).then(() => true, () => false);
             sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: false, queuedAt: okQ ? q.whenText(at) : undefined });
+            continue;
+          }
+          // Owner, 2 Dec: WhatsApp only lets a normal message through if the customer wrote in the last
+          // 24 hours. Otherwise it is silently dropped — so never "send" it; tell Marsha straight away.
+          if (await d360Ready() && !(await (await import('../integrations/d360.js')).inWindow24h(String(act.phone)))) {
+            sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: false, no24h: true });
             continue;
           }
           if (await d360Ready()) {
@@ -865,12 +871,13 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
     // messaged customers, the AI's own sent/not-sent claims are replaced by the real result.
     if (sendResults.length) {
       const link = (p: string) => tapNumber(p);
-      const okL = sendResults.filter((x) => x.ok), later = sendResults.filter((x) => !x.ok && x.queuedAt), bad = sendResults.filter((x) => !x.ok && !x.queuedAt);
+      const okL = sendResults.filter((x) => x.ok), later = sendResults.filter((x) => !x.ok && x.queuedAt), no24 = sendResults.filter((x) => x.no24h), bad = sendResults.filter((x) => !x.ok && !x.queuedAt && !x.no24h);
       const intro = reply.split('\n').find((l) => l.trim() && !/sent|contacted|✅/i.test(l)) ?? '';
       reply = [
         intro.trim(),
         okL.length ? `✅ Sent (${okL.length}):\n${okL.map((x) => `• ${x.name ? x.name + ' ' : ''}${link(x.phone)}`).join('\n')}` : '',
         later.length ? `⏰ Not sent yet (${later.length}), scheduled. I'll tell you when it goes:\n${later.map((x) => `• ${x.name ? x.name + ' ' : ''}${link(x.phone)}: ${x.queuedAt}`).join('\n')}` : '',
+        no24.length ? `🚫 Not sent (${no24.length}): they haven't written to us in the last 24 hours, so WhatsApp blocks a normal message:\n${no24.map((x) => `• ${x.name ? x.name + ' ' : ''}${link(x.phone)}`).join('\n')}\nPlease call them, or message them yourself from the phone.` : '',
         bad.length ? `❌ Not sent (${bad.length}), WhatsApp blocked it for a moment:\n${bad.map((x) => `• ${x.name ? x.name + ' ' : ''}${link(x.phone)}`).join('\n')}\nSay "send again" and I'll retry.` : '',
       ].filter(Boolean).join('\n\n');
     }

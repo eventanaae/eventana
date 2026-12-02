@@ -58,6 +58,12 @@ export async function sweepCustomerQueue(): Promise<void> {
     // Audit 30 Nov: a bad row (unreadable offer data) or a thrown send error used to stop the
     // whole batch and never count a try, so the same row blocked the queue every sweep, forever.
     // Now it counts as a failed try like any other WhatsApp refusal.
+    // Owner, 2 Dec: outside the 24-hour window WhatsApp drops normal messages/photos. Don't pretend — fail now, say why.
+    if (!m.template && !(await (await import('../integrations/d360.js')).inWindow24h(m.phone))) {
+      failed.push(`• ${m.name ? m.name + ' ' : ''}${(await import('./sheikha.js')).tapNumber(m.phone)} (no message from them in 24h, so WhatsApp blocks it)`);
+      await pool.query(`UPDATE ai_customer_queue SET status = 'failed', tries = tries + 1, last_error = 'no_24h_window' WHERE id = $1`, [m.id]);
+      continue;
+    }
     try {
       const photos = !m.template && m.text.startsWith('{"photos"') ? (JSON.parse(m.text) as { photos: string[]; text: string }) : null;
       if (photos) {

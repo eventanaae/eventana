@@ -222,6 +222,23 @@ export async function webhookRoutes(app: FastifyInstance) {
     setImmediate(() => {
       void (async () => {
         try {
+          // Owner, 2 Dec: a message WhatsApp accepted but could not deliver only shows up here. Record it and
+          // tell Marsha once, so nobody thinks a customer got a message they never saw.
+          const { parseStatuses } = await import('../integrations/whatsapp.js');
+          for (const st of parseStatuses(body).filter((x) => x.status === 'failed' && x.messageId)) {
+            await pool.query(`ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS delivery_error TEXT`).catch(() => {});
+            const row = await pool.query<{ phone: string; sent_by: string | null }>(
+              `UPDATE whatsapp_messages SET delivery_error = $2 WHERE wa_message_id = $1 AND delivery_error IS NULL RETURNING phone, sent_by`,
+              [st.messageId, `${st.errorCode ?? ''} ${st.errorTitle ?? ''}`.trim() || 'failed']).catch(() => ({ rows: [] as Array<{ phone: string; sent_by: string | null }> }));
+            const r0 = row.rows[0];
+            if (r0 && r0.sent_by === 'agent') {
+              const { tapNumber, COMPANY } = await import('../domain/sheikha.js');
+              const why = st.errorCode === 131047 ? "they haven't written to us in 24 hours" : (st.errorTitle ?? 'WhatsApp refused it');
+              const { sendWhatsAppText } = await import('../integrations/whatsapp.js');
+              await sendWhatsAppText({ to: COMPANY, fromStaff: true, allowCompanyPhone: true,
+                body: `❌ My message to ${tapNumber(r0.phone)} did NOT arrive (${why}). Please call them or message them from the phone.` }).catch(() => {});
+            }
+          }
           const { syncCoexistence } = await import('../domain/whatsappSync.js');
           const n = await syncCoexistence(body);
           if (n) request.log.info(`[360dialog] synced ${n} echo/history messages`);
