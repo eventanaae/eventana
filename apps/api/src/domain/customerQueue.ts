@@ -73,7 +73,7 @@ export async function sweepCustomerQueue(): Promise<void> {
     } catch (err) {
       r = { ok: false, error: (err as Error).message || 'send error' };
     }
-    const who = `• ${m.name ? m.name + ' ' : ''}wa.me/${m.phone}`;
+    const who = `• ${m.name ? m.name + ' ' : ''}${(await import('./sheikha.js')).tapNumber(m.phone)}`;
     if (r.ok) {
       sent.push(who);
       await pool.query(`UPDATE ai_customer_queue SET status = 'sent', sent_at = now(), tries = tries + 1 WHERE id = $1`, [m.id]);

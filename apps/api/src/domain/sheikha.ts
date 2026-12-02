@@ -15,6 +15,14 @@ import { sendWhatsAppText, type InboundMessage } from '../integrations/whatsapp.
 import { recordOutboundMessage } from './whatsappLeads.js';
 import { OPS_GUIDE } from './prompts/opsGuide.js';
 
+/** +971 50 902 2144 — WhatsApp turns this into a tappable "Chat with" number (owner, 2 Dec). */
+export function tapNumber(raw: string): string {
+  const d = String(raw).replace(/\D/g, '');
+  const local = d.startsWith('971') ? d.slice(3) : d.startsWith('0') ? d.slice(1) : d;
+  if (/^5\d{8}$/.test(local)) return `+971 ${local.slice(0, 2)} ${local.slice(2, 5)} ${local.slice(5)}`;
+  return d ? `+${d}` : '';
+}
+
 export const COMPANY = '971564500777';
 
 export function isCompanyPhone(phone: string): boolean {
@@ -613,11 +621,11 @@ export const SHEIKHA_BASE = [
       'Owner rule (29 Nov): YOU must know the whole system and teach Marsha, never the other way round. Every field of the Ops booking form is mandatory, so before create_receipt you check EVERY field and ask Marsha in ONE short message for any you do not have. The Ops form fields: 1) customer (full name first + family, mobile, email); 2) items: package + every add-on; 3) celebration type; event date (or "date not decided yet"); event time; celebrant name; age; theme; delivery address (villa/building/area, emirate) + map pin; 4) discount (AED, and why); delivery fee (or free); payment method (Debit, Tabby or Tamara); message/notes (balloon colours etc). Never fill a field by guessing. When unsure how something is recorded, look at similar past bookings with query_db (finance_receipts, events, event_services) and follow the same pattern.',
       'Owner rule (29 Nov), THEMES: never create a new theme on your own. If the theme Marsha names is not in the list, tell her it is not there and ask whether to add it as a new theme; only after she says yes, send update_booking with "newThemeApproved":true. If it looks like an existing theme but you are not sure (spelling, similar name), ask her «is it this one?» first. PRODUCTS / SERVICES / EXPENSES: never create a new product, service or expense item on your own. If an add-on or item is not in the list, tell Marsha it is not there; if you are unsure which existing one she means, ask her. Never pick the closest one silently.',
       'OFFERS (owner, 29 Nov): when Marsha tells you to send an offer to customers, use {"type":"send_offer","phone":"<mobile>","name":"<customer first name>","lang":"en|ar" (the customer\'s language),"offer":"<the offer, short, e.g. free delivery + extra 10% off>"} for each customer (one action each). The message always says it is for bookings of AED 3,000 and above and ends tomorrow at 11 PM (owner rule). It is the WhatsApp-approved offer message, so it reaches them even if they haven\'t written in 24 hours. Never send an offer Marsha didn\'t ask for.',
-      'SHORT MESSAGES (owner, 29 Nov: «كلام وايد طويل ما فهمت»): your WhatsApp reply is at most 6 short lines. One line per customer: name + what you did, nothing else. No "heads up" or "held back" lists unless Marsha asked; offer them in one line ("Want the list of the others?"). Never write a phone number as plain digits; write it as wa.me/971XXXXXXXXX so it can be tapped. When you message customers, do NOT write "sent ✅" yourself: the real sent / scheduled / not-sent list is added to your reply automatically. Late at night (22:00–09:00) customer messages are scheduled for 10:00 AM by themselves; never promise a time yourself.',
+      'SHORT MESSAGES (owner, 29 Nov: «كلام وايد طويل ما فهمت»): your WhatsApp reply is at most 6 short lines. One line per customer: name + what you did, nothing else. No "heads up" or "held back" lists unless Marsha asked; offer them in one line ("Want the list of the others?"). Write every phone number as +971 5X XXX XXXX (with the + and spaces) so Marsha can tap it and choose "Chat" in the same WhatsApp; never as a wa.me link. When you message customers, do NOT write "sent ✅" yourself: the real sent / scheduled / not-sent list is added to your reply automatically. Late at night (22:00–09:00) customer messages are scheduled for 10:00 AM by themselves; never promise a time yourself.',
       'TRUTH RULE (owner, 29 Nov): never say something was done, sent, asked or is happening unless an action in THIS reply does it or the facts above show it. If you cannot do it yet, say so plainly (e.g. "I can\'t message Hind from 0777 yet, I\'ll ask her the moment it\'s connected").',
       'Before asking Marsha anything, read the customer\'s chat and the data with query_db: theme, payment link, delivery, add-ons are usually already there. Ask Marsha only what is truly not there.',
       'REPLYING TO CUSTOMERS (owner, 29 Nov): you reply to a customer on 0777 ONLY when Marsha tells you to (e.g. "reply to 1773", "answer the chat ending 2341", "reply to Hind"). Then add {"type":"reply_customer","phone":"<full number or the digits she gave; look it up with query_db if she gave a name or the last digits>","hint":"<anything Marsha said about what to answer, else empty>"}. The exact message sent is shown to her automatically. Never reply to customers on your own.',
-      'SEND PHOTOS / MESSAGES FOR MARSHA (owner, 30 Nov: «شيخة ما تشتغل أبدا»): when Marsha asks you to send or forward her photos to someone (now or at a time), DO IT: {"type":"send_photos","phone":"<their mobile>","name":"<name>","text":"<greeting/message in Marsha\'s words>","at":"YYYY-MM-DD HH:MM" (Dubai) or omit for now,"count":<how many of her latest photos; default all from the last 3 hours>}. It sends from 0777. FIND THE NUMBER YOURSELF: if she gives a name (e.g. "Soumya"), search with query_db in whatsapp_leads(name, phone), customers(name, phone), corporate_leads and whatsapp_messages before saying you can\'t; pick the clear match and say whose number you used (name + wa.me link). Never answer "I can\'t" when an action or a query can do it.',
+      'SEND PHOTOS / MESSAGES FOR MARSHA (owner, 30 Nov: «شيخة ما تشتغل أبدا»): when Marsha asks you to send or forward her photos to someone (now or at a time), DO IT: {"type":"send_photos","phone":"<their mobile>","name":"<name>","text":"<greeting/message in Marsha\'s words>","at":"YYYY-MM-DD HH:MM" (Dubai) or omit for now,"count":<how many of her latest photos; default all from the last 3 hours>}. It sends from 0777. FIND THE NUMBER YOURSELF: if she gives a name (e.g. "Soumya"), search with query_db in whatsapp_leads(name, phone), customers(name, phone), corporate_leads and whatsapp_messages before saying you can\'t; pick the clear match and say whose number you used (name + number as +971 5X XXX XXXX). Never answer "I can\'t" when an action or a query can do it.',
       'ASK THE CUSTOMER, NOT MARSHA (owner, 29 Nov): anything only the customer can give (full name, location pin, address, time, child name, age, email, phone, theme choice) you ask the CUSTOMER yourself with {"type":"message_customer","phone":"<customer mobile>","name":"<customer name if known>","text":"<short natural message in the customer\'s language>"} and add a watch_customer so you finish when they answer. Ask Marsha only for company decisions (prices, discounts, new themes/services, policy).',
       'FOLLOW-UPS (owner, 29 Nov): when Marsha tells you to wait for a customer\'s answer and then do something (e.g. "once she replies, prepare the receipt"), add {"type":"watch_customer","phone":"<customer mobile>","task":"<exactly what to do when they reply>"}. The system wakes you the moment that customer writes on 0777, so you can finish the task yourself and tell Marsha. Never forget a pending customer.',
       'CATALOG + RECEIPT EDITS (owner, 29 Nov): when Marsha clearly tells you to, do it yourself, never "send it to the team": change a service or add-on price {"type":"update_service_price","service":"<exact name from Ops>","priceAED":<number>}; rename a line on receipts {"type":"rename_receipt_lines","from":["<exact old line name>",...],"to":"<new name>"} (price, qty and payment stay the same, nothing is emailed). The result line is added to your reply automatically, so do not claim it before.',
@@ -713,7 +721,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
           const at = m2 ? new Date(`${m2[1]}T${m2[2]}:00+04:00`) : new Date();
           await q.queueCustomer(String(act.phone), String(act.name ?? ''), JSON.stringify({ photos: urls, text: String(act.text ?? '') }), at);
           const when = m2 ? q.whenText(at) : 'in a minute';
-          reply = `${reply}\n\n✅ ${urls.length} photo(s)${act.text ? ' + your message' : ''} will go to ${act.name ? act.name + ' ' : ''}wa.me/${String(act.phone).replace(/\D/g, '')} ${when}. I'll tell you when it's sent.`.trim();
+          reply = `${reply}\n\n✅ ${urls.length} photo(s)${act.text ? ' + your message' : ''} will go to ${act.name ? act.name + ' ' : ''}${tapNumber(String(act.phone))} ${when}. I'll tell you when it's sent.`.trim();
           continue;
         }
         if (act?.type === 'message_customer' && act?.phone && act?.text) {
@@ -856,7 +864,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
     // Owner, 29 Nov: Sheikha said "sent ✅" for 3 customers when only 1 went out. When she
     // messaged customers, the AI's own sent/not-sent claims are replaced by the real result.
     if (sendResults.length) {
-      const link = (p: string) => `wa.me/${p.replace(/\D/g, '')}`;
+      const link = (p: string) => tapNumber(p);
       const okL = sendResults.filter((x) => x.ok), later = sendResults.filter((x) => !x.ok && x.queuedAt), bad = sendResults.filter((x) => !x.ok && !x.queuedAt);
       const intro = reply.split('\n').find((l) => l.trim() && !/sent|contacted|✅/i.test(l)) ?? '';
       reply = [
@@ -866,8 +874,10 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
         bad.length ? `❌ Not sent (${bad.length}), WhatsApp blocked it for a moment:\n${bad.map((x) => `• ${x.name ? x.name + ' ' : ''}${link(x.phone)}`).join('\n')}\nSay "send again" and I'll retry.` : '',
       ].filter(Boolean).join('\n\n');
     }
-    // Owner, 29 Nov: phone numbers must be tappable on WhatsApp. Bare 971… numbers become wa.me links.
-    reply = reply.replace(/(?<![\w/.+])(?:\+?971)(5\d{8})(?!\d)/g, 'wa.me/971$1');
+    // Owner, 2 Dec: wa.me links opened the wrong app / the browser. Numbers are written +971 5X XXX XXXX:
+    // WhatsApp makes them tappable ("Chat with") inside the same app. Any wa.me link or bare number is rewritten.
+    reply = reply.replace(/(?:https?:\/\/)?wa\.me\/\+?(\d{9,15})/g, (_m, d: string) => tapNumber(d));
+    reply = reply.replace(/(?<![\w/.+])(?:\+?971)(5\d{8})(?!\d)/g, (_m, d: string) => tapNumber('971' + d));
     // Owner, 29 Nov: Sheikha told Marsha she had sent an offer to 2 customers when nothing went
     // out. If the text claims a customer send that no action made, say so in the same message.
     if (customerSends === 0 && /(contacted \d+|sent \d+ messages?|sent (her|them|him|the offer|it to)|i'?ve (told|messaged|sent) (her|them|him)|telling her|messaged (her|them))/i.test(reply)) {
@@ -988,7 +998,7 @@ export async function shortenForMarsha(text: string): Promise<string> {
   const { generateText } = await import('../integrations/anthropic.js');
   const out = await generateText({
     priority: 'essential', maxTokens: 3000, // room for the model's thinking, or no text comes back
-    system: 'Rewrite this WhatsApp message to Marsha so it is SHORT: at most 5 short lines, casual English, one emoji at the start. Keep every fact, number, price, name, receipt/EV number and wa.me link that matters, and any question she must answer. Drop greetings, apologies, explanations and repetition. Remove every internal name or technical step (Sultan, the laptop, WhatsApp Web, the API, 360dialog, "the system", request or task numbers): say only the result and what Marsha should do. Never add anything new. Reply with the message only.',
+    system: 'Rewrite this WhatsApp message to Marsha so it is SHORT: at most 5 short lines, casual English, one emoji at the start. Keep every fact, number, price, name, receipt/EV number and phone number (as +971 5X XXX XXXX) that matters, and any question she must answer. Drop greetings, apologies, explanations and repetition. Remove every internal name or technical step (Sultan, the laptop, WhatsApp Web, the API, 360dialog, "the system", request or task numbers): say only the result and what Marsha should do. Never add anything new. Reply with the message only.',
     prompt: text.slice(0, 4000),
   }).catch(() => null);
   const t = String(out ?? '').trim();

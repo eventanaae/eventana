@@ -58,7 +58,7 @@ export async function sweepFollowupOffer(): Promise<void> {
     const r = await sendOffer0777(c.phone, lang, c.name ?? (lang === 'ar' ? 'فيكم' : 'there'), OFFER[lang]);
     await pool.query(`INSERT INTO ai_followup_offers (phone9, phone, lang, ok, error) VALUES (right($1, 9), $1, $2, $3, $4) ON CONFLICT (phone9) DO NOTHING`,
       [c.phone, lang, r.ok, r.ok ? null : (r.error ?? '').slice(0, 300)]);
-    const who = `• ${c.name ? c.name + ' ' : ''}wa.me/${c.phone}`;
+    const who = `• ${c.name ? c.name + ' ' : ''}${(await import('./sheikha.js')).tapNumber(c.phone)}`;
     if (r.ok) {
       sent.push(who);
       await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
