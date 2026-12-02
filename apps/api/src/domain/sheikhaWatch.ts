@@ -30,18 +30,55 @@ export async function runFollowUp(phone: string, task: string, customerText: str
   await sheikhaReply({ phone: '971564500777', name: null, messageId: `wake-${Date.now()}`, text, timestamp: new Date() } as any);
 }
 
-/** Called for every customer message on 0777. */
-export async function checkWatches(phone: string, customerText: string): Promise<void> {
+/** Phones whose wake-up is running right now: one wake at a time per customer. */
+const running = new Set<string>();
+const BURST_MS = 25_000;
+
+/**
+ * Called for every customer message on 0777.
+ * Owner, 2 Dec («شيخة قاعد تكتب ردين للكاستمر»): a customer often answers in a burst
+ * (a word, the pin, "Villa 17"). Each message used to wake Sheikha on its own, so two wakes
+ * ran side by side and both messaged the customer. Now: wait for the burst to finish, only the
+ * LAST message wakes her (with every message of the burst), one wake per customer at a time,
+ * and none if Sheikha already wrote to the customer after that message.
+ */
+export async function checkWatches(phone: string, customerText: string, messageId?: string): Promise<void> {
+  const key = p9(phone);
   try {
     await ensure();
-    // A watch stays open until the task is really done (receipt created closes it) or after 4 wake-ups,
-    // so a customer who answers in several messages (age, then the pin) is not lost.
     await pool.query(`ALTER TABLE ai_customer_watch ADD COLUMN IF NOT EXISTS wakes INT NOT NULL DEFAULT 0`).catch(() => {});
-    const r = await pool.query<{ id: string; task: string }>(
-      `UPDATE ai_customer_watch SET wakes = wakes + 1, done_at = CASE WHEN wakes + 1 >= 4 THEN now() ELSE NULL END WHERE id IN (
-         SELECT id FROM ai_customer_watch WHERE phone9 = $1 AND done_at IS NULL AND created_at > now() - interval '14 days' ORDER BY id DESC LIMIT 1)
-       RETURNING id::text, task`, [p9(phone)]);
-    for (const w of r.rows) await runFollowUp(phone, w.task, customerText);
+    const open = await pool.query(`SELECT 1 FROM ai_customer_watch WHERE phone9 = $1 AND done_at IS NULL AND created_at > now() - interval '14 days' LIMIT 1`, [key]);
+    if (!open.rowCount) return;
+
+    await new Promise((ok) => setTimeout(ok, BURST_MS));
+    const me = messageId
+      ? (await pool.query<{ at: Date }>(`SELECT created_at AS at FROM whatsapp_messages WHERE wa_message_id = $1`, [messageId])).rows[0]?.at
+      : undefined;
+    if (me) {
+      // A newer message from this customer: that one wakes Sheikha (and sees this one too).
+      const newer = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' AND created_at > $2 LIMIT 1`, [key, me]);
+      if (newer.rowCount) return;
+      // Someone already wrote to the customer after this message (Sheikha or the team): nothing to do.
+      const answered = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > $2 LIMIT 1`, [key, me]);
+      if (answered.rowCount) return;
+    }
+    if (running.has(key)) return;
+    running.add(key);
+    try {
+      // Every customer message since our last message to them = the whole burst, oldest first.
+      const burst = await pool.query<{ body: string }>(
+        `SELECT body FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' AND COALESCE(body,'') <> ''
+            AND created_at > COALESCE((SELECT max(created_at) FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out'), now() - interval '1 day')
+          ORDER BY created_at LIMIT 10`, [key]);
+      const words = burst.rows.length ? burst.rows.map((m) => m.body).join(' / ') : customerText;
+      // A watch stays open until the task is really done (receipt created closes it) or after 4 wake-ups,
+      // so a customer who answers in several messages (age, then the pin) is not lost.
+      const r = await pool.query<{ id: string; task: string }>(
+        `UPDATE ai_customer_watch SET wakes = wakes + 1, done_at = CASE WHEN wakes + 1 >= 4 THEN now() ELSE NULL END WHERE id IN (
+           SELECT id FROM ai_customer_watch WHERE phone9 = $1 AND done_at IS NULL AND created_at > now() - interval '14 days' ORDER BY id DESC LIMIT 1)
+         RETURNING id::text, task`, [key]);
+      for (const w of r.rows) await runFollowUp(phone, w.task, words);
+    } finally { running.delete(key); }
   } catch (e) { console.error('[sheikha-watch] failed:', (e as Error).message); }
 }
 
