@@ -225,6 +225,13 @@ export async function webhookRoutes(app: FastifyInstance) {
           // Owner, 2 Dec: a message WhatsApp accepted but could not deliver only shows up here. Record it and
           // tell Marsha once, so nobody thinks a customer got a message they never saw.
           const { parseStatuses } = await import('../integrations/whatsapp.js');
+          // Every receipt (sent / delivered / read / failed) is kept, so nobody says "the customer has it" unless WhatsApp confirmed it.
+          await pool.query(`ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS delivery_status TEXT`).catch(() => {});
+          for (const st of parseStatuses(body).filter((x) => x.messageId && x.status)) {
+            await pool.query(`UPDATE whatsapp_messages SET delivery_status = $2 WHERE wa_message_id = $1
+                AND COALESCE(delivery_status, '') NOT IN ('read', 'failed') AND NOT (delivery_status = 'delivered' AND $2 = 'sent')`,
+              [st.messageId, st.status]).catch(() => {});
+          }
           for (const st of parseStatuses(body).filter((x) => x.status === 'failed' && x.messageId)) {
             await pool.query(`ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS delivery_error TEXT`).catch(() => {});
             const row = await pool.query<{ phone: string; sent_by: string | null }>(
