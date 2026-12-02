@@ -104,7 +104,7 @@ export async function sweepCrewCheck(): Promise<void> {
 export function needsNoReply(body: string | null | undefined): boolean {
   const t = String(body ?? '').trim().toLowerCase();
   if (!t) return false; // media (photo/voice) — needs a look
-  if (t.length <= 30 && /^(thanks?( you)?|thank u|thx|ty|ok(ay|ey)?|okk+|done|noted|sure|great|perfect|welcome|شكرا|شكراً|مشكور[ةه]?|مشكورين|تسلم[ين]?|يعطيك العافيه|يعطيج العافيه|يعطيك العافية|يعطيج العافية|الله يعطيك العافية|اوكي|اوك|تمام|زين|حلو|ممتاز|ان شاء الله|إن شاء الله|ماشي)[\s!.،,🙏❤️💕💖🌹👍😊🥰😍✨]*$/u.test(t)) return true;
+  if (t.length <= 40 && /^(thanks?( you)?|thank u|thx|ty|ok(ay|ey)?|okk+|done|noted|sure|great|perfect|welcome|thank (you|u) (very much|so much)|ما تقصرون|م تقصرون|تستاهلون|شكرا|شكراً|مشكور[ةه]?|مشكورين|تسلم[ين]?|يعطيك العافيه|يعطيج العافيه|يعطيك العافية|يعطيج العافية|الله يعطيك العافية|اوكي|اوك|تمام|زين|حلو|ممتاز|ان شاء الله|إن شاء الله|ماشي)[\s!.،,🙏❤️💕💖🌹👍😊🥰😍✨]*$/u.test(t)) return true;
   return /^[\p{Extended_Pictographic}\p{Emoji_Component}\s!.,،?؟]+$/u.test(t);
 }
 
@@ -128,7 +128,8 @@ export async function marshaKpis(): Promise<unknown> {
   // as not a customer (spam, workers asking about pay) are left out.
   const TEAM = `SELECT right(regexp_replace(coalesce(phone,''),'\\D','','g'),9) FROM (
       SELECT phone FROM team_members UNION ALL SELECT phone FROM part_timers UNION ALL SELECT phone FROM drivers
-      UNION ALL SELECT phone FROM suppliers UNION ALL SELECT phone9 FROM ai_contact_kind WHERE kind <> 'customer') x WHERE phone IS NOT NULL`;
+      UNION ALL SELECT phone FROM suppliers UNION ALL SELECT phone9 FROM ai_contact_kind WHERE kind <> 'customer'
+      UNION ALL SELECT unnest(ARRAY['971566069616','971564500777','971564534077'])) x WHERE phone IS NOT NULL`;
   const conv = (await pool.query<{ s: Date; h: Date | null; b: string | null }>(`
     WITH m AS (SELECT phone, direction, created_at, body, lag(created_at) OVER (PARTITION BY phone ORDER BY created_at) prev
                  FROM whatsapp_messages WHERE ((line IS NULL AND created_at < TIMESTAMPTZ '2026-11-30 21:00:00+00') OR (line = '0777' AND created_at >= TIMESTAMPTZ '2026-11-30 21:00:00+00')) AND created_at >= ($1::date - interval '1 day')
@@ -138,10 +139,15 @@ export async function marshaKpis(): Promise<unknown> {
          sync AS (SELECT date_trunc('minute', created_at) mi FROM whatsapp_messages WHERE direction = 'in' AND COALESCE(body,'') = ''
                     AND created_at >= ($1::date - interval '1 day') GROUP BY 1 HAVING count(DISTINCT phone) >= 5),
          starts AS (SELECT phone, created_at s, body b FROM m WHERE direction = 'in' AND created_at >= $1::date AND (prev IS NULL OR created_at - prev > interval '12 hours')
-                      AND NOT (COALESCE(body,'') = '' AND date_trunc('minute', created_at) IN (SELECT mi FROM sync)))
-    SELECT st.s, st.b, (SELECT min(w.created_at) FROM whatsapp_messages w WHERE w.phone = st.phone AND ((w.line IS NULL AND w.created_at < TIMESTAMPTZ '2026-11-30 21:00:00+00') OR (w.line = '0777' AND w.created_at >= TIMESTAMPTZ '2026-11-30 21:00:00+00')) AND w.direction = 'out'
+                      AND NOT (COALESCE(body,'') = '' AND date_trunc('minute', created_at) IN (SELECT mi FROM sync))
+                      -- Owner review, 2 Dec: a customer who wrote to the notifications number (4077) got the automatic
+                      -- "this number is for notifications only" reply; that chat is not Marsha's.
+                      AND NOT EXISTS (SELECT 1 FROM whatsapp_messages a WHERE a.phone = m.phone AND a.direction = 'out'
+                        AND a.body LIKE '%رقم آلي%' AND a.created_at BETWEEN m.created_at AND m.created_at + interval '10 minutes'))
+    SELECT st.s, st.b, (SELECT min(w.created_at) FROM whatsapp_messages w WHERE w.phone = st.phone AND (w.line IS NULL OR w.line = '0777') AND w.direction = 'out'
                     AND w.sent_by = 'staff' AND w.created_at > st.s
-                    AND COALESCE(w.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(w.body,'') NOT ILIKE '%welcome to Eventana%') h
+                    AND COALESCE(w.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(w.body,'') NOT ILIKE '%welcome to Eventana%'
+                    AND COALESCE(w.body,'') NOT LIKE 'السعر يختلف حسب الباقة اللي تختارونها%') h
       FROM starts st`, [since])).rows
     // 1 Dec 2026: Render outage (02:30–08:30 UTC). Customer messages sent during it reached us in one
     // backlog at 08:31–08:45 UTC with the arrival time, not the real one; only those chats are not counted.
