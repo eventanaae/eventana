@@ -638,13 +638,22 @@ export const SHEIKHA_BASE = [
 export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: { reply: string; team: string; actions: unknown[] }): Promise<void> {
   try {
     if (!isCompanyPhone(msg.phone) || !msg.text.trim() || !anthropicEnabled()) return;
-    // Owner, 30 Nov: Marsha sent 4 photos and got 5 replies. A photo is answered only if nothing
-    // else from her arrives within 10 seconds; the last message of the burst gets the one reply.
-    if (!dry && /^\[(photo|video|file|sticker)/.test(msg.text.trim())) {
-      await new Promise((ok) => setTimeout(ok, 10000));
+    // Owner, 30 Nov: Marsha sent 4 photos and got 5 replies. Owner, 2 Dec: same with a forwarded
+    // pin + "Villa 17" (two answers). Any message is answered only if nothing else from her arrives
+    // within a few seconds; the LAST message of the burst gets the one reply, and it sees them all.
+    let burstText = msg.text;
+    const isLive = !dry && !String(msg.messageId).startsWith('wake-') && !String(msg.messageId).endsWith('-retry');
+    if (isLive) {
+      const media = /^\[(photo|video|file|sticker)/.test(msg.text.trim()) || /Location pin/i.test(msg.text);
+      await new Promise((ok) => setTimeout(ok, media ? 10000 : 7000));
       const newer = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone, 9) = '564500777' AND direction = 'in'
           AND created_at > (SELECT created_at FROM whatsapp_messages WHERE wa_message_id = $1 LIMIT 1) LIMIT 1`, [msg.messageId]).catch(() => ({ rowCount: 0 }));
       if (newer.rowCount) return;
+      const burst = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone, 9) = '564500777' AND direction = 'in'
+          AND COALESCE(line,'') <> '0777' AND COALESCE(body,'') <> '' AND created_at > now() - interval '3 minutes'
+          AND created_at > COALESCE((SELECT max(created_at) FROM whatsapp_messages WHERE right(phone, 9) = '564500777' AND direction = 'out' AND sent_by = 'agent'), now() - interval '1 day')
+        ORDER BY created_at LIMIT 10`).catch(() => ({ rows: [] as { body: string }[] }));
+      if (burst.rows.length > 1) burstText = burst.rows.map((m) => m.body).join('\n---\n');
     }
     const today = await pool.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM whatsapp_messages WHERE direction = 'out' AND right(phone, 9) = '564500777'
@@ -671,7 +680,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
         reply: { type: 'string' }, team: { type: 'string' }, actions: { type: 'array', items: { type: 'object' } },
       }, required: ['reply'] } },
       system: fullSystem,
-      prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}${msg.media ? `\n(She sent a ${msg.media.kind}${images.length ? ', shown above' : ''}${savedRef ? `; it is ${savedRef}` : ''}.)` : ''}`,
+      prompt: `Marsha just wrote${burstText !== msg.text ? ' (several messages in a row, answer them together in ONE reply)' : ''}: ${burstText.slice(0, 3000)}${msg.media ? `\n(She sent a ${msg.media.kind}${images.length ? ', shown above' : ''}${savedRef ? `; it is ${savedRef}` : ''}.)` : ''}`,
       images,
       maxTokens: 3000,
       maxSteps: 8, // big asks (review all chats) need more look-ups
@@ -682,7 +691,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
         input_schema: { type: 'object', properties: { sql: { type: 'string', description: 'A single SELECT or WITH ... SELECT statement' } }, required: ['sql'] },
       }],
       runTool: async (_name, input) => runReadOnlySql(String(input?.sql ?? '')),
-    }) ?? await generateText({ priority: 'essential', system, prompt: `Marsha just wrote: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
+    }) ?? await generateText({ priority: 'essential', system, prompt: `Marsha just wrote${burstText !== msg.text ? ' (several messages in a row, answer them together in ONE reply)' : ''}: ${burstText.slice(0, 3000)}`, maxTokens: 900 });
     if (!out && dry) { dry.reply = '(NO ANSWER: AI returned nothing)'; return; }
     if (!out) {
       // Owner, 29 Nov: never go silent. Tell Marsha (at most every 30 min) and flag it for the meeting.
