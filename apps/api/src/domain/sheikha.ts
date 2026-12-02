@@ -490,11 +490,38 @@ function coordsFromLink(link: string): { lat: number; lng: number } | null {
   return lat > 22 && lat < 27 && lng > 51 && lng < 57 ? { lat, lng } : null;
 }
 
+/**
+ * Owner, 2 Dec: short Google links (maps.app.goo.gl) carry no coordinates, so the pin was saved
+ * without them and the party showed "no location". Follow the link; if the final address still
+ * has no coordinates, ask Google for them (place name / plus code).
+ */
+export async function resolvePin(link: string): Promise<{ lat: number; lng: number } | null> {
+  try {
+    let url = link;
+    for (let i = 0; i < 4 && /goo\.gl|g\.co|app\.goo/.test(url); i++) {
+      const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(6000) });
+      const next = r.headers.get('location');
+      if (!next) break;
+      url = next;
+    }
+    const direct = coordsFromLink(decodeURIComponent(url));
+    if (direct) return direct;
+    const q = new URL(url).searchParams.get('q') ?? new URL(url).searchParams.get('query');
+    if (!q || !config.googleMapsApiKey) return null;
+    const g = new URL('https://maps.googleapis.com/maps/api/geocode/json');
+    g.searchParams.set('address', q); g.searchParams.set('region', 'ae'); g.searchParams.set('key', config.googleMapsApiKey);
+    const j: any = await (await fetch(g, { signal: AbortSignal.timeout(6000) })).json();
+    const loc = j?.results?.[0]?.geometry?.location;
+    const lat = Number(loc?.lat), lng = Number(loc?.lng);
+    return lat > 22 && lat < 27 && lng > 51 && lng < 57 ? { lat, lng } : null;
+  } catch { return null; }
+}
+
 /** Save the party's map pin (link and, when the link carries them, the coordinates) on its event. */
 export async function setEventLocation(eventId: string, mapLink: string): Promise<boolean> {
   const link = String(mapLink ?? '').trim().slice(0, 300);
   if (!eventId || !/^https?:\/\//.test(link)) return false;
-  const c = coordsFromLink(link);
+  const c = coordsFromLink(link) ?? await resolvePin(link);
   const r = await pool.query(`UPDATE events SET
       map_lat = COALESCE($2, map_lat), map_lng = COALESCE($3, map_lng),
       location_note = CASE WHEN COALESCE(location_note,'') LIKE '%' || $4 || '%' THEN location_note
