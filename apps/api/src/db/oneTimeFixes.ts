@@ -27,6 +27,7 @@ export async function runOneTimeFixes(): Promise<void> {
   await fixCandyNote5();
   await designChecklist();
   await pinsBackfill();
+  await notCustomers2Dec();
 }
 
 /** Owner, 1 Dec 2026: open design tasks get the 3 steps (designed, printed, handed to the team). Once. */
@@ -55,6 +56,21 @@ async function pinsBackfill(): Promise<void> {
     console.log(`[fix] pins: ${short.rowCount} short links, ${n} sent pins, ${aj.rowCount} address`);
   } catch (err) {
     console.error('[fix] pinsBackfill failed:', err);
+  }
+}
+
+/** Owner, 2 Dec: these 0777 chats are not customers (part-timers, workers, a driver, an ad), so Marsha's reply numbers leave them out. */
+async function notCustomers2Dec(): Promise<void> {
+  try {
+    const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('not_customers_2dec') ON CONFLICT (k) DO NOTHING RETURNING k`);
+    if (!m.rowCount) return;
+    await pool.query(`CREATE TABLE IF NOT EXISTS ai_contact_kind (phone9 TEXT PRIMARY KEY, kind TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    const rows: [string, string][] = [['547422737', 'part_timer'], ['508567744', 'part_timer'], ['545434696', 'other'],
+      ['524218416', 'part_timer'], ['543195338', 'part_timer'], ['748178865', 'staff']];
+    for (const [p, k] of rows) await pool.query(`INSERT INTO ai_contact_kind (phone9, kind) VALUES ($1,$2) ON CONFLICT (phone9) DO UPDATE SET kind = EXCLUDED.kind, updated_at = now()`, [p, k]);
+    console.log('[fix] not customers: 6');
+  } catch (err) {
+    console.error('[fix] notCustomers2Dec failed:', err);
   }
 }
 
