@@ -16,6 +16,9 @@ export async function waitingCustomers(): Promise<Array<{ phone: string; name: s
            to_char(m.created_at AT TIME ZONE 'Asia/Dubai','Dy HH24:MI') AS at,
            (extract(epoch FROM now() - m.created_at) / 60)::int AS mins, m.wa_message_id AS msg_id
       FROM m WHERE m.rn = 1 AND m.direction = 'in' AND m.created_at < now() - interval '30 minutes'
+       -- Owner, 2 Dec: before 2 Dec 13:00 Dubai, customer messages were saved with their (late) arrival time, so they
+       -- looked newer than Marsha's replies. Only messages saved with the customer's real send time count.
+       AND m.created_at >= TIMESTAMPTZ '2026-12-02 09:00:00+00'
      ORDER BY m.created_at`);
   const { isInternal } = await import('./sheikhaCustomer.js');
   const out = [];
