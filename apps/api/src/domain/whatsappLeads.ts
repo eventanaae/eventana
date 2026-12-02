@@ -216,11 +216,14 @@ export async function recordInboundMessage(msg: InboundMessage): Promise<RecordR
   if (!phone) return null;
 
   const inserted = await pool.query(
-    `INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body)
-     VALUES ($1, $2, 'in', $3)
+    // Owner, 2 Dec: store WHEN THE CUSTOMER SENT it (WhatsApp's own timestamp), not when it reached us —
+    // after the 1 Dec outage, retried deliveries landed hours late and looked newer than Marsha's replies.
+    `INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, created_at)
+     VALUES ($1, $2, 'in', $3, $4)
      ON CONFLICT (wa_message_id) DO NOTHING
      RETURNING id`,
-    [phone, msg.messageId, msg.text],
+    [phone, msg.messageId, msg.text,
+      msg.timestamp instanceof Date && !Number.isNaN(msg.timestamp.getTime()) && msg.timestamp.getTime() <= Date.now() + 60_000 ? msg.timestamp : new Date()],
   );
   // Already processed — say nothing, do nothing, reply nothing.
   if (inserted.rowCount === 0) return null;
