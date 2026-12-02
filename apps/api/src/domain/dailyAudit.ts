@@ -1405,8 +1405,8 @@ export async function sweepDailyAudit(): Promise<void> {
     const ai = await aiAuditSummary(run);
     run.aiSummary = ai;
     await storeAuditRun(run, ai);
-    const sent = await sendAuditReport(run, ai);
-    console.log(`[daily-audit] ${run.runDay} issues=${run.issues} critical=${run.critical} errors=${run.errors} emailed=${sent.emailed} pushed=${sent.pushed}`);
+    // Owner, 2 Dec: «كنسل هذا» — no daily-check email or phone alert any more. The check still runs and is saved in Ops.
+    console.log(`[daily-audit] ${run.runDay} issues=${run.issues} critical=${run.critical} errors=${run.errors} (not sent: owner cancelled the email)`);
   } catch (err) {
     console.error('[daily-audit] sweep failed:', (err as Error).message);
   } finally {
