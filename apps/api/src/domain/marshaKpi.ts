@@ -132,7 +132,9 @@ export async function marshaKpis(): Promise<unknown> {
     SELECT st.s, st.b, (SELECT min(w.created_at) FROM whatsapp_messages w WHERE w.phone = st.phone AND w.line IS NULL AND w.direction = 'out'
                     AND w.sent_by = 'staff' AND w.created_at > st.s
                     AND COALESCE(w.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(w.body,'') NOT ILIKE '%welcome to Eventana%') h
-      FROM starts st`, [since])).rows.filter((c) => !needsNoReply(c.b));
+      FROM starts st`, [since])).rows
+    // 1 Dec 2026: Render outage — late-delivered messages have wrong times; that day is not counted.
+    .filter((c) => !needsNoReply(c.b) && ymd(c.s) !== '2026-12-01');
   const first = (await pool.query<{ p: string; t: Date }>(`
     SELECT right(regexp_replace(phone,'\\D','','g'),9) p, min(created_at) t FROM whatsapp_messages
      WHERE line IS NULL AND direction = 'in' AND right(regexp_replace(phone,'\\D','','g'),9) NOT IN (${TEAM}) GROUP BY 1`)).rows;
