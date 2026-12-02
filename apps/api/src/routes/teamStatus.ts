@@ -424,6 +424,26 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return (await import('../domain/marshaKpi.js')).marshaKpis();
   });
   // Where the team drives from (office TV drive times). Owner-given; office key only.
+  // Owner, 2 Dec: label every 0777 contact (customer / part-timer / supplier / driver / other) after reading
+  // the chats, so Marsha's numbers count customers only. Numbers stay in the database, not in the code.
+  app.post('/api/team/contact-kinds', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const items = (((request.body ?? {}) as { items?: { phone9?: string; kind?: string }[] }).items ?? []).slice(0, 2000);
+    const KINDS = new Set(['customer', 'part_timer', 'supplier', 'driver', 'staff', 'other']);
+    await pool.query(`CREATE TABLE IF NOT EXISTS ai_contact_kind (phone9 TEXT PRIMARY KEY, kind TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    let n = 0;
+    for (const it of items) {
+      const p9 = String(it.phone9 ?? '').replace(/\D/g, '').slice(-9);
+      const k = String(it.kind ?? '');
+      if (p9.length !== 9 || !KINDS.has(k)) continue;
+      await pool.query(`INSERT INTO ai_contact_kind (phone9, kind) VALUES ($1,$2) ON CONFLICT (phone9) DO UPDATE SET kind = EXCLUDED.kind, updated_at = now()`, [p9, k]);
+      n++;
+    }
+    const { clearKpiCache } = await import('../domain/marshaKpi.js');
+    clearKpiCache();
+    return { ok: true, saved: n };
+  });
   app.post('/api/team/board-base', async (request, reply) => {
     const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
