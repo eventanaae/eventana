@@ -131,12 +131,10 @@ export async function sweepOfferBlast(): Promise<void> {
   }
   const left = await pool.query<{ n: string }>(`SELECT count(*) n FROM ai_offer_blast WHERE status = 'pending'`);
   const tuesday = (await (await import('./staffDays.js')).marshaOff()).off; // her day off, from the system
-  if (!tuesday && (sent || failed)) {
-    const { sendWhatsAppText } = await import('../integrations/whatsapp.js');
-    const { COMPANY } = await import('./sheikha.js');
-    await sendWhatsAppText({ to: COMPANY, fromStaff: true, allowCompanyPhone: true,
-      body: `🎁 Sheem's offer: sent to ${sent} more people who messaged us and didn't book${failed ? ` (${failed} couldn't be reached)` : ''}. ${Number(left.rows[0]?.n ?? 0)} left, they go in the next batches. Their replies come to you as usual 💕` }).catch(() => {});
-  }
+  // Owner, 3 Dec («يعدها تطرش رسايل ماله داعي»): no notice to Marsha for automatic offers. The customers'
+  // replies still reach her as normal chats; the numbers are in the owner's update.
+  void tuesday;
+  void left; void sent; void failed;
 }
 
 /** Owner, 30 Nov: pause/resume all offer sends (one-time and 3-day) while the wording is reviewed. */

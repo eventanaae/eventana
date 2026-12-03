@@ -71,9 +71,8 @@ export async function sweepFollowupOffer(): Promise<void> {
     failed.length ? `❌ Couldn't reach (${failed.length}):\n${failed.join('\n')}` : '',
   ].filter(Boolean).join('\n\n');
   const tuesday = (await (await import('./staffDays.js')).marshaOff()).off; // her day off, from the system
-  if (body && !tuesday) {
-    const { sendWhatsAppText } = await import('../integrations/whatsapp.js');
-    const { COMPANY } = await import('./sheikha.js');
-    await sendWhatsAppText({ to: COMPANY, body, fromStaff: true, allowCompanyPhone: true }).catch(() => {});
-  }
+  // Owner, 3 Dec («يعدها تطرش رسايل ماله داعي»): no notice to Marsha for automatic offers. The customers'
+  // replies still reach her as normal chats; the numbers are in the owner's update.
+  void tuesday;
+  void body;
 }
