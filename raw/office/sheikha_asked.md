@@ -14,3 +14,4 @@
 - 2026-11-30 21:15 OWNER (19:41): NO waiting-customer lists to Marsha anymore unless Sheem asks.
 - 2026-12-03 12:20 asked Marsha to finish 5 prep jobs for today 5pm Dubai party (owner task 103)
 - 2026-12-03 14:15 reminded Marsha again: 5 prep jobs for today 5pm party still not ticked (task 103)
+- 2026-12-03 17:15 NOTE: today (Thu) is Marsha's day off this week; the two prep reminders (12:20, 14:15) went on her day off (same-day party). Owner task 93 crew closed too early: the counts were open slots, not names; now owner task 106 (ask names Fri 4 Dec 10:00). Owner task 107: send the 236 bank lines in one go Fri 4 Dec morning.
