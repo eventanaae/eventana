@@ -13,3 +13,4 @@
 - relayed 55 (2026-11-30 17:20, waiting-customers list sent, 13 chats)
 - 2026-11-30 21:15 OWNER (19:41): NO waiting-customer lists to Marsha anymore unless Sheem asks.
 - 2026-12-03 12:20 asked Marsha to finish 5 prep jobs for today 5pm Dubai party (owner task 103)
+- 2026-12-03 14:15 reminded Marsha again: 5 prep jobs for today 5pm party still not ticked (task 103)
