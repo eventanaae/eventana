@@ -48,7 +48,7 @@ export async function isInternal(phone: string): Promise<boolean> {
     ) x WHERE right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) = $1 LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
   if (other.rowCount) return true;
   // A contact Sheikha already classified as not-a-customer.
-  const k = await pool.query(`SELECT 1 FROM ai_contact_kind WHERE phone9 = $1 AND kind <> 'customer' LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
+  const k = await pool.query(`SELECT 1 FROM ai_contact_kind WHERE phone9 = $1 AND kind NOT IN ('customer','customer_no_kpi') LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
   return Boolean(k.rowCount);
 }
 
