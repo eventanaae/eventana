@@ -715,7 +715,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
     if ((today.rows[0]?.n ?? 0) >= 150) { console.error('[sheikha] daily cap reached, not replying'); return; }
     const system = [
       await livePrompt('sheikha', SHEIKHA_BASE),
-      '', 'EVENTANA OPS GUIDE (know this system completely; teach Marsha from it):', OPS_GUIDE, '', await facts(), '', await (await import('./readiness.js')).readinessText(7), '', await lookups(msg.text), '', await (await import('../integrations/waMedia.js')).recentPhotosText(), '', 'RECENT CHAT:', await thread(),
+      '', 'EVENTANA OPS GUIDE (know this system completely; teach Marsha from it):', OPS_GUIDE, '<<SCHEMA>>', '<<DYNAMIC>>', await facts(), '', await (await import('./readiness.js')).readinessText(7), '', await lookups(msg.text), '', await (await import('../integrations/waMedia.js')).recentPhotosText(), '', 'RECENT CHAT:', await thread(),
       // The owner's newest rules go LAST so they always win (owner, 29 Nov).
       '', await teamRules(),
     ].join('\n');
@@ -725,7 +725,8 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
     const { imagesFor, photoRef, attachPhotoAction } = await import('../integrations/waMedia.js');
     const images = imagesFor(saved);
     const savedRef = msg.media ? await photoRef(msg.messageId) : '';
-    const fullSystem = system + "\n\nYou ALSO have the query_db tool: read ANY data in Eventana Ops (all bookings since day one, customers, payments, invoices, expenses, team, stock, messages, ads…). If the answer is not in the facts above, query it BEFORE you reply; never say you'll check. Amounts are in fils (divide by 100). Times are Dubai time. Your final message must still be the JSON described above.\nDATABASE TABLES:\n" + await dbSchema().catch(() => '');
+    const schemaText = "\n\nYou ALSO have the query_db tool: read ANY data in Eventana Ops (all bookings since day one, customers, payments, invoices, expenses, team, stock, messages, ads…). If the answer is not in the facts above, query it BEFORE you reply; never say you'll check. Amounts are in fils (divide by 100). Times are Dubai time. Your final message must still be the JSON described above.\nDATABASE TABLES:\n" + await dbSchema().catch(() => '');
+    const fullSystem = system.replace('<<SCHEMA>>', () => schemaText);
     const out = await generateWithTools({
       priority: 'essential',
       finalTool: { name: 'answer', description: 'Your final WhatsApp answer to Marsha.', input_schema: { type: 'object', properties: {
@@ -736,14 +737,14 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       images,
       maxTokens: 3000,
       maxSteps: 8, // big asks (review all chats) need more look-ups
-      model: config.anthropic.chatModel,
+      model: config.anthropic.assistantModel,
       tools: [{
         name: 'query_db',
         description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database and get the rows as JSON (max 200 rows). Use it for anything not already in the system prompt.',
         input_schema: { type: 'object', properties: { sql: { type: 'string', description: 'A single SELECT or WITH ... SELECT statement' } }, required: ['sql'] },
       }],
       runTool: async (_name, input) => runReadOnlySql(String(input?.sql ?? '')),
-    }) ?? await generateText({ priority: 'essential', system, prompt: `Marsha just wrote${burstText !== msg.text ? ' (several messages in a row, answer them together in ONE reply)' : ''}: ${burstText.slice(0, 3000)}`, maxTokens: 900 });
+    }) ?? await generateText({ priority: 'essential', model: config.anthropic.assistantModel, system: system.replace('<<SCHEMA>>', '').replace('\n<<DYNAMIC>>\n', '\n'), prompt: `Marsha just wrote${burstText !== msg.text ? ' (several messages in a row, answer them together in ONE reply)' : ''}: ${burstText.slice(0, 3000)}`, maxTokens: 900 });
     if (!out && dry) { dry.reply = '(NO ANSWER: AI returned nothing)'; return; }
     if (!out) {
       // Owner, 29 Nov: never go silent. Tell Marsha (at most every 30 min) and flag it for the meeting.
@@ -1088,7 +1089,7 @@ export async function shortenForMarsha(text: string): Promise<string> {
   // Owner, 30 Nov: also rewrite when it slips into internal names or technical steps.
   if (lines.length <= 6 && text.length <= 500 && !TECH_TALK.test(text)) return text;
   const { generateText } = await import('../integrations/anthropic.js');
-  const out = await generateText({
+  const out = await generateText({ model: (await import('../config.js')).config.anthropic.assistantModel,
     priority: 'essential', maxTokens: 3000, // room for the model's thinking, or no text comes back
     system: 'Rewrite this WhatsApp message to Marsha so it is SHORT: at most 5 short lines, casual English, one emoji at the start. Keep every fact, number, price, name, receipt/EV number and phone number (as +971 5X XXX XXXX) that matters, and any question she must answer. Drop greetings, apologies, explanations and repetition. Remove every internal name or technical step (Sultan, the laptop, WhatsApp Web, the API, 360dialog, "the system", request or task numbers): say only the result and what Marsha should do. Never add anything new. Reply with the message only.',
     prompt: text.slice(0, 4000),

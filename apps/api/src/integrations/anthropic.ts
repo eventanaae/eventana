@@ -49,6 +49,7 @@ export async function noteApiFailure(status: number, body: string, opts: { test?
  */
 const PRICE: Record<string, [number, number, number, number]> = {
   'claude-sonnet-5-5': [2, 10, 0.10, 2.5],
+  'claude-haiku-5-5': [0.10, 0.50, 0.01, 0.125],
   'claude-opus-5': [5, 25, 0.50, 6.25],
   'claude-opus-5-5': [4, 20, 0.20, 5],
 };
@@ -151,6 +152,8 @@ export async function generateText(args: {
   prompt: string;
   maxTokens?: number;
   timeoutMs?: number;
+  /** Cheaper model for rewrites and short jobs (owner, 3 Dec). Defaults to the main model. */
+  model?: string;
 }): Promise<string | null> {
   if (!config.anthropic.apiKey) return null;
   if (await overBudget(args.priority ?? 'normal')) return null;
@@ -164,7 +167,7 @@ export async function generateText(args: {
         'content-type': 'application/json',
       },
       body: JSON.stringify({
-        model: config.anthropic.model,
+        model: args.model ?? config.anthropic.model,
         max_tokens: args.maxTokens ?? 400,
         system: args.system,
         messages: [{ role: 'user', content: args.prompt }],
@@ -177,7 +180,7 @@ export async function generateText(args: {
       return null;
     }
     const json = (await res.json()) as { content?: Array<{ type: string; text?: string }>; usage?: unknown };
-    void recordUsage(config.anthropic.model, json.usage);
+    void recordUsage(args.model ?? config.anthropic.model, json.usage);
     // The response is a list of content blocks; take the text block(s). Thinking
     // blocks (if the model returns any) carry no `text` and are skipped.
     const text = (json.content ?? [])
@@ -217,7 +220,12 @@ export async function generateWithTools(args: {
   const model = args.model ?? config.anthropic.model;
   const tools = args.finalTool ? [...args.tools, args.finalTool] : args.tools;
   // Cache the big, stable system prompt (guide + rules + schema) so each step is fast.
-  const system = [{ type: 'text', text: args.system, cache_control: { type: 'ephemeral' } }];
+  // Owner, 3 Dec (cost): only the stable part (instructions, guide, schema) is cached. Anything after the
+  // <<DYNAMIC>> marker (today's facts, the chat) changes every message, so caching it only added cost.
+  const [stat, dyn] = args.system.split('\n<<DYNAMIC>>\n');
+  const system = dyn != null
+    ? [{ type: 'text', text: stat, cache_control: { type: 'ephemeral' } }, { type: 'text', text: dyn }]
+    : [{ type: 'text', text: args.system, cache_control: { type: 'ephemeral' } }];
   const first: unknown = args.images?.length
     ? [...args.images.map((im) => ({ type: 'image', source: { type: 'base64', media_type: im.mime, data: im.data } })), { type: 'text', text: args.prompt }]
     : args.prompt;
