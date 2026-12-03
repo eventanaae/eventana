@@ -430,7 +430,8 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
     const items = (((request.body ?? {}) as { items?: { phone9?: string; kind?: string }[] }).items ?? []).slice(0, 2000);
-    const KINDS = new Set(['customer', 'part_timer', 'supplier', 'driver', 'staff', 'other']);
+    // customer_no_kpi: a real customer the owner asked to leave out of Marsha's numbers (2 Dec).
+    const KINDS = new Set(['customer', 'customer_no_kpi', 'part_timer', 'supplier', 'driver', 'staff', 'other']);
     await pool.query(`CREATE TABLE IF NOT EXISTS ai_contact_kind (phone9 TEXT PRIMARY KEY, kind TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
     let n = 0;
     for (const it of items) {
