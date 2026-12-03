@@ -46,10 +46,20 @@ export async function queueCustomer(phone: string, name: string, text: string, d
 }
 
 /** Every few minutes: send what is due, then tell Marsha the real result in one short message. */
+let queueBusy = false;
 export async function sweepCustomerQueue(): Promise<void> {
-  if (quietHours()) return;
+  if (quietHours() || queueBusy) return;
+  queueBusy = true;
+  try { await sweepCustomerQueueOnce(); } finally { queueBusy = false; }
+}
+
+async function sweepCustomerQueueOnce(): Promise<void> {
+  // Review 3 Dec: claim the rows first (push them 10 minutes ahead) so an overlapping sweep or a
+  // second server can never send the same customer message twice.
   const due = await pool.query<{ id: string; phone: string; name: string | null; text: string; tries: number; template: boolean }>(
-    `SELECT id, phone, name, text, tries, template FROM ai_customer_queue WHERE status = 'pending' AND due_at <= now() ORDER BY due_at LIMIT 10`);
+    `UPDATE ai_customer_queue SET due_at = now() + interval '10 minutes' WHERE id IN (
+       SELECT id FROM ai_customer_queue WHERE status = 'pending' AND due_at <= now() ORDER BY due_at LIMIT 10 FOR UPDATE SKIP LOCKED)
+     RETURNING id, phone, name, text, tries, template`);
   if (!due.rowCount) return;
   const { sendFrom0777, sendOffer0777 } = await import('../integrations/d360.js');
   const sent: string[] = [], failed: string[] = [];
@@ -70,6 +80,8 @@ export async function sweepCustomerQueue(): Promise<void> {
         // Owner, 30 Nov: Marsha's photos forwarded at the time she chose, her message first.
         const { sendImage0777 } = await import('../integrations/d360.js');
         r = photos.text ? await sendFrom0777(m.phone, photos.text) : { ok: true };
+        // Review 3 Dec: once the text went, a retry sends only the photos (no second copy of the text).
+        if (r.ok && photos.text) await pool.query(`UPDATE ai_customer_queue SET text = $2 WHERE id = $1`, [m.id, JSON.stringify({ photos: photos.photos, text: '' })]).catch(() => {});
         for (const u of photos.photos) { if (!r.ok) break; await new Promise((ok) => setTimeout(ok, 1500)); r = await sendImage0777(m.phone, u); }
         body = `${photos.text}\n[${photos.photos.length} photo(s)]`;
       } else if (m.template) {
@@ -95,7 +107,7 @@ export async function sweepCustomerQueue(): Promise<void> {
   }
   if (!sent.length && !failed.length) return;
   const body = [
-    sent.length ? `✅ Sent now (${sent.length}):\n${sent.join('\n')}` : '',
+    sent.length ? `✅ Sent (${sent.length}):\n${sent.join('\n')}` : '',
     failed.length ? `❌ Still couldn't send (${failed.length}), please message them yourself:\n${failed.join('\n')}` : '',
   ].filter(Boolean).join('\n\n');
   const { sendWhatsAppText } = await import('../integrations/whatsapp.js');

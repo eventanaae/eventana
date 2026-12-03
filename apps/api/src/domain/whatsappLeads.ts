@@ -369,11 +369,11 @@ export async function captureWebsiteLead(input: {
       const { staffWhatsApp } = await import('../integrations/push.js');
       const bits = [
         input.name.trim() || 'No name',
-        `+${phone}`,
+        // Owner, 2 Dec: numbers as +971 5X XXX XXXX (tappable in the same WhatsApp), never wa.me links.
+        (await import('./sheikha.js')).tapNumber(phone),
         input.emirate || '',
         input.eventDate ? `Event: ${input.eventDate}` : '',
         input.message ? `“${input.message.trim().slice(0, 200)}”` : '',
-        `Chat now: https://wa.me/${phone}`,
         'Want me to reply to them from 0777? Just say yes, or tell me what to say. — Sheikha',
       ].filter(Boolean).join(' • ');
       for (const r of rows) {

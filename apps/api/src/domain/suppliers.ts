@@ -82,7 +82,7 @@ export async function supplierName(phone: string): Promise<string | null> {
 export async function forwardSupplierReply(msg: InboundMessage, name: string): Promise<void> {
   try {
     if (!msg.text.trim()) return;
-    const body = `📩 ${name} (+${digits(msg.phone)}) replied:\n${msg.text.slice(0, 1200)}`;
+    const body = `📩 ${name} (${(await import('./sheikha.js')).tapNumber(digits(msg.phone))}) replied:\n${msg.text.slice(0, 1200)}`;
     let r = await sendWhatsAppText({ to: '971564500777', body, fromStaff: true, allowCompanyPhone: true });
     if (!r.ok) r = await sendWhatsAppTemplate({ to: '971564500777', name: 'staff_notify', language: 'en', allowCompanyPhone: true, fromStaff: true,
       params: ['Marsha', `📩 ${name} replied`, msg.text.replace(/\s*\n+\s*/g, ' • ').slice(0, 900)] });

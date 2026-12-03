@@ -30,8 +30,11 @@ async function tick(): Promise<void> {
       if (!once.rowCount) continue;
       console.log(`[reply-guard] re-answering unanswered ${m.who} message`);
       const msg = { phone: m.phone, name: null, messageId: `${m.wa_message_id}-retry`, text: m.body, timestamp: new Date() } as any;
-      if (m.who === 'owner') { const { ownerInbound } = await import('./owner.js'); await ownerInbound(msg); }
-      else { const { sheikhaReply } = await import('./sheikha.js'); await sheikhaReply(msg); }
+      // Review 3 Dec: one failing retry must not skip the other person's retry in the same tick.
+      try {
+        if (m.who === 'owner') { const { ownerInbound } = await import('./owner.js'); await ownerInbound(msg); }
+        else { const { sheikhaReply } = await import('./sheikha.js'); await sheikhaReply(msg); }
+      } catch (e) { console.error(`[reply-guard] ${m.who} retry failed:`, (e as Error).message); }
     }
   } catch (e) { console.error('[reply-guard] failed:', (e as Error).message); }
   finally { busy = false; }

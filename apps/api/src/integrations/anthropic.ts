@@ -76,9 +76,9 @@ async function recordUsage(model: string, usage: any): Promise<void> {
     if (total >= DAILY_ALERT_USD) {
       const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`ai_spend_alert_${new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 10)}`]);
       if (once.rowCount) {
-        const { OWNER_PHONE } = await import('../domain/owner.js');
-        const { sendWhatsAppText } = await import('./whatsapp.js');
-        await sendWhatsAppText({ to: OWNER_PHONE, body: `💸 صرف الذكاء الاصطناعي اليوم وصل ${total.toFixed(1)} دولار (الحد ${DAILY_ALERT_USD}).\n\nالتفاصيل في الابديت عند شمّا.`, fromStaff: true }).catch(() => {});
+        // Review 3 Dec: not pushed to the owner's WhatsApp (unrequested, technical); it waits for the 5:30 meeting.
+        const { queueOwnerDigest } = await import('../domain/ownerTasks.js');
+        await queueOwnerDigest('صرف شمّا وشيخة اليوم عالي', `وصل ${total.toFixed(1)} دولار اليوم (التنبيه عند ${DAILY_ALERT_USD}).`).catch(() => {});
       }
     }
     // Owner, 30 Nov: a «credit ran out» note waiting for her meeting must not reach her once the
@@ -128,7 +128,7 @@ async function overBudget(priority: Priority): Promise<boolean> {
       if (priority === 'essential') {
         const { OWNER_PHONE } = await import('../domain/owner.js');
         const { sendWhatsAppText } = await import('./whatsapp.js');
-        await sendWhatsAppText({ to: OWNER_PHONE, body: `🛑 وصلنا الحد اليومي للذكاء الاصطناعي (${CAPS.essential} دولار)، فشمّا وشيخة وقفوا لين باجر.`, fromStaff: true }).catch(() => {});
+        await sendWhatsAppText({ to: OWNER_PHONE, body: `🛑 شمّا وشيخة وقفوا لين باجر الصبح، لأننا وصلنا حد الصرف اليومي.`, fromStaff: true }).catch(() => {});
       }
     }
     return true;

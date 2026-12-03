@@ -25,6 +25,11 @@ export async function autoPin(phone: string, text: string | null | undefined, no
           AND e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date
           AND COALESCE(e.map_lat,0) = 0
         ORDER BY e.event_date LIMIT 2`, [p9]);
+    if (ev.rows.length > 1 && notify) {
+      // Review 3 Dec: two upcoming parties without a pin — ask Marsha which one instead of dropping it.
+      const { sendBrief } = await import('./sheikha.js');
+      await sendBrief(`📍 The customer +971 ${p9.slice(0, 2)} ${p9.slice(2, 5)} ${p9.slice(5)} sent a location, and she has 2 parties without a pin (${ev.rows.map((x) => `${x.id} ${x.d}`).join(' and ')}). Which one is it for?`, 'Location received').catch(() => {});
+    }
     if (ev.rows.length !== 1) return null;
     const { setEventLocation } = await import('./sheikha.js');
     const e = ev.rows[0]!;
