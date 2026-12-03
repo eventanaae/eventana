@@ -160,7 +160,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage): Promise<void>
     }
     if (escalate) {
       const { sendBrief } = await import('./sheikha.js');
-      await sendBrief(`Customer question for you (from 0777, +${String(msg.phone).replace(/\D/g, '')}):\n${escalate}`, 'Customer needs you').catch(() => {});
+      await sendBrief(`Customer question for you (from 0777, ${(await import('./sheikha.js')).tapNumber(String(msg.phone))}):\n${escalate}`, 'Customer needs you').catch(() => {});
     }
     await pool.query(`UPDATE ai_customer_replies SET reply=$2, escalation=$3, status=$4, error=$5 WHERE id=$1`, [id, reply, escalate || null, status, error]);
   } catch (err) {

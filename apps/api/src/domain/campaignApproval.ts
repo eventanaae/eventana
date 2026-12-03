@@ -45,6 +45,13 @@ export async function notifyOwnerCampaign(id: number | string): Promise<void> {
   ].join('\n');
   const { OWNER_PHONE } = await import('./owner.js');
   const { sendWhatsAppText, sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
+  // Review 3 Dec: a campaign reached the owner at 4 AM. Outside 09:00–21:00 it waits for the 5:30 meeting.
+  const hr = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
+  if (hr < 9 || hr >= 21) {
+    const { queueOwnerDigest } = await import('./ownerTasks.js');
+    await queueOwnerDigest(`📣 حملة تنتظر موافقتج (رقم ${c.id})`, body).catch(() => {});
+    return;
+  }
   const t = await sendWhatsAppText({ to: OWNER_PHONE, body, fromStaff: true }).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
   if (t.ok) {
     const { recordOutboundMessage } = await import('./whatsappLeads.js');

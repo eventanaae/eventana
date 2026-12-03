@@ -85,7 +85,7 @@ export async function assistantScorecard(): Promise<string> {
     WITH i AS (SELECT created_at t FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'in' AND COALESCE(line,'') <> '0777' AND ${day('created_at')})
     SELECT (SELECT count(*) FROM i)::int AS asked,
            (SELECT round(avg(extract(epoch FROM (SELECT min(o.created_at) FROM whatsapp_messages o WHERE right(o.phone,9) = '${tail}' AND o.direction = 'out' AND COALESCE(o.line,'') <> '0777' AND o.created_at > i.t) - i.t))) FROM i)::int AS avg_s,
-           (SELECT count(*) FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'out' AND ${day('created_at')} AND body ILIKE '${offlineLike}')::int AS offline,
+           (SELECT count(*) FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'out' AND ${day('created_at')} AND (body ILIKE '${offlineLike}' OR body ILIKE '%offline%' OR body ILIKE 'ما قدرت أرد على رسالتج%'))::int AS offline,
            (SELECT count(*) FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'out' AND sent_by = 'agent' AND ${day('created_at')}
                AND body ~* '(sultan|سلطان|logged it|\\mAPI\\M|whatsapp web|laptop|لابتوب|360dialog|\\mreq [0-9]|مهمة رقم|the system|النظام)')::int AS process_talk,
            -- Owner, 29 Nov: at most 6 short lines. Count the messages that broke it.
@@ -95,14 +95,12 @@ export async function assistantScorecard(): Promise<string> {
                AND body !~ '^(📋 ابديت|🟣 طلباتج|❓ نحتاج منج|🤖 أداء|📋 [^\\n]{1,20} · |Hi Marsha)')::int AS long_msgs,
            (SELECT count(*) FROM whatsapp_messages WHERE right(phone,9) = '${tail}' AND direction = 'out' AND ${day('created_at')} AND body ILIKE '%✅ Sent to the customer%')::int AS customer_replies`);
   const sh = await one('566069616', 'ما قدرت أرد على رسالتج%'); // Shamma's fallback line (owner.ts)
-  const sk = await one('564500777', '%offline%');
+  const sk = await one('564500777', "%can''t answer for a few minutes%");
   const sec = (x: number | null | undefined) => (x == null ? '؟' : x >= 90 ? `${Math.round(x / 60)} دقيقة` : `${x} ثانية`);
   const line = (n: number, good: string, bad: string) => (n ? `⚠️ ${bad}: ${n}` : `✅ ${good}`);
-  const { todaySpend, DAILY_ALERT_USD } = await import('../integrations/anthropic.js');
-  const sp = await todaySpend();
+  // Review 3 Dec: no AI cost / dollars in the owner's update (technical talk).
   return [
     '🤖 أداء شمّا وشيخة (آخر ٢٤ ساعة)',
-    `💸 صرف الذكاء الاصطناعي اليوم: ${sp.usd.toFixed(2)} دولار (${sp.calls} طلب) · التنبيه عند ${DAILY_ALERT_USD}`,
     '',
     `*📋 شمّا*`,
     `• رسايلج: ${sh.asked ?? 0} · متوسط الرد: ${sec(sh.avg_s)}`,

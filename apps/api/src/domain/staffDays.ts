@@ -1,7 +1,7 @@
 import { pool } from '../db/pool.js';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const dubaiYmd = (d = new Date()) => new Date(d.getTime() + 4 * 3_600_000).toISOString().slice(0, 10);
+export const dubaiYmd = (d = new Date()) => new Date(d.getTime() + 4 * 3_600_000).toISOString().slice(0, 10);
 
 /**
  * Owner, 1 Dec 2026: Marsha's day off comes from the system (team_members.weekly_day_off + approved
@@ -25,8 +25,15 @@ export async function marshaOffLine(): Promise<string> {
      WHERE lower(split_part(tm.name,' ',1)) = 'marsha' AND o.status = 'approved'
        AND o.end_date >= (now() AT TIME ZONE 'Asia/Dubai')::date AND o.start_date <= (now() AT TIME ZONE 'Asia/Dubai')::date + 7
      ORDER BY o.start_date LIMIT 1`).catch(() => ({ rows: [] as Array<{ d: string }> }));
+  // Review 3 Dec: once this week's dated day off has passed (weekly day cleared for the week), say so
+  // instead of "not set", so Sheikha never guesses a weekday.
+  const past = next.rows[0] || today.weekday ? { rows: [] as Array<{ d: string }> } : await pool.query<{ d: string }>(`SELECT to_char(o.start_date, 'Dy DD Mon') d FROM staff_days_off o JOIN team_members tm ON tm.id = o.member_id
+     WHERE lower(split_part(tm.name,' ',1)) = 'marsha' AND o.status = 'approved'
+       AND o.end_date < (now() AT TIME ZONE 'Asia/Dubai')::date AND o.end_date >= (now() AT TIME ZONE 'Asia/Dubai')::date - 7
+     ORDER BY o.start_date DESC LIMIT 1`).catch(() => ({ rows: [] as Array<{ d: string }> }));
   const day = next.rows[0] ? `Marsha's day off this week: ${next.rows[0].d} (from the system).`
-    : today.weekday ? `Marsha's day off is ${today.weekday} (from the system).` : "Marsha's day off is not set in the system.";
+    : today.weekday ? `Marsha's day off is ${today.weekday} (from the system).`
+    : past.rows[0] ? `Marsha's day off this week was ${past.rows[0].d}; she works every other day this week.` : "Marsha's day off is not set in the system.";
   return `${day} TODAY she is ${today.off ? 'OFF' : 'WORKING — never tell her it is her day off'}.`;
 }
 

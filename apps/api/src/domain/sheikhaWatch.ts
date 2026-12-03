@@ -77,7 +77,14 @@ export async function checkWatches(phone: string, customerText: string, messageI
         `UPDATE ai_customer_watch SET wakes = wakes + 1, done_at = CASE WHEN wakes + 1 >= 4 THEN now() ELSE NULL END WHERE id IN (
            SELECT id FROM ai_customer_watch WHERE phone9 = $1 AND done_at IS NULL AND created_at > now() - interval '14 days' ORDER BY id DESC LIMIT 1)
          RETURNING id::text, task`, [key]);
-      for (const w of r.rows) await runFollowUp(phone, w.task, words);
+      for (const w of r.rows) {
+        // Review 3 Dec: if the wake-up fails, give the customer's turn back (the watch closes after 4 wakes).
+        try { await runFollowUp(phone, w.task, words); }
+        catch (e) {
+          await pool.query(`UPDATE ai_customer_watch SET wakes = GREATEST(wakes - 1, 0), done_at = NULL WHERE id = $1`, [w.id]).catch(() => {});
+          throw e;
+        }
+      }
     } finally { running.delete(key); }
   } catch (e) { console.error('[sheikha-watch] failed:', (e as Error).message); }
 }

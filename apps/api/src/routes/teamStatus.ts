@@ -858,10 +858,11 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     }
     // Marsha reads the company phone (+971 56 450 0777), owner 27 Nov: send hers there.
     if (to.toLowerCase() === 'marsha') {
-      // Owner rule (27 Nov): Marsha is off every Tuesday; nobody disturbs her unless urgent.
-      const dubai = new Date(Date.now() + 4 * 3600 * 1000);
-      if (dubai.getUTCDay() === 2 && (request.body as { urgent?: unknown } | undefined)?.urgent !== true) {
-        return reply.code(409).send({ error: 'Marsha is off on Tuesdays: send it tomorrow, or pass urgent:true only if it truly cannot wait' });
+      // Owner rule: nobody disturbs Marsha on her day off unless urgent. Review 3 Dec: her real day off
+      // (it changes by week), not a fixed Tuesday.
+      const offNow = (await (await import('../domain/staffDays.js')).marshaOff()).off;
+      if (offNow && (request.body as { urgent?: unknown; ownerSaysNow?: unknown } | undefined)?.urgent !== true && (request.body as { ownerSaysNow?: unknown } | undefined)?.ownerSaysNow !== true) {
+        return reply.code(409).send({ error: 'Marsha is off today: send it tomorrow, or pass urgent:true only if it truly cannot wait' });
       }
       const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
       // Owner, 2 Dec: «طرش الحين» — only when the owner herself asked for it now (ownerSaysNow).

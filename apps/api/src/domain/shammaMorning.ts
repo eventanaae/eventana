@@ -9,7 +9,12 @@ import { pool } from '../db/pool.js';
 const ar = (n: number) => String(n);
 
 export async function shammaMorningText(): Promise<string> {
-  const one = async <T>(sql: string): Promise<T> => ((await pool.query(sql).catch(() => ({ rows: [{}] }))).rows[0] ?? {}) as T;
+  // Review 3 Dec: a failed count used to print «0» as if real. A failed one now shows «؟».
+  const one = async <T>(sql: string): Promise<T> => ((await pool.query(sql).catch(() => ({ rows: [{ failed: true }] }))).rows[0] ?? {}) as T;
+  const num = (x: { failed?: boolean }, v: number | null | undefined) => (x.failed ? '؟' : ar(v ?? 0));
+  // Owner: no English words — emirate names in Arabic.
+  const EM: Record<string, string> = { 'abu dhabi': 'أبوظبي', dubai: 'دبي', sharjah: 'الشارقة', ajman: 'عجمان', 'al ain': 'العين', 'ras al khaimah': 'رأس الخيمة', fujairah: 'الفجيرة', 'umm al quwain': 'أم القيوين' };
+  const emAr = (t: string | null) => String(t ?? '').split('، ').map((x) => EM[x.trim().toLowerCase()] ?? x).join('، ');
   const D = `(now() AT TIME ZONE 'Asia/Dubai')::date`;
   const ev = await one<{ today: number; tomorrow: number; today_em: string | null }>(`
     SELECT count(*) FILTER (WHERE event_date = ${D})::int today,
@@ -21,8 +26,12 @@ export async function shammaMorningText(): Promise<string> {
      WHERE status IN ('paid', 'partially_refunded', 'processing')
        AND (created_at AT TIME ZONE 'Asia/Dubai')::date = ${D} - 1`);
   // Audit E14: the sales funnel in one line — new chats yesterday, and yesterday's bookings above.
+  // Review 3 Dec: customers only (not the team, part-timers, drivers or suppliers).
   const chats = await one<{ n: number }>(`SELECT count(DISTINCT right(phone, 9))::int n FROM whatsapp_messages
-     WHERE line = '0777' AND direction = 'in' AND (created_at AT TIME ZONE 'Asia/Dubai')::date = ${D} - 1`);
+     WHERE line = '0777' AND direction = 'in' AND (created_at AT TIME ZONE 'Asia/Dubai')::date = ${D} - 1
+       AND right(phone, 9) NOT IN (SELECT right(regexp_replace(coalesce(phone,''),'\\D','','g'),9) FROM (
+         SELECT phone FROM team_members UNION ALL SELECT phone FROM part_timers UNION ALL SELECT phone FROM drivers
+         UNION ALL SELECT phone FROM suppliers UNION ALL SELECT phone9 FROM ai_contact_kind WHERE kind NOT IN ('customer','customer_no_kpi')) x WHERE phone IS NOT NULL)`);
   const crew = await one<{ n: number }>(`
     SELECT count(*)::int n FROM events e WHERE e.cancelled_at IS NULL AND e.event_date BETWEEN ${D} AND ${D} + 2
        AND NOT EXISTS (SELECT 1 FROM event_staff s WHERE s.event_id = e.id)`);
@@ -31,12 +40,13 @@ export async function shammaMorningText(): Promise<string> {
   const lines = [
     '☀️ صباح الخير شيم',
     '',
-    `🎉 حفلات اليوم: ${ar(ev.today ?? 0)}${ev.today && ev.today_em ? ` (${ev.today_em})` : ''} · باجر: ${ar(ev.tomorrow ?? 0)}`,
-    `💬 زباين كلمونا أمس: ${ar(chats.n ?? 0)}`,
-    `📥 حجوزات أمس: ${ar(bk.n ?? 0)}${bk.n ? ` (${Number(bk.aed).toLocaleString('en-US')} درهم)` : ''}`,
+    `🎉 حفلات اليوم: ${num(ev as any, ev.today)}${ev.today && ev.today_em ? ` (${emAr(ev.today_em)})` : ''} · باجر: ${num(ev as any, ev.tomorrow)}`,
+    `💬 زباين كلمونا أمس: ${num(chats as any, chats.n)}`,
+    `📥 حجوزات أمس: ${num(bk as any, bk.n)}${bk.n ? ` (${Number(bk.aed).toLocaleString('en-US')} درهم)` : ''}`,
   ];
-  if (crew.n) lines.push(`⚠️ ${ar(crew.n)} حفلة خلال يومين ما عليها فريق، مارشا تعرف`);
-  if (asks) lines.push('', `❓ عندج ${ar(asks)} أسئلة تنتظر ردج، اكتبي «شو تحتاجون» وأطرشها لج`);
+  if (crew.n) lines.push(`⚠️ ${ar(crew.n)} حفلة خلال يومين ما عليها فريق`);
+  // Arabic grammar: 3–10 أسئلة, 11+ سؤال.
+  if (asks) lines.push('', `❓ عندج ${asks === 1 ? 'سؤال واحد ينتظر' : asks === 2 ? 'سؤالين ينتظرون' : `${ar(asks)} ${asks <= 10 ? 'أسئلة تنتظر' : 'سؤال ينتظر'}`} ردج، اكتبي «شو تحتاجون» وأطرشها لج`);
   return lines.join('\n');
 }
 
@@ -58,5 +68,9 @@ export async function sweepShammaMorning(): Promise<void> {
   if (r.ok) {
     const { recordOutboundMessage } = await import('./whatsappLeads.js');
     await recordOutboundMessage({ phone: OWNER_PHONE, body: text, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
-  } else console.error('[shamma-morning] send failed:', r.error);
+  } else {
+    console.error('[shamma-morning] send failed:', r.error);
+    // Review 3 Dec: a failed send used to lose the day's good-morning. Free the day so the next sweep retries (until 12:00).
+    await pool.query(`DELETE FROM app_kv WHERE k = $1`, [`shamma_morning_${day}`]).catch(() => {});
+  }
 }

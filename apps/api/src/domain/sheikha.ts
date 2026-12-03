@@ -90,12 +90,10 @@ export async function addReminder(at: string, text: string): Promise<boolean> {
  */
 export async function sweepSheikhaReminders(): Promise<void> {
   try {
-    const tuesday = false;
     const due = await pool.query<{ id: string; text: string }>(
       `UPDATE ai_reminders SET sent_at = now() WHERE id IN (
-         SELECT id FROM ai_reminders WHERE sent_at IS NULL AND due_at <= now()
-            AND (NOT $1::boolean OR text ILIKE 'URGENT%') ORDER BY due_at LIMIT 5)
-       RETURNING id, text`, [tuesday]);
+         SELECT id FROM ai_reminders WHERE sent_at IS NULL AND due_at <= now() ORDER BY due_at LIMIT 5)
+       RETURNING id, text`);
     if (!due.rows.length) return;
     const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = '564500777'
         AND created_at > now() - interval '23 hours' LIMIT 1`);
@@ -106,6 +104,8 @@ export async function sweepSheikhaReminders(): Promise<void> {
         ? await sendWhatsAppText({ to: COMPANY, body, fromStaff: true, allowCompanyPhone: true })
         : await sendWhatsAppTemplate({ to: COMPANY, name: 'staff_notify', language: 'en', params: ['Marsha', 'Reminder ⏰', r.text.replace(/\s*\n+\s*/g, ' • ')], fromStaff: true, allowCompanyPhone: true });
       if (res.ok) await recordOutboundMessage({ phone: COMPANY, body, messageId: res.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+      // Review 3 Dec: a failed send used to lose the reminder for good. Put it back for the next sweep.
+      else await pool.query(`UPDATE ai_reminders SET sent_at = NULL WHERE id = $1`, [r.id]).catch(() => {});
     }
   } catch (err) {
     console.error('[sheikha] reminders failed:', (err as Error).message);
@@ -135,7 +135,12 @@ export async function tomorrowBrief(): Promise<{ count: number; text: string }> 
      ORDER BY e.start_time`);
   const rows = ev.rows;
   const day = new Date(Date.now() + 28 * 3600 * 1000).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
-  if (!rows.length) return { count: 0, text: `Hi Marsha 🌙 No parties tomorrow (${day}). Enjoy the quiet day! Need help with anything? 😊` };
+  if (!rows.length) {
+    // Review 3 Dec: "Enjoy the quiet day!" went out before working days too.
+    const { marshaOff, dubaiYmd } = await import('./staffDays.js');
+    const offTomorrow = (await marshaOff(dubaiYmd(new Date(Date.now() + 24 * 3600 * 1000)))).off;
+    return { count: 0, text: `Hi Marsha 🌙 No parties tomorrow (${day}).${offTomorrow ? ' Enjoy your day off! 😊' : ' Need help with anything? 😊'}` };
+  }
   const n = rows.length;
   const head = `Hi Marsha 🌙 Tomorrow (${day}) we have ${n === 1 ? '1 party' : `${n} parties`}:`;
   const blocks = rows.map((r: any, i: number) => {
@@ -192,7 +197,7 @@ export async function markDesignsDone(eventId: string): Promise<number> {
 }
 
 /** Send one of Sheikha's daily briefs to Marsha (text in the 24h window, else the staff template). */
-export async function sendBrief(text: string, title: string): Promise<void> {
+export async function sendBrief(text: string, title: string): Promise<boolean> {
   const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = '564500777'
       AND created_at > now() - interval '23 hours' LIMIT 1`);
   const { sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
@@ -201,6 +206,7 @@ export async function sendBrief(text: string, title: string): Promise<void> {
     : await sendWhatsAppTemplate({ to: COMPANY, name: 'staff_notify', language: 'en', params: ['Marsha', title, text.replace(/^Hi Marsha \S+ /, '').replace(/\s*\n+\s*/g, ' • ').slice(0, 900)], fromStaff: true, allowCompanyPhone: true });
   if (res.ok) await recordOutboundMessage({ phone: COMPANY, body: text, messageId: res.messageId ?? null, sentBy: 'agent' }).catch(() => {});
   else console.error(`[sheikha] ${title} failed:`, res.error ?? 'unknown');
+  return res.ok;
 }
 
 /** Sweep hook: 11:00–11:59 Dubai, the open-designs list once a day (not on Tuesday, Marsha's day off). */
@@ -209,8 +215,11 @@ export async function sweepDesignsBrief(): Promise<void> {
     const now = new Date(Date.now() + 4 * 3600 * 1000);
     if (now.getUTCHours() !== 11 || (await (await import('./staffDays.js')).marshaOff()).off) return;
     const sent = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'out' AND right(phone, 9) = '564500777'
-        AND body LIKE 'Hi Marsha ☀️ These parties%' AND created_at > now() - interval '20 hours' LIMIT 1`);
+        AND (body LIKE 'Hi Marsha ☀️ These parties%' OR body LIKE '✏️ Designs not done yet%') AND created_at > now() - interval '20 hours' LIMIT 1`);
     if (sent.rows.length) return;
+    // Review 3 Dec: claim the day first so overlapping sweeps can never send it twice.
+    const claim = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`designs_brief_${now.toISOString().slice(0, 10)}`]).catch(() => ({ rowCount: 0 }));
+    if (!claim.rowCount) return;
     const b = await designsBrief();
     if (b.count) await sendBrief(b.text, 'Designs not done yet ✏️');
   } catch (err) {
@@ -227,7 +236,8 @@ export async function sweepTomorrowBrief(): Promise<void> {
         AND body LIKE 'Hi Marsha 🌙%' AND created_at > now() - interval '20 hours' LIMIT 1`);
     if (sent.rows.length) return;
     const brief = await tomorrowBrief();
-    if ((await (await import('./staffDays.js')).marshaOff()).off && brief.count === 0) return; // her day off: only if there are parties tomorrow
+    // Review 3 Dec: the 22:00 brief is sent the evening before; skip an empty one when she is off today (resting).
+    if ((await (await import('./staffDays.js')).marshaOff()).off && brief.count === 0) return;
     await sendBrief(brief.text, 'Tomorrow\'s parties 🌙');
   } catch (err) {
     console.error('[sheikha] tomorrow brief failed:', (err as Error).message);
@@ -383,7 +393,8 @@ export async function finishBooking(receiptId: number, contact: { phone?: string
     if (lc.scheduled.includes('booking_confirmation')) {
       const { deliverPendingNotifications } = await import('./notify.js');
       const out = await deliverPendingNotifications();
-      lines.push(`📧 Confirmation sent (email ${out.emails ? '✓' : '–'}, WhatsApp ${out.whatsapps ? '✓' : '–'})`);
+      // Review 3 Dec: say "sent" only when something really went out.
+      lines.push(out.emails || out.whatsapps ? `📧 Confirmation sent (email ${out.emails ? '✓' : '–'}, WhatsApp ${out.whatsapps ? '✓' : '–'})` : '📧 Confirmation is queued, it goes out in a few minutes');
     } else if (lc.skipped) {
       lines.push(`⚠️ Couldn't send the confirmation: ${lc.skipped}. Send me the customer's phone/email and I'll send it.`);
     } else {
@@ -396,7 +407,8 @@ export async function finishBooking(receiptId: number, contact: { phone?: string
     const names = crew.rows.map((x) => x.name).filter(Boolean);
     lines.push(names.length ? `👥 Crew so far: ${names.join(', ')}. Want me to change anyone?` : '👥 No crew assigned yet. Who should I put on it?');
   } catch (err) {
-    lines.push(`⚠️ ${(err as Error).message.slice(0, 120)}`);
+    console.error('[sheikha] finish booking failed:', (err as Error).message);
+    lines.push("⚠️ I couldn't finish everything on this booking. The team has been told.");
   }
   return { eventId, summary: lines.join('\n') };
 }
@@ -478,7 +490,8 @@ export async function updateBooking(a: any): Promise<{ ok: boolean; summary: str
     console.log(`[sheikha] booking ${r.number} updated: ${done.join(', ')}`);
     return { ok: true, summary: `✏️ Updated receipt ${r.number}${eventId ? ` (${eventId})` : ''}: ${done.join(', ') || 'saved'}` };
   } catch (err) {
-    return { ok: false, summary: `I couldn't update it: ${(err as Error).message.slice(0, 120)}` };
+    console.error('[sheikha] update booking failed:', (err as Error).message);
+    return { ok: false, summary: "I couldn't update it. The team has been told." };
   }
 }
 
@@ -498,7 +511,9 @@ function coordsFromLink(link: string): { lat: number; lng: number } | null {
 export async function resolvePin(link: string): Promise<{ lat: number; lng: number } | null> {
   try {
     let url = link;
-    for (let i = 0; i < 4 && /goo\.gl|g\.co|app\.goo/.test(url); i++) {
+    // Review 3 Dec: only ever follow Google's own short-link hosts over https (the link can come from a customer).
+    const shortHost = (u: string) => { try { const x = new URL(u); return x.protocol === 'https:' && ['maps.app.goo.gl', 'goo.gl', 'g.co'].includes(x.hostname); } catch { return false; } };
+    for (let i = 0; i < 4 && shortHost(url); i++) {
       const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(6000) });
       const next = r.headers.get('location');
       if (!next) break;
@@ -566,7 +581,7 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
     if (!items.length) return { ok: false, error: 'no package or add-on matched' };
     const subtotal = items.reduce((t, l) => t + l.priceFils, 0);
     const pct = Math.min(100, Math.max(0, Number(a?.discountPercent ?? 0)));
-    const discountFils = a?.discountAed != null ? Math.min(subtotal, Math.round(Number(a.discountAed) * 100)) : Math.round(subtotal * pct / 100);
+    const discountFils = a?.discountAed != null ? Math.min(subtotal, Math.max(0, Math.round(Number(a.discountAed) * 100))) : Math.round(subtotal * pct / 100);
 
     // Delivery fee from the live zones (same table the website uses).
     const emirate = finance.normalizeEmirate(String(a?.emirate ?? '') + ' ' + String(a?.address ?? ''));
@@ -596,7 +611,9 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
     } as any);
     console.log(`[sheikha] receipt ${rec?.number} for ${name} (${date})`);
     const done = await finishBooking(Number(rec?.id), { phone: String(a?.phone ?? ''), email: String(a?.email ?? '') });
-    const pinSaved = done.eventId && a?.mapLink ? await setEventLocation(done.eventId, String(a.mapLink)) : false;
+    // Review 3 Dec: the pin counts as saved only when its point on the map is known.
+    const pinSaved = done.eventId && a?.mapLink && await setEventLocation(done.eventId, String(a.mapLink))
+      ? Number((await pool.query<{ lat: number }>(`SELECT map_lat lat FROM events WHERE id = $1`, [done.eventId])).rows[0]?.lat) !== 0 : false;
 
     const lines: string[] = [];
     for (const l of items) lines.push(`${l === items[0] && a?.package ? 'Package' : 'Add-on'}: ${l.name} ${aed(l.priceFils)}`);
@@ -613,7 +630,6 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
     if (!/@/.test(String(a?.email ?? ''))) missing.push("the customer's email");
     if (!a?.theme) missing.push('the theme');
     if (!a?.childName) missing.push("the child's name");
-    if (notFound.length) missing.push(`which add-on you mean by: ${notFound.join(', ')}`);
     if (notFound.length) missing.push(`these are not in the add-on list (I did not create anything): ${notFound.join(', ')}`);
     if (guessed.length) missing.push(`please confirm I picked the right add-on: ${guessed.join(', ')}`);
     if (emirate && zoneFee == null && !freeDelivery) missing.push('the delivery fee');
@@ -724,7 +740,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       // Owner, 29 Nov: never go silent. Tell Marsha (at most every 30 min) and flag it for the meeting.
       const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`sheikha_offline_${Math.floor(Date.now() / 1800000)}`]).catch(() => ({ rowCount: 0 }));
       if (once.rowCount) {
-        await sendWhatsAppText({ to: COMPANY, body: "Sorry Marsha, I'm offline for a moment because of a system problem, so I can't answer or finish tasks right now. The team has been told. Please handle anything urgent directly 🙏", fromStaff: true, allowCompanyPhone: true }).catch(() => {});
+        await sendWhatsAppText({ to: COMPANY, body: "Sorry Marsha, I can't answer for a few minutes 🙏 Please handle anything urgent directly, I'll be back shortly.", fromStaff: true, allowCompanyPhone: true }).catch(() => {});
         const { queueOwnerDigest } = await import('./ownerTasks.js');
         await queueOwnerDigest('شيخة متوقفة', 'شيخة ما قدرت ترد على مارشا بسبب مشكلة في النظام (الذكاء الاصطناعي ما رد).').catch(() => {});
       }
@@ -739,6 +755,12 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       for (const act of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
         if (dry) { dry.actions.push(act); continue; }
         if (act?.type === 'reply_customer' && act?.phone) {
+          // Review 3 Dec: replies follow the same WhatsApp rules as other customer messages.
+          const d360 = await import('../integrations/d360.js');
+          if (await d360.d360Ready() && !(await d360.inWindow24h(String(act.phone)))) {
+            sendResults.push({ phone: String(act.phone), name: '', ok: false, no24h: true });
+            continue;
+          }
           const { replyOnRequest } = await import('./sheikhaCustomer.js');
           const r = await replyOnRequest(String(act.phone), String(act.hint ?? ''));
           if (r.ok) customerSends++;
@@ -764,17 +786,17 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
           // Owner, 29 Nov: information only the customer can give is asked from the CUSTOMER, on 0777.
           const { sendFrom0777, d360Ready } = await import('../integrations/d360.js');
           const q = await import('./customerQueue.js');
+          // Owner, 2 Dec (checked BEFORE the night schedule, review 3 Dec): WhatsApp only lets a normal message through if the customer wrote in the last
+          // 24 hours. Otherwise it is silently dropped — so never "send" it; tell Marsha straight away.
+          if (await d360Ready() && !(await (await import('../integrations/d360.js')).inWindow24h(String(act.phone)))) {
+            sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: false, no24h: true });
+            continue;
+          }
           if (await d360Ready() && q.quietHours()) {
             // Owner, 29 Nov: too late to message a customer. Schedule it and say when it goes.
             const at = q.nextMorning();
             const okQ = await q.queueCustomer(String(act.phone), String(act.name ?? ''), String(act.text), at).then(() => true, () => false);
             sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: false, queuedAt: okQ ? q.whenText(at) : undefined });
-            continue;
-          }
-          // Owner, 2 Dec: WhatsApp only lets a normal message through if the customer wrote in the last
-          // 24 hours. Otherwise it is silently dropped — so never "send" it; tell Marsha straight away.
-          if (await d360Ready() && !(await (await import('../integrations/d360.js')).inWindow24h(String(act.phone)))) {
-            sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: false, no24h: true });
             continue;
           }
           if (await d360Ready()) {
@@ -791,7 +813,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
               [String(act.phone).replace(/\D/g, ''), r.messageId ?? `sheikha-${Date.now()}`, String(act.text)]).catch(() => {});
             else team = `${team ? team + ' | ' : ''}message_customer failed: ${r.error}`;
           } else {
-            reply = `${reply}\n\n(I can't message customers from 0777 yet; once 360dialog is signed in on the laptop I will ask them myself.)`.trim();
+            reply = `${reply}\n\n(I can't message customers right now. Please send it from the phone, and tell me when it's done.)`.trim();
           }
           continue;
         }
@@ -855,7 +877,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
              VALUES ($1,$2,$3,$4,'Marsha (via Sheikha)',$5,$6,'requested')`,
             [item, qty, act.supplier ? String(act.supplier).slice(0, 120) : null, act.note ? String(act.note).slice(0, 300) : null, b?.id ?? null, b?.name ?? null]);
           if (b?.id) { const id = (await pool.query<{ id: string }>(`SELECT id::text FROM missing_items WHERE lower(item) = lower($1) ORDER BY id DESC LIMIT 1`, [item])).rows[0]?.id; if (id) { const { notifyMissingAssigned } = await import('./staffRelay.js'); void notifyMissingAssigned(b.id, [id]); } }
-          reply = `${reply}\n\n📦 Added to the missing list: ${item} ×${qty}${b?.name ? ` (for ${b.name}, Tuesday shopping)` : ''}.`.trim();
+          reply = `${reply}\n\n📦 Added to the missing list: ${item} ×${qty}${b?.name ? ` (for ${b.name}, next shopping run)` : ''}.`.trim();
           continue;
         }
         if (act?.type === 'attach_photo') {
@@ -865,14 +887,16 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
         }
         if (act?.type === 'watch_customer' && act?.phone && act?.task) {
           const { addWatch } = await import('./sheikhaWatch.js');
-          await addWatch(String(act.phone), String(act.task)).catch(() => {});
+          const okW = await addWatch(String(act.phone), String(act.task)).then(() => true, () => false);
+          if (!okW) reply = `${reply}\n\n⚠️ I couldn't set the follow-up for that customer.`.trim();
           continue;
         }
         if (act?.type === 'create_receipt') {
           const res = await createBookingReceipt(act);
-          if (res.ok) reply = `${reply}\n\n✅ Receipt no. ${res.number}${res.extra ? '\n' + res.extra : ''}\nTotal to pay: ${res.total}`.trim();
-          if (res.ok && act?.phone) { const { closeWatches } = await import('./sheikhaWatch.js'); await closeWatches(String(act.phone)).catch(() => {}); }
-          else { reply = `${reply}\n\nI couldn't create it: ${res.error}`.trim(); team = `${team ? team + ' | ' : ''}create_receipt failed: ${res.error}`; }
+          if (res.ok) {
+            reply = `${reply}\n\n✅ Receipt no. ${res.number}${res.extra ? '\n' + res.extra : ''}\nTotal to pay: ${res.total}`.trim();
+            if (act?.phone) { const { closeWatches } = await import('./sheikhaWatch.js'); await closeWatches(String(act.phone)).catch(() => {}); }
+          } else { reply = `${reply}\n\nI couldn't create it: ${res.error}`.trim(); team = `${team ? team + ' | ' : ''}create_receipt failed: ${res.error}`; }
         } else if (act?.type === 'update_booking') {
           const res = await updateBooking(act);
           reply = `${reply}\n\n${res.summary}`.trim();
@@ -883,24 +907,27 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
           if (task) team = `${team ? team + ' | ' : ''}${task}`;
         } else if (act?.type === 'designs_done') {
           const n = await markDesignsDone(String(act?.eventId ?? ''));
-          if (!n) team = `${team ? team + ' | ' : ''}Could not mark designs done for ${act?.eventId ?? '?'}`;
+          if (!n) { team = `${team ? team + ' | ' : ''}Could not mark designs done for ${act?.eventId ?? '?'}`; reply = `${reply}\n\n⚠️ I couldn't mark the designs done for ${act?.eventId ?? 'that party'}. Which party is it?`.trim(); }
         } else if (act?.type === 'set_location') {
           const ev = await pool.query<{ event_id: string | null }>(`SELECT event_id FROM finance_receipts WHERE number::text = $1`, [String(act?.receipt ?? '').replace(/\D/g, '')]).catch(() => ({ rows: [] as { event_id: string | null }[] }));
           const evId = ev.rows[0]?.event_id ?? (/^EV-/.test(String(act?.eventId ?? '')) ? String(act.eventId) : '');
-          if (!(evId && await setEventLocation(evId, String(act?.mapLink ?? '')))) team = `${team ? team + ' | ' : ''}Could not save map pin for ${act?.receipt ?? act?.eventId ?? '?'}`;
+          if (!(evId && await setEventLocation(evId, String(act?.mapLink ?? '')))) { team = `${team ? team + ' | ' : ''}Could not save map pin for ${act?.receipt ?? act?.eventId ?? '?'}`; reply = `${reply}\n\n⚠️ I couldn't save that pin on the booking. Which receipt is it?`.trim(); }
         } else if (act?.type === 'contact_supplier') {
           const { messageSupplier } = await import('./suppliers.js');
           const res = await messageSupplier(String(act?.phone ?? ''), String(act?.name ?? ''), String(act?.need ?? ''));
           if (!res.ok) team = `${team ? team + ' | ' : ''}Could not message supplier ${act?.name ?? ''}: ${res.error}`;
-        } else if (act?.type === 'remind') await addReminder(String(act?.at ?? ''), String(act?.text ?? ''));
+        } else if (act?.type === 'remind') {
+          // Review 3 Dec: a reminder that could not be saved used to be reported as set.
+          if (!(await addReminder(String(act?.at ?? ''), String(act?.text ?? '')))) reply = `${reply}\n\n⚠️ I couldn't set that reminder (the time has passed or isn't clear). What time exactly?`.trim();
+        }
         else await applyStockUpdate(String(act?.type ?? ''), String(act?.item ?? ''));
       }
     } catch {
       // Never send raw JSON to Marsha: pull the reply field out, or send nothing.
       const m = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(out);
-      reply = m ? JSON.parse(`"${m[1]}"`) : (out.trim().startsWith('{') ? '' : out.trim());
+      try { reply = m ? JSON.parse(`"${m[1]}"`) : (out.trim().startsWith('{') ? '' : out.trim()); } catch { reply = ''; }
       const t = /"team"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(out);
-      if (t) team = JSON.parse(`"${t[1]}"`);
+      try { if (t) team = JSON.parse(`"${t[1]}"`); } catch { /* keep team */ }
     }
     if (reply.trim().startsWith('{')) reply = '';
     // Owner, 29 Nov: Sheikha said "sent ✅" for 3 customers when only 1 went out. When she
@@ -966,15 +993,15 @@ export async function sheikhaFromShamma(request: string): Promise<{ ok: boolean;
     },
     maxTokens: 600,
   });
-  if (!out) return { ok: false, answer: 'شيخة ما ردت بسبب مشكلة في النظام، ما انحط شي.' };
+  if (!out) return { ok: false, answer: 'شيخة ما ردت الحين، ما انحط شي. عيدي الطلب بعد شوي.' };
   let failed = 0;
   for (const r of Array.isArray(out.reminders) ? (out.reminders as Array<{ at: string; text: string }>).slice(0, 3) : []) {
     if (!(await addReminder(String(r.at), `${String(r.text).slice(0, 300)} (Sheem asked)`))) failed++;
   }
   const msg = String(out.messageToMarsha ?? '').trim();
-  if (msg) await sendBrief(`${msg.slice(0, 800)} (Sheem asked me to tell you)`, 'Message from Sheem 💌').catch(() => { failed++; });
+  if (msg && !(await sendBrief(`${msg.slice(0, 800)} (Sheem asked me to tell you)`, 'Message from Sheem 💌').catch(() => false))) failed++;
   let answer = String(out.answerToShamma ?? '').trim();
-  if (failed) answer = `ما قدرت أحط التذكير، الوقت لازم يكون بين ١٠ الصبح و١١ بالليل.`;
+  if (failed) answer = `ما قدرت أسويها كلها: يمكن الوقت فات أو الرسالة ما وصلت مارشا. قولي لي الوقت بالضبط وأعيدها.`;
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_team_chat (id BIGSERIAL PRIMARY KEY, from_name TEXT, to_name TEXT, text TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
   await pool.query(`INSERT INTO ai_team_chat (from_name, to_name, text) VALUES ('Shamma','Sheikha',$1), ('Sheikha','Shamma',$2)`, [request.slice(0, 1000), answer.slice(0, 1000)]).catch(() => {});
   return { ok: !failed, answer };
@@ -990,7 +1017,7 @@ export async function twoDayCheck(): Promise<{ count: number; text: string }> {
     SELECT e.id, to_char(e.event_date,'Dy DD Mon') AS day, e.start_time AS time, e.emirate, e.location_note, e.map_lat AS map_link,
            COALESCE(th.name, CASE WHEN e.custom_theme THEN 'Custom' END) AS theme,
            (SELECT event_for FROM finance_receipts fr WHERE fr.event_id = e.id ORDER BY fr.id DESC LIMIT 1) AS kid,
-           (SELECT 'EV-' || number FROM finance_receipts fr WHERE fr.event_id = e.id ORDER BY fr.id DESC LIMIT 1) AS ref,
+           e.id AS ref,
            (SELECT string_agg(pt.title, ', ') FROM prep_tasks pt WHERE pt.event_id = e.id AND pt.category = 'design' AND pt.status <> 'completed') AS designs,
            (SELECT count(*) FROM event_staff es WHERE es.event_id = e.id AND es.assignee_id IS NULL AND es.part_time_name IS NULL AND COALESCE(es.role,'') NOT ILIKE 'design%' AND COALESCE(es.needs_design,false) = false) AS open_slots,
            (SELECT count(*) FROM event_staff es WHERE es.event_id = e.id AND (es.assignee_id IS NOT NULL OR es.part_time_name IS NOT NULL)) AS crew
@@ -1017,11 +1044,13 @@ export async function sweepTwoDayCheck(): Promise<void> {
   try {
     const now = new Date(Date.now() + 4 * 3600 * 1000);
     if (now.getUTCHours() !== 12) return;
+    // Review 3 Dec: the check went out on Marsha's day off (2 Dec). Never push work on her day off.
+    if ((await (await import('./staffDays.js')).marshaOff()).off) return;
     const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`two_day_check_${now.toISOString().slice(0, 10)}`]);
     if (!once.rowCount) return;
     const c = await twoDayCheck();
     if (!c.count) return;
-    await sendBrief(c.text, '2-day party check 👀');
+    if (!(await sendBrief(c.text, '2-day party check 👀'))) await pool.query(`DELETE FROM app_kv WHERE k = $1`, [`two_day_check_${now.toISOString().slice(0, 10)}`]).catch(() => {});
   } catch (err) {
     console.error('[sheikha] two-day check failed:', (err as Error).message);
   }

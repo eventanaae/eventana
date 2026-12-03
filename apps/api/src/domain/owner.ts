@@ -103,6 +103,20 @@ export type DryResult = { reply: string; team: string; actions: unknown[] };
 export async function ownerInbound(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: DryResult): Promise<void> {
   try {
     if (!msg.text.trim()) return;
+    // Review 3 Dec: the owner often sends a few messages in a row (or a voice note + text) and got one
+    // answer per message. Wait a few seconds; only the LAST message of a burst is answered, with all of it.
+    const live = !dry && !String(msg.messageId).endsWith('-retry');
+    if (live) {
+      await new Promise((ok) => setTimeout(ok, 7000));
+      const newer = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone, 9) = '566069616' AND direction = 'in'
+          AND created_at > (SELECT created_at FROM whatsapp_messages WHERE wa_message_id = $1 LIMIT 1) LIMIT 1`, [msg.messageId]).catch(() => ({ rowCount: 0 }));
+      if (newer.rowCount) return;
+      const burst = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone, 9) = '566069616' AND direction = 'in'
+          AND COALESCE(body,'') <> '' AND created_at > now() - interval '3 minutes'
+          AND created_at > COALESCE((SELECT max(created_at) FROM whatsapp_messages WHERE right(phone, 9) = '566069616' AND direction = 'out' AND sent_by = 'agent'), now() - interval '1 day')
+        ORDER BY created_at LIMIT 10`).catch(() => ({ rows: [] as { body: string }[] }));
+      if (burst.rows.length > 1) msg = { ...msg, text: burst.rows.map((m) => m.body).join('\n') };
+    }
     let reply = '', team = '';
     // Owner, 29 Nov: an update ask gets the fixed, ordered layout from the real records.
     const { isUpdateAsk, ownerUpdate } = await import('./ownerUpdate.js');
@@ -202,11 +216,11 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
             }
           }
         }
-        catch { const m = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(out); reply = m ? JSON.parse(`"${m[1]}"`) : (out.trim().startsWith('{') ? '' : out.trim()); }
+        catch { const m = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(out); try { reply = m ? JSON.parse(`"${m[1]}"`) : (out.trim().startsWith('{') ? '' : out.trim()); } catch { reply = ''; } }
       }
     }
     if (dry && (!reply || reply.startsWith('{'))) { dry.reply = '(NO ANSWER)'; dry.team = team; return; }
-    if (!reply || reply.startsWith('{')) { const { todaySpend, dailyCaps } = await import('../integrations/anthropic.js'); const capped = (await todaySpend()).usd >= dailyCaps().essential; reply = capped ? `🛑 وصلنا الحد اليومي للذكاء الاصطناعي (${dailyCaps().essential} دولار)، فما أقدر أرد لين باجر.` : 'ما قدرت أرد على رسالتج الحين 🙏 وصلت للفريق، وبرد عليج بأقرب وقت.'; team = team || msg.text.slice(0, 480); }
+    if (!reply || reply.startsWith('{')) { const { todaySpend, dailyCaps } = await import('../integrations/anthropic.js'); const capped = (await todaySpend()).usd >= dailyCaps().essential; reply = capped ? 'ما قدرت أرد على رسالتج الحين 🙏 وصلت الحد اليومي، أرد عليج أول شي باجر الصبح.' : 'ما قدرت أرد على رسالتج الحين 🙏 وصلت للفريق، وبرد عليج بأقرب وقت.'; team = team || msg.text.slice(0, 480); }
     // Owner task protocol (28 Nov): every request becomes a tracked task with one responsible
     // employee; Shamma tells her who has it, and the result/delay reaches her automatically.
     // Owner, 30 Nov: Shamma's chat answers stay short and plain (the update she asks for is long by design).
@@ -233,6 +247,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
     for (const body of parts.slice(0, 6)) {
       const r = await sendWhatsAppText({ to: OWNER_PHONE, body: body.slice(0, 3900), fromStaff: true });
       if (r.ok) await recordOutboundMessage({ phone: OWNER_PHONE, body, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+      else console.error('[owner] reply send failed:', r.error);
     }
   } catch (err) {
     console.error('[owner] reply failed:', (err as Error).message);
