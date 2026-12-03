@@ -196,6 +196,15 @@ export async function markDesignsDone(eventId: string): Promise<number> {
   return n;
 }
 
+/** Owner, 3 Dec (rebuild §5, §31): every action an assistant takes is logged with its real result,
+ * so «done» can always be checked against evidence. GET /api/team/actions reads it. */
+export async function logAction(who: string, type: string, input: unknown, ok: boolean, result: string): Promise<void> {
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_action_log (id BIGSERIAL PRIMARY KEY, who TEXT NOT NULL, type TEXT NOT NULL,
+      input JSONB, ok BOOLEAN NOT NULL, result TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await pool.query(`INSERT INTO ai_action_log (who, type, input, ok, result) VALUES ($1,$2,$3,$4,$5)`,
+    [who, type.slice(0, 60), JSON.stringify(input ?? null).slice(0, 4000), ok, String(result).slice(0, 2000)]);
+}
+
 /** Send one of Sheikha's daily briefs to Marsha (text in the 24h window, else the staff template). */
 export async function sendBrief(text: string, title: string): Promise<boolean> {
   const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = '564500777'
@@ -706,7 +715,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
     if ((today.rows[0]?.n ?? 0) >= 150) { console.error('[sheikha] daily cap reached, not replying'); return; }
     const system = [
       await livePrompt('sheikha', SHEIKHA_BASE),
-      '', 'EVENTANA OPS GUIDE (know this system completely; teach Marsha from it):', OPS_GUIDE, '', await facts(), '', await lookups(msg.text), '', await (await import('../integrations/waMedia.js')).recentPhotosText(), '', 'RECENT CHAT:', await thread(),
+      '', 'EVENTANA OPS GUIDE (know this system completely; teach Marsha from it):', OPS_GUIDE, '', await facts(), '', await (await import('./readiness.js')).readinessText(7), '', await lookups(msg.text), '', await (await import('../integrations/waMedia.js')).recentPhotosText(), '', 'RECENT CHAT:', await thread(),
       // The owner's newest rules go LAST so they always win (owner, 29 Nov).
       '', await teamRules(),
     ].join('\n');
@@ -752,175 +761,186 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
     try {
       const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
       reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
-      for (const act of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
+      // Review 3 Dec (rebuild): up to 8 actions; each runs on its own (one failure never stops the rest),
+      // and every action is written to the action log with its real result as evidence.
+      for (const act of Array.isArray(j.actions) ? j.actions.slice(0, 8) : []) {
         if (dry) { dry.actions.push(act); continue; }
-        if (act?.type === 'reply_customer' && act?.phone) {
-          // Review 3 Dec: replies follow the same WhatsApp rules as other customer messages.
-          const d360 = await import('../integrations/d360.js');
-          if (await d360.d360Ready() && !(await d360.inWindow24h(String(act.phone)))) {
-            sendResults.push({ phone: String(act.phone), name: '', ok: false, no24h: true });
-            continue;
+        const before = reply, teamBefore = team;
+        let crashed: string | null = null;
+        try {
+          await (async () => {
+          if (act?.type === 'reply_customer' && act?.phone) {
+            // Review 3 Dec: replies follow the same WhatsApp rules as other customer messages.
+            const d360 = await import('../integrations/d360.js');
+            if (await d360.d360Ready() && !(await d360.inWindow24h(String(act.phone)))) {
+              sendResults.push({ phone: String(act.phone), name: '', ok: false, no24h: true });
+              return;
+            }
+            const { replyOnRequest } = await import('./sheikhaCustomer.js');
+            const r = await replyOnRequest(String(act.phone), String(act.hint ?? ''));
+            if (r.ok) customerSends++;
+            if (!r.ok) sendResults.push({ phone: String(act.phone), name: '', ok: false });
+            reply = `${reply}\n\n${r.ok ? `✅ Sent to the customer ending ${String(act.phone).replace(/\D/g, '').slice(-4)}:\n"${r.sent}"` : `I didn't send anything: ${r.error}`}`.trim();
+            return;
           }
-          const { replyOnRequest } = await import('./sheikhaCustomer.js');
-          const r = await replyOnRequest(String(act.phone), String(act.hint ?? ''));
-          if (r.ok) customerSends++;
-          if (!r.ok) sendResults.push({ phone: String(act.phone), name: '', ok: false });
-          reply = `${reply}\n\n${r.ok ? `✅ Sent to the customer ending ${String(act.phone).replace(/\D/g, '').slice(-4)}:\n"${r.sent}"` : `I didn't send anything: ${r.error}`}`.trim();
-          continue;
-        }
-        if (act?.type === 'send_photos' && act?.phone) {
-          // Owner, 30 Nov («شيخة ما تشتغل»): forward Marsha's latest photos to a customer, now or at her time.
-          const ph = await pool.query<{ url: string }>(`SELECT url FROM wa_media WHERE right(phone, 9) = '564500777' AND kind = 'image'
-              AND url IS NOT NULL AND created_at > now() - interval '3 hours' ORDER BY created_at DESC LIMIT $1`, [Math.min(10, Math.max(1, Number(act.count) || 10))]);
-          const urls = ph.rows.map((x) => x.url).reverse();
-          if (!urls.length) { reply = `${reply}\n\nI couldn't find your photos from the last 3 hours, can you send them again? 🙏`.trim(); continue; }
-          const q = await import('./customerQueue.js');
-          const m2 = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/.exec(String(act.at ?? '').trim());
-          const at = m2 ? new Date(`${m2[1]}T${m2[2]}:00+04:00`) : new Date();
-          await q.queueCustomer(String(act.phone), String(act.name ?? ''), JSON.stringify({ photos: urls, text: String(act.text ?? '') }), at);
-          const when = m2 ? q.whenText(at) : 'in a minute';
-          reply = `${reply}\n\n✅ ${urls.length} photo(s)${act.text ? ' + your message' : ''} will go to ${act.name ? act.name + ' ' : ''}${tapNumber(String(act.phone))} ${when}. I'll tell you when it's sent.`.trim();
-          continue;
-        }
-        if (act?.type === 'message_customer' && act?.phone && act?.text) {
-          // Owner, 29 Nov: information only the customer can give is asked from the CUSTOMER, on 0777.
-          const { sendFrom0777, d360Ready } = await import('../integrations/d360.js');
-          const q = await import('./customerQueue.js');
-          // Owner, 2 Dec (checked BEFORE the night schedule, review 3 Dec): WhatsApp only lets a normal message through if the customer wrote in the last
-          // 24 hours. Otherwise it is silently dropped — so never "send" it; tell Marsha straight away.
-          if (await d360Ready() && !(await (await import('../integrations/d360.js')).inWindow24h(String(act.phone)))) {
-            sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: false, no24h: true });
-            continue;
+          if (act?.type === 'send_photos' && act?.phone) {
+            // Owner, 30 Nov («شيخة ما تشتغل»): forward Marsha's latest photos to a customer, now or at her time.
+            const ph = await pool.query<{ url: string }>(`SELECT url FROM wa_media WHERE right(phone, 9) = '564500777' AND kind = 'image'
+                AND url IS NOT NULL AND created_at > now() - interval '3 hours' ORDER BY created_at DESC LIMIT $1`, [Math.min(10, Math.max(1, Number(act.count) || 10))]);
+            const urls = ph.rows.map((x) => x.url).reverse();
+            if (!urls.length) { reply = `${reply}\n\nI couldn't find your photos from the last 3 hours, can you send them again? 🙏`.trim(); return; }
+            const q = await import('./customerQueue.js');
+            const m2 = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/.exec(String(act.at ?? '').trim());
+            const at = m2 ? new Date(`${m2[1]}T${m2[2]}:00+04:00`) : new Date();
+            await q.queueCustomer(String(act.phone), String(act.name ?? ''), JSON.stringify({ photos: urls, text: String(act.text ?? '') }), at);
+            const when = m2 ? q.whenText(at) : 'in a minute';
+            reply = `${reply}\n\n✅ ${urls.length} photo(s)${act.text ? ' + your message' : ''} will go to ${act.name ? act.name + ' ' : ''}${tapNumber(String(act.phone))} ${when}. I'll tell you when it's sent.`.trim();
+            return;
           }
-          if (await d360Ready() && q.quietHours()) {
-            // Owner, 29 Nov: too late to message a customer. Schedule it and say when it goes.
-            const at = q.nextMorning();
-            const okQ = await q.queueCustomer(String(act.phone), String(act.name ?? ''), String(act.text), at).then(() => true, () => false);
-            sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: false, queuedAt: okQ ? q.whenText(at) : undefined });
-            continue;
+          if (act?.type === 'message_customer' && act?.phone && act?.text) {
+            // Owner, 29 Nov: information only the customer can give is asked from the CUSTOMER, on 0777.
+            const { sendFrom0777, d360Ready } = await import('../integrations/d360.js');
+            const q = await import('./customerQueue.js');
+            // Owner, 2 Dec (checked BEFORE the night schedule, review 3 Dec): WhatsApp only lets a normal message through if the customer wrote in the last
+            // 24 hours. Otherwise it is silently dropped — so never "send" it; tell Marsha straight away.
+            if (await d360Ready() && !(await (await import('../integrations/d360.js')).inWindow24h(String(act.phone)))) {
+              sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: false, no24h: true });
+              return;
+            }
+            if (await d360Ready() && q.quietHours()) {
+              // Owner, 29 Nov: too late to message a customer. Schedule it and say when it goes.
+              const at = q.nextMorning();
+              const okQ = await q.queueCustomer(String(act.phone), String(act.name ?? ''), String(act.text), at).then(() => true, () => false);
+              sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: false, queuedAt: okQ ? q.whenText(at) : undefined });
+              return;
+            }
+            if (await d360Ready()) {
+              const r = await sendFrom0777(String(act.phone), String(act.text).slice(0, 1500));
+              if (r.ok) customerSends++;
+              let queuedAt: string | undefined;
+              if (!r.ok) {
+                const at = q.nextSlot();
+                if (await q.queueCustomer(String(act.phone), String(act.name ?? ''), String(act.text), at).then(() => true, () => false)) queuedAt = q.whenText(at);
+              }
+              sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: r.ok, queuedAt });
+              await new Promise((ok) => setTimeout(ok, 2500)); // space sends: 360dialog limits back-to-back messages
+              if (r.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+                [String(act.phone).replace(/\D/g, ''), r.messageId ?? `sheikha-${Date.now()}`, String(act.text)]).catch(() => {});
+              else team = `${team ? team + ' | ' : ''}message_customer failed: ${r.error}`;
+            } else {
+              reply = `${reply}\n\n(I can't message customers right now. Please send it from the phone, and tell me when it's done.)`.trim();
+            }
+            return;
           }
-          if (await d360Ready()) {
-            const r = await sendFrom0777(String(act.phone), String(act.text).slice(0, 1500));
+          if (act?.type === 'send_offer' && act?.phone && act?.offer) {
+            // Owner, 29 Nov: the approved offer message reaches customers even after 24 hours. Only when Marsha asks.
+            const q = await import('./customerQueue.js');
+            const lang = String(act.lang) === 'ar' ? 'ar' : 'en';
+            const nm = String(act.name ?? '').trim() || (lang === 'ar' ? 'فيكم' : 'there');
+            const tpl = { kind: 'offer', lang, name: nm, offer: String(act.offer) };
+            if (q.quietHours()) {
+              const at = q.nextMorning();
+              const okQ = await q.queueCustomer(String(act.phone), String(act.name ?? ''), JSON.stringify(tpl), at, true).then(() => true, () => false);
+              sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: false, queuedAt: okQ ? q.whenText(at) : undefined });
+              return;
+            }
+            const { sendOffer0777 } = await import('../integrations/d360.js');
+            const r = await sendOffer0777(String(act.phone), lang, nm, tpl.offer);
             if (r.ok) customerSends++;
             let queuedAt: string | undefined;
             if (!r.ok) {
               const at = q.nextSlot();
-              if (await q.queueCustomer(String(act.phone), String(act.name ?? ''), String(act.text), at).then(() => true, () => false)) queuedAt = q.whenText(at);
+              if (await q.queueCustomer(String(act.phone), String(act.name ?? ''), JSON.stringify(tpl), at, true).then(() => true, () => false)) queuedAt = q.whenText(at);
+              team = `${team ? team + ' | ' : ''}send_offer failed: ${r.error}`;
             }
             sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: r.ok, queuedAt });
-            await new Promise((ok) => setTimeout(ok, 2500)); // space sends: 360dialog limits back-to-back messages
             if (r.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
-              [String(act.phone).replace(/\D/g, ''), r.messageId ?? `sheikha-${Date.now()}`, String(act.text)]).catch(() => {});
-            else team = `${team ? team + ' | ' : ''}message_customer failed: ${r.error}`;
-          } else {
-            reply = `${reply}\n\n(I can't message customers right now. Please send it from the phone, and tell me when it's done.)`.trim();
+              [String(act.phone).replace(/\D/g, ''), r.messageId ?? `offer-${Date.now()}`, r.text]).catch(() => {});
+            await new Promise((ok) => setTimeout(ok, 2500));
+            return;
           }
-          continue;
-        }
-        if (act?.type === 'send_offer' && act?.phone && act?.offer) {
-          // Owner, 29 Nov: the approved offer message reaches customers even after 24 hours. Only when Marsha asks.
-          const q = await import('./customerQueue.js');
-          const lang = String(act.lang) === 'ar' ? 'ar' : 'en';
-          const nm = String(act.name ?? '').trim() || (lang === 'ar' ? 'فيكم' : 'there');
-          const tpl = { kind: 'offer', lang, name: nm, offer: String(act.offer) };
-          if (q.quietHours()) {
-            const at = q.nextMorning();
-            const okQ = await q.queueCustomer(String(act.phone), String(act.name ?? ''), JSON.stringify(tpl), at, true).then(() => true, () => false);
-            sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: false, queuedAt: okQ ? q.whenText(at) : undefined });
-            continue;
+          if (act?.type === 'update_service_price' && act?.service && Number(act?.priceAED) > 0) {
+            const fils = Math.round(Number(act.priceAED) * 100);
+            const r = await pool.query<{ name: string; old: string }>(
+              `UPDATE services s SET price_fils = $2 FROM (SELECT id, price_fils AS old FROM services WHERE lower(trim(name)) = lower(trim($1)) LIMIT 1) o
+                WHERE s.id = o.id RETURNING s.name, (o.old / 100)::text AS old`, [String(act.service), fils]).catch(() => ({ rows: [] as any[] }));
+            reply = `${reply}\n\n${r.rows[0] ? `✅ Price updated in Ops: *${r.rows[0].name}* AED ${r.rows[0].old} → AED ${Number(act.priceAED).toLocaleString('en-US')}` : `I couldn't find a service called "${act.service}" in Ops.`}`.trim();
+            if (r.rows[0]) { const { loadConfig } = await import('./settings.js'); await loadConfig(pool, { fresh: true }).catch(() => {}); }
+            return;
           }
-          const { sendOffer0777 } = await import('../integrations/d360.js');
-          const r = await sendOffer0777(String(act.phone), lang, nm, tpl.offer);
-          if (r.ok) customerSends++;
-          let queuedAt: string | undefined;
-          if (!r.ok) {
-            const at = q.nextSlot();
-            if (await q.queueCustomer(String(act.phone), String(act.name ?? ''), JSON.stringify(tpl), at, true).then(() => true, () => false)) queuedAt = q.whenText(at);
-            team = `${team ? team + ' | ' : ''}send_offer failed: ${r.error}`;
+          if (act?.type === 'rename_receipt_lines' && Array.isArray(act?.from) && String(act?.to ?? '').trim()) {
+            const from = (act.from as unknown[]).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
+            const to = String(act.to).trim().slice(0, 120);
+            const r = await pool.query<{ number: string }>(
+              `UPDATE finance_receipts SET line_items = (
+                  SELECT jsonb_agg(CASE WHEN lower(trim(li->>'name')) = ANY($1) THEN jsonb_set(li, '{name}', to_jsonb($2::text)) ELSE li END)
+                    FROM jsonb_array_elements(line_items) li)
+                WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(line_items) li WHERE lower(trim(li->>'name')) = ANY($1))
+                RETURNING number::text`, [from, to]).catch(() => ({ rows: [] as any[] }));
+            reply = `${reply}\n\n✅ Renamed to *${to}* on ${r.rows.length} receipt(s)${r.rows.length ? `: ${r.rows.map((x) => x.number).join(', ')}` : ''}. Prices, quantities and payments unchanged, nothing sent to customers.`.trim();
+            return;
           }
-          sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: r.ok, queuedAt });
-          if (r.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
-            [String(act.phone).replace(/\D/g, ''), r.messageId ?? `offer-${Date.now()}`, r.text]).catch(() => {});
-          await new Promise((ok) => setTimeout(ok, 2500));
-          continue;
-        }
-        if (act?.type === 'update_service_price' && act?.service && Number(act?.priceAED) > 0) {
-          const fils = Math.round(Number(act.priceAED) * 100);
-          const r = await pool.query<{ name: string; old: string }>(
-            `UPDATE services s SET price_fils = $2 FROM (SELECT id, price_fils AS old FROM services WHERE lower(trim(name)) = lower(trim($1)) LIMIT 1) o
-              WHERE s.id = o.id RETURNING s.name, (o.old / 100)::text AS old`, [String(act.service), fils]).catch(() => ({ rows: [] as any[] }));
-          reply = `${reply}\n\n${r.rows[0] ? `✅ Price updated in Ops: *${r.rows[0].name}* AED ${r.rows[0].old} → AED ${Number(act.priceAED).toLocaleString('en-US')}` : `I couldn't find a service called "${act.service}" in Ops.`}`.trim();
-          if (r.rows[0]) { const { loadConfig } = await import('./settings.js'); await loadConfig(pool, { fresh: true }).catch(() => {}); }
-          continue;
-        }
-        if (act?.type === 'rename_receipt_lines' && Array.isArray(act?.from) && String(act?.to ?? '').trim()) {
-          const from = (act.from as unknown[]).map((x) => String(x).trim().toLowerCase()).filter(Boolean);
-          const to = String(act.to).trim().slice(0, 120);
-          const r = await pool.query<{ number: string }>(
-            `UPDATE finance_receipts SET line_items = (
-                SELECT jsonb_agg(CASE WHEN lower(trim(li->>'name')) = ANY($1) THEN jsonb_set(li, '{name}', to_jsonb($2::text)) ELSE li END)
-                  FROM jsonb_array_elements(line_items) li)
-              WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(line_items) li WHERE lower(trim(li->>'name')) = ANY($1))
-              RETURNING number::text`, [from, to]).catch(() => ({ rows: [] as any[] }));
-          reply = `${reply}\n\n✅ Renamed to *${to}* on ${r.rows.length} receipt(s)${r.rows.length ? `: ${r.rows.map((x) => x.number).join(', ')}` : ''}. Prices, quantities and payments unchanged, nothing sent to customers.`.trim();
-          continue;
-        }
-        if (act?.type === 'add_missing' && String(act?.item ?? '').trim()) {
-          const item = String(act.item).trim().slice(0, 120);
-          const dup = await pool.query(`SELECT 1 FROM missing_items WHERE status IN ('requested','ordered') AND lower(item) = lower($1) LIMIT 1`, [item]);
-          if (dup.rowCount) { reply = `${reply}\n\n(${item} is already on the missing list.)`.trim(); continue; }
-          const { BUYER_SQL } = await import('./buyer.js');
-          const b = (await pool.query<{ id: string; name: string }>(BUYER_SQL)).rows[0];
-          const qty = Math.max(1, Math.min(999, Number(act.quantity) || 1));
-          await pool.query(
-            `INSERT INTO missing_items (item, quantity, supplier, note, reported_by, assigned_to, assigned_name, status)
-             VALUES ($1,$2,$3,$4,'Marsha (via Sheikha)',$5,$6,'requested')`,
-            [item, qty, act.supplier ? String(act.supplier).slice(0, 120) : null, act.note ? String(act.note).slice(0, 300) : null, b?.id ?? null, b?.name ?? null]);
-          if (b?.id) { const id = (await pool.query<{ id: string }>(`SELECT id::text FROM missing_items WHERE lower(item) = lower($1) ORDER BY id DESC LIMIT 1`, [item])).rows[0]?.id; if (id) { const { notifyMissingAssigned } = await import('./staffRelay.js'); void notifyMissingAssigned(b.id, [id]); } }
-          reply = `${reply}\n\n📦 Added to the missing list: ${item} ×${qty}${b?.name ? ` (for ${b.name}, next shopping run)` : ''}.`.trim();
-          continue;
-        }
-        if (act?.type === 'attach_photo') {
-          const res = await attachPhotoAction(act, '564500777');
-          reply = `${reply}\n\n${res.ok ? `📎 Photo attached to receipt ${res.number} in Ops.` : `I couldn't attach it: ${res.error}.`}`.trim();
-          continue;
-        }
-        if (act?.type === 'watch_customer' && act?.phone && act?.task) {
-          const { addWatch } = await import('./sheikhaWatch.js');
-          const okW = await addWatch(String(act.phone), String(act.task)).then(() => true, () => false);
-          if (!okW) reply = `${reply}\n\n⚠️ I couldn't set the follow-up for that customer.`.trim();
-          continue;
-        }
-        if (act?.type === 'create_receipt') {
-          const res = await createBookingReceipt(act);
-          if (res.ok) {
-            reply = `${reply}\n\n✅ Receipt no. ${res.number}${res.extra ? '\n' + res.extra : ''}\nTotal to pay: ${res.total}`.trim();
-            if (act?.phone) { const { closeWatches } = await import('./sheikhaWatch.js'); await closeWatches(String(act.phone)).catch(() => {}); }
-          } else { reply = `${reply}\n\nI couldn't create it: ${res.error}`.trim(); team = `${team ? team + ' | ' : ''}create_receipt failed: ${res.error}`; }
-        } else if (act?.type === 'update_booking') {
-          const res = await updateBooking(act);
-          reply = `${reply}\n\n${res.summary}`.trim();
-          if (!res.ok) team = `${team ? team + ' | ' : ''}update_booking failed: ${res.summary}`;
-        } else if (act?.type === 'ask_sultan') {
-          // Owner, 29 Nov: Sheikha reads 0777 herself; an old-style ask is only logged for the team.
-          const task = String(act?.task ?? '').trim().slice(0, 400);
-          if (task) team = `${team ? team + ' | ' : ''}${task}`;
-        } else if (act?.type === 'designs_done') {
-          const n = await markDesignsDone(String(act?.eventId ?? ''));
-          if (!n) { team = `${team ? team + ' | ' : ''}Could not mark designs done for ${act?.eventId ?? '?'}`; reply = `${reply}\n\n⚠️ I couldn't mark the designs done for ${act?.eventId ?? 'that party'}. Which party is it?`.trim(); }
-        } else if (act?.type === 'set_location') {
-          const ev = await pool.query<{ event_id: string | null }>(`SELECT event_id FROM finance_receipts WHERE number::text = $1`, [String(act?.receipt ?? '').replace(/\D/g, '')]).catch(() => ({ rows: [] as { event_id: string | null }[] }));
-          const evId = ev.rows[0]?.event_id ?? (/^EV-/.test(String(act?.eventId ?? '')) ? String(act.eventId) : '');
-          if (!(evId && await setEventLocation(evId, String(act?.mapLink ?? '')))) { team = `${team ? team + ' | ' : ''}Could not save map pin for ${act?.receipt ?? act?.eventId ?? '?'}`; reply = `${reply}\n\n⚠️ I couldn't save that pin on the booking. Which receipt is it?`.trim(); }
-        } else if (act?.type === 'contact_supplier') {
-          const { messageSupplier } = await import('./suppliers.js');
-          const res = await messageSupplier(String(act?.phone ?? ''), String(act?.name ?? ''), String(act?.need ?? ''));
-          if (!res.ok) team = `${team ? team + ' | ' : ''}Could not message supplier ${act?.name ?? ''}: ${res.error}`;
-        } else if (act?.type === 'remind') {
-          // Review 3 Dec: a reminder that could not be saved used to be reported as set.
-          if (!(await addReminder(String(act?.at ?? ''), String(act?.text ?? '')))) reply = `${reply}\n\n⚠️ I couldn't set that reminder (the time has passed or isn't clear). What time exactly?`.trim();
-        }
-        else await applyStockUpdate(String(act?.type ?? ''), String(act?.item ?? ''));
+          if (act?.type === 'add_missing' && String(act?.item ?? '').trim()) {
+            const item = String(act.item).trim().slice(0, 120);
+            const dup = await pool.query(`SELECT 1 FROM missing_items WHERE status IN ('requested','ordered') AND lower(item) = lower($1) LIMIT 1`, [item]);
+            if (dup.rowCount) { reply = `${reply}\n\n(${item} is already on the missing list.)`.trim(); return; }
+            const { BUYER_SQL } = await import('./buyer.js');
+            const b = (await pool.query<{ id: string; name: string }>(BUYER_SQL)).rows[0];
+            const qty = Math.max(1, Math.min(999, Number(act.quantity) || 1));
+            await pool.query(
+              `INSERT INTO missing_items (item, quantity, supplier, note, reported_by, assigned_to, assigned_name, status)
+               VALUES ($1,$2,$3,$4,'Marsha (via Sheikha)',$5,$6,'requested')`,
+              [item, qty, act.supplier ? String(act.supplier).slice(0, 120) : null, act.note ? String(act.note).slice(0, 300) : null, b?.id ?? null, b?.name ?? null]);
+            if (b?.id) { const id = (await pool.query<{ id: string }>(`SELECT id::text FROM missing_items WHERE lower(item) = lower($1) ORDER BY id DESC LIMIT 1`, [item])).rows[0]?.id; if (id) { const { notifyMissingAssigned } = await import('./staffRelay.js'); void notifyMissingAssigned(b.id, [id]); } }
+            reply = `${reply}\n\n📦 Added to the missing list: ${item} ×${qty}${b?.name ? ` (for ${b.name}, next shopping run)` : ''}.`.trim();
+            return;
+          }
+          if (act?.type === 'attach_photo') {
+            const res = await attachPhotoAction(act, '564500777');
+            reply = `${reply}\n\n${res.ok ? `📎 Photo attached to receipt ${res.number} in Ops.` : `I couldn't attach it: ${res.error}.`}`.trim();
+            return;
+          }
+          if (act?.type === 'watch_customer' && act?.phone && act?.task) {
+            const { addWatch } = await import('./sheikhaWatch.js');
+            const okW = await addWatch(String(act.phone), String(act.task)).then(() => true, () => false);
+            if (!okW) reply = `${reply}\n\n⚠️ I couldn't set the follow-up for that customer.`.trim();
+            return;
+          }
+          if (act?.type === 'create_receipt') {
+            const res = await createBookingReceipt(act);
+            if (res.ok) {
+              reply = `${reply}\n\n✅ Receipt no. ${res.number}${res.extra ? '\n' + res.extra : ''}\nTotal to pay: ${res.total}`.trim();
+              if (act?.phone) { const { closeWatches } = await import('./sheikhaWatch.js'); await closeWatches(String(act.phone)).catch(() => {}); }
+            } else { reply = `${reply}\n\nI couldn't create it: ${res.error}`.trim(); team = `${team ? team + ' | ' : ''}create_receipt failed: ${res.error}`; }
+          } else if (act?.type === 'update_booking') {
+            const res = await updateBooking(act);
+            reply = `${reply}\n\n${res.summary}`.trim();
+            if (!res.ok) team = `${team ? team + ' | ' : ''}update_booking failed: ${res.summary}`;
+          } else if (act?.type === 'ask_sultan') {
+            // Owner, 29 Nov: Sheikha reads 0777 herself; an old-style ask is only logged for the team.
+            const task = String(act?.task ?? '').trim().slice(0, 400);
+            if (task) team = `${team ? team + ' | ' : ''}${task}`;
+          } else if (act?.type === 'designs_done') {
+            const n = await markDesignsDone(String(act?.eventId ?? ''));
+            if (!n) { team = `${team ? team + ' | ' : ''}Could not mark designs done for ${act?.eventId ?? '?'}`; reply = `${reply}\n\n⚠️ I couldn't mark the designs done for ${act?.eventId ?? 'that party'}. Which party is it?`.trim(); }
+          } else if (act?.type === 'set_location') {
+            const ev = await pool.query<{ event_id: string | null }>(`SELECT event_id FROM finance_receipts WHERE number::text = $1`, [String(act?.receipt ?? '').replace(/\D/g, '')]).catch(() => ({ rows: [] as { event_id: string | null }[] }));
+            const evId = ev.rows[0]?.event_id ?? (/^EV-/.test(String(act?.eventId ?? '')) ? String(act.eventId) : '');
+            if (!(evId && await setEventLocation(evId, String(act?.mapLink ?? '')))) { team = `${team ? team + ' | ' : ''}Could not save map pin for ${act?.receipt ?? act?.eventId ?? '?'}`; reply = `${reply}\n\n⚠️ I couldn't save that pin on the booking. Which receipt is it?`.trim(); }
+          } else if (act?.type === 'contact_supplier') {
+            const { messageSupplier } = await import('./suppliers.js');
+            const res = await messageSupplier(String(act?.phone ?? ''), String(act?.name ?? ''), String(act?.need ?? ''));
+            if (!res.ok) team = `${team ? team + ' | ' : ''}Could not message supplier ${act?.name ?? ''}: ${res.error}`;
+          } else if (act?.type === 'remind') {
+            // Review 3 Dec: a reminder that could not be saved used to be reported as set.
+            if (!(await addReminder(String(act?.at ?? ''), String(act?.text ?? '')))) reply = `${reply}\n\n⚠️ I couldn't set that reminder (the time has passed or isn't clear). What time exactly?`.trim();
+          }
+          else await applyStockUpdate(String(act?.type ?? ''), String(act?.item ?? ''));
+          })();
+        } catch (e) { crashed = (e as Error).message; reply = `${reply}\n\n⚠️ I couldn't finish one step (${String(act?.type ?? 'action')}). The team has been told.`.trim(); }
+        const delta = reply.slice(before.length).trim(), teamDelta = team.slice(teamBefore.length);
+        const ok = !crashed && !/couldn't|could not|⚠️|❌|not sent|failed/i.test(delta + teamDelta);
+        await logAction('sheikha', String(act?.type ?? '?'), act, ok, crashed ?? (delta || teamDelta || 'done (no message)')).catch(() => {});
       }
     } catch {
       // Never send raw JSON to Marsha: pull the reply field out, or send nothing.

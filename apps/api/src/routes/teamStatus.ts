@@ -445,6 +445,19 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     clearKpiCache();
     return { ok: true, saved: n };
   });
+  // Rebuild (3 Dec): event readiness (green/amber/red from Ops data) and the assistants' action log (evidence).
+  app.get('/api/team/readiness', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const days = Math.min(60, Math.max(1, Number((request.query as { days?: string }).days ?? 14)));
+    return { events: await (await import('../domain/readiness.js')).eventReadiness(days) };
+  });
+  app.get('/api/team/actions', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const r = await pool.query(`SELECT id, who, type, ok, left(result, 300) AS result, created_at FROM ai_action_log ORDER BY id DESC LIMIT 100`).catch(() => ({ rows: [] }));
+    return { actions: r.rows };
+  });
   app.post('/api/team/board-base', async (request, reply) => {
     const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });

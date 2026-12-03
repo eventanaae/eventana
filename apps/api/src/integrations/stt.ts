@@ -40,6 +40,8 @@ async function shortAudio(bytes: Uint8Array, mime: string, key: string, region: 
   });
   if (!r.ok) { console.error(`[stt] short ${lang} ${r.status}: ${(await r.text()).slice(0, 200)}`); return null; }
   const j = (await r.json()) as { RecognitionStatus?: string; DisplayText?: string };
+  // Rebuild 3 Dec: 18% of customer voice notes on 0777 came back empty with no log. Say why.
+  if (j.RecognitionStatus !== 'Success' || !j.DisplayText?.trim()) console.error(`[stt] short ${lang}: ${j.RecognitionStatus ?? 'no status'} (${bytes.length} bytes)`);
   return j.RecognitionStatus === 'Success' && j.DisplayText?.trim() ? j.DisplayText.trim() : null;
 }
 
