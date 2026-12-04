@@ -914,7 +914,7 @@ export async function approveBankTransaction(
     const note = (opts.note ?? '').toString().trim().slice(0, 500) || null;
     const exp = await db.query<{ id: string }>(
       `INSERT INTO expenses (category, description, amount_fils, vendor, spent_on, receipt_url, payment_method, recorded_by, source, note, line_items, extra_charges)
-       VALUES ($1,$2,$3,$4,COALESCE($5::date, current_date),$6,$7,$8,'bank',$9,$10::jsonb,$11::jsonb) RETURNING id`,
+       VALUES ($1,$2,$3,$4,COALESCE($5::date, (now() AT TIME ZONE 'Asia/Dubai')::date),$6,$7,$8,'bank',$9,$10::jsonb,$11::jsonb) RETURNING id`,
       [category, description, amountFils, vendor, spentOn, receiptUrl, paymentMethod, actor, note, JSON.stringify(opts.lineItems ?? []), JSON.stringify(opts.charges ?? {})],
     );
     const expenseId = String(exp.rows[0].id);

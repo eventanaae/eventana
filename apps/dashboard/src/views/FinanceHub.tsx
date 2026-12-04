@@ -68,9 +68,22 @@ function AccountingTab() {
   const [edit, setEdit] = useState<{ key: string; vendor: string; name: string; account: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const reloadCoa = (y: string) => { setCoa(null); setTxns({}); setOpenSup({}); api.expenseAccounts(y).then(setCoa).catch(() => setCoa({ accounts: [] })); };
-  useEffect(() => { api.finAccounting().then(setAcc).catch(() => setAcc({ accounts: [] })); }, []);
+  // Finance review (owner, 4 Dec): a failed load shows an error, never «AED 0.00» as if real; a year change
+  // keeps the page (no full spinner) and only the newest answer is used (fast clicks can't mix years).
+  const [err, setErr] = useState<string | null>(null);
+  const [coaLoading, setCoaLoading] = useState(false);
+  const [editErr, setEditErr] = useState<string | null>(null);
+  const reqId = useRef(0);
+  const reloadCoa = (y: string) => {
+    const my = ++reqId.current;
+    setCoaLoading(true); setTxns({}); setOpenSup({});
+    api.expenseAccounts(y).then((r) => { if (my === reqId.current) { setCoa(r); setErr(null); } })
+      .catch(() => { if (my === reqId.current) setErr('Could not load the accounts. Pull down to refresh.'); })
+      .finally(() => { if (my === reqId.current) setCoaLoading(false); });
+  };
+  useEffect(() => { api.finAccounting().then(setAcc).catch(() => setErr('Could not load Cash & receivables. Pull down to refresh.')); }, []);
   useEffect(() => { reloadCoa(year); }, [year]);
+  if (err && (!acc || !coa)) return <Empty>⚠️ {err}</Empty>;
   if (!acc || !coa) return <Spinner />;
 
   const allAccounts: string[] = (coa.accounts ?? []).map((a: any) => a.account);
@@ -80,26 +93,31 @@ function AccountingTab() {
     if (!txns[key]) {
       setTxns((t) => ({ ...t, [key]: 'loading' }));
       api.expenseTxns(account, vendor, year).then((r) => setTxns((t) => ({ ...t, [key]: r.rows })))
-        .catch(() => setTxns((t) => ({ ...t, [key]: [] })));
+        .catch(() => setTxns((t) => { const n = { ...t }; delete n[key]; return n; }));
     }
   };
   const saveEdit = async () => {
     if (!edit) return;
     const nm = edit.name.trim(); const ac = edit.account.trim();
-    if ((!nm || nm === edit.vendor) && (!ac)) { setEdit(null); return; }
-    setSaving(true);
+    const oldAc = edit.key.split('|||')[0];
+    const newName = nm && nm !== edit.vendor ? nm : undefined;
+    // Finance review: a rename used to also send the current account, moving the vendor's OTHER accounts into it.
+    const newAcct = ac && ac !== oldAc ? ac : undefined;
+    if (!newName && !newAcct) { setEdit(null); return; }
+    setSaving(true); setEditErr(null);
     try {
-      await api.vendorEdit(edit.vendor, nm && nm !== edit.vendor ? nm : undefined, ac || undefined);
+      await api.vendorEdit(edit.vendor, newName, newAcct);
       setEdit(null); reloadCoa(year);
-    } catch { /* keep dialog open on error */ } finally { setSaving(false); }
+    } catch (e) { setEditErr((e as Error)?.message || 'Could not save. Try again.'); } finally { setSaving(false); }
   };
 
-  const years = ['all', '2026', '2025', '2024', '2023'];
+  const years = ['all', ...((coa.years as string[] | undefined)?.length ? coa.years as string[] : ['2026', '2025', '2024', '2023'])];
   const needle = q.trim().toLowerCase();
   const accounts: any[] = (coa.accounts ?? []).filter((a: any) => !needle
     || prettyCat(a.account).toLowerCase().includes(needle)
     || a.suppliers.some((s: any) => (s.vendor || '').toLowerCase().includes(needle)));
-  const grand = (coa.accounts ?? []).reduce((n: number, a: any) => n + a.totalFils, 0);
+  // Finance review: the total is the total of what is shown (it ignored the filter before).
+  const grand = accounts.reduce((n: number, a: any) => n + a.totalFils, 0);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -131,7 +149,7 @@ function AccountingTab() {
           ))}
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', background: '#fbeff5', borderRadius: 10, marginBottom: 10 }}>
-          <span style={{ ...fredoka(13.5), color: C.ink }}>Total{year !== 'all' ? ` · ${year}` : ''}</span>
+          <span style={{ ...fredoka(13.5), color: C.ink }}>Total{year !== 'all' ? ` · ${year}` : ''}{needle ? ' · filtered' : ''}{coaLoading ? ' · updating…' : ''}</span>
           <span style={{ ...fredoka(16), color: C.pinkDeep, fontVariantNumeric: 'tabular-nums' }}>AED {money(grand)}</span>
         </div>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔎 Filter by account or vendor…"
@@ -181,6 +199,7 @@ function AccountingTab() {
                               style={{ border: `1px solid ${C.line}`, borderRadius: 8, padding: '8px 10px', fontSize: 12.5, fontWeight: 700, color: C.ink, background: '#fff' }}>
                               {allAccounts.map((ac) => <option key={ac} value={ac}>{prettyCat(ac)}</option>)}
                             </select>
+                            {editErr && <div style={{ fontSize: 11.5, color: C.red, fontWeight: 700 }}>⚠️ {editErr}</div>}
                             <div style={{ display: 'flex', gap: 8 }}>
                               <Button onClick={saveEdit} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
                               <Button tone="ghost" onClick={() => setEdit(null)}>Cancel</Button>
@@ -526,27 +545,34 @@ function ReceiptViewer({ url, onClose }: { url: string; onClose: () => void }) {
 }
 
 function ExpensesTab({ role }: { role?: string }) {
-  const now = new Date();
-  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  // Finance review: "this month" in Dubai time, not the phone's clock.
+  const thisMonth = new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 7);
   const [month, setMonth] = useState(thisMonth);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
+  const expReq = useRef(0);
   const [search, setSearch] = useState('');
   const [data, setData] = useState<any>(null);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const searching = search.trim().length > 0;
-  const load = () =>
-    (searching ? api.expenses(undefined, search.trim()) : api.expenses(month))
-      .then(setData)
-      .catch(() => setData({ expenses: [] }));
+  const load = () => {
+    const my = ++expReq.current;
+    return (searching ? api.expenses(undefined, search.trim()) : api.expenses(month))
+      .then((r) => { if (my === expReq.current) { setData(r); setLoadErr(null); } })
+      .catch(() => { if (my === expReq.current) setLoadErr('Could not load expenses. Pull down to refresh.'); });
+  };
   useEffect(() => {
     const t = setTimeout(load, searching ? 300 : 0); // debounce while typing a search
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month, search]);
+  if (!data && loadErr) return <Empty>⚠️ {loadErr}</Empty>;
   if (!data) return <Spinner />;
   const rows = data.expenses ?? [];
-  const total = rows.reduce((s: number, e: any) => s + (Number(e.amount_fils) || 0), 0);
+  // Search: the server's total covers every match (only the first 300 rows are listed).
+  const total = searching && data.searchTotalFils != null ? Number(data.searchTotalFils) : rows.reduce((s: number, e: any) => s + (Number(e.amount_fils) || 0), 0);
+  const matchCount = searching && data.searchCount != null ? Number(data.searchCount) : rows.length;
   const shiftMonth = (delta: number) => {
     const [y, mo] = month.split('-').map(Number);
     const d = new Date(y, mo - 1 + delta, 1);
@@ -584,7 +610,8 @@ function ExpensesTab({ role }: { role?: string }) {
       )}
       <div style={{ fontSize: 12.5, fontWeight: 700, color: C.muted2, marginBottom: 12 }}>
         {searching ? `Results: ` : 'Total: '}
-        <b style={{ color: C.ink }}>AED {money(total)}</b> · {rows.length} item(s)
+        <b style={{ color: C.ink }}>AED {money(total)}</b> · {matchCount} item(s){matchCount > rows.length ? ` (showing ${rows.length})` : ''}
+        {loadErr && <span style={{ color: C.red }}> · ⚠️ {loadErr}</span>}
       </div>
       {rows.length === 0 && <Empty>{searching ? 'No matching expenses.' : 'No expenses in this month. Use ‹ Prev to browse imported history.'}</Empty>}
       {rows.map((e: any) => (
@@ -599,7 +626,7 @@ function ExpensesTab({ role }: { role?: string }) {
                 <button type="button" style={linkBtn} onClick={() => setViewing(e.receipt_url)}>🧾 Receipt</button>
               )}
               <button type="button" style={linkBtn} onClick={() => setEditing(e)}>Edit</button>
-              <button type="button" style={{ ...linkBtn, color: C.red }} onClick={async () => { if (confirm('Delete this expense?')) { await api.deleteExpense(e.id); load(); } }}>Delete</button>
+              <button type="button" style={{ ...linkBtn, color: C.red }} onClick={async () => { if (confirm('Delete this expense?')) { try { await api.deleteExpense(e.id); } catch { alert('Could not delete it. Try again.'); } load(); } }}>Delete</button>
             </div>
           }
         />

@@ -1641,10 +1641,14 @@ export async function accountingSummary() {
     pool.query(`SELECT COALESCE(sum(amount_fils),0)::bigint v FROM refunds`),
   ]);
   const cashOnHand = Number(receipts.rows[0].v) + Number(paidInv.rows[0].v) - Number(expenses.rows[0].v) - Number(refunds.rows[0].v);
+  // Finance review (owner, 4 Dec): spends still waiting in the Bank Inbox are NOT deducted yet — say so.
+  const pend = await pool.query<{ n: number; v: string }>(`SELECT count(*)::int n, COALESCE(sum(amount_fils),0)::bigint v FROM bank_transactions WHERE status = 'pending' AND direction <> 'credit'`).catch(() => ({ rows: [{ n: 0, v: '0' }] }));
+  const pendN = Number(pend.rows[0]?.n ?? 0), pendV = Number(pend.rows[0]?.v ?? 0);
   const ar = Number(unpaidInv.rows[0].v);
   return {
     accounts: [
-      { group: 'Bank', name: 'Cash on hand', balanceFils: cashOnHand, balanceDisplay: formatAed(cashOnHand) },
+      { group: 'Bank', name: 'Cash on hand', balanceFils: cashOnHand, balanceDisplay: formatAed(cashOnHand),
+        note: `Sales − expenses − refunds since 2023${pendN ? ` · ${pendN} bank spend(s) of ${formatAed(pendV)} still to approve, not deducted yet` : ''}` },
       { group: 'Accounts receivable', name: 'Accounts Receivable (A/R)', balanceFils: ar, balanceDisplay: formatAed(ar), note: `${unpaidInv.rows[0].c} unpaid invoice(s)` },
     ],
     cashOnHandFils: cashOnHand, arFils: ar,

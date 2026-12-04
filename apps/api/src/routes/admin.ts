@@ -2676,7 +2676,8 @@ export async function adminRoutes(app: FastifyInstance) {
     if (categories.length === 0) categories.push(...EXPENSE_CATEGORIES_FALLBACK);
 
     if (search) {
-      const like = `%${search}%`;
+      // Finance review: "50%" or "_" must match literally, not everything.
+      const like = `%${search.replace(/[\\%_]/g, (c) => '\\' + c)}%`;
       const num = Number(search.replace(/[,\s]/g, ''));
       const amountFils = Number.isFinite(num) && num > 0 ? Math.round(num * 100) : null;
       const { rows } = await pool.query(
@@ -2688,7 +2689,15 @@ export async function adminRoutes(app: FastifyInstance) {
           LIMIT 300`,
         [like, amountFils],
       );
+      // Finance review: the total covers EVERY match, not only the first 300 rows shown.
+      const tot = await pool.query<{ n: number; t: string }>(
+        `SELECT count(*)::int AS n, COALESCE(sum(e.amount_fils),0)::bigint AS t FROM expenses e
+          WHERE (e.vendor ILIKE $1 OR e.category ILIKE $1 OR e.description ILIKE $1
+             OR ($2::bigint IS NOT NULL AND e.amount_fils = $2))${salFilter.replace(/category/g, 'e.category')}`,
+        [like, amountFils]).catch(() => ({ rows: [{ n: rows.length, t: '0' }] }));
       return {
+        searchCount: Number(tot.rows[0]?.n ?? rows.length),
+        searchTotalFils: Number(tot.rows[0]?.t ?? 0),
         search,
         categories,
         paymentMethods: PAYMENT_METHODS,
@@ -2723,20 +2732,23 @@ export async function adminRoutes(app: FastifyInstance) {
     const yr = String((request.query as { year?: string })?.year ?? '').trim();
     const yearNum = /^\d{4}$/.test(yr) ? Number(yr) : null;
     const params: any[] = [];
-    let where = `category IS NOT NULL AND btrim(category) <> ''`;
+    // Finance review (owner, 4 Dec): expenses with a blank account are shown under "(uncategorised)" so the
+    // chart adds up to the same money as Cash on hand; vendors are grouped case-insensitively ("Temu" = "TEMU").
+    let where = `true`;
     if (yearNum) { params.push(yearNum); where += ` AND EXTRACT(YEAR FROM spent_on) = $${params.length}`; }
     // Salaries are sensitive — only the owner sees that account anywhere.
-    if (role !== 'owner') where += ` AND lower(btrim(category)) <> 'salaries'`;
+    if (role !== 'owner') where += ` AND lower(btrim(COALESCE(category,''))) <> 'salaries'`;
     const { rows } = await pool.query(
-      `SELECT btrim(category) AS account,
-              COALESCE(NULLIF(btrim(vendor), ''), '') AS vendor,
+      `SELECT COALESCE(NULLIF(btrim(category), ''), '(uncategorised)') AS account,
+              COALESCE(mode() WITHIN GROUP (ORDER BY NULLIF(btrim(vendor), '')), '') AS vendor,
               COUNT(*)::int AS n,
               COALESCE(SUM(amount_fils), 0)::bigint AS total_fils
          FROM expenses
         WHERE ${where}
-        GROUP BY 1, 2`,
+        GROUP BY 1, lower(COALESCE(btrim(vendor), ''))`,
       params,
     );
+    const yrs = await pool.query<{ y: number }>(`SELECT DISTINCT EXTRACT(YEAR FROM spent_on)::int AS y FROM expenses WHERE spent_on IS NOT NULL ORDER BY 1 DESC`).catch(() => ({ rows: [] as { y: number }[] }));
     // Group flat (account, vendor) rows into accounts -> suppliers.
     const byAccount = new Map<
       string,
@@ -2761,7 +2773,7 @@ export async function adminRoutes(app: FastifyInstance) {
       }))
       // Biggest-spend accounts first — where a mis-filed supplier matters most.
       .sort((x, y) => y.totalFils - x.totalFils);
-    return { accounts };
+    return { years: yrs.rows.map((r) => String(r.y)), accounts };
   });
 
   // Individual transactions under one account + supplier (drill-down for the
@@ -2821,7 +2833,10 @@ export async function adminRoutes(app: FastifyInstance) {
     if (newA) { vals.push(newA); sets.push(`category = $${vals.length}`); }
     const res = await pool.query(`UPDATE expenses SET ${sets.join(', ')} WHERE lower(btrim(vendor)) = lower($1)${salGuard}`, vals);
     // keep the suppliers directory name aligned on a rename
-    if (newV) await pool.query(`UPDATE suppliers SET name = $2 WHERE lower(btrim(name)) = lower($1)`, [oldV, newV]).catch(() => {});
+    if (newV) await pool.query(`UPDATE suppliers SET name = $2 WHERE lower(btrim(name)) = lower($1)`, [oldV, newV]).catch((e) => console.error('[vendor-edit] supplier rename failed:', (e as Error).message));
+    // Finance review: the owner's vendor rules must follow her edit, or the next bank row brings the old name back.
+    await pool.query(`UPDATE expense_vendor_rules SET vendor = COALESCE(NULLIF($2,''), vendor), category = COALESCE(NULLIF($3,''), category)
+        WHERE lower(btrim(vendor)) = lower($1)`, [oldV, newV, newA]).catch(() => {});
     logAudit({ actor: String((request as any).staff?.name ?? 'staff'), role, action: 'vendor_edit', target: oldV, detail: b });
     return { ok: true, updated: res.rowCount };
   });
@@ -3177,10 +3192,12 @@ const ITEMS_REQUIRED = {
     // untouched: the WHERE matches nothing. Both writes run in ONE transaction so
     // a failure between them can't leave the expense deleted while its bank row is
     // stuck 'approved' (spend lost) — or vice-versa.
-    await withTransaction(async (db) => {
+    const gone = await withTransaction(async (db) => {
       await db.query(`UPDATE bank_transactions SET status='pending', expense_id=NULL WHERE expense_id = $1`, [id]);
-      await db.query(`DELETE FROM expenses WHERE id = $1`, [id]);
+      return (await db.query(`DELETE FROM expenses WHERE id = $1`, [id])).rowCount ?? 0;
     });
+    // Finance review: say so when nothing was deleted (wrong id / already gone).
+    if (!gone) return reply.status(404).send({ error: 'not_found' });
     return { deleted: true };
   });
 
