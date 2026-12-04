@@ -2773,7 +2773,8 @@ export async function adminRoutes(app: FastifyInstance) {
       }))
       // Biggest-spend accounts first — where a mis-filed supplier matters most.
       .sort((x, y) => y.totalFils - x.totalFils);
-    return { years: yrs.rows.map((r) => String(r.y)), accounts };
+    // Finance review 2: say when an owner-only account is left out, so a manager's total isn't taken as the full one.
+    return { years: yrs.rows.map((r) => String(r.y)), hiddenAccounts: role !== 'owner' ? ['Salaries'] : [], accounts };
   });
 
   // Individual transactions under one account + supplier (drill-down for the
@@ -3142,7 +3143,7 @@ const ITEMS_REQUIRED = {
     // New-rule expenses (created from ITEMS_RULE_START) can't be saved without items;
     // older history can be edited freely.
     {
-      const cur = await pool.query(`SELECT category, line_items, created_at::date >= $2::date AS is_new FROM expenses WHERE id = $1`, [id, ITEMS_RULE_START]);
+      const cur = await pool.query(`SELECT category, line_items, (created_at AT TIME ZONE 'Asia/Dubai')::date >= $2::date AS is_new FROM expenses WHERE id = $1`, [id, ITEMS_RULE_START]);
       const row = cur.rows[0];
       // Salaries are owner-only: a non-owner can't see (404) or file into them.
       if ((request as any).staff?.role !== 'owner') {
