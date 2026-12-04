@@ -17,3 +17,4 @@
 - 2026-12-03 17:15 NOTE: today (Thu) is Marsha's day off this week; the two prep reminders (12:20, 14:15) went on her day off (same-day party). Owner task 93 crew closed too early: the counts were open slots, not names; now owner task 106 (ask names Fri 4 Dec 10:00). Owner task 107: send the 236 bank lines in one go Fri 4 Dec morning.
 - 2026-12-04 10:15 asked Marsha crew names 5–6 Dec (suggested Diana + Dindo for 6 Dec) (owner tasks 106, 110)
 - 2026-12-04 10:15 asked Marsha to clear 172 pending bank lines (AED 38,114) (owner task 107)
+- 2026-12-04 19:15 reminded Marsha once: 6 Dec 4:30pm Dubai crew still empty (owner task 110)
