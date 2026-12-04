@@ -29,6 +29,7 @@ export async function runOneTimeFixes(): Promise<void> {
   await pinsBackfill();
   await notCustomers2Dec();
   await adsAndBankCharges();
+  await zohoRule();
   await bouncySupplier();
 }
 
@@ -112,6 +113,22 @@ async function adsAndBankCharges(): Promise<void> {
     console.log(`[fix] ads/bank charges: ${ads.rowCount} re-filed as Advertising, ${fees.rowCount} as bank fees, ${posted}/${pend.rowCount} pending posted`);
   } catch (err) {
     console.error('[fix] adsAndBankCharges failed:', err);
+  }
+}
+
+/** Owner, 4 Dec: everything from Zoho → vendor "Zoho", category Dues and Subscriptions (old ones too). */
+async function zohoRule(): Promise<void> {
+  try {
+    const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('zoho_rule_4dec') ON CONFLICT (k) DO NOTHING RETURNING k`);
+    if (!m.rowCount) return;
+    const bi = await import('../domain/bankInbox.js');
+    const r = await bi.addVendorRule('zoho', 'Zoho', 'Dues and Subscriptions');
+    const pend = await pool.query<{ id: string }>(`SELECT id::text FROM bank_transactions WHERE status = 'pending' AND direction <> 'credit' AND merchant ~* 'zoho'`);
+    let posted = 0;
+    for (const p of pend.rows) if ((await bi.approveBankTransaction(p.id, {}, 'owner (4 Dec rule)').catch(() => ({ ok: false }))).ok) posted++;
+    console.log(`[fix] zoho: ${r.updated} re-filed, ${posted} pending posted`);
+  } catch (err) {
+    console.error('[fix] zohoRule failed:', err);
   }
 }
 

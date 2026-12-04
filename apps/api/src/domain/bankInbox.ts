@@ -893,7 +893,9 @@ export async function approveBankTransaction(
       ? String(tx.raw_text ?? '').split('\n')[0].slice(0, 300)
       : null;
     const description = (opts.description ?? settlementDesc ?? tx.merchant ?? 'Bank transaction').toString().slice(0, 300);
-    const vendor = (opts.vendor ?? tx.merchant ?? '').toString().trim() || null;
+    // Owner, 4 Dec: vendor rules (e.g. anything from Zoho → vendor "Zoho", Dues and Subscriptions).
+    const rule = await matchVendorRule(String(tx.merchant ?? '')).catch(() => null);
+    const vendor = (opts.vendor ?? rule?.vendor ?? tx.merchant ?? '').toString().trim() || null;
     // Vendor is MANDATORY on every expense (owner's rule). Block approval — on any
     // screen — that would create a vendorless expense, so the approver must set one.
     if (!vendor) return { ok: false, reason: 'vendor_required' };
@@ -904,7 +906,7 @@ export async function approveBankTransaction(
     const isAd = /facebk|facebook|meta ads|meta platforms/i.test(m0);
     const isBankCharge = /^(local transfer fee|international payment fee|foreign exchange transaction f)/i.test(m0) || /\bbank (fee|charge)/i.test(m0);
     const defaultCategory = isAd ? 'Advertising' : (isFee || isBankCharge) ? 'Payments/Bank fees' : isAnthropic ? 'Dues and Subscriptions' : tx.kind === 'transfer' ? 'transfer' : 'general';
-    const category = (opts.category ?? defaultCategory).toString().slice(0, 80);
+    const category = (opts.category ?? rule?.category ?? defaultCategory).toString().slice(0, 80);
     const paymentMethod = opts.paymentMethod ?? (isSettlement ? 'settlement' : tx.kind === 'transfer' ? 'bank_transfer' : 'card');
     const spentOn = opts.spentOn ?? tx.posted_on ?? null;
     const receiptUrl = opts.receiptUrl ?? tx.receipt_url ?? null;
@@ -963,3 +965,36 @@ export async function setBankTransactionReceipt(id: string, receiptUrl: string |
   const r = await pool.query(`UPDATE bank_transactions SET receipt_url=$2 WHERE id=$1 AND status='pending'`, [id, receiptUrl]);
   return (r.rowCount ?? 0) > 0;
 }
+
+/**
+ * Owner's vendor rules (4 Dec): a bank merchant that matches a pattern always gets the same vendor
+ * name and category. Rules live in the database so a new one needs no code change
+ * (POST /api/team/vendor-rules adds one and re-files the old expenses at once).
+ */
+export async function ensureVendorRules(): Promise<void> {
+  await pool.query(`CREATE TABLE IF NOT EXISTS expense_vendor_rules (id BIGSERIAL PRIMARY KEY, pattern TEXT NOT NULL UNIQUE,
+      vendor TEXT NOT NULL, category TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await pool.query(`INSERT INTO expense_vendor_rules (pattern, vendor, category) VALUES
+      ('zoho', 'Zoho', 'Dues and Subscriptions'),
+      ('facebk|facebook', 'Meta (Facebook ads)', 'Advertising')
+    ON CONFLICT (pattern) DO NOTHING`);
+}
+
+export async function matchVendorRule(merchant: string): Promise<{ vendor: string; category: string } | null> {
+  if (!merchant.trim()) return null;
+  await ensureVendorRules();
+  const r = await pool.query<{ vendor: string; category: string }>(
+    `SELECT vendor, category FROM expense_vendor_rules WHERE $1 ~* pattern ORDER BY length(pattern) DESC LIMIT 1`, [merchant]);
+  return r.rows[0] ?? null;
+}
+
+/** Add (or update) a rule and apply it to every existing expense from that merchant. */
+export async function addVendorRule(pattern: string, vendor: string, category: string): Promise<{ updated: number }> {
+  await ensureVendorRules();
+  await pool.query(`INSERT INTO expense_vendor_rules (pattern, vendor, category) VALUES ($1,$2,$3)
+      ON CONFLICT (pattern) DO UPDATE SET vendor = EXCLUDED.vendor, category = EXCLUDED.category`, [pattern, vendor, category]);
+  const u = await pool.query(`UPDATE expenses SET vendor = $2, category = $3 WHERE (vendor ~* $1 OR description ~* $1) AND (vendor IS DISTINCT FROM $2 OR category IS DISTINCT FROM $3)`,
+    [pattern, vendor, category]);
+  return { updated: u.rowCount ?? 0 };
+}
+
