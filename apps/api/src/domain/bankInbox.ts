@@ -898,7 +898,12 @@ export async function approveBankTransaction(
     // screen — that would create a vendorless expense, so the approver must set one.
     if (!vendor) return { ok: false, reason: 'vendor_required' };
     const isFee = isSettlement || tx.source === 'stripe' || tx.source === 'ziina';
-    const defaultCategory = isFee ? 'Payments/Bank fees' : isAnthropic ? 'Dues and Subscriptions' : tx.kind === 'transfer' ? 'transfer' : 'general';
+    // Owner, 4 Dec: every Facebook/Meta charge is Advertising; every bank charge (transfer fee,
+    // international payment fee, foreign-exchange fee) is Payments/Bank fees.
+    const m0 = String(tx.merchant ?? '');
+    const isAd = /facebk|facebook|meta ads|meta platforms/i.test(m0);
+    const isBankCharge = /^(local transfer fee|international payment fee|foreign exchange transaction f)/i.test(m0) || /\bbank (fee|charge)/i.test(m0);
+    const defaultCategory = isAd ? 'Advertising' : (isFee || isBankCharge) ? 'Payments/Bank fees' : isAnthropic ? 'Dues and Subscriptions' : tx.kind === 'transfer' ? 'transfer' : 'general';
     const category = (opts.category ?? defaultCategory).toString().slice(0, 80);
     const paymentMethod = opts.paymentMethod ?? (isSettlement ? 'settlement' : tx.kind === 'transfer' ? 'bank_transfer' : 'card');
     const spentOn = opts.spentOn ?? tx.posted_on ?? null;
