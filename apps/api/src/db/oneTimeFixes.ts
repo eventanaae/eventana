@@ -28,6 +28,7 @@ export async function runOneTimeFixes(): Promise<void> {
   await designChecklist();
   await pinsBackfill();
   await notCustomers2Dec();
+  await adsAndBankCharges();
   await bouncySupplier();
 }
 
@@ -83,6 +84,34 @@ async function bouncySupplier(): Promise<void> {
     await pool.query(`INSERT INTO ai_contact_kind (phone9, kind) VALUES ('582196471','supplier') ON CONFLICT (phone9) DO UPDATE SET kind = EXCLUDED.kind, updated_at = now()`);
   } catch (err) {
     console.error('[fix] bouncySupplier failed:', err);
+  }
+}
+
+/**
+ * Owner, 4 Dec: «الاكسبنس من فيس بوك كلهم خزنهم تحت ادفرتايسمنت، واي بانك جارج تحت بانك جارج».
+ * Re-file existing expenses and post the pending bank rows of those two kinds.
+ */
+async function adsAndBankCharges(): Promise<void> {
+  try {
+    const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('ads_bank_charges_4dec') ON CONFLICT (k) DO NOTHING RETURNING k`);
+    if (!m.rowCount) return;
+    const ads = await pool.query(`UPDATE expenses SET category = 'Advertising'
+        WHERE category <> 'Advertising' AND (vendor ~* '(facebk|facebook)' OR description ~* '(facebk|facebook)')`);
+    const fees = await pool.query(`UPDATE expenses SET category = 'Payments/Bank fees'
+        WHERE category <> 'Payments/Bank fees' AND (vendor ~* '^(local transfer fee|international payment fee|foreign exchange transaction f)'
+          OR description ~* '^(local transfer fee|international payment fee|foreign exchange transaction f)')`);
+    const { approveBankTransaction } = await import('../domain/bankInbox.js');
+    const pend = await pool.query<{ id: string; merchant: string }>(`SELECT id::text, merchant FROM bank_transactions WHERE status = 'pending' AND direction <> 'credit'
+        AND (merchant ~* '(facebk|facebook)' OR merchant ~* '^(local transfer fee|international payment fee|foreign exchange transaction f)')`);
+    let posted = 0;
+    for (const r of pend.rows) {
+      const category = /facebk|facebook/i.test(r.merchant) ? 'Advertising' : 'Payments/Bank fees';
+      const res = await approveBankTransaction(r.id, { category, vendor: /facebk|facebook/i.test(r.merchant) ? 'Meta (Facebook ads)' : r.merchant }, 'owner (4 Dec rule)').catch(() => ({ ok: false }));
+      if (res.ok) posted++;
+    }
+    console.log(`[fix] ads/bank charges: ${ads.rowCount} re-filed as Advertising, ${fees.rowCount} as bank fees, ${posted}/${pend.rowCount} pending posted`);
+  } catch (err) {
+    console.error('[fix] adsAndBankCharges failed:', err);
   }
 }
 
