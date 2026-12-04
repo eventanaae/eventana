@@ -930,7 +930,7 @@ export const api = {
   bankTxManual: (body: { amountFils: number; merchant?: string; source?: string; spentOn?: string; note?: string }) =>
     request<any>(`/api/admin/bank-transactions/manual`, { method: 'POST', body: JSON.stringify(body) }),
   expenseAccounts: (year?: string) =>
-    request<{ accounts: Array<{ account: string; count: number; totalFils: number; totalDisplay: string; suppliers: Array<{ vendor: string; count: number; totalFils: number; totalDisplay: string }> }> }>(
+    request<{ years?: string[]; accounts: Array<{ account: string; count: number; totalFils: number; totalDisplay: string; suppliers: Array<{ vendor: string; count: number; totalFils: number; totalDisplay: string }> }> }>(
       `/api/admin/expense-accounts${year && year !== 'all' ? `?year=${encodeURIComponent(year)}` : ''}`,
     ),
   vendorAccounts: () => request<{ map: Record<string, string> }>('/api/admin/vendor-accounts'),

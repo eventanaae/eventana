@@ -30,6 +30,7 @@ export async function runOneTimeFixes(): Promise<void> {
   await notCustomers2Dec();
   await adsAndBankCharges();
   await zohoRule();
+  await financeReview4Dec();
   await bouncySupplier();
 }
 
@@ -129,6 +130,54 @@ async function zohoRule(): Promise<void> {
     console.log(`[fix] zoho: ${r.updated} re-filed, ${posted} pending posted`);
   } catch (err) {
     console.error('[fix] zohoRule failed:', err);
+  }
+}
+
+/**
+ * Owner, 4 Dec («سو مراجعة كاملة لصفحة الاكاونتنت والاكسبنس»): data fixes found in the review.
+ * Every change is listed in the log; nothing with a receipt-only doubt is deleted.
+ */
+async function financeReview4Dec(): Promise<void> {
+  try {
+    const m = await pool.query(`INSERT INTO app_kv (k) VALUES ('finance_review_4dec') ON CONFLICT (k) DO NOTHING RETURNING k`);
+    if (!m.rowCount) return;
+    const out: string[] = [];
+    // 1) Same vendor written in different letter case → one name (the most used spelling).
+    const variants = await pool.query(`WITH v AS (SELECT lower(btrim(vendor)) k, btrim(vendor) name, count(*) n FROM expenses WHERE COALESCE(btrim(vendor),'') <> '' GROUP BY 1,2),
+        best AS (SELECT DISTINCT ON (k) k, name FROM v ORDER BY k, n DESC, name)
+      UPDATE expenses e SET vendor = best.name FROM best WHERE lower(btrim(e.vendor)) = best.k AND btrim(e.vendor) <> best.name`);
+    out.push(`case variants merged: ${variants.rowCount}`);
+    // 2) Exact duplicates typed twice by hand (same vendor, amount, date and description, no bank link).
+    const dupAnth = await pool.query(`DELETE FROM expenses WHERE id IN (27068, 27073) AND vendor = 'Anthropic' AND source = 'manual'
+        AND NOT EXISTS (SELECT 1 FROM bank_transactions b WHERE b.expense_id = expenses.id)`);
+    out.push(`duplicate Anthropic entries removed: ${dupAnth.rowCount}`);
+    // 3) Taxi rides imported from QuickBooks and typed again by hand a week later (same penny amounts).
+    const dupTaxi = await pool.query(`DELETE FROM expenses WHERE id IN (26975, 26977, 26978) AND source = 'manual' AND vendor = 'Taxi/ Uber'
+        AND NOT EXISTS (SELECT 1 FROM bank_transactions b WHERE b.expense_id = expenses.id)`);
+    out.push(`duplicate taxi entries removed: ${dupTaxi.rowCount}`);
+    // 4) A zero-amount salary line (counts as a payment of nothing).
+    const zero = await pool.query(`DELETE FROM expenses WHERE id = 939 AND amount_fils = 0`);
+    out.push(`zero-amount line removed: ${zero.rowCount}`);
+    // 5) Claude: one vendor, always a subscription (two November charges sat under bank fees).
+    const anth = await pool.query(`UPDATE expenses SET vendor = 'Anthropic', category = 'Dues and Subscriptions' WHERE vendor ~* '^anthropic' AND (vendor <> 'Anthropic' OR category <> 'Dues and Subscriptions')`);
+    out.push(`Anthropic re-filed: ${anth.rowCount}`);
+    // 6) Stripe charges are payment fees, not subscriptions.
+    const stripe = await pool.query(`UPDATE expenses SET category = 'Payments/Bank fees' WHERE lower(btrim(vendor)) = 'stripe' AND category <> 'Payments/Bank fees'`);
+    out.push(`Stripe re-filed: ${stripe.rowCount}`);
+    // 7) Careem rides are delivery/transport.
+    const careem = await pool.query(`UPDATE expenses SET category = 'Shipping and Delivery' WHERE lower(btrim(vendor)) = 'careem' AND category <> 'Shipping and Delivery'`);
+    out.push(`Careem re-filed: ${careem.rowCount}`);
+    // 8) The donation with no vendor.
+    const don = await pool.query(`UPDATE expenses SET vendor = 'Donation' WHERE id = 27425 AND COALESCE(btrim(vendor),'') = ''`);
+    out.push(`donation vendor set: ${don.rowCount}`);
+    // Keep the rules in step so new bank rows land the same way.
+    const { addVendorRule } = await import('../domain/bankInbox.js');
+    await addVendorRule('^anthropic', 'Anthropic', 'Dues and Subscriptions').catch(() => {});
+    await addVendorRule('^stripe$', 'Stripe', 'Payments/Bank fees').catch(() => {});
+    await addVendorRule('^careem', 'Careem', 'Shipping and Delivery').catch(() => {});
+    console.log(`[fix] finance review 4 Dec: ${out.join('; ')}`);
+  } catch (err) {
+    console.error('[fix] financeReview4Dec failed:', err);
   }
 }
 
