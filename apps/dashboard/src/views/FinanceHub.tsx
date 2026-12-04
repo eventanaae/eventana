@@ -152,6 +152,7 @@ function AccountingTab() {
           <span style={{ ...fredoka(13.5), color: C.ink }}>Total{year !== 'all' ? ` · ${year}` : ''}{needle ? ' · filtered' : ''}{coaLoading ? ' · updating…' : ''}</span>
           <span style={{ ...fredoka(16), color: C.pinkDeep, fontVariantNumeric: 'tabular-nums' }}>AED {money(grand)}</span>
         </div>
+        {(coa.hiddenAccounts ?? []).length > 0 && <div style={{ fontSize: 11, color: C.muted2, fontWeight: 600, margin: '-4px 0 10px' }}>Excludes owner-only accounts: {(coa.hiddenAccounts as string[]).join(', ')}</div>}
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔎 Filter by account or vendor…"
           style={{ width: '100%', boxSizing: 'border-box', border: `1px solid ${C.line}`, borderRadius: 10, padding: '9px 12px', fontWeight: 600, fontSize: 12.5, color: C.ink, marginBottom: 12 }} />
         {accounts.length === 0 && <Empty>No matching accounts.</Empty>}
@@ -550,6 +551,8 @@ function ExpensesTab({ role }: { role?: string }) {
   const [month, setMonth] = useState(thisMonth);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const expReq = useRef(0);
+  // Finance review 2: the Bank Inbox reloads with the list (after a delete the bank row returns to it).
+  const [reloadKey, setReloadKey] = useState(0);
   const [search, setSearch] = useState('');
   const [data, setData] = useState<any>(null);
   const [creating, setCreating] = useState(false);
@@ -559,7 +562,7 @@ function ExpensesTab({ role }: { role?: string }) {
   const load = () => {
     const my = ++expReq.current;
     return (searching ? api.expenses(undefined, search.trim()) : api.expenses(month))
-      .then((r) => { if (my === expReq.current) { setData(r); setLoadErr(null); } })
+      .then((r) => { if (my === expReq.current) { setData(r); setLoadErr(null); setReloadKey((n) => n + 1); } })
       .catch(() => { if (my === expReq.current) setLoadErr('Could not load expenses. Pull down to refresh.'); });
   };
   useEffect(() => {
@@ -580,7 +583,7 @@ function ExpensesTab({ role }: { role?: string }) {
   };
   return (
     <>
-    <BankReview role={role} categories={data.categories ?? []} onApproved={load} />
+    <BankReview role={role} categories={data.categories ?? []} onApproved={load} reloadKey={reloadKey} />
     <Panel title="Expenses" action={
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <Button onClick={() => setCreating(true)}>+ New expense</Button>
@@ -601,11 +604,10 @@ function ExpensesTab({ role }: { role?: string }) {
           <input
             type="month"
             value={month}
-            max={thisMonth}
             onChange={(e) => setMonth(e.target.value || thisMonth)}
             style={{ border: '1px solid #e7dfe3', borderRadius: 8, padding: '5px 9px', fontWeight: 700, fontSize: 12.5, color: C.ink }}
           />
-          <button type="button" style={linkBtn} onClick={() => shiftMonth(1)} disabled={month >= thisMonth}>Next ›</button>
+          <button type="button" style={linkBtn} onClick={() => shiftMonth(1)}>Next ›</button>
         </div>
       )}
       <div style={{ fontSize: 12.5, fontWeight: 700, color: C.muted2, marginBottom: 12 }}>
@@ -631,8 +633,8 @@ function ExpensesTab({ role }: { role?: string }) {
           }
         />
       ))}
-      {creating && <ExpenseForm categories={data.categories ?? []} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); load(); }} />}
-      {editing && <EditExpenseForm expense={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
+      {creating && <ExpenseForm categories={data.categories ?? []} onClose={() => setCreating(false)} onSaved={(d?: string) => { setCreating(false); if (d && !searching && d.slice(0, 7) !== month) setMonth(d.slice(0, 7)); else load(); }} />}
+      {editing && <EditExpenseForm expense={editing} categories={data.categories ?? []} onClose={() => setEditing(null)} onSaved={(d?: string) => { setEditing(null); if (d && !searching && d.slice(0, 7) !== month) setMonth(d.slice(0, 7)); else load(); }} />}
       {viewing && <ReceiptViewer url={viewing} onClose={() => setViewing(null)} />}
     </Panel>
     </>
@@ -676,7 +678,7 @@ function SupplierField({ value, suppliers, onChange }: { value: string; supplier
  * it posts as an expense under the chosen account and supplier. Only the OWNER
  * can reject. Renders nothing when there's nothing to review.
  */
-function BankReview({ role, categories, onApproved }: { role?: string; categories: string[]; onApproved: () => void }) {
+function BankReview({ role, categories, onApproved, reloadKey = 0 }: { role?: string; categories: string[]; onApproved: () => void; reloadKey?: number }) {
   const isOwner = role === 'owner';
   const [rows, setRows] = useState<any[] | null>(null);
   const [suppliers, setSuppliers] = useState<string[]>([]);
@@ -703,7 +705,7 @@ function BankReview({ role, categories, onApproved }: { role?: string; categorie
       setSuppliers(Array.from(new Set(names)).sort() as string[]);
     }).catch(() => setSuppliers([]));
     api.vendorAccounts().then((r) => setVendorAcct(r.map || {})).catch(() => setVendorAcct({}));
-  }, []);
+  }, [reloadKey]);
   // When a known vendor is chosen, auto-fill that row's account from history.
   const pickVendor = (id: string, val: string) => {
     setVendor((v) => ({ ...v, [id]: val }));
@@ -965,7 +967,9 @@ function ItemsEditor({ rows, setRows, charges, setCharges, required, amountFils 
   );
 }
 
-function ExpenseForm({ categories, onClose, onSaved }: { categories: string[]; onClose: () => void; onSaved: () => void }) {
+function ExpenseForm({ categories, onClose, onSaved }: { categories: string[]; onClose: () => void; onSaved: (spentOn?: string) => void }) {
+  // Finance review 2: every manual expense was saved as «cash», but Eventana pays by card or transfer.
+  const [payMethod, setPayMethod] = useState('card');
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [supplier, setSupplier] = useState('');
   const [supOpen, setSupOpen] = useState(false);
@@ -1011,8 +1015,8 @@ function ExpenseForm({ categories, onClose, onSaved }: { categories: string[]; o
     if (expenseNeedsItems(category) && lineItems.length === 0) { setErr('Add the items bought, one by one (name + quantity).'); return; }
     setBusy(true); setErr(null);
     try {
-      await api.addExpense({ category, description: description || prettyCat(category), amountFils: fils, vendor: supplier.trim(), spentOn, receiptUrl: receiptUrl || null, paymentMethod: 'cash', lineItems, charges: chargesPayload(charges) });
-      onSaved();
+      await api.addExpense({ category, description: description || prettyCat(category), amountFils: fils, vendor: supplier.trim(), spentOn, receiptUrl: receiptUrl || null, paymentMethod: payMethod, lineItems, charges: chargesPayload(charges) });
+      onSaved(spentOn);
     } catch (e: any) { setErr(e?.message || 'Could not save.'); } finally { setBusy(false); }
   };
   return (
@@ -1082,6 +1086,9 @@ function ExpenseForm({ categories, onClose, onSaved }: { categories: string[]; o
           {categories.map((c) => <option key={c} value={c}>{prettyCat(c)}</option>)}
         </select>
       </Field>
+      <Field label="Paid with"><select value={payMethod} onChange={(e) => setPayMethod(e.target.value)} style={input}>
+        <option value="card">Card</option><option value="bank_transfer">Bank transfer</option><option value="cheque">Cheque</option><option value="cash">Cash</option><option value="other">Other</option>
+      </select></Field>
       <Field label="Amount (AED) *"><input value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} style={input} placeholder="0.00" /></Field>
       <ItemsEditor rows={items} setRows={setItems} charges={charges} setCharges={setCharges} required={expenseNeedsItems(category)} amountFils={parseAedFils(amount)} />
       <Field label="Description / memo"><input value={description} onChange={(e) => setDescription(e.target.value)} style={input} /></Field>
@@ -1090,7 +1097,7 @@ function ExpenseForm({ categories, onClose, onSaved }: { categories: string[]; o
   );
 }
 
-function EditExpenseForm({ expense, onClose, onSaved }: { expense: any; onClose: () => void; onSaved: () => void }) {
+function EditExpenseForm({ expense, categories = [], onClose, onSaved }: { expense: any; categories?: string[]; onClose: () => void; onSaved: (spentOn?: string) => void }) {
   const [category, setCategory] = useState<string>(expense.category || 'other');
   const [vendor, setVendor] = useState<string>(expense.vendor || '');
   const [amount, setAmount] = useState<string>(String((Number(expense.amount_fils) || 0) / 100));
@@ -1118,12 +1125,19 @@ function EditExpenseForm({ expense, onClose, onSaved }: { expense: any; onClose:
         lineItems: itemsPayload(items),
         charges: chargesPayload(charges),
       });
-      onSaved();
+      onSaved(spentOn);
     } catch (e: any) { setErr(e?.message || 'Could not save.'); } finally { setBusy(false); }
   };
   return (
     <Modal title="Edit expense" onClose={onClose} onSave={save} busy={busy || uploading} err={err}>
-      <Field label="Account name"><input value={category} onChange={(e) => setCategory(e.target.value)} style={input} placeholder="e.g. Fuel, Salaries, Supplies" /></Field>
+      <Field label="Account name">
+        {categories.length ? (
+          <select value={categories.some((c) => c.toLowerCase() === category.toLowerCase()) ? categories.find((c) => c.toLowerCase() === category.toLowerCase()) : category} onChange={(e) => setCategory(e.target.value)} style={input}>
+            {!categories.some((c) => c.toLowerCase() === category.toLowerCase()) && <option value={category}>{category}</option>}
+            {categories.map((c) => <option key={c} value={c}>{prettyCat(c)}</option>)}
+          </select>
+        ) : <input value={category} onChange={(e) => setCategory(e.target.value)} style={input} placeholder="e.g. Fuel, Salaries, Supplies" />}
+      </Field>
       <Field label="Supplier name"><input value={vendor} onChange={(e) => setVendor(e.target.value)} style={input} placeholder="e.g. Hot Pack Packaging" /></Field>
       <Field label="Date"><input type="date" value={spentOn} onChange={(e) => setSpentOn(e.target.value)} style={input} /></Field>
       <Field label="Amount (AED) *"><input value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} style={input} placeholder="0.00" /></Field>
