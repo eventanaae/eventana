@@ -443,6 +443,9 @@ export const config = {
     model: env.ANTHROPIC_MODEL ?? 'claude-opus-5',
     /** Owner, 29 Nov: WhatsApp replies must come at once, so chats use the fast model. */
     chatModel: env.ANTHROPIC_CHAT_MODEL ?? 'claude-sonnet-5-5',
+    /** Owner, 3 Dec («يصرفون وايد فلوس ابا بديل ارخص»): Sheikha and Shamma run on Claude Haiku 5.5
+     *  (about 20× cheaper than Sonnet 5.5). ANTHROPIC_ASSISTANT_MODEL can switch it back. */
+    assistantModel: env.ANTHROPIC_ASSISTANT_MODEL ?? 'claude-haiku-5-5',
   },
 
   providers: {

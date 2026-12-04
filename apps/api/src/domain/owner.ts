@@ -128,7 +128,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
       const { livePrompt } = await import('./sheikha.js');
       const system = [
         await livePrompt('shamma', SHAMMA_BASE),
-        '', 'دليل نظام إيفنتانا (بالإنجليزي، للمعلومة بس):', OPS_GUIDE, '', `حجوزات هالشهر: ${month.rows[0]?.n ?? 0}`, await facts(), '', await ownerLookups(msg.text), '',
+        '', 'دليل نظام إيفنتانا (بالإنجليزي، للمعلومة بس):', OPS_GUIDE, '<<SCHEMA>>', '<<DYNAMIC>>', `حجوزات هالشهر: ${month.rows[0]?.n ?? 0}`, await facts(), '', await ownerLookups(msg.text), '',
         'كل طلباتها من التيم (آخر ١٤ يوم + المفتوحة):', await openTasksText(), '',
         'إذا طلبت «ابديت» أو «شو صار» أو «وين وصلتوا» عن طلباتها: لا تعطينها أخبار عامة. عطيها طلباتها هي بالذات، كل طلب بسطر: شو طلبت، والحالة (خلص / شغالين / متوقف وليش)، والنتيجة. الأهم والمتوقف أول. بدون أرقام مهام.',
         await (await import('../integrations/waMedia.js')).recentPhotosText(), '',
@@ -144,7 +144,8 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
       // Full read-only access to the whole database (owner, 29 Nov), on top of the ready-made picture above.
       const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
       const { generateWithTools } = await import('../integrations/anthropic.js');
-      const fullSystem = system + '\n\nعندج كمان أداة query_db: تقرين أي بيانات في النظام كله (كل الحجوزات من أول يوم، الزباين، الدفع، الفواتير، المصاريف، الفريق، المخزون، الرسايل، الإعلانات…). إذا الجواب مب في البيانات فوق، استخدميها قبل لا تردين، ولا تقولين «بتأكد». المبالغ بالفلس (اقسمي على ١٠٠). الوقت بتوقيت دبي.\nجداول النظام:\n' + await dbSchema().catch(() => '');
+      const schemaText = '\n\nعندج كمان أداة query_db: تقرين أي بيانات في النظام كله (كل الحجوزات من أول يوم، الزباين، الدفع، الفواتير، المصاريف، الفريق، المخزون، الرسايل، الإعلانات…). إذا الجواب مب في البيانات فوق، استخدميها قبل لا تردين، ولا تقولين «بتأكد». المبالغ بالفلس (اقسمي على ١٠٠). الوقت بتوقيت دبي.\nجداول النظام:\n' + await dbSchema().catch(() => '');
+      const fullSystem = system.replace('<<SCHEMA>>', () => schemaText);
       const { imagesFor, photoRef } = await import('../integrations/waMedia.js');
       const shImages = imagesFor(saved);
       const shRef = msg.media ? await photoRef(msg.messageId) : '';
@@ -162,14 +163,14 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         images: shImages,
         maxTokens: 3000, // lists (this week's parties, money) ran out of room at 1200 and came back empty
         maxSteps: 4,
-        model: config.anthropic.chatModel,
+        model: config.anthropic.assistantModel,
         tools: [{
           name: 'query_db',
           description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database and get the rows as JSON (max 200 rows). Use it for anything not already in the system prompt.',
           input_schema: { type: 'object', properties: { sql: { type: 'string', description: 'A single SELECT or WITH ... SELECT statement' } }, required: ['sql'] },
         }],
         runTool: async (_name, input) => runReadOnlySql(String(input?.sql ?? '')),
-      }) ?? await generateText({ priority: 'essential', system, prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
+      }) ?? await generateText({ priority: 'essential', model: config.anthropic.assistantModel, system: system.replace('<<SCHEMA>>', '').replace('\n<<DYNAMIC>>\n', '\n'), prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
       if (out) {
         try {
           const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
@@ -264,7 +265,7 @@ export async function plainForOwner(text: string): Promise<string> {
   const lines = text.split('\n').filter((l) => l.trim());
   if (lines.length <= 8 && !TECH_TALK.test(text)) return text;
   const { generateText } = await import('../integrations/anthropic.js');
-  const out = await generateText({
+  const out = await generateText({ model: (await import('../config.js')).config.anthropic.assistantModel,
     priority: 'essential', maxTokens: 3000, // room for the model's thinking, or no text comes back
     system: 'أعد كتابة رسالة الواتساب هذي لشيم (صاحبة الشركة) باللهجة الخليجية: ٨ سطور قصيرة بالأكثر. خل كل رقم ومبلغ واسم عميل وتاريخ وأي سؤال تحتاج تجاوب عليه. شيل أي اسم داخلي أو خطوة تقنية (سلطان، اللابتوب، الواتساب ويب، الـAPI، 360dialog، «النظام»، أرقام المهام والطلبات): قول النتيجة بس. لا تضيف شي جديد. رد بالرسالة بس.',
     prompt: text.slice(0, 5000),

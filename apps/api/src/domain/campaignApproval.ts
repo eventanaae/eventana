@@ -12,7 +12,7 @@ const strip = (h: string) => String(h ?? '').replace(/<style[\s\S]*?<\/style>/gi
 async function campaignTips(subject: string, text: string): Promise<string> {
   const pk = await pool.query<{ name: string; price: number }>(`SELECT name, price_fils / 100 AS price FROM packages WHERE active ORDER BY price_fils`).catch(() => ({ rows: [] as any[] }));
   const { generateText } = await import('../integrations/anthropic.js');
-  const out = await generateText({
+  const out = await generateText({ model: (await import('../config.js')).config.anthropic.assistantModel,
     priority: 'low',
     system: 'You are the marketing lead of Eventana, a kids-party company in the UAE. Review a draft email campaign for the owner and say what is missing or could sell more: a clear offer or deadline, the right package, a photo, a booking link, urgency, the occasion date, Arabic/English, etc. Answer in short Gulf Arabic bullets starting with "• ", 2 to 4 bullets, no intro. Only real gaps, nothing generic.',
     prompt: `Packages we sell: ${pk.rows.map((p) => `${p.name} AED ${p.price}`).join(', ')}\n\nCampaign subject: ${subject}\n\nCampaign text: ${text.slice(0, 2500)}`,
