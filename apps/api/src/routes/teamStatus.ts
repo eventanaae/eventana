@@ -446,6 +446,14 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true, saved: n };
   });
   // Rebuild (3 Dec): event readiness (green/amber/red from Ops data) and the assistants' action log (evidence).
+  // Owner, 4 Dec: expense vendor rules (pattern → vendor + category), applied to old expenses at once.
+  app.post('/api/team/vendor-rules', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { pattern?: string; vendor?: string; category?: string };
+    if (!b.pattern || !b.vendor || !b.category) return reply.code(400).send({ error: 'pattern, vendor, category required' });
+    return { ok: true, ...(await (await import('../domain/bankInbox.js')).addVendorRule(String(b.pattern), String(b.vendor), String(b.category))) };
+  });
   app.get('/api/team/readiness', async (request, reply) => {
     const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
