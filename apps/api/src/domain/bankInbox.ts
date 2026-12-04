@@ -277,7 +277,8 @@ export async function findPossibleDuplicate(
 
 /** Status + decision columns for a new bank row given the duplicate verdict. */
 function dupStatus(v: DupVerdict): { status: string; decidedBy: string | null; flag: string | null } {
-  if (v && (v.kind === 'refund' || v.kind === 'exact')) return { status: 'ignored', decidedBy: 'system (auto: duplicate / refund)', flag: v.text };
+  // Owner, 4 Dec («اكيد»): a possible duplicate or refund is never ignored by itself — a real spend could be
+  // lost. It stays pending with the warning, and a person decides.
   return { status: 'pending', decidedBy: null, flag: v?.text ?? null };
 }
 
