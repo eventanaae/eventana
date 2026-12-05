@@ -18,3 +18,4 @@
 - 2026-12-04 10:15 asked Marsha crew names 5–6 Dec (suggested Diana + Dindo for 6 Dec) (owner tasks 106, 110)
 - 2026-12-04 10:15 asked Marsha to clear 172 pending bank lines (AED 38,114) (owner task 107)
 - 2026-12-04 19:15 reminded Marsha once: 6 Dec 4:30pm Dubai crew still empty (owner task 110)
+- 2026-12-05 10:15 asked Marsha: 14 prep jobs unticked for today's 3 parties + 5pm Sharjah entrance stand design open
