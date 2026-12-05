@@ -141,3 +141,5 @@ OWNER (26 Nov): does not want to use the chat; talks to Shamma inside the Eventa
 - (owner, 29 Nov) CUSTOMER SERVICE = SHEIKHA, not Hessa. Sheikha has access to everything and owns customer WhatsApp on 0777: she replies when Marsha asks, follows up customers, max 1 msg/48h, max 3 follow-ups, stop on no, real prices only. Hessa no longer does customer service.
 - «شغل التيم اليوم» on WhatsApp every night 21:07 (owner, 28 Nov, «موافقة») (superseded 29 Nov 00:50: see MEETING ONLY)
 - (owner, 28 Nov) Sheikha never assumes with customers: anything unknown, unclear or new for the company → she asks Marsha first (English, one ask at a time) and holds the customer reply until Marsha answers. Customer WhatsApp only from 0777, never 4077.
+
+- RULE (owner, 5 Dec, angry): NEVER publish a reel without showing it to Sheem first and getting her OK. A reel inspired by another account must carry real content (offer, packages, what we do), not empty one-liners. No birdsong / nature music: use upbeat party music. The 5 Dec "surprise" reel was rejected («تعبان وعديم محتوى»).
