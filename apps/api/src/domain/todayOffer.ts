@@ -111,10 +111,10 @@ export async function sendTodayOffer(limit = 1000): Promise<{ started: boolean; 
     const { d360Key } = await import('../integrations/d360.js');
     const k = await d360Key();
     // Only send a language WhatsApp has approved; otherwise use the approved one.
-    const ok = (await todayOfferApproved()).filter((x) => /approved/i.test(x)).map((x) => x.split(':')[0]);
+    const okLangs = (await todayOfferApproved()).filter((x) => /approved/i.test(x)).map((x) => x.split(':')[0]);
     try {
       for (const c0 of aud.slice(0, limit)) {
-        const c = { ...c0, lang: (ok.includes(c0.lang) ? c0.lang : ok.includes('ar') ? 'ar' : 'en') as 'ar' | 'en' };
+        const c = { ...c0, lang: (okLangs.includes(c0.lang) ? c0.lang : okLangs.includes("ar") ? "ar" : "en") as 'ar' | 'en' };
         const h = new Date(Date.now() + 4 * 3600 * 1000);
         if (h.getUTCHours() * 60 + h.getUTCMinutes() >= 22 * 60 + 30) break;
         const claim = await pool.query(`INSERT INTO ai_campaign_sends (campaign, phone9, phone, lang, status) VALUES ($1,$2,$3,$4,'sending') ON CONFLICT DO NOTHING RETURNING phone9`,
