@@ -486,6 +486,8 @@ export async function runSheikhaSweeps(
     // Owner, 5 Dec: offer campaigns started by the owner through Shamma, and their unanswered replies.
     ['campaigns', async () => (await import('./campaigns.js')).sweepCampaigns()],
     ['campaign-replies', async () => (await import('./campaigns.js')).sweepCampaignReplies()],
+    // Owner, 5 Dec: no stories by 11:00 → she hears it at once.
+    ['story-watch', async () => (await import('./storyWatch.js')).sweepStoryWatch()],
     ['shamma-morning', async () => (await import('./shammaMorning.js')).sweepShammaMorning()],
     ['hr-retention', async () => (await import('./recruitment.js')).purgeOldCandidates()],
     ['crew-check', async () => (await import('./marshaKpi.js')).sweepCrewCheck()],
