@@ -8,7 +8,7 @@ import { pool } from '../db/pool.js';
 
 export const TODAY_OFFER_TEMPLATE = 'eventana_kids_offer_5dec';
 
-const BODY: Record<'ar' | 'en', { text: string; buttons: [string, string] }> = {
+export const TODAY_OFFER_BODY: Record<'ar' | 'en', { text: string; buttons: [string, string] }> = {
   ar: {
     text: [
       'خصم اليوم ما يتكرر على كل باقات أعياد ميلاد الأطفال + توصيل مجاني + بطاقة دعوة مجانية 🥳✨🌙🎈',
@@ -52,7 +52,7 @@ export async function createTodayOfferTemplates(): Promise<Array<{ lang: string;
   if (!k) return [{ lang: '-', ok: false, status: 0, body: 'd360_key_missing' }];
   const out = [];
   for (const lang of ['ar', 'en'] as const) {
-    const b = BODY[lang];
+    const b = TODAY_OFFER_BODY[lang];
     const res = await fetch('https://waba-v2.360dialog.io/v1/configs/templates', {
       method: 'POST', signal: AbortSignal.timeout(20000),
       headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
@@ -134,7 +134,7 @@ export async function sendTodayOffer(limit = 1000): Promise<{ started: boolean; 
         await pool.query(`UPDATE ai_campaign_sends SET status = $3, error = $4, message_id = $5, sent_at = now() WHERE campaign = $1 AND phone9 = $2`,
           [TODAY_OFFER_TEMPLATE, c.p9, ok ? 'sent' : 'failed', err, id]);
         if (ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
-          [c.phone, id ?? `offer5dec-${c.p9}`, BODY[c.lang].text]).catch(() => {});
+          [c.phone, id ?? `offer5dec-${c.p9}`, TODAY_OFFER_BODY[c.lang].text]).catch(() => {});
         await new Promise((r) => setTimeout(r, 2000));
       }
     } finally { running = false; }
@@ -149,4 +149,20 @@ export async function todayOfferStats(): Promise<Record<string, number>> {
       LEFT JOIN whatsapp_messages w ON w.wa_message_id = s.message_id
      WHERE s.campaign = $1 GROUP BY 1`, [TODAY_OFFER_TEMPLATE]);
   return Object.fromEntries(r.rows.map((x) => [x.k, x.n]));
+}
+
+/** Send one approved template (no variables) to one customer. */
+export async function sendTemplateOnce(phone: string, template: string, lang: 'ar' | 'en', text: string): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
+  const { d360Key } = await import('../integrations/d360.js');
+  const k = await d360Key();
+  if (!k) return { ok: false, error: 'd360_key_missing', text };
+  try {
+    const res = await fetch('https://waba-v2.360dialog.io/messages', {
+      method: 'POST', signal: AbortSignal.timeout(15000),
+      headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: String(phone).replace(/\D/g, ''), type: 'template', template: { name: template, language: { code: lang } } }),
+    });
+    if (res.ok) return { ok: true, messageId: ((await res.json()) as { messages?: Array<{ id?: string }> }).messages?.[0]?.id, text };
+    return { ok: false, error: `${res.status}: ${(await res.text()).slice(0, 200)}`, text };
+  } catch (e) { return { ok: false, error: (e as Error).message.slice(0, 200), text }; }
 }

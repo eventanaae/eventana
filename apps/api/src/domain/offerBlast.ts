@@ -95,6 +95,8 @@ export async function offerBlastStatus(): Promise<Record<string, number>> {
 
 /** Daily batches between 11:00 and 20:00 Dubai, once the offer message is approved. */
 export async function sweepOfferBlast(): Promise<void> {
+  // Owner, 5 Dec: the old «free delivery + 10%» offer is retired; offers now go as campaigns / the kids-packages offer.
+  if (Date.now() > 0) return;
   const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
   if (h < 11 || h >= 20) return;
   if (await offerPaused()) return;

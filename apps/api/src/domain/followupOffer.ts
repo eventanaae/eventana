@@ -5,7 +5,6 @@ import { pool } from '../db/pool.js';
  * يخلص باجر الساعه ١١ المسا. اقل مبلغ ٣٠٠٠ درهم». Anyone who wrote to 0777 and hasn't booked
  * gets the approved offer message 3 days after their last message, once. Marsha gets the list.
  */
-const OFFER = { ar: 'توصيل مجاني + خصم 10%', en: 'Free delivery + 10% off' };
 
 export async function followupCandidates(limit = 15): Promise<Array<{ phone: string; name: string | null; lang: 'en' | 'ar' }>> {
   const r = await pool.query<{ phone: string; name: string | null; sample: string | null }>(
@@ -19,6 +18,8 @@ export async function followupCandidates(limit = 15): Promise<Array<{ phone: str
       WHERE l.last_at BETWEEN now() - interval '5 days' AND now() - interval '3 days'
         AND COALESCE(wl.status, 'new') NOT IN ('booked', 'confirmed')
         AND NOT EXISTS (SELECT 1 FROM ai_followup_offers f WHERE f.phone9 = right(l.phone, 9))
+        -- Owner, 5 Dec: never on top of a campaign offer they got in the last week.
+        AND NOT EXISTS (SELECT 1 FROM ai_campaign_sends cs WHERE cs.phone9 = right(l.phone, 9) AND cs.sent_at > now() - interval '7 days')
         -- Audit 30 Nov: the one-time offer's AI check already said "not a customer" (supplier, staff,
         -- cancelled, complained, not interested). The 3-day offer respects that and never re-offers.
         AND NOT EXISTS (SELECT 1 FROM ai_offer_blast b WHERE b.phone9 = right(l.phone, 9) AND b.status IN ('skipped', 'sent'))
@@ -47,15 +48,19 @@ export async function sweepFollowupOffer(): Promise<void> {
   const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
   if (h < 11 || h >= 20) return;
   if (await (await import('./offerBlast.js')).offerPaused()) return;
-  const { listTemplates360, OFFER_TEMPLATE, sendOffer0777 } = await import('../integrations/d360.js');
-  const approved = new Set((await listTemplates360()).filter((t) => t.name === OFFER_TEMPLATE && /approved/i.test(t.status)).map((t) => t.language));
+  // Owner, 5 Dec («بدل الخصم القديم… شيله وطرش هذا»): the 3-day follow-up now sends the kids-packages offer
+  // (Bronze 3,199 / Silver 4,199 / Gold 5,199 + free delivery + free invitation card, ends today 11 PM).
+  const { listTemplates360 } = await import('../integrations/d360.js');
+  const { TODAY_OFFER_TEMPLATE, TODAY_OFFER_BODY } = await import('./todayOffer.js');
+  const approved = new Set((await listTemplates360()).filter((t) => t.name === TODAY_OFFER_TEMPLATE && /approved/i.test(t.status)).map((t) => t.language));
   if (!approved.size) return;
   const list = await followupCandidates();
   if (!list.length) return;
   const sent: string[] = [], failed: string[] = [];
   for (const c of list) {
-    const lang = approved.has(c.lang) ? c.lang : (approved.has('en') ? 'en' : 'ar');
-    const r = await sendOffer0777(c.phone, lang, c.name ?? (lang === 'ar' ? 'فيكم' : 'there'), OFFER[lang]);
+    const lang = (approved.has(c.lang) ? c.lang : (approved.has('ar') ? 'ar' : 'en')) as 'ar' | 'en';
+    const { sendTemplateOnce } = await import('./todayOffer.js');
+    const r = await sendTemplateOnce(c.phone, TODAY_OFFER_TEMPLATE, lang, TODAY_OFFER_BODY[lang].text);
     await pool.query(`INSERT INTO ai_followup_offers (phone9, phone, lang, ok, error) VALUES (right($1, 9), $1, $2, $3, $4) ON CONFLICT (phone9) DO NOTHING`,
       [c.phone, lang, r.ok, r.ok ? null : (r.error ?? '').slice(0, 300)]);
     const who = `• ${c.name ? c.name + ' ' : ''}${(await import('./sheikha.js')).tapNumber(c.phone)}`;
