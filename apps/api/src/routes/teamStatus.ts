@@ -454,6 +454,21 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (!b.pattern || !b.vendor || !b.category) return reply.code(400).send({ error: 'pattern, vendor, category required' });
     return { ok: true, ...(await (await import('../domain/bankInbox.js')).addVendorRule(String(b.pattern), String(b.vendor), String(b.category))) };
   });
+  // Owner, 5 Dec: the one-day kids-package offer (create template → check approval → send).
+  app.post('/api/team/today-offer', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const m = await import('../domain/todayOffer.js');
+    const b = (request.body ?? {}) as { action?: string; limit?: number };
+    if (b.action === 'create') return { created: await m.createTodayOfferTemplates() };
+    if (b.action === 'audience') { const a = await m.todayOfferAudience(); return { count: a.length, ar: a.filter((x) => x.lang === 'ar').length, en: a.filter((x) => x.lang === 'en').length }; }
+    if (b.action === 'send') {
+      const st = await m.todayOfferApproved();
+      if (!st.some((x) => /approved/i.test(x))) return reply.code(409).send({ error: 'not approved yet', templates: st });
+      return await m.sendTodayOffer(Math.min(2000, Number(b.limit) || 1000));
+    }
+    return { templates: await m.todayOfferApproved(), stats: await m.todayOfferStats() };
+  });
   app.get('/api/team/readiness', async (request, reply) => {
     const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
