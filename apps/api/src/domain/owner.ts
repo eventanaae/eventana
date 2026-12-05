@@ -137,6 +137,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         (await (await import('./ownerUpdate.js')).openOwnerAsks()).map((a) => `${a.id}: ${a.question}`).join('\n') || 'ولا سؤال مفتوح.', '',
         /(اعلان|إعلان|ميتا|حمدان|صرف|ads?)/i.test(msg.text) ? await (await import('./adsWeekly.js')).adsWeeklyText().catch(() => '') : '', '',
         'حملات الإيميل اللي تنتظر موافقتها (رقم: العنوان). إذا قالت «موافقة على الحملة …» أو وافقت على وحدة منهم أضيفي {"type":"approve_campaign","id":<الرقم>}؛ وإذا رفضت أو طلبت تعديل {"type":"reject_campaign","id":<الرقم>,"reason":"<شو تبي يتغير>"}:', await (await import('./campaignApproval.js')).pendingCampaignsText(), '',
+        'العروض (شيم، ٥ ديسمبر): إذا طلبت تطرشين عرض أو خصم للعملاء اللي كلمونا وما حجزوا، أضيفي {"type":"offer_campaign","text":"<نص العرض بكلامها بالضبط، بدون أي تعديل>","ends":"YYYY-MM-DD HH:MM"} (وقت نهاية العرض بتوقيت دبي من كلامها). النظام يطرشه للعملاء الحقيقيين بس (مب الموظفين ولا البارت تايمرز ولا الموردين ولا اللي إحنا كلمناهم أول) بعد موافقة واتساب، والنتيجة تنضاف لردج. لا تقولين انطرش قبلها. إذا سألت عن نتيجة العرض: {"type":"offer_report"}.', '',
         'آخر المحادثة:', await chat(),
         // Owner, 29 Nov: the newest rules go LAST so they always win.
         '', await teamRules(),
@@ -197,6 +198,18 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
             if (a?.type === 'ask_answered' && Number(a?.id) > 0) {
               const { answerOwnerAsk } = await import('./ownerUpdate.js');
               await answerOwnerAsk(Number(a.id), String(a.answer ?? msg.text)).catch(() => {});
+              continue;
+            }
+            if (a?.type === 'offer_campaign' && a?.text) {
+              // Owner, 5 Dec: «علم شيخه هالمهاره» — the offer goes to every real customer who wrote first and didn't book.
+              const { createCampaign } = await import('./campaigns.js');
+              const r = await createCampaign(String(a.text), String(a.ends ?? ''), 'Sheem');
+              reply = `${reply}\n\n${r.message}`.trim();
+              continue;
+            }
+            if (a?.type === 'offer_report') {
+              const { campaignReportText } = await import('./campaigns.js');
+              reply = `${reply}\n\n📊 ${await campaignReportText()}`.trim();
               continue;
             }
             if (a?.type === 'ask_sheikha' && a?.text) {

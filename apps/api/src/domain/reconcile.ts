@@ -483,6 +483,9 @@ export async function runSheikhaSweeps(
     ['customer-queue', async () => (await import('./customerQueue.js')).sweepCustomerQueue()],
     ['followup-offer', async () => (await import('./followupOffer.js')).sweepFollowupOffer()],
     ['offer-blast', async () => (await import('./offerBlast.js')).sweepOfferBlast()],
+    // Owner, 5 Dec: offer campaigns started by the owner through Shamma, and their unanswered replies.
+    ['campaigns', async () => (await import('./campaigns.js')).sweepCampaigns()],
+    ['campaign-replies', async () => (await import('./campaigns.js')).sweepCampaignReplies()],
     ['shamma-morning', async () => (await import('./shammaMorning.js')).sweepShammaMorning()],
     ['hr-retention', async () => (await import('./recruitment.js')).purgeOldCandidates()],
     ['crew-check', async () => (await import('./marshaKpi.js')).sweepCrewCheck()],
