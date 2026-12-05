@@ -41,22 +41,65 @@ export const TODAY_OFFER_BODY: Record<'ar' | 'en', { text: string; buttons: [str
   },
 };
 
+/**
+ * Owner, 5 Dec (second text, «عدله شوي حط ايموجي وجيه»): the 3-day follow-up offer with the new prices
+ * (Bronze 3,299 / Silver 4,499 / Gold 5,699). Its own template, so today's sent offer stays as it was.
+ */
+export const FOLLOWUP_OFFER_TEMPLATE = 'eventana_kids_offer_v2';
+
+export const FOLLOWUP_OFFER_BODY: Record<'ar' | 'en', { text: string; buttons: [string, string] }> = {
+  ar: {
+    text: [
+      'خصم اليوم ما يتكرر 🤩 على كل باقات أعياد ميلاد الأطفال 🎂 + توصيل مجاني 🚚 + بطاقة دعوة مجانية 💌 🥳✨🌙🎈',
+      '',
+      '🥉 الباقة البرونزية 3299 درهم',
+      '🥈 الباقة الفضية 4499 درهم',
+      '🥇 الباقة الذهبية 5699 درهم',
+      '',
+      '😍 التوصيل مجاني للمناطق القريبة',
+      '🚗 280 درهم إضافية للمناطق اللي تبعد عن الشركة ساعة',
+      '💳 ما نستقبل أي حجز بدون دفع مسبق',
+      '⏰ ينتهي الخصم اليوم الساعة 11 المسا 😱',
+      '',
+      'احجزوا الحين قبل لا يخلص 😉💕',
+    ].join('\n'),
+    buttons: ['ايه أبي أحجز', 'عندي سؤال'],
+  },
+  en: {
+    text: [
+      "Today's one-time discount 🤩 on all kids' birthday packages 🎂 + free delivery 🚚 + a free invitation card 💌 🥳✨🌙🎈",
+      '',
+      '🥉 Bronze package AED 3,299',
+      '🥈 Silver package AED 4,499',
+      '🥇 Gold package AED 5,699',
+      '',
+      '😍 Free delivery to nearby areas',
+      '🚗 AED 280 extra for areas about an hour away from us',
+      '💳 No booking without advance payment',
+      '⏰ The offer ends today at 11 PM 😱',
+      '',
+      'Book now before it ends 😉💕',
+    ].join('\n'),
+    buttons: ['Yes, book it', 'I have a question'],
+  },
+};
+
 async function ensure(): Promise<void> {
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_campaign_sends (campaign TEXT NOT NULL, phone9 TEXT NOT NULL, phone TEXT NOT NULL,
       lang TEXT, status TEXT NOT NULL, error TEXT, message_id TEXT, sent_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (campaign, phone9))`);
 }
 
-export async function createTodayOfferTemplates(): Promise<Array<{ lang: string; ok: boolean; status: number; body: string }>> {
+export async function createTodayOfferTemplates(name = TODAY_OFFER_TEMPLATE, body = TODAY_OFFER_BODY): Promise<Array<{ lang: string; ok: boolean; status: number; body: string }>> {
   const { d360Key } = await import('../integrations/d360.js');
   const k = await d360Key();
   if (!k) return [{ lang: '-', ok: false, status: 0, body: 'd360_key_missing' }];
   const out = [];
   for (const lang of ['ar', 'en'] as const) {
-    const b = TODAY_OFFER_BODY[lang];
+    const b = body[lang];
     const res = await fetch('https://waba-v2.360dialog.io/v1/configs/templates', {
       method: 'POST', signal: AbortSignal.timeout(20000),
       headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
-      body: JSON.stringify({ name: TODAY_OFFER_TEMPLATE, category: 'MARKETING', language: lang,
+      body: JSON.stringify({ name, category: 'MARKETING', language: lang,
         components: [{ type: 'BODY', text: b.text }, { type: 'BUTTONS', buttons: b.buttons.map((t) => ({ type: 'QUICK_REPLY', text: t })) }] }),
     }).catch((e) => ({ ok: false, status: 0, text: async () => (e as Error).message }) as unknown as Response);
     out.push({ lang, ok: res.ok, status: res.status, body: (await res.text()).slice(0, 600) });

@@ -461,6 +461,11 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const m = await import('../domain/todayOffer.js');
     const b = (request.body ?? {}) as { action?: string; limit?: number };
     if (b.action === 'create') return { created: await m.createTodayOfferTemplates() };
+    if (b.action === 'create_followup') return { created: await m.createTodayOfferTemplates(m.FOLLOWUP_OFFER_TEMPLATE, m.FOLLOWUP_OFFER_BODY) };
+    if (b.action === 'followup_status') {
+      const { listTemplates360 } = await import('../integrations/d360.js');
+      return { templates: (await listTemplates360()).filter((t) => t.name === m.FOLLOWUP_OFFER_TEMPLATE).map((t) => `${t.language}:${t.status}`) };
+    }
     if (b.action === 'audience') { const a = await m.todayOfferAudience(); return { count: a.length, ar: a.filter((x) => x.lang === 'ar').length, en: a.filter((x) => x.lang === 'en').length }; }
     if (b.action === 'send') {
       const st = await m.todayOfferApproved();
