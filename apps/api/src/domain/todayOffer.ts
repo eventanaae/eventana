@@ -144,10 +144,56 @@ export async function todayOfferAudience(): Promise<Array<{ phone: string; p9: s
   return r.rows.map((x) => ({ phone: x.phone.replace(/\D/g, ''), p9: x.p9, lang: x.ar ? 'ar' : 'en' }));
 }
 
+
+/**
+ * Owner, 5 Dec («اوك طرش لهم بس لاتطرش للحجوزات القادمه لاتطرش للي يتريون ريفند منا»): today's offer to
+ * past customers since 2023 (old receipts + new bookings), UAE mobile, last booking more than 60 days ago.
+ * Never: anyone with an upcoming party, a cancelled party, a refund (done or asked for), team / part-timer /
+ * driver / supplier / any non-customer label, company numbers, or anyone who already got it.
+ */
+export async function pastCustomersAudience(): Promise<Array<{ phone: string; p9: string; lang: 'ar' | 'en' }>> {
+  await ensure();
+  const r = await pool.query<{ p9: string; ar: boolean }>(`
+    WITH hist AS (
+      SELECT right(regexp_replace(COALESCE(h.phone,''),'\\D','','g'),9) p9, max(r.date)::date last_d, bool_or(h.full_name ~ '[\\u0600-\\u06FF]') ar
+        FROM historical_customers h JOIN finance_receipts r ON r.customer_id = h.id GROUP BY 1
+      UNION ALL
+      SELECT right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9), max(e.event_date), false
+        FROM customers c JOIN events e ON e.customer_id = c.id WHERE e.cancelled_at IS NULL GROUP BY 1
+      UNION ALL
+      SELECT right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9), max(o.created_at)::date, false
+        FROM customers c JOIN orders o ON o.customer_id = c.id WHERE o.status IN ('paid','partially_refunded','processing') GROUP BY 1),
+    u AS (SELECT p9, max(last_d) last_d, bool_or(ar) ar FROM hist WHERE p9 ~ '^5[0-9]{8}$' GROUP BY 1),
+    cust_p9 AS (SELECT c.id, right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) p9 FROM customers c),
+    blocked AS (
+      SELECT cp.p9 FROM cust_p9 cp JOIN events e ON e.customer_id = cp.id
+       WHERE (e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date AND e.cancelled_at IS NULL) OR e.cancelled_at IS NOT NULL OR COALESCE(e.date_tbd,false)
+      UNION SELECT cp.p9 FROM cust_p9 cp JOIN refunds f ON f.customer_id = cp.id
+      UNION SELECT cp.p9 FROM cust_p9 cp JOIN orders o ON o.customer_id = cp.id WHERE o.status IN ('refunded','partially_refunded','cancelled')
+      UNION SELECT right(regexp_replace(COALESCE(h.phone,''),'\\D','','g'),9) FROM historical_customers h JOIN finance_receipts r ON r.customer_id = h.id
+       WHERE COALESCE(r.refunded_fils,0) > 0 OR COALESCE(r.cancellation_charge_fils,0) > 0 OR r.date >= (now() AT TIME ZONE 'Asia/Dubai')::date
+      UNION SELECT right(regexp_replace(phone,'\\D','','g'),9) FROM whatsapp_messages
+       WHERE direction = 'in' AND body ~* '(ريفند|استرجاع|استرداد|ترجعون|يرجع المبلغ|ترجع المبلغ|مبلغي|فلوسي|refund|money back|cancel)'
+      UNION SELECT right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) FROM (
+        SELECT phone FROM team_members UNION ALL SELECT phone FROM part_timers UNION ALL SELECT phone FROM drivers UNION ALL SELECT phone FROM suppliers) x
+      UNION SELECT phone9 FROM ai_contact_kind WHERE kind <> 'customer'
+      UNION SELECT unnest(array['564500777','566069616','564534077']))
+    SELECT u.p9, u.ar FROM u
+     WHERE u.last_d < (now() AT TIME ZONE 'Asia/Dubai')::date - 60
+       AND u.p9 NOT IN (SELECT p9 FROM blocked WHERE p9 IS NOT NULL)
+       AND NOT EXISTS (SELECT 1 FROM ai_campaign_sends s WHERE s.phone9 = u.p9 AND s.sent_at > now() - interval '7 days')`);
+  // Language: Arabic if they ever wrote to us in Arabic, or their name is in Arabic; else Arabic too
+  // unless they wrote to us only in English.
+  const en = await pool.query<{ p9: string }>(`SELECT right(regexp_replace(phone,'\\D','','g'),9) p9 FROM whatsapp_messages WHERE direction = 'in'
+      GROUP BY 1 HAVING bool_or(body ~ '[a-zA-Z]{3}') AND NOT bool_or(body ~ '[\\u0600-\\u06FF]')`);
+  const enSet = new Set(en.rows.map((x) => x.p9));
+  return r.rows.map((x) => ({ phone: `971${x.p9}`, p9: x.p9, lang: enSet.has(x.p9) && !x.ar ? 'en' : 'ar' }));
+}
+
 let running = false;
 /** Send to the whole audience in the background, about one every 2 seconds, until 22:30 Dubai. */
-export async function sendTodayOffer(limit = 1000): Promise<{ started: boolean; audience: number }> {
-  const aud = await todayOfferAudience();
+export async function sendTodayOffer(limit = 1000, who: 'leads' | 'past' = 'leads'): Promise<{ started: boolean; audience: number }> {
+  const aud = who === 'past' ? await pastCustomersAudience() : await todayOfferAudience();
   if (running) return { started: false, audience: aud.length };
   running = true;
   void (async () => {

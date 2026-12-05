@@ -461,6 +461,8 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const m = await import('../domain/todayOffer.js');
     const b = (request.body ?? {}) as { action?: string; limit?: number };
     if (b.action === 'create') return { created: await m.createTodayOfferTemplates() };
+    if (b.action === 'past_audience') { const a = await m.pastCustomersAudience(); return { count: a.length, ar: a.filter((x) => x.lang === 'ar').length, en: a.filter((x) => x.lang === 'en').length }; }
+    if (b.action === 'send_past') return await m.sendTodayOffer(Math.min(2000, Number(b.limit) || 1000), 'past');
     if (b.action === 'create_followup') return { created: await m.createTodayOfferTemplates(m.FOLLOWUP_OFFER_TEMPLATE, m.FOLLOWUP_OFFER_BODY) };
     if (b.action === 'followup_status') {
       const { listTemplates360 } = await import('../integrations/d360.js');
