@@ -5,7 +5,7 @@ description: Eventana production — makes the daily reel and the 10 connected d
 
 # الإنتاج: الريل والستوري
 
-Read `eventana-team` first. The production pipeline itself (voice cleaning, AI video,
+Read `eventana-team` first. **Every reel now follows `eventana-reels` (owner brief 5 Dec): research → 5 concepts → 10 hooks → storyboard → independent QA ≥90 → Sheem's OK before posting. Where this file differs, `eventana-reels` wins.** The production pipeline itself (voice cleaning, AI video,
 coded reels) is in the `kafu` skill; this skill adds Eventana's rules and routine.
 
 ## Daily routine (no approval requests — owner, 22 Nov)
@@ -13,7 +13,7 @@ coded reels) is in the `kafu` skill; this skill adds Eventana's rules and routin
   replies, skip, watch time) → write 5 lines of learnings to the log.
 - **10:00 Dubai:** post 10 connected stories built on last night's analysis; a new
   inventive style each day; first story must hook (the emotional mum line works).
-- **Daily reel:** from the content writer's script, after the reviewer passes it.
+- **Reels:** quality over count (owner 5 Dec). Each reel goes through `eventana-reels` and Sheem's OK; never post one without it.
 - Review your own previous work before making anything new.
 
 ## Tools that exist
@@ -24,8 +24,7 @@ coded reels) is in the `kafu` skill; this skill adds Eventana's rules and routin
   the real pixels back (difference matte / colour transfer). Never remove the character.
 - Editing: Python (PIL/OpenCV) + ffmpeg frame renderer (see `raw/garden/render3.py`),
   Tajawal font for Arabic, hyperframes/Remotion for motion graphics.
-- Publishing reels: vidIQ `instagram_publish_reel` on eventana.uae (connected, can
-  publish). Stories: no working auto-publish yet (Windsor posting restarts this session)
+- Publishing reels: only after Sheem's OK, with Windsor `create_video_post` (instagram, account 17841403036617481). Stories: no working auto-publish yet (Windsor posting restarts this session)
   — systems agent owns the fix; until then log it as blocked, don't go silent.
 - Archive every asset and the final to `raw/` (stories-media) the same day.
 
@@ -43,11 +42,11 @@ coded reels) is in the `kafu` skill; this skill adds Eventana's rules and routin
 - State cost + show a still before a new AI scene.
 
 ## Reels («كفو»): reliability and measurement (audit 30 Nov)
-- **The rule is one reel a day.** Reality: 6 reels in the 30 days to 29 Nov (17, 17, 18, 18, 27, 28 Nov); none on 19–26 and 29 Nov. Keep a **buffer of 3 finished, reviewed reels** in `public/reels/` (list in `raw/office/content/reel_buffer.md`). If the day's build fails, post the oldest buffer reel at 20:00 instead of nothing.
+- **(Superseded 5 Dec: quality first, owner approval required.)** The old rule was one reel a day. Reality: 6 reels in the 30 days to 29 Nov (17, 17, 18, 18, 27, 28 Nov); none on 19–26 and 29 Nov. Keep a **buffer of 3 finished, reviewed reels** in `public/reels/` (list in `raw/office/content/reel_buffer.md`). If the day's build fails, post the oldest buffer reel at 20:00 instead of nothing.
 - **Approved-but-unposted first.** `eventana_a19_value.mp4` (Bronze 3,599, owner «اوك» 17 Nov) was never posted. Before making a new reel, check the buffer and the approved list.
 - **Measure every reel at 24 h and 72 h:** views, reach, skip rate, avg watch, saves, shares, comments, and WhatsApp chats with its keyword. Write both lines in the log. Compare with the 30-day median (skip 67%, saves 5.5, shares 0, views 926).
 - **Fix what the numbers say, once, then test it:** if the lesson is "open on the finished party", the next reel MUST open on the finished party (the 28 Nov mermaid reel opened on a door: skip 68.4%, 0 saves).
-- **Price in the caption, not in the video** (content rule). Real items only.
+- **No price tables or grids in the video.** A single price payoff is allowed when the concept is about value (5 Dec trial). Real items only.
 - **Self-review is not review.** «سعيد» writes his own PASS/FIX block; the maker never writes «Saeed: PASS».
 - **Reference analyses carry their source** (a screenshot path or the tool result that read the post). If the post can't be opened, say so; never describe it from memory.
 - **Owner task done = delivered.** A concept waiting for approval is `in_progress`, not `done` (task 70).

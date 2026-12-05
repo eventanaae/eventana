@@ -9,6 +9,8 @@ Read `eventana-team` first. Review «كمدير إعلانات» — as the owne
 back to content/production with the exact fix. The owner should never be the one who
 finds these mistakes.
 
+## Reels: score with the `eventana-reels` rubric (/100, pass ≥ 90, evidence per line), run `reel_check.sh`, and never review a reel you made.
+
 ## Checklist (each line is a real past mistake)
 **Product & realism**
 - [ ] Main product centred, fully visible, close; not tiny at the edge.
@@ -31,6 +33,8 @@ finds these mistakes.
 - [ ] Text in the Instagram safe zone; readable on a phone.
 - [ ] Hook on frame 0; a clear ending with what to do (WhatsApp).
 - [ ] Loop/ending clean (no ghosting double exposure).
+- [ ] Music: licensed (Artlist AI / register), energetic from frame 0, no birdsong/ambience, −14 LUFS (5 Dec).
+- [ ] Every asset tagged REAL/AI; no AI shown as a real party; no identifiable child face without consent.
 
 **Copying a reference reel**
 - [ ] Same hook, structure and strategy as the original; no added lines («نار!»).

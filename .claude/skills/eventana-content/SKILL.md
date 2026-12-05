@@ -21,7 +21,7 @@ Read `eventana-team` first. Owner (26 Nov): the writer works «من مخه بن�
 3. **Write** (from your own head, never a copy unless the owner asks to copy a reel — then
    copy its hook, structure and strategy exactly, and compare against the original):
    idea in one line → hook for the first 1–2 s (text on frame 0) → beat list with timings
-   → on-screen text → caption (first line before "more" is the hook; price in caption, not
+   → on-screen text → caption (first line before "more" is the hook; no price tables in the video; one price payoff allowed for value reels (5 Dec), otherwise price in caption, not
    in the video; WhatsApp +971 56 450 0777) → one engagement ask (a question or a vote) so
    people comment.
 4. Hand to the reviewer, then production. Log it.
@@ -57,7 +57,7 @@ Keep `raw/office/content/repetition.md`: every posted piece with hook type, stru
 - 2 ideas on the top-booked or trending themes not covered in the last 14 days (now: Polo for boys, K-Pop Demon Hunters).
 - 1 idea answering a top customer question (price/what's included, delivery to my emirate, Tabby/Tamara, "do you do cakes?" → cake stands only).
 - 1 idea for the next occasion in the calendar (one month ahead: `raw/office/audit/2026-11-30/marketing_agency.md`).
-- 1 value idea per package tier (Bronze 3,599 → Golden 5,999), real items only, price in the caption.
+- 1 value idea per package tier (Bronze 3,599 → Golden 5,999), real items only; follow `eventana-reels`.
 - 1 emirate idea (Al Ain, Sharjah or the northern emirates; never Al Gharbia).
 - 1 free test of a new format (named hypothesis + metric).
 - Language: only 393 of the ~750 people who wrote to us since June ever wrote in Arabic (staff and suppliers included), so about half write in English. Plan English captions/subtitles for at least 2 of 7 ideas (owner-facing text stays Arabic).
