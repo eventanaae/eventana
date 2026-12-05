@@ -49,10 +49,11 @@ export async function sweepFollowupOffer(): Promise<void> {
   if (h < 11 || h >= 20) return;
   if (await (await import('./offerBlast.js')).offerPaused()) return;
   // Owner, 5 Dec («بدل الخصم القديم… شيله وطرش هذا»): the 3-day follow-up now sends the kids-packages offer
-  // (Bronze 3,199 / Silver 4,199 / Gold 5,199 + free delivery + free invitation card, ends today 11 PM).
+  // Second text the same day: new prices (3,299 / 4,499 / 5,699) and more emojis, its own template.
+  // Nothing goes until WhatsApp approves it; the old prices are never sent as a follow-up.
   const { listTemplates360 } = await import('../integrations/d360.js');
-  const { TODAY_OFFER_TEMPLATE, TODAY_OFFER_BODY } = await import('./todayOffer.js');
-  const approved = new Set((await listTemplates360()).filter((t) => t.name === TODAY_OFFER_TEMPLATE && /approved/i.test(t.status)).map((t) => t.language));
+  const { FOLLOWUP_OFFER_TEMPLATE: TPL, FOLLOWUP_OFFER_BODY: BODY } = await import('./todayOffer.js');
+  const approved = new Set((await listTemplates360()).filter((t) => t.name === TPL && /approved/i.test(t.status)).map((t) => t.language));
   if (!approved.size) return;
   const list = await followupCandidates();
   if (!list.length) return;
@@ -60,7 +61,7 @@ export async function sweepFollowupOffer(): Promise<void> {
   for (const c of list) {
     const lang = (approved.has(c.lang) ? c.lang : (approved.has('ar') ? 'ar' : 'en')) as 'ar' | 'en';
     const { sendTemplateOnce } = await import('./todayOffer.js');
-    const r = await sendTemplateOnce(c.phone, TODAY_OFFER_TEMPLATE, lang, TODAY_OFFER_BODY[lang].text);
+    const r = await sendTemplateOnce(c.phone, TPL, lang, BODY[lang].text);
     await pool.query(`INSERT INTO ai_followup_offers (phone9, phone, lang, ok, error) VALUES (right($1, 9), $1, $2, $3, $4) ON CONFLICT (phone9) DO NOTHING`,
       [c.phone, lang, r.ok, r.ok ? null : (r.error ?? '').slice(0, 300)]);
     const who = `• ${c.name ? c.name + ' ' : ''}${(await import('./sheikha.js')).tapNumber(c.phone)}`;
