@@ -12,7 +12,7 @@
  * no recipient) is stamped so the queue can't back up forever.
  */
 import { createHmac } from 'node:crypto';
-import { formatAed, celebrationLabel } from '@eventana/shared';
+import { formatAed, celebrationLabel, packageItemNames } from '@eventana/shared';
 import { pool } from '../db/pool.js';
 import { config } from '../config.js';
 import { emailEnabled, sendEmail } from '../integrations/email.js';
@@ -379,7 +379,7 @@ function time12(hhmm: string | null | undefined): string {
  * green minus. Used by the booking confirmation so it doubles as a receipt.
  */
 function invoiceTable(
-  lines: Array<{ label: string; quantity: number; amountFils: number }>,
+  lines: Array<{ label: string; quantity: number; amountFils: number; detail?: string }>,
   totalFils: number,
 ): string {
   const rows = lines
@@ -388,7 +388,7 @@ function invoiceTable(
       const neg = Number(l.amountFils) < 0;
       const colour = neg ? '#2E9E6B' : INK;
       return (
-        `<tr><td style="padding:9px 2px;font-size:14px;color:${INK};border-bottom:1px solid ${HAIR}">${qty}${l.label}</td>` +
+        `<tr><td style="padding:9px 2px;font-size:14px;color:${INK};border-bottom:1px solid ${HAIR}">${qty}${l.label}${l.detail ? `<div style="font-size:12px;line-height:1.6;color:#8a8090;margin-top:4px">${l.detail}</div>` : ''}</td>` +
         `<td style="padding:9px 2px;text-align:right;font-size:13.5px;font-weight:700;color:${colour};border-bottom:1px solid ${HAIR};white-space:nowrap">${neg ? '−' : ''}${aed(Math.abs(Number(l.amountFils)))}</td></tr>`
       );
     })
@@ -475,8 +475,16 @@ export function renderFinanceDocEmail(
   const extraDiscount = refundedItems.filter((r) => !isRemoval(r)).reduce((s, r) => s + Number(r.amountFils), 0);
 
   const cancelledParty = !!doc.event_cancelled;
-  const lines = (doc.lineItems ?? [])
-    .map((l) => ({ label: cancelledParty ? `${l.name} (cancelled)` : l.name, quantity: Number(l.qty), amountFils: Math.round(Number(l.qty) * Number(l.priceFils)) }))
+  const lines: Array<{ label: string; quantity: number; amountFils: number; detail?: string }> = (doc.lineItems ?? [])
+    .map((l) => {
+      // Owner, 6 Dec: every item the customer ordered is listed — the line's own note and, for a
+      // package, everything inside it.
+      const esc = (x: unknown) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+      const desc = String((l as { description?: string }).description ?? '').trim();
+      const inside = packageItemNames(l.name);
+      const parts = [desc ? esc(desc).replace(/\n/g, '<br>') : '', inside.length ? inside.map((it) => `• ${esc(it)}`).join('<br>') : ''].filter(Boolean);
+      return { label: cancelledParty ? `${l.name} (cancelled)` : l.name, quantity: Number(l.qty), amountFils: Math.round(Number(l.qty) * Number(l.priceFils)), detail: parts.join('<br>') || undefined };
+    })
     .filter((line) => {
       // Drop a line that was cancelled/returned (match by name + exact amount).
       const m = removalPool.find((p) => !p.used && p.label === String(line.label).replace(/ \(cancelled\)$/, '').trim().toLowerCase() && p.amt === line.amountFils);
