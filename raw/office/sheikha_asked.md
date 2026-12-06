@@ -20,3 +20,4 @@
 - 2026-12-04 19:15 reminded Marsha once: 6 Dec 4:30pm Dubai crew still empty (owner task 110)
 - 2026-12-05 10:15 asked Marsha: 14 prep jobs unticked for today's 3 parties + 5pm Sharjah entrance stand design open
 - 2026-12-05 20:20 asked Marsha: 6 Dec party 6 prep jobs + 3rd crew (owner task 115)
+- 2026-12-06 10:15 asked Marsha crew for 11 & 12 Dec (owner task 112)
