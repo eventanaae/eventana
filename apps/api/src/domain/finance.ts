@@ -1575,6 +1575,31 @@ const money = (fils: number) => (Number(fils) / 100).toLocaleString('en-US', { m
 const escapeHtml = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 
 /** Email a receipt/invoice to the customer (found by id or name). */
+/** Marsha/owner, 6 Dec: the downloaded PDF must look exactly like the email the customer gets. */
+export async function financeDocHtml(kind: 'receipt' | 'invoice', id: number): Promise<{ html: string; subject: string } | null> {
+  const table = kind === 'receipt' ? 'finance_receipts' : 'finance_invoices';
+  const { rows } = await pool.query(kind === 'receipt'
+    ? `SELECT r.*, EXISTS (SELECT 1 FROM events e
+                     WHERE (e.id = r.event_id OR (r.order_id IS NOT NULL AND e.order_id = r.order_id))
+                       AND (e.phase = 'Cancelled' OR e.cancelled_at IS NOT NULL)) AS event_cancelled FROM finance_receipts r WHERE r.id = $1`
+    : `SELECT * FROM ${table} WHERE id = $1`, [id]);
+  if (!rows[0]) return null;
+  const doc = kind === 'receipt' ? decorateReceipt(rows[0]) : decorateInvoice(rows[0]);
+  const out = renderFinanceDocEmail(doc, kind);
+  // Inline the images (logo) so the browser can draw them into the PDF without cross-site blocks.
+  const srcs = Array.from(new Set(Array.from(out.html.matchAll(/src="(https?:[^"]+)"/g)).map((m) => m[1])));
+  let html = out.html;
+  for (const src of srcs) {
+    try {
+      const r = await fetch(src, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) continue;
+      const ct = r.headers.get('content-type') || 'image/png';
+      html = html.split(`src="${src}"`).join(`src="data:${ct};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}"`);
+    } catch { /* keep the URL */ }
+  }
+  return { ...out, html };
+}
+
 export async function emailDoc(kind: 'receipt' | 'invoice', id: number): Promise<{ sent: boolean; to?: string; reason?: string }> {
   if (!emailEnabled()) return { sent: false, reason: 'email_disabled' };
   const table = kind === 'receipt' ? 'finance_receipts' : 'finance_invoices';

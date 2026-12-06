@@ -980,6 +980,7 @@ export const api = {
   finInvoiceReminder: (id: number, on: boolean) => request<any>(`/api/admin/finance/invoices/${id}/reminder`, { method: 'PATCH', body: JSON.stringify({ on }) }),
   finUpdateInvoice: (id: number, body: Record<string, unknown> & { addressNote?: string | null }) => request<any>(`/api/admin/finance/invoices/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   finDeleteInvoice: (id: number) => request<any>(`/api/admin/finance/invoices/${id}`, { method: 'DELETE' }),
+  finDocHtml: (kind: 'receipt' | 'invoice', id: number) => request<{ html: string; subject: string }>(`/api/admin/finance/${kind === 'receipt' ? 'receipts' : 'invoices'}/${id}/html`),
   finEmailInvoice: (id: number) => request<{ sent: boolean; to?: string; reason?: string }>(`/api/admin/finance/invoices/${id}/email`, { method: 'POST' }),
   finUpdateReceipt: (id: number, body: Record<string, unknown> & { addressNote?: string | null; celebrationType?: string | null }) => request<any>(`/api/admin/finance/receipts/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   finEmailReceipt: (id: number) => request<{ sent: boolean; to?: string; reason?: string }>(`/api/admin/finance/receipts/${id}/email`, { method: 'POST' }),

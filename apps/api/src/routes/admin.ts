@@ -3847,6 +3847,12 @@ const ITEMS_REQUIRED = {
       [id, p.data.url]);
     return r.rowCount ? { attachments: r.rows[0]!.attachments } : reply.status(404).send({ error: 'not_found' });
   });
+  app.get('/api/admin/finance/:kind/:id/html', async (request, reply) => {
+    const { kind, id } = request.params as { kind: string; id: string };
+    if (kind !== 'receipts' && kind !== 'invoices') return reply.code(404).send({ error: 'not_found' });
+    const r = await finance.financeDocHtml(kind === 'receipts' ? 'receipt' : 'invoice', Number(id));
+    return r ? { html: r.html, subject: r.subject } : reply.code(404).send({ error: 'not_found' });
+  });
   app.post('/api/admin/finance/receipts/:id/email', async (request) => finance.emailDoc('receipt', Number((request.params as { id: string }).id)));
   app.post('/api/admin/finance/receipts', async (request, reply) => {
     const schema = docSchema.extend({ date: z.string().nullable().optional(), paidWith: z.string().max(40).optional(), commissionRep: z.string().nullable().optional() });
