@@ -1707,9 +1707,10 @@ function DocDetail({ doc, kind, onClose, onChanged, isOwner }: { doc: any; kind:
   });
 
   const print = () => {
-    const w = window.open('', '_blank', 'width=620,height=800');
+    const w = window.open('', '_blank', 'width=680,height=860');
     if (!w) { setMsg('Allow pop-ups to download/print.'); return; }
     w.document.write(docHtml(doc, kind));
+    void api.finDocHtml(kind, doc.id).then((r) => { try { w.document.open(); w.document.write(r.html); w.document.close(); } catch { /* */ } }).catch(() => {});
     w.document.close(); w.focus();
     setTimeout(() => { try { w.print(); } catch { /* */ } }, 400);
   };
@@ -1720,10 +1721,14 @@ function DocDetail({ doc, kind, onClose, onChanged, isOwner }: { doc: any; kind:
     let host: HTMLDivElement | null = null;
     try {
       const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
-      const parsed = new DOMParser().parseFromString(docHtml(doc, kind), 'text/html');
+      // Same template as the email the customer receives (owner, 6 Dec); fall back to the plain one.
+      const emailHtml = await api.finDocHtml(kind, doc.id).then((r) => r.html).catch(() => docHtml(doc, kind));
+      const parsed = new DOMParser().parseFromString(emailHtml, 'text/html');
+      parsed.querySelectorAll('style').forEach((st) => parsed.body.prepend(st));
       host = document.createElement('div');
-      host.setAttribute('style', `${parsed.body.getAttribute('style') ?? ''};position:fixed;left:-10000px;top:0;width:560px;background:#fff`);
+      host.setAttribute('style', `${parsed.body.getAttribute('style') ?? ''};position:fixed;left:-10000px;top:0;width:640px;background:#fff`);
       host.innerHTML = parsed.body.innerHTML;
+      await Promise.all(Array.from(host.querySelectorAll('img')).map((im) => (im.complete ? null : new Promise((ok) => { im.onload = im.onerror = ok; }))));
       document.body.appendChild(host);
       const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
       const pdf = new jsPDF({ unit: 'pt', format: 'a4' });
