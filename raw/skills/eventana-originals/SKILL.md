@@ -104,7 +104,9 @@ the episode method that the owner approved on 6 Dec 2026 for Ep01 «الحنيش
 - `kids/kids_in_bubble_house_APPROVED.jpg`: approved kids (Arab faces): girl in a
   milky-pink halter satin dress with small white bows, girl in pink long-sleeve satin
   with a pearl collar and big pearl bow at the waist, boy in white shirt + pink bow tie.
-- `venue/main_stand_and_table_closeup.jpg`: approved stand (with cake) + table close-up.
+- `venue/main_stand_UPDATED_APPROVED.jpg`: THE approved main stand (owner, 7 Dec): small blush-pink
+  two-tier pearl cake, fluted column the same width as the cake, round white floor platform,
+  light-pink fabric only behind the opening. The old grey drip cake with candles is retired.
 - `plan/garden_border_ref_IMG_3620.png`: owner's reference for the long planted border
   beside the villa with coconut palms between (still to apply to the aerial).
 - Character shots are built FROM these files (decor + plan + kids), never from a
