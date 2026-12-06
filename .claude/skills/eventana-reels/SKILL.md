@@ -9,6 +9,15 @@ Read `eventana-team` and `raw/RULES.md` (stories-media) first. Owner, 5 Dec, aft
 («تعبان وعديم محتوى… صوت عصافير»): every reel is a full creative and marketing project, made to
 agency level. It is never a slideshow of photos with moving text.
 
+## Owner's four tests (6 Dec — a reel failing ANY of these is rejected, whatever its score)
+The 5 Dec Gold reel scored 91 with our rubric and the owner rejected it: «تقول للكستمر ٦٠٠٠ درهم في البداية! مافي هوك ألم، مافيه ليش، مافيه تشويق، مافيه قصة».
+1. **Pain hook (ألم):** the first 1–3 s name a real pain the mum feels (from WhatsApp questions/complaints), never a price, never a cost joke.
+2. **Why (ليش):** the reel makes clear why she needs us — the emotional reason, not a list of items.
+3. **Suspense (تشويق):** a question opened at the start and answered only at the end.
+4. **Story (قصة):** a person, a problem, a turning point, a result. An item list + price is not a reel.
+Price is never in the hook; if used at all it comes after the story's payoff (prefer the caption).
+Show the owner the SCRIPT (hook, story beats, ending) for approval before producing the video.
+
 ## Hard rules (each one came from a real failure)
 1. **No reel is published without Sheem's OK** (5 Dec). Send her the final MP4, cover and caption through the secretary, then wait.
 2. **Independent QA ≥ 90/100 before she sees it.** A separate agent or session scores it with the rubric below. The maker never scores its own work (audit: every past «Saeed PASS» was self-written).
@@ -52,7 +61,7 @@ agency level. It is never a slideshow of photos with moving text.
 ## QA rubric (/100, pass ≥ 90; evidence required for every score)
 | Area | Points |
 |---|---|
-| Idea & innovation | 15 |
+| Idea & innovation — must pass the owner's four tests (pain hook, why, suspense, story); fail any = total capped at 60 | 15 |
 | Hook (first 1–3 s) | 15 |
 | On-screen copy | 10 |
 | Retention (curiosity loop, pacing, payoff) | 15 |
