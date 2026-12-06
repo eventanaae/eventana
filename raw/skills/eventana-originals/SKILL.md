@@ -93,6 +93,17 @@ the episode method that the owner approved on 6 Dec 2026 for Ep01 «الحنيش
   dress, pink Chanel bag; daughter: pink sequin dress, straight bangs, open hair.
 - Cutouts of both for placing them INTO the approved venue.
 - `items/*`: placemat design, paper bow, her real table photo.
+- `plan/party_plan_with_cameras.jpg`: the APPROVED party plan with the 5 camera
+  positions: 1 whole party · 2 Um Wadeema between the tables · 3 Mahra + daughter at
+  the main stand · 4 bubble house + castle · 5 entrance easel. Every shot follows it.
+- `kids/kids_in_bubble_house_APPROVED.jpg`: approved kids (Arab faces): girl in a
+  milky-pink halter satin dress with small white bows, girl in pink long-sleeve satin
+  with a pearl collar and big pearl bow at the waist, boy in white shirt + pink bow tie.
+- `venue/main_stand_and_table_closeup.jpg`: approved stand (with cake) + table close-up.
+- `plan/garden_border_ref_IMG_3620.png`: owner's reference for the long planted border
+  beside the villa with coconut palms between (still to apply to the aerial).
+- Character shots are built FROM these files (decor + plan + kids), never from a
+  generic "pink party" prompt.
 
 ## 6. Mistakes already made (don't repeat)
 - Rebuilt the whole aerial to fix one thing → moved stands, recoloured the white stand,
