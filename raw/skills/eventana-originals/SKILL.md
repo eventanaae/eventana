@@ -26,6 +26,11 @@ the episode method that the owner approved on 6 Dec 2026 for Ep01 «الحنيش
 6. Keep: «مشهد تمثيلي» label, colourful logo with no white box, real customer names
    replaced (Ep01 child name = **Muhaira**), Arab-looking children.
 
+7. **The old Ep01 pilot is dead (owner, 6 Dec night: «انسى التصميم القديم نهائيا»).**
+   Never use the first pilot reel, its venue (Burj view / old villa), the black abaya,
+   the daraa/mint look, or any image made before the approved plan. Only files in
+   `raw/originals/ep01_pink_bow/` exist for this episode.
+
 ## 1. Episode pipeline
 1. Theme brief → collect her REAL photos/videos of that theme's items (blur real names).
 2. **Venue aerial (camera 1)**: villa as background only (nothing on its steps), ~2 m
