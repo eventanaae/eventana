@@ -1713,6 +1713,45 @@ function DocDetail({ doc, kind, onClose, onChanged, isOwner }: { doc: any; kind:
     w.document.close(); w.focus();
     setTimeout(() => { try { w.print(); } catch { /* */ } }, 400);
   };
+  // Marsha, 6 Dec: «ما في أوبشن داونلود». The print popup does nothing on a phone or the installed
+  // app, so build a real PDF in the browser and download it (or open the phone's share sheet).
+  const downloadPdf = async () => {
+    setBusy(true); setMsg(null);
+    let host: HTMLDivElement | null = null;
+    try {
+      const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
+      const parsed = new DOMParser().parseFromString(docHtml(doc, kind), 'text/html');
+      host = document.createElement('div');
+      host.setAttribute('style', `${parsed.body.getAttribute('style') ?? ''};position:fixed;left:-10000px;top:0;width:560px;background:#fff`);
+      host.innerHTML = parsed.body.innerHTML;
+      document.body.appendChild(host);
+      const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
+      const pdf = new jsPDF({ unit: 'pt', format: 'a4' });
+      const pageW = pdf.internal.pageSize.getWidth(), pageH = pdf.internal.pageSize.getHeight(), margin = 24;
+      const w = pageW - margin * 2, h = (canvas.height * w) / canvas.width;
+      const img = canvas.toDataURL('image/jpeg', 0.92);
+      let y = 0;
+      for (;;) {
+        pdf.addImage(img, 'JPEG', margin, margin - y, w, h);
+        y += pageH - margin * 2;
+        if (y >= h) break;
+        pdf.addPage();
+      }
+      const name = `Eventana-${kind === 'receipt' ? 'receipt-EV' : 'invoice-'}${doc.number}.pdf`;
+      const file = new File([pdf.output('blob')], name, { type: 'application/pdf' });
+      const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+      if (nav.canShare?.({ files: [file] }) && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
+        await nav.share({ files: [file], title: name }).catch(() => pdf.save(name));
+      } else {
+        pdf.save(name);
+      }
+    } catch {
+      setMsg('Could not make the PDF — use Print instead.');
+    } finally {
+      host?.remove();
+      setBusy(false);
+    }
+  };
   const email = async () => {
     setBusy(true); setMsg(null);
     try {
@@ -1864,7 +1903,8 @@ function DocDetail({ doc, kind, onClose, onChanged, isOwner }: { doc: any; kind:
         </div>
       )}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 18 }}>
-        <Button tone="ghost" onClick={print}>⬇ Download / Print</Button>
+        <Button tone="ghost" onClick={downloadPdf} disabled={busy}>⬇ Download PDF</Button>
+        <Button tone="ghost" onClick={print}>🖨 Print</Button>
         <Button tone="ghost" onClick={email} disabled={busy}>📧 Email</Button>
         <Button tone="ghost" onClick={() => setMode('edit')}>✏️ Edit</Button>
         <Button tone="ghost" onClick={() => setMode('copy')}>⧉ Copy</Button>
