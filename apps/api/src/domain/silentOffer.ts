@@ -107,19 +107,20 @@ export function silentOfferText(lang: 'ar' | 'en', name: string): string {
 
 /** Her last word ended the chat («شكراً», «تمام», "ok", an emoji). */
 const CLOSING = /^\s*(شكرا|شكراً|مشكور[ةه]?|تسلمين|تسلمون|تمام|اوك|أوك|اوكي|ok|okay|thanks|thank you|thx|👍|🙏|❤️|💕|🌸|🤍|[\s\p{Extended_Pictographic}]+)[\s!.\p{Extended_Pictographic}]*$/iu;
+const PROMISE = /(بشيك|بنشيك|بتأكد|بتاكد|بأكد|باكد|بنأكد|بناكد|برد عليج|بنرد عليج|بخبرج|بنخبرج|برجع لج|بنرجع لج|will check|get back to you|let you know|confirm with the team)/i;
 const COMPANY_NAME = /\b(llc|l\.l\.c|fzco|fze|fz-llc|trading|group|services|company|co\.|est\.?|establishment|hotel|mall|school|catering|events?|management|solutions|technical|contracting)\b|شركة|مؤسسة|مدرسة/i;
 
 export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9: string; name: string; lang: 'ar' | 'en'; lastIn: string; pkg: keyof typeof PACKAGE_OFFER | 'other' | null }>> {
   const { NON_KIDS_RE } = await import('./campaigns.js');
   await ensure();
-  const r = await pool.query<{ phone: string; p9: string; last_in_body: string | null; last_in_at: string; last_dir: string; lead_name: string | null; ar: boolean; ins: string[] | null }>(`
+  const r = await pool.query<{ phone: string; p9: string; last_in_body: string | null; last_in_at: string; last_dir: string; last_body: string | null; lead_name: string | null; ar: boolean; ins: string[] | null }>(`
     WITH m AS (
       SELECT right(regexp_replace(phone,'\\D','','g'),9) p9, phone, direction, body, created_at
         FROM whatsapp_messages WHERE line = '0777' AND created_at > now() - interval '3 days'),
     li AS (SELECT DISTINCT ON (p9) p9, phone, body last_in_body, created_at last_in_at FROM m WHERE direction = 'in' ORDER BY p9, created_at DESC),
-    la AS (SELECT DISTINCT ON (p9) p9, direction last_dir FROM m
+    la AS (SELECT DISTINCT ON (p9) p9, direction last_dir, body last_body FROM m
             WHERE COALESCE(body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' ORDER BY p9, created_at DESC)
-    SELECT li.phone, li.p9, li.last_in_body, li.last_in_at, la.last_dir,
+    SELECT li.phone, li.p9, li.last_in_body, li.last_in_at, la.last_dir, la.last_body,
            (SELECT name FROM whatsapp_leads w WHERE right(w.phone,9) = li.p9 ORDER BY updated_at DESC NULLS LAST LIMIT 1) lead_name,
            EXISTS (SELECT 1 FROM m x WHERE x.p9 = li.p9 AND x.direction = 'in' AND x.body ~ '[\\u0600-\\u06FF]') ar,
            (SELECT array_agg(COALESCE(body,'') ORDER BY created_at) FROM whatsapp_messages y WHERE right(regexp_replace(y.phone,'\\D','','g'),9) = li.p9 AND y.direction = 'in' AND y.created_at > now() - interval '30 days') ins
@@ -144,6 +145,8 @@ export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9
   for (const x of r.rows) {
     // She went quiet after our answer, or her last word ended the chat. An unanswered question is not "silent": that one is ours to answer.
     if (x.last_dir !== 'out' && !CLOSING.test(String(x.last_in_body ?? ''))) continue;
+    // Our last word was a promise («بشيك وبرد عليج»): she is waiting for us, not silent. No offer on top of an open promise.
+    if (x.last_dir === 'out' && PROMISE.test(String(x.last_body ?? ''))) continue;
     if (COMPANY_NAME.test(String(x.lead_name ?? ''))) continue;
     const first = String(x.lead_name ?? '').replace(/[‎‏]/g, '').trim().split(/\s+/)[0] ?? '';
     const name = /^[\p{L}]{2,20}$/u.test(first) ? first : '';
