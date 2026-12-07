@@ -66,6 +66,7 @@ let tablesReady = false;
 async function ensureSupplierTables(): Promise<void> {
   if (tablesReady) return;
   await pool.query(`ALTER TABLE ai_suppliers ADD COLUMN IF NOT EXISTS pending_photos JSONB NOT NULL DEFAULT '[]'`);
+  await pool.query(`ALTER TABLE ai_suppliers ADD COLUMN IF NOT EXISTS line TEXT`);
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_supplier_queue (
     id BIGSERIAL PRIMARY KEY, phone TEXT NOT NULL, name TEXT, need TEXT NOT NULL,
     photos JSONB NOT NULL DEFAULT '[]', due_at TIMESTAMPTZ NOT NULL, tries INT NOT NULL DEFAULT 0,
@@ -110,14 +111,22 @@ async function sendSupplierNow(to: string, name: string, need: string, photos: s
   const today = await pool.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM ai_suppliers WHERE (last_sent_at AT TIME ZONE 'Asia/Dubai')::date = (now() AT TIME ZONE 'Asia/Dubai')::date`);
   if ((today.rows[0]?.n ?? 0) >= SUPPLIER_DAILY_LIMIT) return { ok: false, error: 'daily_limit' };
-  const r = await sendWhatsAppTemplate({ to, name: SUPPLIER_TEMPLATE, language: 'en', params: [need], fromStaff: true });
+  // Owner, 7 Dec: from 0777 once its supplier template is approved, so the chat shows on the company phone.
+  const d = await import('../integrations/d360.js');
+  const on0777 = await d.supplier0777Ready().catch(() => false);
+  const r = on0777 ? await d.sendSupplier0777(to, need) : await sendWhatsAppTemplate({ to, name: SUPPLIER_TEMPLATE, language: 'en', params: [need], fromStaff: true });
   if (!r.ok) return { ok: false, error: r.error };
   await pool.query(
-    `INSERT INTO ai_suppliers (phone, name, need, last_sent_at, pending_photos) VALUES ($1,$2,$3,now(),$4::jsonb)
-     ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name, need = EXCLUDED.need, last_sent_at = now(),
+    `INSERT INTO ai_suppliers (phone, name, need, last_sent_at, pending_photos, line) VALUES ($1,$2,$3,now(),$4::jsonb,$5)
+     ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name, need = EXCLUDED.need, last_sent_at = now(), line = EXCLUDED.line,
        pending_photos = CASE WHEN jsonb_array_length(EXCLUDED.pending_photos) > 0 THEN EXCLUDED.pending_photos ELSE ai_suppliers.pending_photos END`,
-    [to, String(name ?? '').slice(0, 120), need, JSON.stringify(photos.slice(0, 10))]);
-  await recordOutboundMessage({ phone: to, body: BODY.replace('{{1}}', need), messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+    [to, String(name ?? '').slice(0, 120), need, JSON.stringify(photos.slice(0, 10)), on0777 ? '0777' : 'meta']);
+  if (on0777) {
+    await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+      [to, r.messageId ?? `supplier-${to}-${Date.now()}`, BODY.replace('{{1}}', need)]).catch(() => {});
+  } else {
+    await recordOutboundMessage({ phone: to, body: BODY.replace('{{1}}', need), messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+  }
   return { ok: true };
 }
 
@@ -273,21 +282,23 @@ async function sweepSupplierQueueOnce(): Promise<void> {
 }
 
 /** The supplier replied (24-hour window open): send the photos waiting for them. Never throws. */
-async function sendPendingPhotos(phone: string, name: string): Promise<void> {
+export async function sendPendingPhotos(phone: string, name: string): Promise<void> {
   try {
     await ensureSupplierTables();
     // Claim (clear) first so two quick replies never send the photos twice.
-    const r = await pool.query<{ phone: string; photos: string[] }>(
+    const r = await pool.query<{ phone: string; photos: string[]; line: string | null }>(
       `WITH old AS (SELECT phone, pending_photos FROM ai_suppliers
                      WHERE right(phone, 9) = right($1, 9) AND jsonb_array_length(pending_photos) > 0 LIMIT 1 FOR UPDATE)
        UPDATE ai_suppliers s SET pending_photos = '[]'::jsonb FROM old WHERE s.phone = old.phone
-       RETURNING s.phone, old.pending_photos AS photos`, [digits(phone)]);
+       RETURNING s.phone, old.pending_photos AS photos, s.line`, [digits(phone)]);
     const row = r.rows[0];
     const photos = Array.isArray(row?.photos) ? row!.photos : [];
     if (!row || !photos.length) return;
     const left: string[] = [];
     for (const link of photos) {
-      const s = await sendWhatsAppImage({ to: digits(phone), link, fromStaff: true }).catch(() => ({ ok: false }));
+      const s = row.line === '0777'
+        ? await (await import('../integrations/d360.js')).sendImage0777(digits(phone), link).catch(() => ({ ok: false }))
+        : await sendWhatsAppImage({ to: digits(phone), link, fromStaff: true }).catch(() => ({ ok: false }));
       if (!s.ok) left.push(link);
       await new Promise((ok) => setTimeout(ok, 1000));
     }
