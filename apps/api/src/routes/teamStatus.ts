@@ -140,6 +140,47 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   });
 
   /**
+   * Owner, 7 Dec: website leads → Sheikha on WhatsApp.
+   * POST /api/team/d360/web-reply-template  submit the template for Meta review.
+   * GET  /api/team/web-leads                the contacts and their status.
+   * POST /api/team/web-leads/contact { phone, name, lang, line, ref }  one contact the owner ordered (old leads).
+   * POST /api/team/web-leads/auto { on }    switch the automatic contact on or off.
+   */
+  app.post('/api/team/d360/web-reply-template', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { createWebReplyTemplates } = await import('../integrations/d360.js');
+    return { results: await createWebReplyTemplates() };
+  });
+  app.get('/api/team/web-leads', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const w = await import('../domain/webLeadAuto.js');
+    await w.addWebLead('__probe__', '0', 'probe', '', 'ar', '').then(() => pool.query(`DELETE FROM ai_web_lead_contacts WHERE ref = '__probe__'`)).catch(() => {});
+    const rows = await pool.query(`SELECT id, ref, right(phone, 4) AS phone_end, kind, name, lang, line, status, error, tries,
+        to_char(created_at AT TIME ZONE 'Asia/Dubai', 'YYYY-MM-DD HH24:MI') AS at, to_char(sent_at AT TIME ZONE 'Asia/Dubai', 'YYYY-MM-DD HH24:MI') AS sent
+        FROM ai_web_lead_contacts ORDER BY id DESC LIMIT 100`);
+    return { auto: await w.autoOn(), approved: [...(await w.webReplyLangs())], contacts: rows.rows };
+  });
+  app.post('/api/team/web-leads/contact', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { phone?: string; name?: string; lang?: string; line?: string; ref?: string };
+    const phone = String(b.phone ?? '').replace(/\D/g, '');
+    if (phone.length < 9 || !String(b.line ?? '').trim() || !String(b.ref ?? '').trim()) return reply.code(400).send({ error: 'phone, line and ref are required' });
+    const w = await import('../domain/webLeadAuto.js');
+    const added = await w.addWebLead(`manual:${String(b.ref)}`, phone, 'manual', String(b.name ?? ''), b.lang === 'en' ? 'en' : 'ar', String(b.line));
+    return { ok: true, added };
+  });
+  app.post('/api/team/web-leads/auto', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const on = Boolean(((request.body ?? {}) as { on?: unknown }).on);
+    await pool.query(`INSERT INTO settings (key, value) VALUES ('web_lead_auto', to_jsonb($1::text)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [on ? 'on' : 'off']);
+    return { ok: true, auto: on };
+  });
+
+  /**
    * POST /api/team/prep-task/:id/complete { by?: string }
    * Owner, 7 Dec («تسعه وعشره قفلهم»): close one Ops task by id when the owner says so.
    * Same effect as ticking it in the Ops app; the closer is recorded as the owner's order.

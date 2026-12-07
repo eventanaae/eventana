@@ -483,6 +483,8 @@ export async function runSheikhaSweeps(
     // Audit 7 Dec: no ad chats for 48 h → one digest line a day «الإعلانات واقفة».
     ['ads-down', async () => (await import('./adsWeekly.js')).sweepAdsDown()],
     ['customer-queue', async () => (await import('./customerQueue.js')).sweepCustomerQueue()],
+    // Owner, 7 Dec: every website lead gets a WhatsApp from Sheikha straight away (with prices when they picked items).
+    ['web-leads', async () => (await import('./webLeadAuto.js')).sweepWebLeads()],
     // Owner, 7 Dec: supplier messages Marsha scheduled (or that waited for the morning / the daily limit).
     ['supplier-queue', async () => (await import('./suppliers.js')).sweepSupplierQueue()],
     ['followup-offer', async () => (await import('./followupOffer.js')).sweepFollowupOffer()],
