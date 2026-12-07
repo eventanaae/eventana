@@ -53,8 +53,8 @@ export function packageOfferText(lang: 'ar' | 'en', name: string, pkg: keyof typ
 export function askedPackage(texts: string[]): keyof typeof PACKAGE_OFFER | 'other' | null {
   let found: keyof typeof PACKAGE_OFFER | 'other' | null = null, at = -1;
   const pats: Array<[keyof typeof PACKAGE_OFFER, RegExp]> = [
-    ['bronze', /برونز|bronze|bronz/i], ['silver', /فضي|silver/i], ['golden', /ذهبي|ذهبيه|golden|\bgold\b/i],
-    ['summer', /صيفي|summer/i], ['spa', /سبا|\bspa\b/i], ['movie', /موفي|movie|سينما/i],
+    ['bronze', /برونز|bronze|bronz/i], ['silver', /(^|[^\p{L}])(ال)?فضي(ة|ه)?($|[^\p{L}])|silver/iu], ['golden', /(^|[^\p{L}])(ال)?ذهبي(ة|ه)?($|[^\p{L}])|golden|\bgold\b/iu],
+    ['summer', /(^|[^\p{L}])(ال)?صيفي(ة|ه)?($|[^\p{L}])|summer/iu], ['spa', /(^|[^\p{L}])(ال)?سبا($|[^\p{L}])|\bspa\b/iu], ['movie', /موفي|movie|سينما/i],
   ];
   texts.forEach((t, i) => { for (const [k, re] of pats) if (re.test(t) && i >= at) { found = k; at = i; } });
   return found;
@@ -106,21 +106,24 @@ export function silentOfferText(lang: 'ar' | 'en', name: string): string {
 }
 
 /** Her last word ended the chat («شكراً», «تمام», "ok", an emoji). */
-const CLOSING = /^\s*(شكرا|شكراً|مشكور[ةه]?|تسلمين|تسلمون|تمام|اوك|أوك|اوكي|ok|okay|thanks|thank you|thx|👍|🙏|❤️|💕|🌸|🤍|[\s\p{Extended_Pictographic}]+)[\s!.\p{Extended_Pictographic}]*$/iu;
-const PROMISE = /(بشيك|بنشيك|بتأكد|بتاكد|بأكد|باكد|بنأكد|بناكد|برد عليج|بنرد عليج|بخبرج|بنخبرج|برجع لج|بنرجع لج|will check|get back to you|let you know|confirm with the team)/i;
+const CLOSING = /^\s*(شكرا|شكراً|مشكور[ةه]?|مشكورين|تسلمين|تسلمون|يعطيج العافية|thanks|thank you|thx|[\s\p{Extended_Pictographic}]+)[\s!.\p{Extended_Pictographic}]*$/iu;
+/** «تمام» / "ok" ends the chat only when it was not a yes to our question. */
+const OK_WORD = /^\s*(تمام|اوك|أوك|اوكي|ok|okay|اوكيه)[\s!.\p{Extended_Pictographic}]*$/iu;
+const PROMISE = /(بشيك|بنشيك|بتأكد|بتاكد|بأكد|باكد|بنأكد|بناكد|أتأكد|اتأكد|اتاكد|برد عليج|بنرد عليج|بخبرج|بنخبرج|برجع لج|بنرجع لج|أرجع لج|ارجع لج|أرجع أتأكد|بطرش لج|أطرش لج|بنطرش لج|بيتواصل|بيردون|let me check|will check|will confirm|will send|get back to you|let you know|confirm with the team|check with the team)/i;
 const COMPANY_NAME = /\b(llc|l\.l\.c|fzco|fze|fz-llc|trading|group|services|company|co\.|est\.?|establishment|hotel|mall|school|catering|events?|management|solutions|technical|contracting)\b|شركة|مؤسسة|مدرسة/i;
 
 export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9: string; name: string; lang: 'ar' | 'en'; lastIn: string; pkg: keyof typeof PACKAGE_OFFER | 'other' | null }>> {
   const { NON_KIDS_RE } = await import('./campaigns.js');
   await ensure();
-  const r = await pool.query<{ phone: string; p9: string; last_in_body: string | null; last_in_at: string; last_dir: string; last_body: string | null; lead_name: string | null; ar: boolean; ins: string[] | null }>(`
+  const r = await pool.query<{ phone: string; p9: string; last_in_body: string | null; last_in_at: string; last_dir: string; last_body: string | null; prev_out: string | null; lead_name: string | null; ar: boolean; ins: string[] | null }>(`
     WITH m AS (
       SELECT right(regexp_replace(phone,'\\D','','g'),9) p9, phone, direction, body, created_at
         FROM whatsapp_messages WHERE line = '0777' AND created_at > now() - interval '3 days'),
     li AS (SELECT DISTINCT ON (p9) p9, phone, body last_in_body, created_at last_in_at FROM m WHERE direction = 'in' ORDER BY p9, created_at DESC),
     la AS (SELECT DISTINCT ON (p9) p9, direction last_dir, body last_body FROM m
-            WHERE COALESCE(body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' ORDER BY p9, created_at DESC)
+            WHERE COALESCE(body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(body,'') NOT ILIKE '%welcome to eventana%' ORDER BY p9, created_at DESC)
     SELECT li.phone, li.p9, li.last_in_body, li.last_in_at, la.last_dir, la.last_body,
+           (SELECT body FROM m o WHERE o.p9 = li.p9 AND o.direction = 'out' AND o.created_at < li.last_in_at ORDER BY o.created_at DESC LIMIT 1) prev_out,
            (SELECT name FROM whatsapp_leads w WHERE right(w.phone,9) = li.p9 ORDER BY updated_at DESC NULLS LAST LIMIT 1) lead_name,
            EXISTS (SELECT 1 FROM m x WHERE x.p9 = li.p9 AND x.direction = 'in' AND x.body ~ '[\\u0600-\\u06FF]') ar,
            (SELECT array_agg(COALESCE(body,'') ORDER BY created_at) FROM whatsapp_messages y WHERE right(regexp_replace(y.phone,'\\D','','g'),9) = li.p9 AND y.direction = 'in' AND y.created_at > now() - interval '30 days') ins
@@ -128,6 +131,9 @@ export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9
      WHERE li.last_in_at BETWEEN now() - interval '23 hours 30 minutes' AND now() - interval '20 hours'
        AND li.phone ~ '^9715'
        AND NOT EXISTS (SELECT 1 FROM ai_silent_offers s WHERE s.phone9 = li.p9)
+       -- Sheikha escalated her last message to the team: she is waiting for our answer.
+       AND NOT EXISTS (SELECT 1 FROM ai_customer_replies r WHERE right(regexp_replace(COALESCE(r.phone,''),'\\D','','g'),9) = li.p9
+                         AND r.mode <> 'shadow' AND COALESCE(r.escalation,'') <> '' AND r.created_at >= li.last_in_at - interval '5 minutes')
        -- anyone who booked or has an order, ever
        AND NOT EXISTS (SELECT 1 FROM customers c WHERE (right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = li.p9 OR right(regexp_replace(COALESCE(c.backup_phone,''),'\\D','','g'),9) = li.p9)
                          AND (EXISTS (SELECT 1 FROM events e WHERE e.customer_id = c.id) OR EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)))
@@ -144,7 +150,9 @@ export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9
   const out: Array<{ phone: string; p9: string; name: string; lang: 'ar' | 'en'; lastIn: string; pkg: keyof typeof PACKAGE_OFFER | 'other' | null }> = [];
   for (const x of r.rows) {
     // She went quiet after our answer, or her last word ended the chat. An unanswered question is not "silent": that one is ours to answer.
-    if (x.last_dir !== 'out' && !CLOSING.test(String(x.last_in_body ?? ''))) continue;
+    const lastIn = String(x.last_in_body ?? '');
+    const okAfterStatement = OK_WORD.test(lastIn) && !/[?؟]/.test(String(x.prev_out ?? ''));
+    if (x.last_dir !== 'out' && !CLOSING.test(lastIn) && !okAfterStatement) continue;
     // Our last word was a promise («بشيك وبرد عليج»): she is waiting for us, not silent. No offer on top of an open promise.
     if (x.last_dir === 'out' && PROMISE.test(String(x.last_body ?? ''))) continue;
     if (COMPANY_NAME.test(String(x.lead_name ?? ''))) continue;
@@ -156,6 +164,10 @@ export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9
 }
 
 async function ensure(): Promise<void> {
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_customer_replies (
+    id BIGSERIAL PRIMARY KEY, phone TEXT NOT NULL, inbound_id TEXT UNIQUE, inbound TEXT,
+    mode TEXT NOT NULL, reply TEXT, escalation TEXT, status TEXT NOT NULL, error TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_contact_kind (phone9 TEXT PRIMARY KEY, kind TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_silent_offers (phone9 TEXT PRIMARY KEY, phone TEXT NOT NULL, lang TEXT, ok BOOLEAN, error TEXT, sent_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   await pool.query(`ALTER TABLE ai_silent_offers ADD COLUMN IF NOT EXISTS package TEXT`);
