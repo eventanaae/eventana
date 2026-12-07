@@ -494,6 +494,8 @@ export async function runSheikhaSweeps(
     // Owner, 7 Dec: one supplier update at 4 PM (prices, who replied, questions only Marsha can answer).
     ['supplier-update', async () => (await import('./supplierAgent.js')).sweepSupplierUpdate()],
     // Owner, 7 Dec («محد حجز منها خلاص نشيلها»): the 3-day follow-up offer is stopped.
+    // Owner, 7 Dec: the 3,499 full-party offer, 20 hours after a customer went quiet (off until the owner switches it on).
+    ['silent-offer', async () => (await import('./silentOffer.js')).sweepSilentOffer()],
     ['offer-blast', async () => (await import('./offerBlast.js')).sweepOfferBlast()],
     // Owner, 5 Dec: offer campaigns started by the owner through Shamma, and their unanswered replies.
     ['campaigns', async () => (await import('./campaigns.js')).sweepCampaigns()],
