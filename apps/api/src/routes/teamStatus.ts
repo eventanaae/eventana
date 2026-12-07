@@ -222,6 +222,23 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const rows = await checkProviderRefunds();
     return { rows, notSentBack: rows.filter((r) => (r.gapAed ?? 0) > 0) };
   });
+  // Owner, 7 Dec: a credit we promised a customer (e.g. AED 500 off her next booking). It sits on her account
+  // (customers.referral_credit_fils) and is taken off her next booking. Returns her balance.
+  app.post('/api/team/customer-credit', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { phone?: unknown; aed?: unknown; reason?: unknown };
+    const p9 = String(b.phone ?? '').replace(/\D/g, '').slice(-9);
+    const aed = Number(b.aed);
+    if (p9.length !== 9 || !(aed > 0 && aed <= 2000)) return reply.code(400).send({ error: 'phone and aed (1-2000) required' });
+    const r = await pool.query<{ id: string; name: string; referral_credit_fils: number }>(
+      `UPDATE customers SET referral_credit_fils = referral_credit_fils + $2
+        WHERE id = (SELECT id FROM customers WHERE right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) = $1 ORDER BY registered_at DESC NULLS LAST LIMIT 1)
+        RETURNING id, name, referral_credit_fils`, [p9, Math.round(aed * 100)]);
+    if (!r.rows[0]) return reply.code(404).send({ error: 'no customer with that number' });
+    console.log(`[customer-credit] +AED ${aed} for ${r.rows[0].name} (${String(b.reason ?? '').slice(0, 120)})`);
+    return { ok: true, customer: r.rows[0].name, balanceAed: Number(r.rows[0].referral_credit_fils) / 100 };
+  });
   // Owner, 7 Dec: Sheikha's self-learning. POST runs a round now (uses the Sonnet model); GET shows the lessons and the week's numbers.
   app.post('/api/team/sheikha/learn', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
