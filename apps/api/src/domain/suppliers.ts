@@ -114,7 +114,9 @@ async function sendSupplierNow(to: string, name: string, need: string, photos: s
   // Owner, 7 Dec: from 0777 once its supplier template is approved, so the chat shows on the company phone.
   const d = await import('../integrations/d360.js');
   const on0777 = await d.supplier0777Ready().catch(() => false);
-  const r = on0777 ? await d.sendSupplier0777(to, need) : await sendWhatsAppTemplate({ to, name: SUPPLIER_TEMPLATE, language: 'en', params: [need], fromStaff: true });
+  // Owner, 7 Dec: never from the notification number. Until the 0777 template is approved the message waits.
+  if (!on0777) return { ok: false, error: 'waiting_0777_template' };
+  const r = await d.sendSupplier0777(to, need);
   if (!r.ok) return { ok: false, error: r.error };
   await pool.query(
     `INSERT INTO ai_suppliers (phone, name, need, last_sent_at, pending_photos, line) VALUES ($1,$2,$3,now(),$4::jsonb,$5)
@@ -260,6 +262,9 @@ async function sweepSupplierQueueOnce(): Promise<void> {
     if (r.ok) {
       sent++; if (photos.length) withPhotos++;
       await pool.query(`UPDATE ai_supplier_queue SET status = 'sent', sent_at = now(), tries = tries + 1 WHERE id = $1`, [m.id]);
+    } else if (r.error === 'waiting_0777_template') {
+      // Owner, 7 Dec: suppliers only from 0777. Wait (no try counted) until Meta approves the 0777 template.
+      await pool.query(`UPDATE ai_supplier_queue SET due_at = now() + interval '30 minutes', last_error = $2 WHERE id = $1`, [m.id, r.error]);
     } else if (r.error === 'daily_limit') {
       moved++;
       await pool.query(`UPDATE ai_supplier_queue SET due_at = $2 WHERE id = $1`, [m.id, nextMorning()]);
@@ -335,4 +340,6 @@ export async function forwardSupplierReply(msg: InboundMessage, name: string): P
   }
   // Owner, 7 Dec: their reply opened the 24-hour window, so Marsha's photos can go now.
   await sendPendingPhotos(msg.phone, name);
+  // Owner, 7 Dec: Sheikha answers the supplier herself from Marsha's brief (not awaited: it waits for a burst).
+  void (await import('./supplierAgent.js')).handleSupplierMessage(msg.phone, name);
 }

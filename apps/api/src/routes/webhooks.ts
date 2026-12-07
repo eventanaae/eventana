@@ -264,7 +264,7 @@ export async function webhookRoutes(app: FastifyInstance) {
             // Not awaited: it waits ~25 s for the customer to finish a burst of messages.
             if (result) { const { checkWatches } = await import('../domain/sheikhaWatch.js'); void checkWatches(msg.phone, msg.text ?? '', msg.messageId); }
             // Owner, 7 Dec: a supplier answering on 0777 — the team sees it on the phone; send any photos waiting for them.
-            if (result) { const sp = await import('../domain/suppliers.js'); const sup = await sp.supplierName(msg.phone).catch(() => null); if (sup) await sp.sendPendingPhotos(msg.phone, sup); }
+            if (result) { const sp = await import('../domain/suppliers.js'); const sup = await sp.supplierName(msg.phone).catch(() => null); if (sup) { await sp.sendPendingPhotos(msg.phone, sup); void (await import('../domain/supplierAgent.js')).handleSupplierMessage(msg.phone, sup); } }
             if (result) { const { sheikhaCustomerInbound } = await import('../domain/sheikhaCustomer.js'); await sheikhaCustomerInbound(msg); }
           }
         } catch (err) {
