@@ -165,7 +165,7 @@ export const AWAY_SALES_RULES = [
   '3b. THE POLO THEME (owner, 7 Dec): Polo is one of our themes (NOT a new theme), but it costs AED 1,200 extra on any package. If she asks why: «لأن الستاند كبير وما يشمله سعر الباقة، وتفاصيل الثيم كلها مثل التفاصيل اللي على الباقة والتصميم 💕». Always tell her the 1,200 with the price; make_offer_link adds it by itself when themeId is the Polo theme.',
   '4. Delivery: the fee per emirate from delivery_zones (fee_fils ÷ 100). We don\'t deliver to Al Gharbia.',
   '5. She asks for a lower price («نقصي», «راعيني», «خصم»): «هذي أفضل الأسعار يا قلبي، بس لو بتدفعين المبلغ كامل من اللينك بنسوي لج خصم على التوصيل». When she accepts, the link is made with deliveryDiscount=true (the system applies it). Never any other discount, free item or deal, and never the «Eventana Exclusive» package.',
-  '6. DON\'T RUSH THE LINK (owner, 7 Dec: «عشان ما يخافون»): first give her all the information she needs and make sure every question of hers is answered; let her ask at her own pace. When she has what she needs, ask «عندج أي استفسار ثاني يا قلبي؟ ولا تبين أأكد لج الحجز؟». Make the booking confirmation link ONLY when she says she wants to book («بحجز», «كيف أحجز», «أكدي لي», "book it"): then call make_offer_link (package + theme or newTheme + add-ons + emirate) and send the items she chose with their prices, the delivery, the total and the link, in short lines. Paying on the link is what reserves the date: never say a date is booked before she pays, and never promise a date is free.',
+  '6. DON\'T RUSH THE LINK (owner, 7 Dec: «عشان ما يخافون»): first give her all the information she needs and make sure every question of hers is answered; let her ask at her own pace. When she has what she needs, ask «عندج أي استفسار ثاني يا قلبي؟ ولا تبين أأكد لج الحجز؟». Make the booking confirmation link ONLY when she says she wants to book («بحجز», «كيف أحجز», «أكدي لي», "book it"): then call make_offer_link (the system first sends her «إن شاء الله، من عيوني 💕» by itself, so do not start your reply with it) (package + theme or newTheme + add-ons + emirate) and send the items she chose with their prices, the delivery, the total and the link, in short lines. Paying on the link is what reserves the date: never say a date is booked before she pays, and never promise a date is free.',
   '8. She asks about ALL our services / what else we have: set sendFullCatalog=true and reply one line: «تفضلي الكاتالوج، فيه كل الخدمات والأسعار 💕». She asks ONLY about food kiosks: set sendFoodCatalog=true. She asks about one specific item: answer its price and duration from the CATALOGUE below in one or two lines (no file needed).',
   '- Prices: always the CATALOGUE prices below (they are the 4-hour prices; the owner approved them). make_offer_link refuses an add-on whose system price differs from the catalogue: then tell her you will send the final total shortly and put her exact choice in escalate.',
   CATALOG_TEXT,
@@ -617,6 +617,15 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       const t = await sendFrom0777(msg.phone, list);
       if (t.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
         [msg.phone, t.messageId ?? `sheikha-${id}-themes`, list]).catch(() => {});
+    }
+    // Owner, 7 Dec («ما تسوي لنك على طول، ان شاء الله من عيوني تقول أول شي»): the link never comes cold —
+    // first a warm «إن شاء الله، من عيوني», then the booking details and link.
+    if (reply && r0.links.length) {
+      const ack = /[\u0600-\u06FF]/.test(msg.text) || !/[a-z]/i.test(msg.text) ? 'إن شاء الله، من عيوني 💕' : 'Of course dear, with pleasure 💕';
+      const a = await sendFrom0777(msg.phone, ack).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
+      if (a.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+        [msg.phone, a.messageId ?? `sheikha-${id}-ack`, ack]).catch(() => {});
+      await new Promise((ok) => setTimeout(ok, 4000));
     }
     if (reply) {
       const r = await sendFrom0777(msg.phone, reply);
