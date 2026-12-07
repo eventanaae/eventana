@@ -234,15 +234,22 @@ export async function generateWithTools(args: {
   // Owner, 29 Nov: the chat model rejects a forced tool_choice ("type tool/any not supported"),
   // which made every long request (many look-ups) end in "I'm offline". So we never force it:
   // after maxSteps we ask for the answer and allow two grace steps.
+  // Owner, 7 Dec: a Sheikha answer was cut off at max_tokens (3000) at 23:50. A cut-off answer is never
+  // used half-finished: the same step is asked again once with twice the room (max 8192); if it is still
+  // cut off, null is returned so the caller sends its short, complete fallback reply instead.
+  let maxTokens = args.maxTokens ?? 1200, raised = false, stopAsked = false;
   for (let step = 0; step <= maxSteps + 2; step++) {
     const last = step >= maxSteps;
-    if (step === maxSteps) messages.push({ role: 'user', content: args.finalTool ? `Stop looking things up. Answer now by calling ${args.finalTool.name}.` : 'Answer now with your final message. No more tool calls.' });
+    if (step >= maxSteps && !stopAsked) {
+      stopAsked = true;
+      messages.push({ role: 'user', content: args.finalTool ? `Stop looking things up. Answer now by calling ${args.finalTool.name}.` : 'Answer now with your final message. No more tool calls.' });
+    }
     try {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
         signal: AbortSignal.timeout(60000),
         method: 'POST',
         headers: { 'x-api-key': config.anthropic.apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model, max_tokens: args.maxTokens ?? 1200, system, tools,
+        body: JSON.stringify({ model, max_tokens: maxTokens, system, tools,
           ...(last && !args.finalTool ? { tool_choice: { type: 'none' } } : {}), messages }),
       });
       if (!res.ok) { const body = await res.text(); console.error(`[anthropic] tools ${res.status}: ${body.slice(0, 200)}`); void noteApiFailure(res.status, body); return null; }
@@ -250,9 +257,15 @@ export async function generateWithTools(args: {
       void recordUsage(model, json.usage);
       const content = json.content ?? [];
       const uses = content.filter((b) => b.type === 'tool_use');
+      if (json.stop_reason === 'max_tokens') {
+        console.error(`[anthropic] tools: answer cut off at max_tokens (${maxTokens})${raised ? ', giving up' : ', retrying with more room'}`);
+        if (!raised) { raised = true; maxTokens = Math.min(8192, maxTokens * 2); step--; continue; }
+        // Still cut off: a plain-text caller keeps the text as before; a final-tool answer (reply +
+        // actions) is never used half-finished.
+        if (args.finalTool) return null;
+      }
       const fin = args.finalTool ? uses.find((u) => u.name === args.finalTool!.name) : undefined;
       if (fin) return JSON.stringify(fin.input ?? {});
-      if (json.stop_reason === 'max_tokens') console.error(`[anthropic] tools: answer cut off at max_tokens (${args.maxTokens ?? 1200})`);
       if (json.stop_reason !== 'tool_use' || !uses.length) {
         const text = content.filter((b) => b.type === 'text').map((b) => b.text ?? '').join('').trim();
         // Answered in plain words instead of the final tool: keep the answer (owner, 29 Nov:

@@ -2064,6 +2064,24 @@ CREATE TABLE IF NOT EXISTS ai_suppliers (
   last_sent_at TIMESTAMPTZ,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Owner, 7 Dec: Marsha's photos for a supplier wait here until the supplier replies (WhatsApp
+-- only allows photos inside the 24-hour window), then go out and are cleared.
+ALTER TABLE ai_suppliers ADD COLUMN IF NOT EXISTS pending_photos JSONB NOT NULL DEFAULT '[]';
+-- Supplier messages scheduled for later (Marsha's time, quiet hours, or over the 10-a-day limit).
+CREATE TABLE IF NOT EXISTS ai_supplier_queue (
+  id          BIGSERIAL PRIMARY KEY,
+  phone       TEXT NOT NULL,
+  name        TEXT,
+  need        TEXT NOT NULL,
+  photos      JSONB NOT NULL DEFAULT '[]',
+  due_at      TIMESTAMPTZ NOT NULL,
+  tries       INT NOT NULL DEFAULT 0,
+  status      TEXT NOT NULL DEFAULT 'pending',
+  last_error  TEXT,
+  sent_at     TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ai_supplier_queue_due ON ai_supplier_queue (status, due_at);
 
 -- Owner rule (28 Nov): the AI team always works from the LATEST rules and updates.
 -- One row holds the current team rules (raw/RULES.md, synced by the team); Sheikha and

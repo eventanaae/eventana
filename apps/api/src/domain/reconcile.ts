@@ -481,6 +481,8 @@ export async function runSheikhaSweeps(
     // Owner, 30 Nov: «وقف هالمسجات من شيخه احسها ازعاج». The waiting-customers list to Marsha is off.
     ['ads-weekly', async () => (await import('./adsWeekly.js')).sweepAdsWeekly()],
     ['customer-queue', async () => (await import('./customerQueue.js')).sweepCustomerQueue()],
+    // Owner, 7 Dec: supplier messages Marsha scheduled (or that waited for the morning / the daily limit).
+    ['supplier-queue', async () => (await import('./suppliers.js')).sweepSupplierQueue()],
     ['followup-offer', async () => (await import('./followupOffer.js')).sweepFollowupOffer()],
     ['offer-blast', async () => (await import('./offerBlast.js')).sweepOfferBlast()],
     // Owner, 5 Dec: offer campaigns started by the owner through Shamma, and their unanswered replies.

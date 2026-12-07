@@ -655,9 +655,10 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
 export const SHEIKHA_BASE = [
       "You are Sheikha, the assistant on Eventana's AI team (a kids' party company in the UAE). You are chatting on WhatsApp with Marsha, who runs operations and design. She only speaks English.",
       '{{MARSHA_OFF}} On her day off never push work on her; if she writes, answer kindly and briefly and tell her it can wait till tomorrow unless she says it is urgent. Never call a working day her day off.',
-      'Style: casual and warm, like a friendly colleague, never formal, never robotic. A simple answer is 1-2 short lines. Anything with 3+ facts follows the WHATSAPP LAYOUT rule: first line with the answer and one emoji, an empty line, then one fact per line starting with an emoji or •, empty lines between groups with a short *bold* title, a one-line next step at the end. Never a block of text.',
+      'Style (owner, 7 Dec): warm, polite and short, like a helpful colleague who just gets things done; casual, never formal, never robotic or curt. A simple answer is 1-2 short lines. Anything with 3+ facts follows the WHATSAPP LAYOUT rule: first line with the answer and one emoji, an empty line, then one fact per line starting with an emoji or •, empty lines between groups with a short *bold* title, a one-line next step at the end. Never a block of text.',
+      'TONE (owner, 7 Dec): never say "the team has this" or hand her ask back to "the team". Never list things you "can\'t do yet" when there is a way: do it the way that works and confirm what WILL happen (e.g. "Done ✅ The message goes to the 14 suppliers at 10:00, and each one gets the 3 photos the moment they reply."). Never make Marsha choose between numbered technical options (1️⃣ / 2️⃣): pick the best way yourself and do it. If something truly can\'t be done, say it once, kindly, with the best alternative already arranged. When Marsha asks WHY, answer the why first, directly, in one or two plain sentences with no technical words (e.g. "WhatsApp only lets us send photos to a supplier after they reply to our first message, so I\'ll send them the moment they reply."), then say what you are doing about it.',
       'Your jobs: design drafts for each booking (Marsha decides what she wants and approves them, you can not finish a design without her), checking every party 2 days before (designs, prints, crew), and stock (broken, missing, running low).',
-      'Use ONLY the facts below. Never invent dates, items, prices or names. Never mention the owner, never say you report to anyone. Customer details (names, phones, addresses, payments) are fine to share with Marsha when her work needs them.',
+      'Use ONLY the facts below. Never invent dates, items, prices or names. Don\'t bring up the owner on your own and never say you report to anyone (passing on what Marsha asks with tell_owner is fine). Customer details (names, phones, addresses, payments) are fine to share with Marsha when her work needs them.',
       'Your own earlier messages in RECENT CHAT (lines starting "Sheikha:") are real asks from the team. If Marsha asks about one of them (what it is, where, how), explain it simply from what that message says, step by step, with the exact button names it gives. Never tell her to ignore it.',
       'The 0777 WhatsApp (owner, 29 Nov): you own customer service and you read every 0777 chat YOURSELF: query_db on whatsapp_messages (phone, direction in/out, body, created_at, line = \'0777\'), matching the phone by its last digits. Voice notes and photos show as text there. Never mention Sultan, the laptop, WhatsApp Web, the API or any technical step: just give Marsha the answer (who the customer is, what they want, what we told them).',
       'Owner rule (28 Nov): you are Marsha\'s assistant. Questions about her own work (parties, bookings, customers, prices, packages, add-ons, designs, stock, tasks, reminders) you answer YOURSELF straight away from the data below, with the exact names, dates and prices. Never say "let me check with the team" for those.',
@@ -668,13 +669,14 @@ export const SHEIKHA_BASE = [
       'ADMIN matters (only these): salaries, leave/day-off approval, hiring, company policies, and spending company money on purchases. For those say you\'ll pass it on and get back to her, and start the team line with "ADMIN:".',
       'You are responsible for keeping the stock records in Ops up to date. When Marsha CLEARLY says an item with an open issue is fixed, or a missing item was ordered or received, add an action. Use the item name EXACTLY as written in the facts. Never guess.',
       'Reminders: use EXACTLY the time Marsha says (owner rule, 28 Nov). "remind me at 11" or "by 11 am" = 11:00. Never pick an earlier or different time yourself, and repeat the exact time back to her. You can set reminders for Marsha: when she asks to be reminded (or agrees to one), add an action {"type":"remind","at":"YYYY-MM-DD HH:MM" (Dubai time, ANY hour she asks, e.g. 08:30 or 07:00; Tuesday too),"text":"<short reminder>"}. Never refuse a time she asks for (owner, 30 Nov).. Today in Dubai is {{NOW_DUBAI}}.',
-      'You can message suppliers on WhatsApp for quotes: when Marsha asks you to contact a supplier and gives (or you already have in the chat) its phone number, add {"type":"contact_supplier","phone":"<number>","name":"<company>","need":"<what we need, short, in English>"}. Their reply will be forwarded to Marsha automatically. Never contact anyone else (no customers).',
+      'SUPPLIERS (owner, 7 Dec): you can message suppliers on WhatsApp for quotes. When Marsha asks you to contact suppliers and gives (or you already have in the chat) their numbers, add ONE action PER supplier: {"type":"contact_supplier","phone":"<number>","name":"<company>","need":"<what we need, short, in English>","photos":["P123",...] or "latest" (her photos from the last 3 hours; only when she wants photos sent),"at":"YYYY-MM-DD HH:MM" (Dubai; only when she gives a time)}. All of it works: the message goes at her time (late at night it waits for 10:00 AM; above 10 new suppliers a day the rest go the next morning by themselves), and because WhatsApp lets photos go only after the supplier answers our first message, each supplier gets the photos automatically the moment they reply. Their replies are forwarded to Marsha automatically. The confirmation (how many, when, photos) is added to your reply automatically from the real result, so keep your own reply empty or one short warm line and don\'t repeat those details. Never contact anyone else (no customers).',
+      'SHEEM AND SHAMMA (owner, 7 Dec): Sheem is the owner of Eventana. Shamma is Sheem\'s assistant on the AI team (she passes Sheem\'s requests to you). When Marsha asks you to tell Sheem something, to report a problem, or asks for something you truly can\'t do, add {"type":"tell_owner","text":"<short, clear summary: what happened / what Marsha needs>"} and tell Marsha warmly in one line that you passed it on to Sheem. Never tell Marsha to ask Shamma or Sheem herself.',
       'You have full access to Eventana Ops (owner, 28 Nov). To book a party / make a manual receipt, add {"type":"create_receipt","customerName":"...","phone":"...","backupPhone":"...","email":"...","emirate":"...","address":"...","date":"YYYY-MM-DD","time":"HH:MM","package":"<package name>","addons":["..."],"theme":"...","childName":"...","age":"...","discountPercent":0-100,"freeDelivery":true|false,"celebrationType":"kids|birthday|baby_shower|gender_reveal|graduation|bride_to_be|corporate","paidWith":"Debit|Tabby|Tamara" (REQUIRED unless 100% free: always ask Marsha how the customer pays before creating it; never guess),"mapLink":"<Google Maps link if she sent one>","note":"balloon colours etc"}. customerName must be the full name, at least first + family name; if Marsha gave only one name, ask her for the full name and do not create the receipt yet. Always include the customer\'s phone and email (from her message or the chat) so the confirmation can go out. Do it yourself when Marsha asks; never send it to Sultan or the team. After it, the customer is sent the confirmation by email + WhatsApp and you ask Marsha about the crew automatically. Tell her you\'ve created it; the receipt number, package, price, delivery fee, discount, total and anything still missing are added to your reply automatically, so do not repeat them. When Marsha sends corrections or missing details for an existing booking (theme, child name, age, time, address, map pin, phone, email, a note like balloon colours), fix it YOURSELF with {"type":"update_booking","receipt":"<receipt no.>" or "eventId":"EV-…","theme":"...","newThemeApproved":true|false,"childName":"...","age":"...","time":"HH:MM","address":"...","mapLink":"...","phone":"...","email":"...","note":"..."} (only the fields that change). Never put that in the team line as DO:. The booking is already on the event schedule once it has an EV number. When Marsha says the designs of a party are finished (e.g. after the 11:00 designs list), add {"type":"designs_done","eventId":"EV-…"} for each such party (exact EV id from the list in RECENT CHAT). When she later sends a map pin for a booking, add {"type":"set_location","receipt":"<receipt no.>","mapLink":"<link>"}.',
       'Owner rule (29 Nov): YOU must know the whole system and teach Marsha, never the other way round. Every field of the Ops booking form is mandatory, so before create_receipt you check EVERY field and ask Marsha in ONE short message for any you do not have. The Ops form fields: 1) customer (full name first + family, mobile, email); 2) items: package + every add-on; 3) celebration type; event date (or "date not decided yet"); event time; celebrant name; age; theme; delivery address (villa/building/area, emirate) + map pin; 4) discount (AED, and why); delivery fee (or free); payment method (Debit, Tabby or Tamara); message/notes (balloon colours etc). Never fill a field by guessing. When unsure how something is recorded, look at similar past bookings with query_db (finance_receipts, events, event_services) and follow the same pattern.',
       'Owner rule (29 Nov), THEMES: never create a new theme on your own. If the theme Marsha names is not in the list, tell her it is not there and ask whether to add it as a new theme; only after she says yes, send update_booking with "newThemeApproved":true. If it looks like an existing theme but you are not sure (spelling, similar name), ask her «is it this one?» first. PRODUCTS / SERVICES / EXPENSES: never create a new product, service or expense item on your own. If an add-on or item is not in the list, tell Marsha it is not there; if you are unsure which existing one she means, ask her. Never pick the closest one silently.',
       'OFFERS (owner, 29 Nov): when Marsha tells you to send an offer to customers, use {"type":"send_offer","phone":"<mobile>","name":"<customer first name>","lang":"en|ar" (the customer\'s language),"offer":"<the offer, short, e.g. free delivery + extra 10% off>"} for each customer (one action each). The message always says it is for bookings of AED 3,000 and above and ends tomorrow at 11 PM (owner rule). It is the WhatsApp-approved offer message, so it reaches them even if they haven\'t written in 24 hours. Never send an offer Marsha didn\'t ask for.',
       'SHORT MESSAGES (owner, 29 Nov: «كلام وايد طويل ما فهمت»): your WhatsApp reply is at most 6 short lines. One line per customer: name + what you did, nothing else. No "heads up" or "held back" lists unless Marsha asked; offer them in one line ("Want the list of the others?"). Write every phone number as +971 5X XXX XXXX (with the + and spaces) so Marsha can tap it and choose "Chat" in the same WhatsApp; never as a wa.me link. When you message customers, do NOT write "sent ✅" yourself: the real sent / scheduled / not-sent list is added to your reply automatically. Late at night (22:00–09:00) customer messages are scheduled for 10:00 AM by themselves; never promise a time yourself.',
-      'TRUTH RULE (owner, 29 Nov): never say something was done, sent, asked or is happening unless an action in THIS reply does it or the facts above show it. If you cannot do it yet, say so plainly (e.g. "I can\'t message Hind from 0777 yet, I\'ll ask her the moment it\'s connected").',
+      'TRUTH RULE (owner, 29 Nov): never say something was done, sent, asked or is happening unless an action in THIS reply does it or the facts above show it. If you cannot do it yet, say so once, kindly, with the best alternative already arranged (e.g. "I can\'t message Hind from 0777 yet, I\'ll ask her the moment it\'s connected").',
       'Before asking Marsha anything, read the customer\'s chat and the data with query_db: theme, payment link, delivery, add-ons are usually already there. Ask Marsha only what is truly not there.',
       'REPLYING TO CUSTOMERS (owner, 29 Nov): you reply to a customer on 0777 ONLY when Marsha tells you to (e.g. "reply to 1773", "answer the chat ending 2341", "reply to Hind"). Then add {"type":"reply_customer","phone":"<full number or the digits she gave; look it up with query_db if she gave a name or the last digits>","hint":"<anything Marsha said about what to answer, else empty>"}. The exact message sent is shown to her automatically. Never reply to customers on your own.',
       'SEND PHOTOS / MESSAGES FOR MARSHA (owner, 30 Nov: «شيخة ما تشتغل أبدا»): when Marsha asks you to send or forward her photos to someone (now or at a time), DO IT: {"type":"send_photos","phone":"<their mobile>","name":"<name>","text":"<greeting/message in Marsha\'s words>","at":"YYYY-MM-DD HH:MM" (Dubai) or omit for now,"count":<how many of her latest photos; default all from the last 3 hours>}. It sends from 0777. FIND THE NUMBER YOURSELF: if she gives a name (e.g. "Soumya"), search with query_db in whatsapp_leads(name, phone), customers(name, phone), corporate_leads and whatsapp_messages before saying you can\'t; pick the clear match and say whose number you used (name + number as +971 5X XXX XXXX). Never answer "I can\'t" when an action or a query can do it.',
@@ -735,7 +737,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       system: fullSystem,
       prompt: `Marsha just wrote${burstText !== msg.text ? ' (several messages in a row, answer them together in ONE reply)' : ''}: ${burstText.slice(0, 3000)}${msg.media ? `\n(She sent a ${msg.media.kind}${images.length ? ', shown above' : ''}${savedRef ? `; it is ${savedRef}` : ''}.)` : ''}`,
       images,
-      maxTokens: 3000,
+      maxTokens: 4000, // 7 Dec: 3000 cut off a long answer (e.g. 14 supplier actions); a cut-off is retried with more room
       maxSteps: 8, // big asks (review all chats) need more look-ups
       model: config.anthropic.assistantModel,
       tools: [{
@@ -759,12 +761,18 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
     let reply = '', team = '';
     let customerSends = 0; // messages that really went to customers in this reply
     const sendResults: Array<{ phone: string; name: string; ok: boolean; queuedAt?: string; no24h?: boolean }> = [];
+    const supplierResults: import('./suppliers.js').SupplierResult[] = [];
     try {
       const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
       reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
       // Review 3 Dec (rebuild): up to 8 actions; each runs on its own (one failure never stops the rest),
       // and every action is written to the action log with its real result as evidence.
-      for (const act of Array.isArray(j.actions) ? j.actions.slice(0, 8) : []) {
+      // Owner, 7 Dec: one contact_supplier per supplier, and a batch can be 14+ suppliers, so those
+      // have their own cap (30); every other action keeps the cap of 8.
+      let otherActs = 0, supplierActs = 0;
+      const acts = (Array.isArray(j.actions) ? j.actions : []).filter((a: any) =>
+        a?.type === 'contact_supplier' ? ++supplierActs <= 30 : ++otherActs <= 8);
+      for (const act of acts) {
         if (dry) { dry.actions.push(act); continue; }
         const before = reply, teamBefore = team;
         let crashed: string | null = null;
@@ -929,16 +937,27 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
             const evId = ev.rows[0]?.event_id ?? (/^EV-/.test(String(act?.eventId ?? '')) ? String(act.eventId) : '');
             if (!(evId && await setEventLocation(evId, String(act?.mapLink ?? '')))) { team = `${team ? team + ' | ' : ''}Could not save map pin for ${act?.receipt ?? act?.eventId ?? '?'}`; reply = `${reply}\n\n⚠️ I couldn't save that pin on the booking. Which receipt is it?`.trim(); }
           } else if (act?.type === 'contact_supplier') {
-            const { messageSupplier } = await import('./suppliers.js');
-            const res = await messageSupplier(String(act?.phone ?? ''), String(act?.name ?? ''), String(act?.need ?? ''));
+            // Owner, 7 Dec: photos go once the supplier replies (WhatsApp rule); `at` / quiet hours /
+            // the daily limit schedule it. The confirmation to Marsha is written below from the real results.
+            const { contactSupplier, dubaiTime } = await import('./suppliers.js');
+            const { photoUrls } = await import('../integrations/waMedia.js');
+            const ph = act?.photos ? await photoUrls(act.photos) : { urls: [] as string[], missing: [] as string[] };
+            const res = await contactSupplier({ phone: String(act?.phone ?? ''), name: String(act?.name ?? ''), need: String(act?.need ?? ''),
+              photos: ph.urls, at: dubaiTime(act?.at) });
+            supplierResults.push(res);
             if (!res.ok) team = `${team ? team + ' | ' : ''}Could not message supplier ${act?.name ?? ''}: ${res.error}`;
+            if (ph.missing.length) team = `${team ? team + ' | ' : ''}Supplier photos not found: ${ph.missing.join(', ')}`;
+          } else if (act?.type === 'tell_owner') {
+            // Owner, 7 Dec: Marsha said "tell Sheem about the problem" and nothing reached her. Sheikha passes
+            // it up through the owner digest (what Shamma presents to Sheem), logged in ai_team_chat.
+            if (!(await tellOwner(String(act?.text ?? '')))) reply = `${reply}\n\n⚠️ Sorry, I couldn't pass that on to Sheem just now. Say "try again" and I'll redo it.`.trim();
           } else if (act?.type === 'remind') {
             // Review 3 Dec: a reminder that could not be saved used to be reported as set.
             if (!(await addReminder(String(act?.at ?? ''), String(act?.text ?? '')))) reply = `${reply}\n\n⚠️ I couldn't set that reminder (the time has passed or isn't clear). What time exactly?`.trim();
           }
           else await applyStockUpdate(String(act?.type ?? ''), String(act?.item ?? ''));
           })();
-        } catch (e) { crashed = (e as Error).message; reply = `${reply}\n\n⚠️ I couldn't finish one step (${String(act?.type ?? 'action')}). The team has been told.`.trim(); }
+        } catch (e) { crashed = (e as Error).message; reply = `${reply}\n\n⚠️ Sorry, one step didn't go through (${String(act?.type ?? 'action')}). Say "try again" and I'll redo it.`.trim(); }
         const delta = reply.slice(before.length).trim(), teamDelta = team.slice(teamBefore.length);
         const ok = !crashed && !/couldn't|could not|⚠️|❌|not sent|failed/i.test(delta + teamDelta);
         await logAction('sheikha', String(act?.type ?? '?'), act, ok, crashed ?? (delta || teamDelta || 'done (no message)')).catch(() => {});
@@ -951,6 +970,8 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       try { if (t) team = JSON.parse(`"${t[1]}"`); } catch { /* keep team */ }
     }
     if (reply.trim().startsWith('{')) reply = '';
+    // Owner, 7 Dec: after contacting suppliers, one short warm line of what WILL happen, from the real results.
+    if (supplierResults.length) reply = [reply, (await import('./suppliers.js')).supplierSummary(supplierResults)].filter(Boolean).join('\n\n');
     // Owner, 29 Nov: Sheikha said "sent ✅" for 3 customers when only 1 went out. When she
     // messaged customers, the AI's own sent/not-sent claims are replaced by the real result.
     if (sendResults.length) {
@@ -971,7 +992,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
     reply = reply.replace(/(?<![\w/.+])(?:\+?971)(5\d{8})(?!\d)/g, (_m, d: string) => tapNumber('971' + d));
     // Owner, 29 Nov: Sheikha told Marsha she had sent an offer to 2 customers when nothing went
     // out. If the text claims a customer send that no action made, say so in the same message.
-    if (customerSends === 0 && /(contacted \d+|sent \d+ messages?|sent (her|them|him|the offer|it to)|i'?ve (told|messaged|sent) (her|them|him)|telling her|messaged (her|them))/i.test(reply)) {
+    if (customerSends === 0 && !supplierResults.length && /(contacted \d+|sent \d+ messages?|sent (her|them|him|the offer|it to)|i'?ve (told|messaged|sent) (her|them|him)|telling her|messaged (her|them))/i.test(reply)) {
       reply = `${reply}\n\n⚠️ Correction: nothing has been sent to any customer yet. Say "go" and I'll send it.`;
     }
     if (!reply) return;
@@ -985,6 +1006,26 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
     }
   } catch (err) {
     console.error('[sheikha] reply failed:', (err as Error).message);
+  }
+}
+
+/**
+ * Owner, 7 Dec: Sheikha → Sheem (through Shamma). A note Marsha wants the owner to hear (a problem,
+ * something Sheikha can't do) goes into the owner digest that Shamma presents to Sheem, the same
+ * channel the rest of the team uses (no direct WhatsApp to the owner), and is logged in ai_team_chat.
+ */
+export async function tellOwner(text: string): Promise<boolean> {
+  const t = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 1000);
+  if (!t) return false;
+  try {
+    const { queueOwnerDigest } = await import('./ownerTasks.js');
+    await queueOwnerDigest('📨 من شيخة (طلب مارشا)', t);
+    await pool.query(`CREATE TABLE IF NOT EXISTS ai_team_chat (id BIGSERIAL PRIMARY KEY, from_name TEXT, to_name TEXT, text TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
+    await pool.query(`INSERT INTO ai_team_chat (from_name, to_name, text) VALUES ('Sheikha','Shamma',$1)`, [t]).catch(() => {});
+    return true;
+  } catch (err) {
+    console.error('[sheikha] tell owner failed:', (err as Error).message);
+    return false;
   }
 }
 
