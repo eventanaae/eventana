@@ -84,7 +84,8 @@ export async function learnFromWeek(): Promise<{ ok: boolean; lessons?: string; 
     const [stats, chats, before] = await Promise.all([weekStats(7), weekChats(7), currentLessons()]);
     if (!chats) return { ok: false, error: 'no customer chats this week' };
     const out = await generateText({
-      priority: 'low',
+      // Once a week and small: 'normal' so the daily cap for background jobs never skips it.
+      priority: 'normal',
       model: config.anthropic.shammaModel,
       maxTokens: 3000, timeoutMs: 240000,
       system: `You are Sheikha, the WhatsApp sales assistant of Eventana (kids parties, UAE). Every week you learn from real results to sell better.
