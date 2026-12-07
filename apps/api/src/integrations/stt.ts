@@ -72,3 +72,25 @@ export async function transcribe(bytes: Uint8Array, mime: string): Promise<strin
     return null;
   }
 }
+
+/**
+ * Owner, 7 Dec: Gulf voices for the Eventana Originals reels come from the same Microsoft
+ * Azure Speech resource. SSML in, MP3 out. Only Arabic neural voices are allowed.
+ */
+export async function synthesize(ssml: string): Promise<Buffer | null> {
+  const c = await creds();
+  if (!c.key || !c.region) return null;
+  const r = await fetch(`https://${c.region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+    method: 'POST',
+    headers: {
+      'Ocp-Apim-Subscription-Key': c.key,
+      'Content-Type': 'application/ssml+xml',
+      'X-Microsoft-OutputFormat': 'audio-48khz-192kbitrate-mono-mp3',
+      'User-Agent': 'eventana-api',
+    },
+    body: ssml,
+    signal: AbortSignal.timeout(30000),
+  });
+  if (!r.ok) { console.error(`[tts] azure ${r.status}`); return null; }
+  return Buffer.from(await r.arrayBuffer());
+}

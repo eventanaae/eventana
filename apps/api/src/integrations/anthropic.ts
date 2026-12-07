@@ -237,7 +237,10 @@ export async function generateWithTools(args: {
   // Owner, 7 Dec: a Sheikha answer was cut off at max_tokens (3000) at 23:50. A cut-off answer is never
   // used half-finished: the same step is asked again once with twice the room (max 8192); if it is still
   // cut off, null is returned so the caller sends its short, complete fallback reply instead.
-  let maxTokens = args.maxTokens ?? 1200, raised = false, stopAsked = false;
+  // Owner, 7 Dec (later): a review of ALL bookings was longer than 8192 even after the retry, and Marsha
+  // got "I can't answer". Third chance: the same step again with an instruction to answer SHORT (most
+  // important first, offer the rest), so a big ask always gets a real answer.
+  let maxTokens = args.maxTokens ?? 1200, raised = false, stopAsked = false, shortened = false;
   for (let step = 0; step <= maxSteps + 2; step++) {
     const last = step >= maxSteps;
     if (step >= maxSteps && !stopAsked) {
@@ -246,7 +249,7 @@ export async function generateWithTools(args: {
     }
     try {
       const res = await fetch('https://api.anthropic.com/v1/messages', {
-        signal: AbortSignal.timeout(60000),
+        signal: AbortSignal.timeout(120000),
         method: 'POST',
         headers: { 'x-api-key': config.anthropic.apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
         body: JSON.stringify({ model, max_tokens: maxTokens, system, tools,
@@ -258,8 +261,19 @@ export async function generateWithTools(args: {
       const content = json.content ?? [];
       const uses = content.filter((b) => b.type === 'tool_use');
       if (json.stop_reason === 'max_tokens') {
-        console.error(`[anthropic] tools: answer cut off at max_tokens (${maxTokens})${raised ? ', giving up' : ', retrying with more room'}`);
+        console.error(`[anthropic] tools: answer cut off at max_tokens (${maxTokens})${!raised ? ', retrying with more room' : args.finalTool && !shortened ? ', asking for a shorter answer' : ', giving up'}`);
         if (!raised) { raised = true; maxTokens = Math.min(8192, maxTokens * 2); step--; continue; }
+        if (args.finalTool && !shortened) {
+          shortened = true; maxTokens = 8192;
+          const note = `Your answer was too long and got cut off. Answer again by calling ${args.finalTool.name}, much shorter: at most about 2,500 characters of reply, the most important points first (one short line each). If there is more, end with one line offering the rest in a next message (e.g. "Say *more* for the rest"). Keep only the actions that are really needed.`;
+          const lastMsg = messages[messages.length - 1]!;
+          if (lastMsg.role === 'user') {
+            lastMsg.content = typeof lastMsg.content === 'string'
+              ? `${lastMsg.content}\n\n${note}`
+              : [...(lastMsg.content as unknown[]), { type: 'text', text: note }];
+          } else messages.push({ role: 'user', content: note });
+          step--; continue;
+        }
         // Still cut off: a plain-text caller keeps the text as before; a final-tool answer (reply +
         // actions) is never used half-finished.
         if (args.finalTool) return null;
