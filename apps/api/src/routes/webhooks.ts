@@ -246,7 +246,7 @@ export async function webhookRoutes(app: FastifyInstance) {
               const why = st.errorCode === 131047 ? "they haven't written to us in 24 hours" : (st.errorTitle ?? 'WhatsApp refused it');
               const { sendWhatsAppText } = await import('../integrations/whatsapp.js');
               await sendWhatsAppText({ to: COMPANY, fromStaff: true, allowCompanyPhone: true,
-                body: `❌ My message to ${tapNumber(r0.phone)} did NOT arrive (${why}). Please call them or message them from the phone.` }).catch(() => {});
+                body: `❌ My message to ${tapNumber(r0.phone)} did NOT arrive (${why}). Please message them yourself from the phone.` }).catch(() => {});
             }
           }
           const { syncCoexistence } = await import('../domain/whatsappSync.js');
