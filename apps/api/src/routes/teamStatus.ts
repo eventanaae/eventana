@@ -222,6 +222,12 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const rows = await checkProviderRefunds();
     return { rows, notSentBack: rows.filter((r) => (r.gapAed ?? 0) > 0) };
   });
+  app.post('/api/team/d360/booking-q-short-template', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { createBookingQShortTemplates } = await import('../integrations/d360.js');
+    return { results: await createBookingQShortTemplates() };
+  });
   app.post('/api/team/d360/supplier-template', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

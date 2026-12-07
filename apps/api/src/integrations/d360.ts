@@ -153,10 +153,47 @@ export function cleanBookingQuestion(question: string, name = ''): { name: strin
   return { name: n, question: q.slice(0, 300) };
 }
 
+/** Owner, 7 Dec («المسج وايد طويل»): a short version — greeting, the party date, the question. Used once Meta approves it. */
+export const BOOKING_Q_SHORT_TEMPLATE = 'eventana_booking_q_short';
+export const BOOKING_Q_SHORT_BODIES: Record<'en' | 'ar', { text: string; example: string[] }> = {
+  en: { text: 'Hi {{1}} 🌸 About your party on {{2}}: {{3}}? 🙏', example: ['Salama', 'Sat 12 Dec', 'could you share the location pin'] },
+  ar: { text: 'هلا {{1}} 🌸 بخصوص حفلتكم يوم {{2}}: {{3}}؟ 🙏', example: ['سلامة', 'السبت ١٢ ديسمبر', 'ممكن ترسلين لوكيشن المكان'] },
+};
+export async function createBookingQShortTemplates(): Promise<Array<{ lang: string; ok: boolean; status?: number; body: string }>> {
+  const k = await key();
+  if (!k) return [{ lang: '-', ok: false, body: 'd360_key_missing' }];
+  const existing = await listTemplates360().catch(() => []);
+  const out = [];
+  for (const lang of ['ar', 'en'] as const) {
+    if (existing.some((e) => e.name === BOOKING_Q_SHORT_TEMPLATE && e.language.startsWith(lang))) { out.push({ lang, ok: true, body: 'exists' }); continue; }
+    const b = BOOKING_Q_SHORT_BODIES[lang];
+    const res = await fetch('https://waba-v2.360dialog.io/v1/configs/templates', {
+      method: 'POST', signal: AbortSignal.timeout(20000),
+      headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: BOOKING_Q_SHORT_TEMPLATE, category: 'UTILITY', language: lang, allow_category_change: true,
+        components: [{ type: 'BODY', text: b.text, example: { body_text: [b.example] } }] }),
+    }).catch((e) => ({ ok: false, status: 0, text: async () => (e as Error).message }) as unknown as Response);
+    out.push({ lang, ok: res.ok, status: res.status, body: (await res.text()).slice(0, 400) });
+  }
+  return out;
+}
+let shortCache: { at: number; ok: Set<string> } | null = null;
+async function bookingQShortLangs(): Promise<Set<string>> {
+  if (shortCache && Date.now() - shortCache.at < 600000) return shortCache.ok;
+  const t = await listTemplates360().catch(() => []);
+  const ok = new Set(t.filter((x) => x.name === BOOKING_Q_SHORT_TEMPLATE && x.status.toLowerCase() === 'approved').map((x) => x.language.slice(0, 2)));
+  shortCache = { at: Date.now(), ok };
+  return ok;
+}
+
 export async function sendBookingQuestion0777(to: string, lang: 'en' | 'ar', name: string, date: string, question: string): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
   const c = cleanBookingQuestion(question, name);
-  const params = [c.name || (lang === 'ar' ? 'حبيبتي' : 'dear'), date, c.question || question.replace(/\s+/g, ' ').trim().slice(0, 300)];
-  const text = BOOKING_Q_BODIES[lang].text.replace('{{1}}', params[0]!).replace('{{2}}', params[1]!).replace('{{3}}', params[2]!);
+  const useShort = (await bookingQShortLangs()).has(lang);
+  const tpl = useShort ? BOOKING_Q_SHORT_TEMPLATE : BOOKING_Q_TEMPLATE;
+  const q3 = (c.question || question.replace(/\s+/g, ' ').trim().slice(0, 300)).replace(/[?؟]+$/u, '');
+  const params = [c.name || (lang === 'ar' ? 'حبيبتي' : 'dear'), date, q3];
+  const body = useShort ? BOOKING_Q_SHORT_BODIES[lang].text : BOOKING_Q_BODIES[lang].text;
+  const text = body.replace('{{1}}', params[0]!).replace('{{2}}', params[1]!).replace('{{3}}', params[2]!);
   const k = await key();
   if (!k) return { ok: false, error: 'd360_key_missing', text };
   try {
@@ -164,7 +201,7 @@ export async function sendBookingQuestion0777(to: string, lang: 'en' | 'ar', nam
       method: 'POST', signal: AbortSignal.timeout(15000),
       headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
       body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: String(to).replace(/\D/g, ''), type: 'template',
-        template: { name: BOOKING_Q_TEMPLATE, language: { code: lang }, components: [{ type: 'body', parameters: params.map((t) => ({ type: 'text', text: t })) }] } }),
+        template: { name: tpl, language: { code: lang }, components: [{ type: 'body', parameters: params.map((t) => ({ type: 'text', text: t })) }] } }),
     });
     if (res.ok) { const j = (await res.json()) as { messages?: Array<{ id?: string }> }; return { ok: true, messageId: j.messages?.[0]?.id, text }; }
     return { ok: false, error: `${res.status}: ${(await res.text()).slice(0, 300)}`, text };
