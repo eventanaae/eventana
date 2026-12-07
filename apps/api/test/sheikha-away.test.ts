@@ -99,3 +99,10 @@ describe('photos never go without words (owner, 7 Dec)', () => {
     expect(picturesLine('قبل سويتو ثيم ستيتش؟', true)).toBe('هذي من حفلاتنا 💕 أمري شو حابة؟');
   });
 });
+
+describe('Polo theme fee (owner, 7 Dec)', () => {
+  it('is AED 1,200', async () => {
+    const { THEME_SURCHARGE_FILS } = await import('../src/domain/sheikhaCustomer.js');
+    expect(THEME_SURCHARGE_FILS.t3).toBe(120_000);
+  });
+});

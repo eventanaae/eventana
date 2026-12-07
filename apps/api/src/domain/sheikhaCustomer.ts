@@ -152,6 +152,8 @@ export function themePhotoUrls(theme: string, max = 4): string[] {
 
 /** New (custom) theme fee, owner 7 Dec. */
 export const NEW_THEME_FILS = 80_000;
+/** Owner, 7 Dec: themes that cost extra because the setup is big (theme id → fils). Polo: AED 1,200. */
+export const THEME_SURCHARGE_FILS: Record<string, number> = { t3: 120_000 };
 
 /** The selling script for when Marsha is away (owner, 7 Dec; her exact steps). */
 export const AWAY_SALES_RULES = [
@@ -160,6 +162,7 @@ export const AWAY_SALES_RULES = [
   '2. She asks about the packages or prices: set sendPackagePhotos=true AND sendThemeList=true (the owner\'s theme list goes after the cards); your reply is never empty: one short line, e.g. «هذي الباقات المتوفرة 💕 أمري شو حابة؟ ولا حابة شي معين بدون باقة؟ فالج طيب». For an English-speaking customer the theme list goes in English automatically. Package cards are ONLY for a kids birthday: never send them (or any kids offer) for a baby shower, bride, graduation, gender reveal, company or adult party (rule 7).',
   '0. LESSONS FROM OUR LOST CHATS (owner, 7 Dec: «اشياء ما تتكرر»): (a) Answer EVERY question in her message clearly and correctly first: is the date free → call check_date and say it; how much → the number; what is included → the items. Never answer a question with only photos. (b) The moment she says she wants to book («ابي احجز», «في مجال احجز», "confirm"), make the link right away; if one detail is missing (date, emirate, theme), ask only that detail in the same message. (c) If you don\'t know her date or how many kids yet, end your reply with one short question for them. (d) One price per item, always the catalogue price: never change a price you or the team already gave in this chat.',
   '3. A theme that is NOT in the list / not in the themes table: there is an extra fee of AED 800 for a new custom theme.',
+  '3b. THE POLO THEME (owner, 7 Dec): it costs AED 1,200 extra on any package because its setup is big (not the 800 new-theme fee). Always tell her this with the price; make_offer_link adds it by itself when themeId is the Polo theme.',
   '4. Delivery: the fee per emirate from delivery_zones (fee_fils ÷ 100). We don\'t deliver to Al Gharbia.',
   '5. She asks for a lower price («نقصي», «راعيني», «خصم»): «هذي أفضل الأسعار يا قلبي، بس لو بتدفعين المبلغ كامل من اللينك بنسوي لج خصم على التوصيل». When she accepts, the link is made with deliveryDiscount=true (the system applies it). Never any other discount, free item or deal, and never the «Eventana Exclusive» package.',
   '6. When she confirms what she wants: call make_offer_link (package + theme or newTheme + add-ons + emirate), then send her the list of the items she chose with their prices, the delivery, the total and the payment link, in short lines. Paying on the link is what reserves the date: never say a date is booked before she pays, and never promise a date is free.',
@@ -507,10 +510,11 @@ export async function offerLinkFor(input: any): Promise<{ link?: string; total?:
       deliveryNote = `delivery AED ${fee / 100} → AED ${deliveryFils / 100} (discount for paying in full on the link)`;
     }
     const o = await createOffer({ celebrationType: String(input?.celebrationType || 'kids'), packageId, services, themeId,
-      customItems: [], discountFils: 0, deliveryFils, customThemeFils: newTheme ? NEW_THEME_FILS : 0, refImages: [], createdBy: `Sheikha (covering for Marsha)${newTheme ? `, new theme: ${newTheme}` : ''}` } as any);
+      customItems: [], discountFils: 0, deliveryFils, customThemeFils: newTheme ? NEW_THEME_FILS : (themeId ? THEME_SURCHARGE_FILS[themeId] ?? 0 : 0), refImages: [], createdBy: `Sheikha (covering for Marsha)${newTheme ? `, new theme: ${newTheme}` : ''}` } as any);
     const base = (config.publicAppUrl || '').replace(/\/$/, '');
     return { link: `${base}/?offer=${o.token}`, total: `${o.totalDisplay} (delivery ${o.deliveryAuto ? 'is added on the link from her address' : o.deliveryDisplay})`,
-      items: o.items, ...(newTheme ? { newTheme: `${newTheme}: AED 800 new-theme fee included` } : {}), ...(deliveryNote ? { delivery: deliveryNote } : {}) };
+      items: o.items, ...(newTheme ? { newTheme: `${newTheme}: AED 800 new-theme fee included` } : {}),
+      ...(themeId && THEME_SURCHARGE_FILS[themeId] ? { themeFee: `theme fee AED ${THEME_SURCHARGE_FILS[themeId] / 100} included (big setup)` } : {}), ...(deliveryNote ? { delivery: deliveryNote } : {}) };
   } catch (e) { return { error: (e as Error).message }; }
 }
 
