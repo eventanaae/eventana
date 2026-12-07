@@ -535,6 +535,35 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // The team fixes a booking's details (same as Sheikha's update_booking action).
+  // Owner, 7 Dec (booking review): add to the team note, save the customer's second number, rename a receipt line.
+  app.post('/api/team/booking/fix', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { eventId?: unknown; teamNote?: unknown; backupPhone?: unknown; renameItem?: { from?: unknown; to?: unknown } };
+    const eventId = String(b.eventId ?? '').trim();
+    const ev = await pool.query<{ customer_id: string; team_note: string | null }>(`SELECT customer_id, team_note FROM events WHERE id = $1`, [eventId]);
+    if (!ev.rows[0]) return reply.code(404).send({ error: 'event not found' });
+    const done: string[] = [];
+    const note = String(b.teamNote ?? '').trim().slice(0, 300);
+    if (note && !String(ev.rows[0].team_note ?? '').toLowerCase().includes(note.toLowerCase())) {
+      await pool.query(`UPDATE events SET team_note = concat_ws(' · ', NULLIF(trim(COALESCE(team_note,'')), ''), $2::text) WHERE id = $1`, [eventId, note]);
+      done.push('team note');
+    }
+    const bp = String(b.backupPhone ?? '').replace(/[^\d+]/g, '');
+    if (bp.replace(/\D/g, '').length >= 9) {
+      await pool.query(`UPDATE customers SET backup_phone = $2 WHERE id = $1`, [ev.rows[0].customer_id, bp]);
+      done.push('second number');
+    }
+    const from = String(b.renameItem?.from ?? '').trim(), to = String(b.renameItem?.to ?? '').trim().slice(0, 120);
+    if (from && to) {
+      const r = await pool.query(`UPDATE finance_receipts SET line_items = (SELECT jsonb_agg(CASE WHEN li->>'name' = $2 THEN jsonb_set(li, '{name}', to_jsonb($3::text)) ELSE li END) FROM jsonb_array_elements(line_items) li)
+          WHERE event_id = $1 AND line_items @> jsonb_build_array(jsonb_build_object('name', $2::text))`, [eventId, from, to]);
+      if (r.rowCount) done.push(`receipt item ${from} → ${to}`);
+    }
+    const after = await pool.query(`SELECT e.team_note, c.backup_phone FROM events e JOIN customers c ON c.id = e.customer_id WHERE e.id = $1`, [eventId]);
+    return { ok: true, done, now: after.rows[0] };
+  });
+
   app.post('/api/team/booking/update', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
