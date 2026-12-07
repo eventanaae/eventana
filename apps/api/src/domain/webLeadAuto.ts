@@ -19,6 +19,15 @@ export const WEB_REPLY_BODIES: Record<'en' | 'ar', { text: string; example: stri
         example: ['Sara', 'We would love to help you plan your celebration. What is the occasion, the date and how many kids?'] },
 };
 
+/** v2 (owner, 7 Dec): Sheikha introduces herself, no «reply here», no kids count (it may not be a kids party). */
+export const WEB_REPLY_TEMPLATE_V2 = 'eventana_web_reply_v2';
+export const WEB_REPLY_BODIES_V2: Record<'en' | 'ar', { text: string; example: string[] }> = {
+  ar: { text: 'هلا {{1}} 🌸 أنا شيخة من إيفنتانا إيفنتس، شكراً على تواصلج ويانا من موقعنا 💕 {{2}} يسعدنا نرتب لج مناسبتج من الألف للياء، ونكون وياج خطوة بخطوة لين تطلع أحلى من ما تتخيلين 🎈',
+        example: ['فاطمة', 'شو المناسبة ومتى التاريخ؟'] },
+  en: { text: "Hi {{1}} 🌸 I'm Sheikha from Eventana Events, thank you for reaching out through our website 💕 {{2}} We'd love to plan it for you from A to Z and be with you every step of the way 🎈",
+        example: ['Sara', "What's the occasion and the date?"] },
+};
+
 const AR = /[؀-ۿ]/;
 const p9 = (p: string) => String(p ?? '').replace(/\D/g, '').slice(-9);
 const TEST_NAMES = /^(x+|test.*|jsnsjsjs|asdf.*)$/i;
@@ -30,9 +39,10 @@ export function langFor(name: string, text = ''): 'ar' | 'en' {
 export function firstName(name: string): string {
   return String(name ?? '').replace(/[‎‏]/g, '').trim().split(/\s+/)[0] ?? '';
 }
+// Owner, 7 Dec: the occasion and the date are enough (no kids count: it may not be a kids party).
 const ASK: Record<'ar' | 'en', string> = {
-  ar: 'حابين نساعدج في التحضير لمناسبتج، شو المناسبة ومتى التاريخ وكم عدد الأطفال؟',
-  en: 'We would love to help you plan your celebration. What is the occasion, the date and how many kids?',
+  ar: 'شو المناسبة ومتى التاريخ؟',
+  en: "What's the occasion and the date?",
 };
 /** The sentence that goes in {{2}}. Template parameters can't hold line breaks or long runs of spaces. */
 export function leadLine(kind: 'form' | 'account' | 'cart', lang: 'ar' | 'en', cart?: { theme?: string | null; date?: string | null; price?: number | null }): string {
@@ -76,10 +86,12 @@ export async function webReplyLangs(): Promise<Set<string>> {
   if (langCache && Date.now() - langCache.at < 600000) return langCache.ok;
   const { listTemplates360 } = await import('../integrations/d360.js');
   const t = await listTemplates360().catch(() => []);
-  const ok = new Set(t.filter((x) => x.name === WEB_REPLY_TEMPLATE && x.status.toLowerCase() === 'approved').map((x) => x.language.slice(0, 2)));
-  langCache = { at: Date.now(), ok };
+  const ok = new Set(t.filter((x) => (x.name === WEB_REPLY_TEMPLATE || x.name === WEB_REPLY_TEMPLATE_V2) && x.status.toLowerCase() === 'approved').map((x) => x.language.slice(0, 2)));
+  const v2 = new Set(t.filter((x) => x.name === WEB_REPLY_TEMPLATE_V2 && x.status.toLowerCase() === 'approved').map((x) => x.language.slice(0, 2)));
+  langCache = { at: Date.now(), ok }; v2Cache = v2;
   return ok;
 }
+let v2Cache: Set<string> = new Set();
 
 /** Add a contact to send (idempotent by ref). Returns false when that ref was already added. */
 export async function addWebLead(ref: string, phone: string, kind: string, name: string, lang: 'ar' | 'en', line: string): Promise<boolean> {
@@ -130,8 +142,11 @@ export async function collectWebLeads(): Promise<number> {
 }
 
 export async function sendWebReply0777(to: string, lang: 'ar' | 'en', name: string, line: string): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
-  const params = [name || (lang === 'ar' ? 'حبيبتي' : 'there'), clean(line)];
-  const text = WEB_REPLY_BODIES[lang].text.replace('{{1}}', params[0]!).replace('{{2}}', params[1]!);
+  await webReplyLangs();
+  const v2 = v2Cache.has(lang);
+  const tpl = v2 ? WEB_REPLY_TEMPLATE_V2 : WEB_REPLY_TEMPLATE;
+  const params = [name || (lang === 'ar' ? 'يا قلبي' : 'there'), clean(line)];
+  const text = (v2 ? WEB_REPLY_BODIES_V2 : WEB_REPLY_BODIES)[lang].text.replace('{{1}}', params[0]!).replace('{{2}}', params[1]!);
   const { d360Key } = await import('../integrations/d360.js');
   const k = await d360Key();
   if (!k) return { ok: false, error: 'd360_key_missing', text };
@@ -140,7 +155,7 @@ export async function sendWebReply0777(to: string, lang: 'ar' | 'en', name: stri
       method: 'POST', signal: AbortSignal.timeout(15000),
       headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
       body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: String(to).replace(/\D/g, ''), type: 'template',
-        template: { name: WEB_REPLY_TEMPLATE, language: { code: lang }, components: [{ type: 'body', parameters: params.map((t) => ({ type: 'text', text: t })) }] } }),
+        template: { name: tpl, language: { code: lang }, components: [{ type: 'body', parameters: params.map((t) => ({ type: 'text', text: t })) }] } }),
     });
     if (res.ok) { const j = (await res.json()) as { messages?: Array<{ id?: string }> }; return { ok: true, messageId: j.messages?.[0]?.id, text }; }
     return { ok: false, error: `${res.status}: ${(await res.text()).slice(0, 300)}`, text };
