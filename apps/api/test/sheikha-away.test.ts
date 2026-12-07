@@ -90,3 +90,12 @@ describe('three parties a day (owner, 7 Dec)', () => {
     expect(r.full).toBe(false);
   });
 });
+
+describe('photos never go without words (owner, 7 Dec)', () => {
+  it('adds a line in the customer language', async () => {
+    const { picturesLine } = await import('../src/domain/sheikhaCustomer.js');
+    expect(picturesLine('كم الباقات؟')).toContain('أمري شو حابة');
+    expect(picturesLine('how much are the packages?')).toContain('Which one do you like');
+    expect(picturesLine('قبل سويتو ثيم ستيتش؟', true)).toBe('هذي من حفلاتنا 💕 أمري شو حابة؟');
+  });
+});

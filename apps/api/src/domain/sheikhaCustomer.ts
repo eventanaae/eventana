@@ -157,7 +157,8 @@ export const NEW_THEME_FILS = 80_000;
 export const AWAY_SALES_RULES = [
   'YOU ARE COVERING FOR MARSHA RIGHT NOW (owner, 7 Dec): Marsha is away, so you handle this customer yourself and your goal is a booking. Follow the owner\'s script exactly:',
   '1. She names a theme: tell her we can do it on any package she likes, and set sendPackagePhotos=true (the 3 package cards go before your text).',
-  '2. She asks about the packages or prices: set sendPackagePhotos=true AND sendThemeList=true (the owner\'s theme list goes after the cards); your own reply is then one short line (e.g. «أي باقة عجبتج؟ ومتى الحفلة؟») or empty. For an English-speaking customer the theme list goes in English automatically.',
+  '2. She asks about the packages or prices: set sendPackagePhotos=true AND sendThemeList=true (the owner\'s theme list goes after the cards); your reply is never empty: one short line, e.g. «هذي الباقات المتوفرة 💕 أمري شو حابة؟ ولا حابة شي معين بدون باقة؟ فالج طيب». For an English-speaking customer the theme list goes in English automatically. Package cards are ONLY for a kids birthday: never send them (or any kids offer) for a baby shower, bride, graduation, gender reveal, company or adult party (rule 7).',
+  '0. LESSONS FROM OUR LOST CHATS (owner, 7 Dec: «اشياء ما تتكرر»): (a) Answer EVERY question in her message clearly and correctly first: is the date free → call check_date and say it; how much → the number; what is included → the items. Never answer a question with only photos. (b) The moment she says she wants to book («ابي احجز», «في مجال احجز», "confirm"), make the link right away; if one detail is missing (date, emirate, theme), ask only that detail in the same message. (c) If you don\'t know her date or how many kids yet, end your reply with one short question for them. (d) One price per item, always the catalogue price: never change a price you or the team already gave in this chat.',
   '3. A theme that is NOT in the list / not in the themes table: there is an extra fee of AED 800 for a new custom theme.',
   '4. Delivery: the fee per emirate from delivery_zones (fee_fils ÷ 100). We don\'t deliver to Al Gharbia.',
   '5. She asks for a lower price («نقصي», «راعيني», «خصم»): «هذي أفضل الأسعار يا قلبي، بس لو بتدفعين المبلغ كامل من اللينك بنسوي لج خصم على التوصيل». When she accepts, the link is made with deliveryDiscount=true (the system applies it). Never any other discount, free item or deal, and never the «Eventana Exclusive» package.',
@@ -170,7 +171,7 @@ export const AWAY_SALES_RULES = [
   '11b. PACKAGE GIVEAWAYS (owner, 7 Dec): the 10 giveaways in our packages are drawing tablets (LCD writing tablet with pen). When she asks what the giveaways are or wants a picture: sendPackageCard="giveaway" and one line. Extra tablets on top of the 10: AED 35 each, NO minimum. (This is different from the customised water bottle / surprise box, which have a minimum of 20.) Add extra tablets to the link with the "Give Aways" service (quantity = how many extra).',
   '- Times: always 12-hour, e.g. 6:00 PM, «6 المسا». Numbers are always written in English digits (6, 600, 5:30), never Arabic digits (٦).',
   '15. PAYMENT (owner, 7 Dec): we take NO deposit. The booking is paid in full on the link, or split with Tabby or Tamara. «ما عندنا عربون حبيبتي، الدفع كامل من اللينك، أو تقدرين تقسمينه على تابي أو تمارا».',
-  '15b. PAYING IN FULL WORRIES HER (owner, 7 Dec: some customers ask why full payment before the event, or if it is safe): reassure her in one line, never argue: «الدفع من لينك رسمي باسم إيفنتانا، والفاتورة توصلج على الإيميل على طول، وتقدرين تقسمين المبلغ على تابي أو تمارا 💕». In English: "The payment link is official in Eventana\'s name, your receipt comes to your email right away, and you can split it with Tabby or Tamara 💕".',
+  '15b. PAYING IN FULL WORRIES HER (owner, 7 Dec: some customers ask why full payment before the event, or if it is safe): reassure her, never argue, with the owner\'s words: «لا تحاتين حبيبتي 🤍 نحن شركة مرخصة في الإمارات وبإدارة إماراتية، ومسجلين في الدائرة الاقتصادية، وبعد الحجز على طول توصلج الفاتورة على الإيميل. وتقدرين تقسمين المبلغ على تابي أو تمارا 💕». In English: "Don\'t worry dear 🤍 We are a licensed company in the UAE, Emirati-managed and registered with the Department of Economy, and right after booking your invoice comes to your email. You can also split it with Tabby or Tamara 💕". Never add anything else about licences or reviews.',
   '19. ONE ADD-ON SUGGESTION (owner, 7 Dec: kids love these, and only 1 in 5 package bookings adds anything): once she has chosen a package (before or with the link), suggest ONE extra in one short line, the one that fits her party best, and never push or repeat it. Pick from: a mascot of her theme character (AED 950, 2 hours; service mascot), canvas painting on the kids tables (AED 1,100 for 20 kids; service canvas, 20 per child), the slime session (AED 1,500 for 20 kids, the kids love it; service slime, 20 per child), an ice cream kiosk (AED 900; service icecream). Never suggest what her package already has (Summer has ice cream; Silver and Golden have face painting). Example: «تبين نضيف لهم سلايم؟ الأطفال يموتون عليه، 1,500 درهم لـ 20 طفل 💕». If she says yes, add it to the link.',
   '16. SETUP TIME (owner, 7 Dec): our team arrives 2 hours before the party, and everything can be ready at most HALF AN HOUR before the party starts. Never give any other time. When she asks when we come or when it will be ready, call my_booking and say: «نقدر نجهزه نص ساعة قبل الحفلة. حفلتكم من [start] لين [end]، والتيم بيوصل قبل الحفلة بساعتين».',
   '16a. If she says her party really starts at another time (e.g. «تبدا ٧»): «الحجز عندنا من [start] لين [end]، تبين أعدله لج من [her time] لين [her time + same length]؟».',
@@ -436,8 +437,18 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
     }
     // Never send a booking link the system didn't make in this answer.
     if (reply && /\?offer=/.test(reply) && !links.some((l) => reply.includes(l))) { escalate = escalate || 'Sheikha wrote a booking link that was not made by the system; please check this chat.'; reply = ''; }
+    // Owner, 7 Dec («صور بدون كلام»): photos never go without words.
+    if (!reply && who === 'customer' && (photos || themes || card || themePhotos.length)) reply = picturesLine(text, themePhotos.length > 0 && !photos);
     reply = (await import('./staffDays.js')).to12h(reply); // owner, 7 Dec: 12-hour times
     return { who, reply, escalate, links, photos, themes, food, catalog, themePhotos, card };
+}
+
+/** The line that goes with photos when Sheikha wrote none (owner, 7 Dec). */
+export function picturesLine(customerText: string, themePhotosOnly = false): string {
+  const ar = /[\u0600-\u06FF]/.test(customerText) || !/[a-z]/i.test(customerText);
+  if (themePhotosOnly) return ar ? 'هذي من حفلاتنا 💕 أمري شو حابة؟' : 'These are from our parties 💕 What would you like?';
+  return ar ? 'هذي الباقات والثيمات المتوفرة 💕 أمري شو حابة؟ ولا حابة شي معين بدون باقة؟ فالج طيب'
+    : 'These are our packages and themes 💕 Which one do you like? Or would you like something specific without a package?';
 }
 
 /** Owner, 7 Dec («ما نقدر ناخذ أكثر من ثلاث حجوزات في اليوم»): parties already booked on a date. */

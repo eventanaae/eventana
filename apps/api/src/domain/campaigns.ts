@@ -25,6 +25,9 @@ async function ensure(): Promise<void> {
 
 const BUTTONS = { ar: ['ايه أبي أحجز', 'عندي سؤال'], en: ['Yes, book it', 'I have a question'] } as const;
 
+/** Messages that show a party that is not a kids birthday (owner, 7 Dec: no kids offers for them). */
+export const NON_KIDS_RE = '(baby ?shower|bridal|bride|wedding|graduat|gender ?reveal|corporate|company event|engagement|بيبي ?شاور|استقبال مولود|مواليد|عروس|عرس|زواج|ملكة|خطوب|حنة|تخرج|جندر|مستشفى|مدرسة)';
+
 /** Real customers who wrote to us first and didn't book, minus anyone already sent this campaign. */
 export async function campaignAudience(template: string): Promise<Array<{ phone: string; p9: string; lang: 'ar' | 'en' }>> {
   await ensure();
@@ -50,7 +53,10 @@ export async function campaignAudience(template: string): Promise<Array<{ phone:
      WHERE m.phone ~ '^9715' AND m.has_in AND m.first_dir = 'in'
        AND m.p9 NOT IN (SELECT p9 FROM booked WHERE p9 IS NOT NULL)
        AND m.p9 NOT IN (SELECT p9 FROM internal WHERE p9 IS NOT NULL)
-       AND NOT EXISTS (SELECT 1 FROM ai_campaign_sends s WHERE s.campaign = $1 AND s.phone9 = m.p9)`, [template]);
+       AND NOT EXISTS (SELECT 1 FROM ai_campaign_sends s WHERE s.campaign = $1 AND s.phone9 = m.p9)
+       -- Owner, 7 Dec: kids offers never go to someone who asked about another kind of party.
+       AND NOT EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = m.p9 AND x.direction = 'in'
+                        AND x.body ~* '${NON_KIDS_RE}')`, [template]);
   return r.rows.map((x) => ({ phone: x.phone.replace(/\D/g, ''), p9: x.p9, lang: x.ar ? 'ar' : 'en' }));
 }
 
