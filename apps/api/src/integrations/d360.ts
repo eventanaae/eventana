@@ -150,6 +150,36 @@ export async function sendBookingQuestion0777(to: string, lang: 'en' | 'ar', nam
   } catch (e) { return { ok: false, error: (e as Error).message.slice(0, 300), text }; }
 }
 
+/** Owner, 7 Dec: two MARKETING templates to re-contact website leads (submitted for Meta review; used only when the owner says). */
+export const WEB_LEAD_TEMPLATES: Array<{ name: string; lang: 'ar' | 'en'; header: string; body: string; footer: string; buttons: string[]; example: string[] }> = [
+  { name: 'web_lead_followup', lang: 'ar', header: 'إيفنتانا 🎈', footer: 'إيفنتانا لتنظيم الحفلات', buttons: ['أبي الباقات', 'أكلمكم بعدين', 'إيقاف العروض'], example: ['ايمان', 'حفلتكم', 'WELCOME10'],
+    body: 'هلا {{1}} 🌸\nشفنا إنج تواصلتي ويانا من موقع إيفنتانا، وحابين نساعدج في التحضير لـ {{2}}.\nعندنا ثيمات للأطفال والبنات والمواليد، والتوصيل لكل الإمارات.\nولأنج من زوار الموقع، لج خصم 10% على أول حجز بكود {{3}} ✨\nتبين نرسل لج الباقات والأسعار؟' },
+  { name: 'web_lead_followup', lang: 'en', header: 'Eventana 🎈', footer: 'Eventana Events', buttons: ['Send packages', 'Maybe later', 'Stop promotions'], example: ['Lisa', 'your celebration', 'WELCOME10'],
+    body: "Hi {{1}} 🌸\nYou reached out to us through the Eventana website, and we'd love to help you plan {{2}}.\nWe have themes for kids, girls and newborns, with delivery across the UAE.\nAs a website visitor, you get 10% off your first booking with code {{3}} ✨\nShall we send you our packages and prices?" },
+  { name: 'web_checkout_reminder', lang: 'ar', header: 'حفلتج تنتظرج 🎉', footer: 'إيفنتانا لتنظيم الحفلات', buttons: ['أبي أكمل الحجز', 'عندي سؤال', 'إيقاف العروض'], example: ['بدريه', 'الأميرات', '27 ديسمبر'],
+    body: 'هلا {{1}} 💕\nلاحظنا إنج بديتي حجز ثيم {{2}} بتاريخ {{3}} وما كمل الدفع.\nالتاريخ للحين متوفر، بس الويكند يتعبى بسرعة.\nإذا عندج أي سؤال عن الوقت أو الدفع (تابي، تمارا أو البطاقة)، ردي علينا هني ونساعدج.' },
+  { name: 'web_checkout_reminder', lang: 'en', header: 'Your party is waiting 🎉', footer: 'Eventana Events', buttons: ['Complete my booking', 'I have a question', 'Stop promotions'], example: ['Sara', 'Frozen', '27 December'],
+    body: "Hi {{1}} 💕\nWe noticed you started booking the {{2}} theme for {{3}} but didn't finish the payment.\nThe date is still available, but weekends fill up fast.\nIf you have any question about timing or payment (Tabby, Tamara or card), just reply here and we'll help." },
+];
+export async function createWebLeadTemplates(): Promise<Array<{ name: string; lang: string; ok: boolean; status?: number; body: string }>> {
+  const k = await key();
+  if (!k) return [{ name: '-', lang: '-', ok: false, body: 'd360_key_missing' }];
+  const existing = await listTemplates360().catch(() => []);
+  const out = [];
+  for (const t of WEB_LEAD_TEMPLATES) {
+    if (existing.some((e) => e.name === t.name && e.language.startsWith(t.lang))) { out.push({ name: t.name, lang: t.lang, ok: true, body: 'exists' }); continue; }
+    const res = await fetch('https://waba-v2.360dialog.io/v1/configs/templates', {
+      method: 'POST', signal: AbortSignal.timeout(20000),
+      headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: t.name, category: 'MARKETING', language: t.lang, allow_category_change: true,
+        components: [{ type: 'HEADER', format: 'TEXT', text: t.header }, { type: 'BODY', text: t.body, example: { body_text: [t.example] } },
+          { type: 'FOOTER', text: t.footer }, { type: 'BUTTONS', buttons: t.buttons.map((x) => ({ type: 'QUICK_REPLY', text: x })) }] }),
+    }).catch((e) => ({ ok: false, status: 0, text: async () => (e as Error).message }) as unknown as Response);
+    out.push({ name: t.name, lang: t.lang, ok: res.ok, status: res.status, body: (await res.text()).slice(0, 600) });
+  }
+  return out;
+}
+
 export async function listTemplates360(): Promise<Array<{ name: string; language: string; status: string }>> {
   const k = await key();
   if (!k) return [];

@@ -615,6 +615,18 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const { marshaOff } = await import('../domain/staffDays.js');
     return { ok: true, offToday: (await marshaOff()).off };
   });
+  // Owner, 7 Dec: submit the website-lead re-contact templates for Meta review (sends nothing to anyone).
+  app.post('/api/team/d360/web-lead-templates', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const d = await import('../integrations/d360.js');
+    return { created: await d.createWebLeadTemplates() };
+  });
+  app.get('/api/team/d360/templates', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    return { templates: await (await import('../integrations/d360.js')).listTemplates360() };
+  });
   app.post('/api/team/stt/test', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
