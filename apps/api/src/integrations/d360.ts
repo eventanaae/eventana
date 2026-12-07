@@ -97,6 +97,59 @@ export async function createOfferTemplates(): Promise<Array<{ lang: string; ok: 
   return out;
 }
 
+/**
+ * Owner, 7 Dec: Sheikha asked 8 booked customers for missing details and WhatsApp blocked all of them
+ * (no message from them in 24h). This approved UTILITY message carries the question and reaches them any time.
+ */
+export const BOOKING_Q_TEMPLATE = 'eventana_booking_question';
+export const BOOKING_Q_BODIES: Record<'en' | 'ar', { text: string; example: string[] }> = {
+  en: { text: 'Hi {{1}} 😊 This is Eventana about your party on {{2}}. To prepare everything we need one detail: {{3}}. Please reply here 🙏',
+        example: ['Fatima', 'Sat 12 Dec', 'please send the location pin and the start time'] },
+  ar: { text: 'هلا {{1}} 😊 معاكم إيفنتانا بخصوص حفلتكم يوم {{2}}. عشان نجهز كل شي نحتاج تفصيل بسيط: {{3}}. ردوا علينا هني 🙏',
+        example: ['فاطمة', 'السبت 12 ديسمبر', 'طرشوا لنا لوكيشن البيت ووقت بداية الحفلة'] },
+};
+export async function createBookingQuestionTemplates(): Promise<Array<{ lang: string; ok: boolean; status?: number; body: string }>> {
+  const k = await key();
+  if (!k) return [{ lang: '-', ok: false, body: 'd360_key_missing' }];
+  const out = [];
+  for (const lang of ['en', 'ar'] as const) {
+    const b = BOOKING_Q_BODIES[lang];
+    const res = await fetch('https://waba-v2.360dialog.io/v1/configs/templates', {
+      method: 'POST', signal: AbortSignal.timeout(20000),
+      headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: BOOKING_Q_TEMPLATE, category: 'UTILITY', language: lang, allow_category_change: true,
+        components: [{ type: 'BODY', text: b.text, example: { body_text: [b.example] } }] }),
+    }).catch((e) => ({ ok: false, status: 0, text: async () => (e as Error).message }) as unknown as Response);
+    out.push({ lang, ok: res.ok, status: res.status, body: (await res.text()).slice(0, 1200) });
+  }
+  return out;
+}
+let bqCache: { at: number; ok: Set<string> } | null = null;
+/** Languages in which the booking-question template is approved (cached 10 min). */
+export async function bookingQuestionLangs(): Promise<Set<string>> {
+  if (bqCache && Date.now() - bqCache.at < 600000) return bqCache.ok;
+  const t = await listTemplates360().catch(() => []);
+  const ok = new Set(t.filter((x) => x.name === BOOKING_Q_TEMPLATE && x.status.toLowerCase() === 'approved').map((x) => x.language.slice(0, 2)));
+  bqCache = { at: Date.now(), ok };
+  return ok;
+}
+export async function sendBookingQuestion0777(to: string, lang: 'en' | 'ar', name: string, date: string, question: string): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
+  const params = [name || (lang === 'ar' ? 'حبيبتي' : 'dear'), date, question.replace(/\s+/g, ' ').trim().slice(0, 300)];
+  const text = BOOKING_Q_BODIES[lang].text.replace('{{1}}', params[0]!).replace('{{2}}', params[1]!).replace('{{3}}', params[2]!);
+  const k = await key();
+  if (!k) return { ok: false, error: 'd360_key_missing', text };
+  try {
+    const res = await fetch('https://waba-v2.360dialog.io/messages', {
+      method: 'POST', signal: AbortSignal.timeout(15000),
+      headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: String(to).replace(/\D/g, ''), type: 'template',
+        template: { name: BOOKING_Q_TEMPLATE, language: { code: lang }, components: [{ type: 'body', parameters: params.map((t) => ({ type: 'text', text: t })) }] } }),
+    });
+    if (res.ok) { const j = (await res.json()) as { messages?: Array<{ id?: string }> }; return { ok: true, messageId: j.messages?.[0]?.id, text }; }
+    return { ok: false, error: `${res.status}: ${(await res.text()).slice(0, 300)}`, text };
+  } catch (e) { return { ok: false, error: (e as Error).message.slice(0, 300), text }; }
+}
+
 export async function listTemplates360(): Promise<Array<{ name: string; language: string; status: string }>> {
   const k = await key();
   if (!k) return [];

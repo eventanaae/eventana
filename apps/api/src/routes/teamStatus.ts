@@ -590,6 +590,15 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (!audio) return reply.code(502).send({ error: 'speech service failed' });
     return reply.header('content-type', 'audio/mpeg').send(audio);
   });
+  // Owner, 7 Dec: create the approved "booking question" message on 0777 (Meta reviews it).
+  app.post('/api/team/d360/booking-question-template', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const d = await import('../integrations/d360.js');
+    const status = (await d.listTemplates360()).filter((t) => t.name === d.BOOKING_Q_TEMPLATE);
+    if (status.length) return { exists: true, status };
+    return { created: await d.createBookingQuestionTemplates() };
+  });
   app.post('/api/team/stt/test', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
