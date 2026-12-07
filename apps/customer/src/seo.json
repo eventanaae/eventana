@@ -393,59 +393,6 @@
       }
     },
     {
-      "slug": "corporate-events",
-      "_celebrationTypeNote": "customc, not adult. The page offers entertainers, inflatables and activity sessions, and those three categories are only sold under 'kids' and 'customc' — under 'adult' a visitor arriving from this page could not book what it advertises.",
-      "celebrationType": "customc",
-      "priority": "0.8",
-      "priceFromAed": 1500,
-      "en": {
-        "headline": "Corporate Family Day & School Event Organizer in Dubai",
-        "subhead": "Family days, staff celebrations and school events — one team for decor, entertainment and snack stations.",
-        "includes": [
-          "Family day and staff celebration setups",
-          "School and nursery events",
-          "Entertainers, games and activity corners",
-          "Popcorn, cotton candy and slush stations",
-          "Branded backdrops and signage",
-          "Invoicing and scheduling handled with your team"
-        ],
-        "cta": "Request a plan",
-        "title": "Corporate Event & Family Day Organizer Dubai | Eventana",
-        "description": "Corporate family days, staff celebrations and school events in Dubai: decor, entertainment and snack stations from one team, from AED 1,500.",
-        "intro": "Eventana runs corporate family days, staff celebrations, school and nursery events across the UAE with a single team covering decor, entertainment and food stations. Branded backdrops start at AED 1,500. Food stations are operated by Eventana staff and priced individually — popcorn and cotton candy at AED 780 each, slush AED 950, ice cream AED 900, hot dog AED 900, pancake AED 1,600, burger sliders AED 2,200, nachos AED 1,500. Entertainment includes face painting (AED 950), balloon twisting (AED 950), mascot characters (AED 950) and an acrobat clown (AED 1,500). Inflatables such as a 4x4m bouncy castle (AED 1,100) or a 12x6m slippery football pitch (AED 1,100) can be added for family days.",
-        "faq": [
-          { "q": "Do you handle corporate family days?", "a": "Yes — family days, staff celebrations, school and nursery events. One team covers the decor, the entertainment and the food stations, and scheduling and invoicing are arranged with your team." },
-          { "q": "Can the backdrop carry our branding?", "a": "Yes. Backdrops and signage are made in your colours and can carry your branding. A small backdrop is AED 1,500, medium AED 1,650 and giant AED 2,200." },
-          { "q": "What entertainment can you provide for a company event?", "a": "Face painting (AED 950), balloon twisting (AED 950), a costumed mascot character (AED 950) and an acrobat clown (AED 1,500), plus games and activity corners. Activity sessions are priced per guest with a 20-guest minimum and run 2 hours with supplies and two assistants provided." },
-          { "q": "How many guests can you cover?", "a": "The standard party packages cover up to 40 children over 4 hours. Larger corporate events are quoted individually — share the headcount, the venue and the date and Eventana will plan against it." },
-          { "q": "Do you invoice companies?", "a": "Yes. Scheduling and invoicing are handled with your team." }
-        ]
-      },
-      "ar": {
-        "headline": "تنظيم فعاليات الشركات والأيام العائلية والمدارس في دبي",
-        "subhead": "أيام عائلية وفعاليات موظفين ومناسبات مدرسية — فريق واحد للديكور والتسلية والمحطات.",
-        "includes": [
-          "أيام عائلية وفعاليات الموظفين",
-          "مناسبات المدارس والحضانات",
-          "مهرجين وألعاب وأركان أنشطة",
-          "محطات بوبكورن وغزل بنات وسلاش",
-          "ستاندات بالون فخمة ولوحات بهوية الجهة",
-          "التنسيق والفواتير مع فريقكم"
-        ],
-        "cta": "اطلبي عرضًا",
-        "title": "تنظيم فعاليات الشركات والأيام العائلية في دبي | إيفنتانا",
-        "description": "تنظيم الأيام العائلية وفعاليات الموظفين والمناسبات المدرسية في دبي: ديكور وتسلية ومحطات تسالي من فريق واحد، من 1,500 درهم.",
-        "intro": "إيفنتانا تنظّم الأيام العائلية للشركات وفعاليات الموظفين ومناسبات المدارس والحضانات في الإمارات بفريق واحد يغطي الديكور والترفيه ومحطات الأكل. ستاندات البالون الفخمة بهوية الجهة تبدأ من 1,500 درهم. ومحطات الأكل يشغّلها فريق إيفنتانا وتُسعّر كل واحدة على حدة — البوبكورن وغزل البنات 780 درهم لكل واحدة، السلاش 950، الآيس كريم 900، الهوت دوق 900، البان كيك 1,600، البرجر سلايدر 2,200، الناتشوز 1,500. والترفيه يشمل الرسم على الوجه (950 درهم) وتشكيل البالونات (950) والشخصيات الكرتونية (950) والمهرج الأكروبات (1,500). وللأيام العائلية تقدرون تضيفون نطاطيات مثل القلعة 4×4 م (1,100 درهم) أو الملعب الزلق 12×6 م (1,100 درهم).",
-        "faq": [
-          { "q": "تنظّمون الأيام العائلية للشركات؟", "a": "نعم — أيام عائلية وفعاليات موظفين ومناسبات مدارس وحضانات. فريق واحد يغطي الديكور والترفيه ومحطات الأكل، والجدولة والفواتير تُرتّب مع فريقكم." },
-          { "q": "تقدر ستاند البالون الرئيسي الفخم تحمل هويتنا؟", "a": "نعم. ستاندات البالون الفخمة واللوحات تُصنع بألوانكم وتقدر تحمل هويتكم. ستاند البالون الفخم الصغير 1,500 درهم، المتوسطة 1,650، والعملاقة 2,200." },
-          { "q": "أي ترفيه توفّرونه لفعالية شركة؟", "a": "رسم على الوجه (950 درهم)، تشكيل بالونات (950)، شخصية كرتونية بزي كامل (950)، ومهرج أكروبات (1,500)، بالإضافة لألعاب وأركان أنشطة. وجلسات الأنشطة تُسعّر لكل ضيف بحد أدنى 20 ضيف ومدتها ساعتان مع توفير المستلزمات ومساعدَين." },
-          { "q": "كم ضيف تقدرون تغطون؟", "a": "الباقات القياسية تغطي حتى 40 طفل خلال 4 ساعات. والفعاليات الأكبر تُسعّر بشكل خاص — شاركونا عدد الحضور والموقع والتاريخ وإيفنتانا تخطّط عليه." },
-          { "q": "تصدرون فواتير للشركات؟", "a": "نعم. الجدولة وإصدار الفواتير تُرتّب مع فريقكم." }
-        ]
-      }
-    },
-    {
       "slug": "rentals",
       "celebrationType": "kids",
       "priority": "0.8",
