@@ -88,8 +88,11 @@ export function to12h(text: string): string {
   // Owner, 7 Dec («الارقام بس دوم تكتبها انقلش»): digits are always English (٦ → 6).
   const western = String(text ?? '').replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (d) => String((d.charCodeAt(0) & 0xf) % 10));
   // A time already said the Arabic way («5:30 المسا», «10 بالليل») is left as it is.
-  return western.replace(/(?<![\d:/.\w])([01]?\d|2[0-3]):([0-5]\d)(?!\d|:\d|\s?(?:am|pm|AM|PM|a\.m|p\.m|ص|م\b)|\s*(?:ال|بال)?(?:مسا|مساء|صبح|صباح|ظهر|عصر|ليل|فجر))/g, (_m, h: string, mm: string) => {
+  // Audit 8 Dec: «جاهز 5:30» is already 12-hour (5:30 PM); only clear 24-hour times are converted:
+  // 13:00–23:59, 12:xx and anything written with a leading zero (00:15, 09:30).
+  return western.replace(/(?<![\d:/.\w])([01]?\d|2[0-3]):([0-5]\d)(?!\d|:\d|\s?(?:am|pm|AM|PM|a\.m|p\.m|ص(?![\u0600-\u06FF])|م(?![\u0600-\u06FF]))|\s*(?:ال|بال)?(?:مسا|مساء|صبح|صباح|ظهر|عصر|ليل|فجر))/g, (m0, h: string, mm: string) => {
     const n = Number(h);
+    if (n >= 1 && n <= 11 && !h.startsWith('0')) return m0;
     return `${n % 12 === 0 ? 12 : n % 12}:${mm} ${n < 12 ? 'AM' : 'PM'}`;
   });
 }

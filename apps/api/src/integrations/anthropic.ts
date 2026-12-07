@@ -279,7 +279,22 @@ export async function generateWithTools(args: {
         if (args.finalTool) return null;
       }
       const fin = args.finalTool ? uses.find((u) => u.name === args.finalTool!.name) : undefined;
-      if (fin) return JSON.stringify(fin.input ?? {});
+      const others = uses.filter((u) => !args.finalTool || u.name !== args.finalTool.name);
+      // Audit 8 Dec: an answer given in the same turn as other tool calls was returned without running
+      // those tools (a party "moved" or a note "saved" that never was). Run them, then ask again.
+      if (fin && !others.length) return JSON.stringify(fin.input ?? {});
+      if (fin && others.length) {
+        messages.push({ role: 'assistant', content });
+        const results = [];
+        for (const u of uses) {
+          if (u === fin) { results.push({ type: 'tool_result', tool_use_id: u.id, content: `Not used yet: read the other results first, then call ${args.finalTool!.name} again.` }); continue; }
+          let o: string;
+          try { o = await args.runTool(String(u.name), u.input ?? {}); } catch (e) { o = `ERROR: ${(e as Error).message}`; }
+          results.push({ type: 'tool_result', tool_use_id: u.id, content: o.slice(0, 20000) });
+        }
+        messages.push({ role: 'user', content: results });
+        continue;
+      }
       if (json.stop_reason !== 'tool_use' || !uses.length) {
         const text = content.filter((b) => b.type === 'text').map((b) => b.text ?? '').join('').trim();
         // Answered in plain words instead of the final tool: keep the answer (owner, 29 Nov:
