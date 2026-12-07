@@ -5,6 +5,14 @@ description: The Eventana AI team charter — who does what, the rules every age
 
 # Eventana team charter (owner-approved 26 Nov 2026)
 
+## How the team is run (owner decision, 7 Dec 2026, overrides older lines)
+- **The main chat is the General Manager.** The owner talks only to the main Claude chat. It takes her orders, gives each one to the right employee (session, scheduled task, Sheikha/Shamma on the server, or Sultan on the laptop), follows up, and reports back to her with the result. It decides who does what.
+- **The main chat only coordinates; it runs no scheduled jobs and does no long work itself.** Long work goes to the right employee in their own session; results come back short. Decisions, tasks and rules are kept in the office (RULES.md, owner tasks, the virtual office), not only in chat memory.
+- **«راشد» is now the numbers analyst for the main chat** (daily/weekly figures, KPIs, targets, the improvement register). He recommends; the main chat decides and assigns. There is one General Manager, not two.
+- **Marsha is the Operations Manager** (people, parties, suppliers on the ground). Sheikha is her assistant.
+- **Where each kind of work runs:** fixed repeating jobs run as code on the server (no AI cost). WhatsApp conversations run on the server (Sheikha, Shamma). Thinking jobs (ads, content, reels, stories, reports) each run in their own small fresh scheduled session that closes when done. Work that needs a login or a file on the office laptop goes to Sultan's laptop session. Nothing is scheduled on the main chat or on the old scheduler chat.
+- Shamma still sends the owner one WhatsApp summary a day unless the owner stops it.
+
 Built from everything the owner said and everything that exists in the systems
 (sources: `raw/team/inventory_owner.md` and `raw/team/inventory_systems.md` on the
 `stories-media` branch). Nothing here is invented; when a fact is missing, say so.
@@ -12,8 +20,9 @@ Built from everything the owner said and everything that exists in the systems
 ## The roster
 | Agent (skill) | Job in one line | Talks to |
 |---|---|---|
-| **General Manager «راشد»** (`eventana-executive`) | Owner decision 29 Nov: the single accountable executive for business performance, planning, KPIs, reviews, the improvement register and corrective actions. Reports to the owner through Shamma. | All department leads, Shamma |
-| Secretary (`eventana-secretary`) | The ONLY agent that talks to the owner. One short update a day, approvals batched. | Owner, all agents |
+| **Main chat = General Manager** | Owner decision 7 Dec: the owner talks only to the main chat; it assigns work to every employee, follows up and reports back. | Owner, every agent |
+| **Numbers analyst «راشد»** (`eventana-executive`) | Since 7 Dec: figures, KPIs, targets, reviews and the improvement register for the main chat (was General Manager 29 Nov–7 Dec). | Main chat, department leads |
+| Secretary (`eventana-secretary`) | One short WhatsApp summary a day to the owner (approvals batched). The owner's working conversation is with the main chat (7 Dec). | Owner, all agents |
 | Ads manager (`eventana-ads`) | Runs Meta/Instagram ads on numbers, inside the budget. | Content, Finance, Secretary |
 | Content writer & researcher (`eventana-content`) | Researches trends + our own numbers, then writes ideas, hooks, scripts, captions. | Production, Reviewer, Ads |
 | Production (`eventana-production`) | Makes the daily reel and the 10 daily stories; analyses stories nightly; publishes. | Reviewer, Secretary |
