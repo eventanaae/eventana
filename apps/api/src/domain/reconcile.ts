@@ -493,7 +493,7 @@ export async function runSheikhaSweeps(
     ['supplier-queue', async () => (await import('./suppliers.js')).sweepSupplierQueue()],
     // Owner, 7 Dec: one supplier update at 4 PM (prices, who replied, questions only Marsha can answer).
     ['supplier-update', async () => (await import('./supplierAgent.js')).sweepSupplierUpdate()],
-    ['followup-offer', async () => (await import('./followupOffer.js')).sweepFollowupOffer()],
+    // Owner, 7 Dec («محد حجز منها خلاص نشيلها»): the 3-day follow-up offer is stopped.
     ['offer-blast', async () => (await import('./offerBlast.js')).sweepOfferBlast()],
     // Owner, 5 Dec: offer campaigns started by the owner through Shamma, and their unanswered replies.
     ['campaigns', async () => (await import('./campaigns.js')).sweepCampaigns()],
