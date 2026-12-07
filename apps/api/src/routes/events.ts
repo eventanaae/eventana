@@ -12,6 +12,7 @@ import {
   isCancelled,
   parseHour,
   purchasableExtraHours,
+  extraHoursAllowed,
   quoteAddons,
   REFUND_TIERS,
   suggestedSocksPairs,
@@ -747,7 +748,7 @@ export async function eventRoutes(app: FastifyInstance) {
     // A cancelled event sells nothing further and tracks nothing further.
     const cancelled = isCancelled(event.phase);
 
-    const maxExtraHours = cancelled
+    const maxExtraHours = cancelled || !extraHoursAllowed(event)
       ? 0
       : purchasableExtraHours(event.start_time, cfg.rules, event.extra_hours);
 

@@ -50,7 +50,7 @@ export const DEFAULT_PRICING_RULES: PricingRules = {
   urgentWindowHours: 72,
   minLeadHours: 24,
   rushSurchargePercent: 25,
-  additionalHourFils: aed(800),
+  additionalHourFils: aed(600),
   socksPerPairFils: aed(12),
   inventoryHoldMinutes: 15,
   activityMinimumChildren: 20,
@@ -185,4 +185,9 @@ export function purchasableExtraHours(
   const end = eventEndHour(startTime, rules, alreadyPurchased);
   if (!Number.isFinite(end)) return 0;
   return Math.max(0, Math.floor(rules.latestEndHour - end));
+}
+
+/** Owner, 7 Dec: extra hours are sold only on kids birthday packages ("ومافي لباقي الحفلات"). */
+export function extraHoursAllowed(event: { celebration_type?: string | null; package_id?: string | null }): boolean {
+  return event.celebration_type === 'kids' && Boolean(event.package_id);
 }

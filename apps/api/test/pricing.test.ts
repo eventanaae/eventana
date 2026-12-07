@@ -186,12 +186,12 @@ describe('catalogue minimums', () => {
 describe('post-booking add-ons', () => {
   const services = new Map(SERVICES.map((s) => [s.id, s]));
 
-  it('prices an additional hour at AED 800 and moves the end time', () => {
+  it('prices an additional hour at AED 600 and moves the end time', () => {
     const q = quoteAddons(
       { additionalHours: 1, socksPairs: 0, extraServings: {} },
       { rules: DEFAULT_PRICING_RULES, services, startTime: '18:00', hoursAlreadyPurchased: 0 },
     );
-    expect(q.totalFils).toBe(aed(800));
+    expect(q.totalFils).toBe(aed(600));
     expect(q.newEndTime).toBe('11:00 PM');
   });
 
@@ -224,5 +224,15 @@ describe('post-booking add-ons', () => {
     // 2×195 + 550 + 400
     expect(q.totalFils).toBe(aed(195 * 2 + 550 + 400));
     expect(q.lines.find((l) => l.refId === 'popcorn')!.label).toContain('20 extra servings');
+  });
+});
+
+describe('extra hours (owner, 7 Dec)', () => {
+  it('are AED 600 and only on kids birthday packages', async () => {
+    const { extraHoursAllowed } = await import('@eventana/shared');
+    expect(DEFAULT_PRICING_RULES.additionalHourFils).toBe(aed(600));
+    expect(extraHoursAllowed({ celebration_type: 'kids', package_id: 'silver' })).toBe(true);
+    expect(extraHoursAllowed({ celebration_type: 'kids', package_id: null })).toBe(false);
+    expect(extraHoursAllowed({ celebration_type: 'gender', package_id: 'gender-teddy' })).toBe(false);
   });
 });

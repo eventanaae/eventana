@@ -159,6 +159,6 @@ describe('a cancelled event', () => {
       request: { additionalHours: 1, socksPairs: 25, extraServings: {} },
     });
     expect(addon.orderId).toBeTruthy();
-    expect(addon.totalFils).toBe(80_000 + 25 * 1_200);
+    expect(addon.totalFils).toBe(60_000 + 25 * 1_200);
   });
 });
