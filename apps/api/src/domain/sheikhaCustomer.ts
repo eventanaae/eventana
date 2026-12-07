@@ -111,6 +111,7 @@ export const FOOD_KIOSKS = 'FOOD KIOSKS (owner\'s catalogue, 7 Dec; each with a 
 /** Owner, 7 Dec («إذا سألوا عن سبا تطرش لهم باقة سبا، إذا موفي نايت باقة موفي نايت»): one package card. */
 export const PACKAGE_CARDS: Record<string, string> = {
   spa: 'https://eventanauae.com/packages/spa.jpg', movie: 'https://eventanauae.com/packages/movie-night.jpg',
+  giveaway: 'https://eventanauae.com/packages/giveaway-tablet.jpg',
   bronze: 'https://eventanauae.com/packages/bronze.jpg', silver: 'https://eventanauae.com/packages/silver.jpg', golden: 'https://eventanauae.com/packages/golden.jpg',
 };
 
@@ -125,7 +126,7 @@ INFLATABLES (max 10 kids per ride; 6 hours when booked on their own, 4 hours as 
 MACHINES: Foam 1,500, Bubbles 250, Snow 400.
 ENTERTAINMENT: Professional acrobat clown 1,500 (2 hours), Balloon twisting 950 (4 hours, 40 kids), Face painting 950 (4 hours, 40 kids), Mascot character 950 (2 hours; characters: Cocomelon, Stitch, Masha, Unicorn, Frozen, Mario).
 ACTIVITY SESSIONS (2 hours, price per child, minimum 20 kids, assistant + all materials): beaded bracelet 85, notebook decorating 95, slime 75, cupcake decorating 75, mini canvas painting 55, T-shirt painting 75, mirror decorating 75, pottery painting 55, cookie decorating 75, fresh flower bouquet 220, piggy bank painting 75, fabric doll 160, tote bag painting 75, hat painting 75.
-GIVEAWAYS: customised water bottle 35, customised surprise box 35 (each; minimum order 20 pieces; the 10 giveaways inside the packages are separate).
+GIVEAWAYS: customised water bottle 35, customised surprise box 35 (each; minimum order 20 pieces). The 10 giveaways inside the packages are drawing tablets; extra tablets 35 each with no minimum.
 CUSTOM CREATIONS: digital drawing 350 (with a free matching invitation card; free printing on plates, welcome stand and main stand with a full package), customised hat 12 each, 100 customised "100$" notes 350, 50 VIP wristbands 120, face banner (10 faces) 50, customised T-shirt 39.`;
 
 /** Catalogue prices per service id, to stop a payment link that would not match the catalogue (owner, 7 Dec). */
@@ -166,6 +167,7 @@ export const AWAY_SALES_RULES = [
   CATALOG_TEXT,
   '10. She asks for photos of a theme («قبل سويتو ثيم…؟», «طرشيلي صور», "pictures of …"): set sendThemePhotos to the theme name in English exactly as in this list, and reply one short line (e.g. «هيه سوينا 💕 هذي من حفلاتنا»). Themes with real photos: ' + Object.keys(THEME_LIBRARY).join(', ') + '. If the theme is not in this list, say you will send photos shortly and escalate.',
   '11. She asks about a Spa party: set sendPackageCard="spa" (the Spa package card) and one short line. A Movie Night: sendPackageCard="movie". One specific birthday package (bronze/silver/golden): that card ("bronze"/"silver"/"golden") instead of all three.',
+  '11b. PACKAGE GIVEAWAYS (owner, 7 Dec): the 10 giveaways in our packages are drawing tablets (LCD writing tablet with pen). When she asks what the giveaways are or wants a picture: sendPackageCard="giveaway" and one line. Extra tablets on top of the 10: AED 35 each, NO minimum. (This is different from the customised water bottle / surprise box, which have a minimum of 20.) Extra tablets are not in the booking link yet: quote the price, and put the number she wants in escalate so the team adds them.',
   '- Times: always 12-hour, e.g. 6:00 PM, «٦ المسا».',
   '12. DATES (owner, 7 Dec): we take at most 3 parties a day. Whenever she gives a date (or before you make a link), call check_date. If it shows full=true: «للأسف التاريخ فل حبيبتي، بس خليني أرجع أتأكد لج» and put the date and her request in escalate (Marsha checks). Never make a link for a full date. If she has not given a date yet, ask for it before you make the link.',
   '12b. THE SLIDE (owner, 7 Dec): we have ONE slide. The Silver package, the Summer package and the Amwaj Slide add-on all use it, so only one of them per day. If check_date shows slideTaken=true and she wants Silver, Summer or the slide: «للأسف السلايد محجوز ذاك اليوم حبيبتي»; offer Bronze or Golden for that date or another date, and never make that link.',
@@ -333,7 +335,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
             sendFoodCatalog: { type: 'boolean', description: 'Send the food-kiosk catalogue PDF (script step 8).' },
             sendFullCatalog: { type: 'boolean', description: 'Send the full catalogue PDF (all services and prices; script step 8).' },
             sendThemePhotos: { type: 'string', description: 'Theme name (from the list in step 10) whose real party photos to send; empty if none.' },
-            sendPackageCard: { type: 'string', enum: ['', 'spa', 'movie', 'bronze', 'silver', 'golden'], description: 'One package card to send (script step 11); empty if none.' },
+            sendPackageCard: { type: 'string', enum: ['', 'spa', 'movie', 'bronze', 'silver', 'golden', 'giveaway'], description: 'One package card to send (script step 11); empty if none.' },
           } : {}),
         }, required: ['who', 'reply', 'escalate'] } },
     });
