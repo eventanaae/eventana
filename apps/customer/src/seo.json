@@ -107,6 +107,24 @@
     { "name": "Unicorn", "ar": "\u064a\u0648\u0646\u064a\u0643\u0648\u0631\u0646", "image": "https://res.cloudinary.com/ndggkvdu/image/upload/v1787152474/eventana/themes/ttbicfgzbrriynchamu0.jpg" }
   ],
 
+  "home": {
+    "_comment": "The home page (/ and /ar/). Its own title, H1 and intro so it is not a duplicate of /party-organizer-dubai/; its body links every landing page. Facts only from the rest of this file.",
+    "en": {
+      "title": "Eventana Events — Kids Party & Birthday Party Organizer in the UAE",
+      "description": "Eventana Events plans and sets up kids birthdays, baby showers, gender reveals, graduations and corporate celebrations across the UAE. Packages from AED 2,199, booked and paid online.",
+      "headline": "Kids Party & Birthday Party Organizer in the UAE",
+      "subhead": "Kids birthdays, baby showers, graduations and corporate events — planned, delivered, set up and taken down by the Eventana team.",
+      "intro": "Eventana Events plans and sets up celebrations across the United Arab Emirates: kids birthday parties, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays, corporate family days and school events. Themed balloon decor and custom backdrops, food stations operated by our own staff, inflatables, entertainers and full styling, delivered, installed and taken down by the Eventana team. Packages start at AED 2,199 and are booked and paid online."
+    },
+    "ar": {
+      "title": "إيفنتانا إيفنتس — تنظيم حفلات أطفال وأعياد ميلاد في الإمارات",
+      "description": "إيفنتانا إيفنتس تخطّط وتجهّز أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود والتخرّج وفعاليات الشركات في الإمارات. الباقات من 2,199 درهم، والحجز والدفع أونلاين.",
+      "headline": "تنظيم حفلات أطفال وأعياد ميلاد في الإمارات",
+      "subhead": "أعياد ميلاد أطفال وبيبي شاور وتخرّج وفعاليات شركات — فريق إيفنتانا يخطّط ويوصّل ويركّب ويرتّب كل شيء بعدها.",
+      "intro": "إيفنتانا إيفنتس تخطّط وتجهّز المناسبات في الإمارات العربية المتحدة: أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار والأيام العائلية للشركات وفعاليات المدارس. ديكور بالونات بالثيم وستاندات بالون مخصصة، ومحطات أكل يشغّلها فريقنا، ونطاطيات وترفيه وتنسيق كامل، نوصّلها ونركّبها ونشيلها بعد الحفلة. الباقات تبدأ من 2,199 درهم، والحجز والدفع أونلاين."
+    }
+  },
+
   "pages": [
     {
       "slug": "kids-birthday",
@@ -126,8 +144,8 @@
           "Dubai, Sharjah, Ajman, Abu Dhabi and beyond"
         ],
         "cta": "Plan my party",
-        "title": "Kids Birthday Party Organizer in Dubai | Eventana",
-        "description": "Full kids birthday party setup at your home in Dubai: balloon decor, entertainers, popcorn and cotton candy. Packages from AED 2,199. Book and pay online.",
+        "title": "Kids Birthday Party Organizer in Dubai & UAE | Eventana",
+        "description": "Birthday party organizer for kids in Dubai and across the UAE: themed balloon decor, entertainers, popcorn and cotton candy, set up at your home. Packages from AED 2,199. Book and pay online.",
         "intro": "Eventana Events plans and sets up children's birthday parties at your home, villa or venue across the UAE. Every package runs 4 hours and covers up to 40 children, and includes the themed backdrop, balloon decor, food stations and the team who installs everything and clears it away afterwards. Packages start at AED 2,199 for Movie Night and go up to AED 5,999 for the Golden Birthday. You choose the theme from 40 ready themes, add anything extra you want, see the total price, and book online.",
         "faq": [
           { "q": "How much does a kids birthday party cost in Dubai?", "a": "Eventana packages start at AED 2,199 for the Movie Night package and run to AED 5,999 for the Golden Birthday. Bronze is AED 3,599, Silver AED 4,799 and Summer Party AED 4,999. Each covers 4 hours and up to 40 children, plus a delivery fee that depends on the emirate — AED 280 in Dubai, AED 380 in Sharjah and Ajman, AED 450 in Abu Dhabi." },
@@ -150,7 +168,7 @@
           "دبي والشارقة وعجمان وأبوظبي وباقي الإمارات"
         ],
         "cta": "جهّزي حفلتك",
-        "title": "تنظيم حفلات أعياد ميلاد أطفال في دبي | إيفنتانا",
+        "title": "تنظيم حفلات أعياد ميلاد أطفال في دبي والإمارات | إيفنتانا",
         "description": "تجهيز كامل لحفلة عيد ميلاد أطفال في بيتك بدبي: ديكور بالونات، مهرجين، بوبكورن وسلاش. الباقات تبدأ من 2,199 درهم. احجزي وادفعي أونلاين.",
         "intro": "إيفنتانا إيفنتس تنظّم وتجهّز حفلات أعياد ميلاد الأطفال في بيتك أو الفيلا أو القاعة في الإمارات. كل باقة مدّتها 4 ساعات وتغطي حتى 40 طفل، وتشمل ستاند البالون الرئيسي الفخم بالثيم وديكور البالونات ومحطات التسالي والفريق اللي يركّب كل شيء ويفكّه بعد الحفلة. الباقات تبدأ من 2,199 درهم لباقة ليلة السينما وتصل إلى 5,999 درهم للباقة الذهبية. تختارين الثيم من 40 ثيم، تضيفين اللي تبين، تشوفين السعر الإجمالي، وتحجزين أونلاين.",
         "faq": [
@@ -223,7 +241,7 @@
       "priority": "0.8",
       "priceFromAed": 1500,
       "en": {
-        "headline": "Baby Shower & Gender Reveal Setups in Dubai",
+        "headline": "Baby Shower Decoration & Gender Reveal Setups in Dubai",
         "subhead": "A styled celebration at home or at your venue, planned end to end and set up before your guests arrive.",
         "includes": [
           "Balloon styling in your palette",
@@ -234,8 +252,8 @@
           "All emirates except Al Gharbia"
         ],
         "cta": "Plan my celebration",
-        "title": "Baby Shower & Gender Reveal Setup Dubai | Eventana",
-        "description": "Baby shower and gender reveal styling in Dubai: balloons, backdrops and dessert tables from AED 1,500, set up at your home or venue before guests arrive.",
+        "title": "Baby Shower Decoration Dubai & Gender Reveal Setup | Eventana",
+        "description": "Baby shower decoration and gender reveal setups in Dubai and across the UAE: balloon styling, custom backdrops from AED 1,500 and dessert tables, set up before your guests arrive.",
         "intro": "Eventana styles baby showers and gender reveal celebrations at homes and venues across the UAE. Setups are built around a custom backdrop — AED 1,500 for a small, AED 1,650 medium, AED 2,200 giant — with balloon styling in your palette, a styled dessert and gift table, and signage. For a gender reveal the reveal moment itself is planned with you in advance so it happens the way you pictured it. The team sets up before your guests arrive and clears everything afterwards.",
         "faq": [
           { "q": "How much does a baby shower setup cost in Dubai?", "a": "Setups start from AED 1,500 for a small styled backdrop with balloon decor, AED 1,650 for a medium and AED 2,200 for a giant backdrop, plus delivery from AED 280 in Dubai. Food stations, a chocolate fountain (AED 2,200) and other extras can be added." },
@@ -246,7 +264,7 @@
         ]
       },
       "ar": {
-        "headline": "تجهيز بيبي شاور وتحديد جنس المولود في دبي",
+        "headline": "ديكور وتجهيز بيبي شاور وتحديد جنس المولود في دبي",
         "subhead": "احتفال منسّق في بيتك أو في موقعك، نخطّطه من البداية للنهاية ونجهّزه قبل وصول الضيوف.",
         "includes": [
           "تنسيق بالونات بألوانك",
@@ -257,7 +275,7 @@
           "نغطي كل الإمارات ما عدا منطقة الغربية"
         ],
         "cta": "جهّزي مناسبتك",
-        "title": "تجهيز بيبي شاور وتحديد جنس المولود في دبي | إيفنتانا",
+        "title": "ديكور بيبي شاور في دبي وتجهيز تحديد جنس المولود | إيفنتانا",
         "description": "تنسيق بيبي شاور وحفلات تحديد جنس المولود في دبي: بالونات وستاندات بالون فخمة وطاولات حلويات من 1,500 درهم، نجهّزها قبل وصول الضيوف.",
         "intro": "إيفنتانا تنسّق حفلات البيبي شاور وتحديد جنس المولود في البيوت والقاعات في الإمارات. التجهيز يُبنى حول ستاند بالون رئيسي فخم مخصص — 1,500 درهم للصغيرة، 1,650 للمتوسطة، 2,200 للعملاقة — مع تنسيق بالونات بألوانك وطاولة حلويات وهدايا منسّقة ولوحات باسمك. وفي حفلات تحديد الجنس نخطّط لحظة الكشف معك مسبقًا عشان تصير بالضبط مثل ما تخيّلتيها. الفريق يجهّز قبل وصول ضيوفك ويرتّب كل شيء بعدها.",
         "faq": [
@@ -381,7 +399,7 @@
       "priority": "0.8",
       "priceFromAed": 1500,
       "en": {
-        "headline": "Corporate & School Event Setup in Dubai",
+        "headline": "Corporate Family Day & School Event Organizer in Dubai",
         "subhead": "Family days, staff celebrations and school events — one team for decor, entertainment and snack stations.",
         "includes": [
           "Family day and staff celebration setups",
@@ -392,7 +410,7 @@
           "Invoicing and scheduling handled with your team"
         ],
         "cta": "Request a plan",
-        "title": "Corporate & School Event Organizer Dubai | Eventana",
+        "title": "Corporate Event & Family Day Organizer Dubai | Eventana",
         "description": "Corporate family days, staff celebrations and school events in Dubai: decor, entertainment and snack stations from one team, from AED 1,500.",
         "intro": "Eventana runs corporate family days, staff celebrations, school and nursery events across the UAE with a single team covering decor, entertainment and food stations. Branded backdrops start at AED 1,500. Food stations are operated by Eventana staff and priced individually — popcorn and cotton candy at AED 780 each, slush AED 950, ice cream AED 900, hot dog AED 1,200, pancake and burger sliders AED 1,500 each, nachos AED 1,600. Entertainment includes face painting (AED 950), balloon twisting (AED 950), mascot characters (AED 950) and an acrobat clown (AED 1,500). Inflatables such as a 4x4m bouncy castle (AED 1,100) or a 12x6m slippery football pitch (AED 1,100) can be added for family days.",
         "faq": [
@@ -404,7 +422,7 @@
         ]
       },
       "ar": {
-        "headline": "تنظيم فعاليات الشركات والمدارس في دبي",
+        "headline": "تنظيم فعاليات الشركات والأيام العائلية والمدارس في دبي",
         "subhead": "أيام عائلية وفعاليات موظفين ومناسبات مدرسية — فريق واحد للديكور والتسلية والمحطات.",
         "includes": [
           "أيام عائلية وفعاليات الموظفين",
@@ -415,7 +433,7 @@
           "التنسيق والفواتير مع فريقكم"
         ],
         "cta": "اطلبي عرضًا",
-        "title": "تنظيم فعاليات الشركات والمدارس في دبي | إيفنتانا",
+        "title": "تنظيم فعاليات الشركات والأيام العائلية في دبي | إيفنتانا",
         "description": "تنظيم الأيام العائلية وفعاليات الموظفين والمناسبات المدرسية في دبي: ديكور وتسلية ومحطات تسالي من فريق واحد، من 1,500 درهم.",
         "intro": "إيفنتانا تنظّم الأيام العائلية للشركات وفعاليات الموظفين ومناسبات المدارس والحضانات في الإمارات بفريق واحد يغطي الديكور والترفيه ومحطات الأكل. ستاندات البالون الفخمة بهوية الجهة تبدأ من 1,500 درهم. ومحطات الأكل يشغّلها فريق إيفنتانا وتُسعّر كل واحدة على حدة — البوبكورن وغزل البنات 780 درهم لكل واحدة، السلاش 950، الآيس كريم 900، الهوت دوق 1,200، البان كيك والبرجر سلايدر 1,500 لكل واحدة، الناتشوز 1,600. والترفيه يشمل الرسم على الوجه (950 درهم) وتشكيل البالونات (950) والشخصيات الكرتونية (950) والمهرج الأكروبات (1,500). وللأيام العائلية تقدرون تضيفون نطاطيات مثل القلعة 4×4 م (1,100 درهم) أو الملعب الزلق 12×6 م (1,100 درهم).",
         "faq": [
@@ -541,7 +559,7 @@
       "areaNameAr": "دبي",
       "deliveryFeeAed": 280,
       "en": {
-        "headline": "Party Organizer in Dubai",
+        "headline": "Kids Party & Event Organizer in Dubai",
         "subhead": "Birthdays, baby showers, graduations and corporate events — planned, delivered and set up across Dubai.",
         "includes": [
           "Kids birthdays, baby showers and gender reveals",
@@ -552,8 +570,8 @@
           "Delivery across Dubai from AED 280"
         ],
         "cta": "Plan my event",
-        "title": "Party Organizer in Dubai | Eventana Events",
-        "description": "Party organizer in Dubai for kids birthdays, baby showers, graduations and corporate events. Packages from AED 2,199, delivery across Dubai AED 280.",
+        "title": "Kids Party Organizers in Dubai — Birthdays & Events | Eventana",
+        "description": "Kids party organizers in Dubai for birthdays, baby showers, graduations and corporate events. Packages from AED 2,199, delivery across Dubai AED 280. Book and pay online.",
         "intro": "Eventana Events is a party and event organiser based in Al Barsha 2, Dubai. We plan and set up kids birthdays, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays, corporate family days and school events at homes, villas, gardens, majlis and venues across Dubai. Full party packages run 4 hours for up to 40 children and start at AED 2,199; decor-only setups start at AED 1,500. Delivery within Dubai is AED 280. Book, see the total price and pay online.",
         "faq": [
           { "q": "Where in Dubai do you operate?", "a": "Eventana Events is based in Al Barsha 2, Dubai, and sets up across the whole emirate — homes, villas, gardens, majlis, nurseries, schools and venues. Delivery within Dubai is AED 280." },
@@ -564,7 +582,7 @@
         ]
       },
       "ar": {
-        "headline": "تنظيم حفلات في دبي",
+        "headline": "تنظيم حفلات أطفال ومناسبات في دبي",
         "subhead": "أعياد ميلاد وبيبي شاور وتخرّج وفعاليات شركات — نخطّط ونوصّل ونجهّز في كل دبي.",
         "includes": [
           "أعياد ميلاد أطفال وبيبي شاور وتحديد جنس المولود",
@@ -575,8 +593,8 @@
           "توصيل داخل دبي من 280 درهم"
         ],
         "cta": "جهّزي مناسبتك",
-        "title": "تنظيم حفلات في دبي | إيفنتانا إيفنتس",
-        "description": "تنظيم حفلات في دبي لأعياد ميلاد الأطفال والبيبي شاور والتخرّج وفعاليات الشركات. الباقات من 2,199 درهم، والتوصيل داخل دبي 280 درهم.",
+        "title": "منظمين حفلات أطفال في دبي — أعياد ميلاد ومناسبات | إيفنتانا",
+        "description": "تنظيم حفلات أطفال في دبي لأعياد الميلاد والبيبي شاور والتخرّج وفعاليات الشركات. الباقات من 2,199 درهم، والتوصيل داخل دبي 280 درهم. احجزي وادفعي أونلاين.",
         "intro": "إيفنتانا إيفنتس شركة تنظيم حفلات ومناسبات مقرّها البرشاء الثانية في دبي. نخطّط ونجهّز أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار والأيام العائلية للشركات وفعاليات المدارس، في البيوت والفلل والحدائق والمجالس والقاعات بكل دبي. باقات الحفلات الكاملة مدّتها 4 ساعات وتغطي حتى 40 طفل وتبدأ من 2,199 درهم؛ وتجهيزات الديكور فقط تبدأ من 1,500 درهم. التوصيل داخل دبي 280 درهم. احجزي وشوفي السعر الإجمالي وادفعي أونلاين.",
         "faq": [
           { "q": "وين تشتغلون في دبي؟", "a": "إيفنتانا إيفنتس مقرّها البرشاء الثانية في دبي، وتجهّز في كل الإمارة — بيوت وفلل وحدائق ومجالس وحضانات ومدارس وقاعات. التوصيل داخل دبي 280 درهم." },
@@ -595,7 +613,7 @@
       "areaNameAr": "الشارقة",
       "deliveryFeeAed": 380,
       "en": {
-        "headline": "Party Organizer in Sharjah",
+        "headline": "Kids Party Organizer in Sharjah",
         "subhead": "Kids birthdays, baby showers and celebrations set up at your home in Sharjah — decor, food stations and entertainment.",
         "includes": [
           "Kids birthdays and themed setups",
@@ -606,8 +624,8 @@
           "Delivery to Sharjah AED 380"
         ],
         "cta": "Plan my event",
-        "title": "Party Organizer in Sharjah | Eventana Events",
-        "description": "Party organizer serving Sharjah: kids birthdays, baby showers and celebrations. Packages from AED 2,199, delivery to Sharjah AED 380.",
+        "title": "Kids Party Organizers in Sharjah — Birthday Setups | Eventana",
+        "description": "Kids party organizers serving Sharjah: birthday party setups, baby showers and celebrations at your home. Packages from AED 2,199, delivery to Sharjah AED 380.",
         "intro": "Eventana Events sets up parties and celebrations across Sharjah — kids birthdays, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays and school events. The team travels from Dubai, installs everything before your guests arrive and takes it down afterwards. Full packages run 4 hours for up to 40 children from AED 2,199; decor-only setups start at AED 1,500. Delivery to Sharjah is AED 380.",
         "faq": [
           { "q": "Do you cover Sharjah?", "a": "Yes. Eventana delivers, sets up and collects across Sharjah for a delivery fee of AED 380." },
@@ -618,7 +636,7 @@
         ]
       },
       "ar": {
-        "headline": "تنظيم حفلات في الشارقة",
+        "headline": "تنظيم حفلات أطفال في الشارقة",
         "subhead": "أعياد ميلاد وبيبي شاور ومناسبات نجهّزها في بيتك بالشارقة — ديكور ومحطات أكل وترفيه.",
         "includes": [
           "أعياد ميلاد أطفال وتجهيزات بالثيمات",
@@ -629,8 +647,8 @@
           "توصيل للشارقة 380 درهم"
         ],
         "cta": "جهّزي مناسبتك",
-        "title": "تنظيم حفلات في الشارقة | إيفنتانا إيفنتس",
-        "description": "تنظيم حفلات في الشارقة: أعياد ميلاد أطفال وبيبي شاور ومناسبات. الباقات من 2,199 درهم، والتوصيل للشارقة 380 درهم.",
+        "title": "منظمين حفلات أطفال في الشارقة — تجهيز أعياد ميلاد | إيفنتانا",
+        "description": "تنظيم حفلات أطفال في الشارقة: تجهيز أعياد ميلاد وبيبي شاور ومناسبات في بيتك. الباقات من 2,199 درهم، والتوصيل للشارقة 380 درهم.",
         "intro": "إيفنتانا إيفنتس تجهّز الحفلات والمناسبات في كل الشارقة — أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار وفعاليات المدارس. الفريق يجي من دبي، يركّب كل شيء قبل وصول ضيوفك ويفكّه بعدها. الباقات الكاملة 4 ساعات وحتى 40 طفل من 2,199 درهم؛ وتجهيزات الديكور فقط من 1,500 درهم. التوصيل للشارقة 380 درهم.",
         "faq": [
           { "q": "تغطون الشارقة؟", "a": "نعم. إيفنتانا توصّل وتركّب وتستلم في كل الشارقة برسم توصيل 380 درهم." },
@@ -649,7 +667,7 @@
       "areaNameAr": "أبوظبي",
       "deliveryFeeAed": 450,
       "en": {
-        "headline": "Party Organizer in Abu Dhabi",
+        "headline": "Kids Party Organizer in Abu Dhabi",
         "subhead": "Birthdays, baby showers and celebrations set up at your home in Abu Dhabi — decor, food stations and entertainment.",
         "includes": [
           "Kids birthdays and themed setups",
@@ -660,8 +678,8 @@
           "Delivery to Abu Dhabi AED 450"
         ],
         "cta": "Plan my event",
-        "title": "Party Organizer in Abu Dhabi | Eventana Events",
-        "description": "Party organizer serving Abu Dhabi: kids birthdays, baby showers and celebrations. Packages from AED 2,199, delivery to Abu Dhabi AED 450.",
+        "title": "Kids Party Organizers in Abu Dhabi — Birthday Setups | Eventana",
+        "description": "Kids party organizers serving Abu Dhabi: birthday party setups, baby showers and celebrations at your home. Packages from AED 2,199, delivery to Abu Dhabi AED 450.",
         "intro": "Eventana Events sets up parties and celebrations across Abu Dhabi — kids birthdays, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays, corporate family days and school events. The team delivers, installs before your guests arrive and clears everything afterwards. Full packages run 4 hours for up to 40 children from AED 2,199; decor-only setups start at AED 1,500. Delivery to Abu Dhabi is AED 450. Al Ain is also served at AED 530.",
         "faq": [
           { "q": "Do you cover Abu Dhabi?", "a": "Yes. Eventana delivers, sets up and collects across Abu Dhabi for a delivery fee of AED 450, and Al Ain for AED 530. The Al Gharbia region is not currently served." },
@@ -672,7 +690,7 @@
         ]
       },
       "ar": {
-        "headline": "تنظيم حفلات في أبوظبي",
+        "headline": "تنظيم حفلات أطفال في أبوظبي",
         "subhead": "أعياد ميلاد وبيبي شاور ومناسبات نجهّزها في بيتك بأبوظبي — ديكور ومحطات أكل وترفيه.",
         "includes": [
           "أعياد ميلاد أطفال وتجهيزات بالثيمات",
@@ -683,8 +701,8 @@
           "توصيل لأبوظبي 450 درهم"
         ],
         "cta": "جهّزي مناسبتك",
-        "title": "تنظيم حفلات في أبوظبي | إيفنتانا إيفنتس",
-        "description": "تنظيم حفلات في أبوظبي: أعياد ميلاد أطفال وبيبي شاور ومناسبات. الباقات من 2,199 درهم، والتوصيل لأبوظبي 450 درهم.",
+        "title": "منظمين حفلات أطفال في أبوظبي — تجهيز أعياد ميلاد | إيفنتانا",
+        "description": "تنظيم حفلات أطفال في أبوظبي: تجهيز أعياد ميلاد وبيبي شاور ومناسبات في بيتك. الباقات من 2,199 درهم، والتوصيل لأبوظبي 450 درهم.",
         "intro": "إيفنتانا إيفنتس تجهّز الحفلات والمناسبات في كل أبوظبي — أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار والأيام العائلية للشركات وفعاليات المدارس. الفريق يوصّل ويركّب قبل وصول ضيوفك ويرتّب كل شيء بعدها. الباقات الكاملة 4 ساعات وحتى 40 طفل من 2,199 درهم؛ وتجهيزات الديكور فقط من 1,500 درهم. التوصيل لأبوظبي 450 درهم، والعين كذلك مغطاة بـ530 درهم.",
         "faq": [
           { "q": "تغطون أبوظبي؟", "a": "نعم. إيفنتانا توصّل وتركّب وتستلم في كل أبوظبي برسم توصيل 450 درهم، والعين بـ530 درهم. ومنطقة الغربية غير مغطاة حاليًا." },
@@ -703,7 +721,7 @@
       "areaNameAr": "عجمان",
       "deliveryFeeAed": 380,
       "en": {
-        "headline": "Party Organizer in Ajman",
+        "headline": "Kids Party Organizer in Ajman",
         "subhead": "Kids birthdays, baby showers and celebrations set up at your home in Ajman — decor, food stations and entertainment.",
         "includes": [
           "Kids birthdays and themed setups",
@@ -714,8 +732,8 @@
           "Delivery to Ajman AED 380"
         ],
         "cta": "Plan my event",
-        "title": "Party Organizer in Ajman | Eventana Events",
-        "description": "Party organizer serving Ajman: kids birthdays, baby showers and celebrations. Packages from AED 2,199, delivery to Ajman AED 380.",
+        "title": "Kids Party Organizers in Ajman — Birthday Setups | Eventana",
+        "description": "Kids party organizers serving Ajman: birthday party setups, baby showers and celebrations at your home. Packages from AED 2,199, delivery to Ajman AED 380.",
         "intro": "Eventana Events sets up parties and celebrations across Ajman — kids birthdays, baby showers, gender reveals, graduations, bride-to-be celebrations and adult birthdays. The team travels from Dubai, installs everything before your guests arrive and takes it down afterwards. Full packages run 4 hours for up to 40 children from AED 2,199; decor-only setups start at AED 1,500. Delivery to Ajman is AED 380, and Umm Al Quwain is served at AED 480.",
         "faq": [
           { "q": "Do you cover Ajman?", "a": "Yes. Eventana delivers, sets up and collects across Ajman for a delivery fee of AED 380. Umm Al Quwain is AED 480 and Ras Al Khaimah AED 530." },
@@ -726,7 +744,7 @@
         ]
       },
       "ar": {
-        "headline": "تنظيم حفلات في عجمان",
+        "headline": "تنظيم حفلات أطفال في عجمان",
         "subhead": "أعياد ميلاد وبيبي شاور ومناسبات نجهّزها في بيتك بعجمان — ديكور ومحطات أكل وترفيه.",
         "includes": [
           "أعياد ميلاد أطفال وتجهيزات بالثيمات",
@@ -737,8 +755,8 @@
           "توصيل لعجمان 380 درهم"
         ],
         "cta": "جهّزي مناسبتك",
-        "title": "تنظيم حفلات في عجمان | إيفنتانا إيفنتس",
-        "description": "تنظيم حفلات في عجمان: أعياد ميلاد أطفال وبيبي شاور ومناسبات. الباقات من 2,199 درهم، والتوصيل لعجمان 380 درهم.",
+        "title": "منظمين حفلات أطفال في عجمان — تجهيز أعياد ميلاد | إيفنتانا",
+        "description": "تنظيم حفلات أطفال في عجمان: تجهيز أعياد ميلاد وبيبي شاور ومناسبات في بيتك. الباقات من 2,199 درهم، والتوصيل لعجمان 380 درهم.",
         "intro": "إيفنتانا إيفنتس تجهّز الحفلات والمناسبات في كل عجمان — أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار. الفريق يجي من دبي، يركّب كل شيء قبل وصول ضيوفك ويفكّه بعدها. الباقات الكاملة 4 ساعات وحتى 40 طفل من 2,199 درهم؛ وتجهيزات الديكور فقط من 1,500 درهم. التوصيل لعجمان 380 درهم، وأم القيوين 480 درهم.",
         "faq": [
           { "q": "تغطون عجمان؟", "a": "نعم. إيفنتانا توصّل وتركّب وتستلم في كل عجمان برسم توصيل 380 درهم. وأم القيوين 480 درهم ورأس الخيمة 530 درهم." },
@@ -833,8 +851,8 @@
           "Golden Birthday — AED 5,999 · 12 items · most booked"
         ],
         "cta": "Pick my package",
-        "title": "Compare Party Packages — Prices & What's Included | Eventana",
-        "description": "All six Eventana party packages compared: Movie Night AED 2,199 to Golden Birthday AED 5,999. What each includes, capacity and who it suits.",
+        "title": "Kids Party Packages in Dubai — Compare Prices | Eventana",
+        "description": "All six Eventana kids party packages in Dubai compared: Movie Night AED 2,199 to Golden Birthday AED 5,999. What each includes, capacity and who it suits.",
         "intro": "Every Eventana package runs 4 hours and is delivered, installed and taken down by our team. What changes between them is how many elements are included and what kind of party they create. Movie Night (AED 2,199) is the simplest — an inflatable movie screen, a projector and speaker, popcorn and hot chocolate, and bean bags with tables and lights, five items in total, best for a small cosy evening. Bronze (AED 3,599) adds food stations and more decor across ten items. Silver (AED 4,799) is eleven items and the usual middle choice. Summer Party (AED 4,999) is built around outdoor and water play. Spa Party (AED 5,999) is a pampering theme for up to 20 girls rather than 40 children. Golden Birthday (AED 5,999) is the fullest at twelve items and the one most often booked. Any package can be extended with inflatables, extra food stations or entertainers, and a delivery fee applies per emirate.",
         "faq": [
           { "q": "Which package is most popular?", "a": "Golden Birthday at AED 5,999. It is the fullest — twelve items over 4 hours for up to 40 children." },
@@ -856,7 +874,7 @@
           "الذهبية — 5,999 درهم · 12 عنصر · الأكثر حجزًا"
         ],
         "cta": "اختاري باقتك",
-        "title": "مقارنة باقات الحفلات — الأسعار وما تشمله | إيفنتانا",
+        "title": "باقات حفلات الأطفال في دبي — مقارنة الأسعار | إيفنتانا",
         "description": "مقارنة باقات إيفنتانا الست: من ليلة السينما 2,199 درهم إلى الذهبية 5,999. وش تشمل كل واحدة وعدد الضيوف ولمين تناسب.",
         "intro": "كل باقات إيفنتانا مدّتها 4 ساعات، ويوصّلها ويركّبها ويفكّها فريقنا. اللي يختلف بينها هو عدد العناصر المشمولة ونوع الحفلة اللي تصنعها. ليلة السينما (2,199 درهم) أبسطها — شاشة سينما نفخ، بروجكتر وسماعة، بوبكورن وهوت شوكليت، وبين باقز مع طاولات وإضاءة، خمسة عناصر، مناسبة لأمسية صغيرة هادية. البرونزية (3,599) تضيف محطات أكل وديكور أكثر بعشرة عناصر. الفضية (4,799) أحد عشر عنصرًا وهي الخيار الأوسط المعتاد. الحفلة الصيفية (4,999) مبنية على الألعاب الخارجية والمائية. حفلة السبا (5,999) ثيم تدليل لحتى 20 طفلة لا 40. والذهبية (5,999) الأشمل باثني عشر عنصرًا وهي الأكثر حجزًا. وأي باقة تقدرين تزيدين عليها نطاطيات أو محطات أكل أو ترفيه، ويضاف رسم التوصيل حسب الإمارة.",
         "faq": [

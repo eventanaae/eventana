@@ -78,12 +78,36 @@ export const LANDING_ROUTES: LandingRoute[] = (seo.pages as unknown as LandingRo
   ar: p.ar,
 }));
 
+/**
+ * Arabic pages live under /ar/ (/ar/kids-birthday/, and /ar/ for the home
+ * page), each a separate prerendered document with hreflang alternates. The
+ * app opens in Arabic on those URLs; see `loadLang` in i18n.ts.
+ */
+export function isArabicPath(pathname = window.location.pathname): boolean {
+  return /^\/ar(\/|$)/i.test(pathname);
+}
+
 /** The landing page for the current URL, or null for the app's own routes. */
 export function landingFromPath(pathname = window.location.pathname): LandingRoute | null {
-  const slug = pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+  const slug = pathname
+    .replace(/^\/+|\/+$/g, '')
+    .toLowerCase()
+    .replace(/^ar(\/|$)/, '');
   if (!slug) return null;
   return LANDING_ROUTES.find((r) => r.slug === slug) ?? null;
 }
+
+/** The path a landing page (or, with no slug, the home page) is indexed at in
+ *  a language: /<slug>/ or /ar/<slug>/. Mirrors `pageUrl` in prerender.mjs. */
+export function landingPath(slug: string | null, lang: Lang): string {
+  return `/${lang === 'ar' ? 'ar/' : ''}${slug ? `${slug}/` : ''}`;
+}
+
+/** The home page's own <title> and description (seo.json `home`). */
+export const HOME_SEO: Record<Lang, { title: string; description: string }> = {
+  en: { title: seo.home.en.title, description: seo.home.en.description },
+  ar: { title: seo.home.ar.title, description: seo.home.ar.description },
+};
 
 /** The copy for the visitor's language. */
 export function landingCopy(route: LandingRoute, lang: Lang): LandingCopy {

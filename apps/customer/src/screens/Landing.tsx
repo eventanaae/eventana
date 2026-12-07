@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { C } from '../ui';
 import type { Lang } from '../i18n';
-import { landingCopy, type LandingRoute } from '../landing';
+import { HOME_SEO, landingCopy, landingPath, type LandingRoute } from '../landing';
 
 /**
  * A search-ad landing page.
@@ -32,8 +32,13 @@ export function Landing({
   setLang,
   social,
   onStart,
+  home = false,
 }: {
   route: LandingRoute;
+  /** Shown as the desktop home page (/ or /ar/): the page content is this
+   *  route's, but the title, description and canonical are the home page's,
+   *  so the home page never declares itself a copy of the Dubai page. */
+  home?: boolean;
   lang: Lang;
   setLang: (l: Lang) => void;
   /** Real ratings and testimonials; null until loaded, and often null on a
@@ -52,8 +57,10 @@ export function Landing({
   // shared link. The canonical pins every route to eventanauae.com so the
   // retired app.eventanauae.com host (still redirecting in) never competes as a
   // duplicate.
+  const meta = home ? HOME_SEO[lang] : copy;
+  const path = landingPath(home ? null : route.slug, lang);
   useEffect(() => {
-    document.title = copy.title;
+    document.title = meta.title;
 
     let desc = document.querySelector('meta[name="description"]');
     if (!desc) {
@@ -61,7 +68,19 @@ export function Landing({
       desc.setAttribute('name', 'description');
       document.head.appendChild(desc);
     }
-    desc.setAttribute('content', copy.description);
+    desc.setAttribute('content', meta.description);
+
+    // English and Arabic are separate URLs (/<slug>/ and /ar/<slug>/). Keep
+    // the address on the one that matches the language on screen, so a
+    // toggle or a shared link points at the right document.
+    // The home view can also show on a path the app does not know; only the
+    // home URLs themselves are swapped.
+    const here = window.location.pathname;
+    if (here !== path && (!home || /^\/(ar\/?)?$/i.test(here))) {
+      try {
+        history.replaceState(history.state, '', path + window.location.search + window.location.hash);
+      } catch { /* file:// or a locked-down webview */ }
+    }
 
     let canonical = document.querySelector('link[rel="canonical"]');
     if (!canonical) {
@@ -75,8 +94,9 @@ export function Landing({
     // the form that resolves, so it is what scripts/prerender.mjs writes into
     // the static canonical — and this line has to agree, or React overwrites a
     // correct canonical with a broken one the moment the bundle boots.
-    canonical.setAttribute('href', `${CANONICAL_ORIGIN}/${route.slug}/`);
-  }, [copy.title, copy.description, route.slug]);
+    canonical.setAttribute('href', `${CANONICAL_ORIGIN}${path}`);
+    document.querySelectorAll('meta[property="og:url"]').forEach((m) => m.setAttribute('content', `${CANONICAL_ORIGIN}${path}`));
+  }, [meta.title, meta.description, path]);
 
   // Only ever show happy 4–5★ reviews publicly. 1–3★ feedback is private
   // (internal complaints) and must never appear here — guard on the client too,

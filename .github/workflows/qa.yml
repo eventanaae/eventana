@@ -54,6 +54,10 @@ jobs:
           npx tsc -b apps/api
           npx tsc -b apps/customer
           npx tsc -b apps/dashboard
+      - name: Customer build + prerendered SEO pages check
+        run: |
+          npm run build -w @eventana/customer
+          npm run check:seo -w @eventana/customer
       - name: API unit tests (vitest)
         run: npm run test -w @eventana/api -- --passWithNoTests
 
