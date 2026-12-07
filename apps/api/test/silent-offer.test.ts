@@ -21,12 +21,14 @@ describe('silent offer', () => {
     const baby = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
     const company = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
     const tooSoon = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
+    const promised = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
     await chat(quiet, [['in', 'كم سعر الباقات؟', 21], ['out', 'هذي الباقات يا قلبي', 20.9]]);
     await chat(thanks, [['in', 'كم الباقة الذهبية', 22], ['out', '5,999 درهم', 21.9], ['in', 'شكرا', 21]]);
     await chat(unanswered, [['in', 'متوفر يوم 12؟', 21]]);
     await chat(baby, [['in', 'ابي استقبال مولود', 21], ['out', 'بشيك لج', 20.9]]);
     await chat(company, [['in', 'need a quote', 21], ['out', 'sure', 20.9]]);
     await chat(tooSoon, [['in', 'كم السعر', 5], ['out', 'تفضلي', 4.9]]);
+    await chat(promised, [['in', 'تقدرون تسوون عربة سندريلا؟', 21], ['out', 'بشيك لج مع التيم وبرد عليج', 20.9]]);
     await pool.query(`INSERT INTO whatsapp_leads (phone, name, status) VALUES ($1, 'Fatima Ali', 'new'), ($2, 'ABC Trading LLC', 'new')`, [quiet, company]).catch(() => {});
     const list = await silentOfferCandidates();
     const ids = list.map((c) => c.phone);
@@ -36,6 +38,7 @@ describe('silent offer', () => {
     expect(ids).not.toContain(baby);
     expect(ids).not.toContain(company);
     expect(ids).not.toContain(tooSoon);
+    expect(ids).not.toContain(promised);
     expect(list.find((c) => c.phone === quiet)?.name).toBe('Fatima');
     expect(silentOfferText('ar', '')).toContain('هلا يا قلبي');
     expect(silentOfferText('ar', 'فاطمة')).toContain('3,499');
