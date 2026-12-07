@@ -18,6 +18,18 @@ export async function marshaOff(dateYmd = dubaiYmd()): Promise<{ off: boolean; w
   return { off: (m.w != null && Number(m.w) === dow) || Boolean(leave.rowCount), weekday: m.w == null ? null : DAYS[Number(m.w)] };
 }
 
+/**
+ * Owner, 7 Dec: a leave day was saved for Marsha on Mon 7 Dec by mistake; Sheikha kept telling her
+ * "enjoy your day off" all day, even after Marsha said it was tomorrow. Marsha's own word wins:
+ * cancels any approved leave covering that date (her usual weekly day is not changed here).
+ */
+export async function cancelMarshaLeave(dateYmd = dubaiYmd()): Promise<{ cancelled: number; stillOff: boolean }> {
+  const r = await pool.query(`UPDATE staff_days_off o SET status = 'cancelled'
+      FROM team_members tm WHERE tm.id = o.member_id AND tm.active AND lower(split_part(tm.name,' ',1)) = 'marsha'
+        AND o.status = 'approved' AND $1::date BETWEEN o.start_date AND o.end_date`, [dateYmd]);
+  return { cancelled: r.rowCount ?? 0, stillOff: (await marshaOff(dateYmd)).off };
+}
+
 /** One line for Sheikha's prompt: her day off this week and whether today is it. */
 export async function marshaOffLine(): Promise<string> {
   const today = await marshaOff();

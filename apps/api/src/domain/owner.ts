@@ -162,16 +162,16 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         system: fullSystem,
         prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}${msg.media ? `\n(أرسلت ${msg.media.kind === 'image' ? 'صورة' : 'ملف'}${shImages.length ? '، معروضة فوق' : ''}${shRef ? `، رقمها ${shRef}` : ''}.)` : ''}`,
         images: shImages,
-        maxTokens: 3000, // lists (this week's parties, money) ran out of room at 1200 and came back empty
+        maxTokens: 6000, // lists (this week's parties, money) ran out of room at 1200 and came back empty
         maxSteps: 4,
-        model: config.anthropic.assistantModel,
+        model: config.anthropic.shammaModel,
         tools: [{
           name: 'query_db',
           description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database and get the rows as JSON (max 200 rows). Use it for anything not already in the system prompt.',
           input_schema: { type: 'object', properties: { sql: { type: 'string', description: 'A single SELECT or WITH ... SELECT statement' } }, required: ['sql'] },
         }],
         runTool: async (_name, input) => runReadOnlySql(String(input?.sql ?? '')),
-      }) ?? await generateText({ priority: 'essential', model: config.anthropic.assistantModel, system: system.replace('<<SCHEMA>>', '').replace('\n<<DYNAMIC>>\n', '\n'), prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}`, maxTokens: 900 });
+      }) ?? await generateText({ priority: 'essential', model: config.anthropic.shammaModel, system: system.replace('<<SCHEMA>>', '').replace('\n<<DYNAMIC>>\n', '\n'), prompt: `شيم كتبت: ${msg.text.slice(0, 1500)}`, maxTokens: 4000 });
       if (out) {
         try {
           const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
