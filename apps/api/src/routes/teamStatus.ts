@@ -381,6 +381,20 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true, mode };
   });
 
+  // Owner, 7 Dec: answer a customer message again now (e.g. one Sheikha stayed out of), covering for Marsha.
+  app.post('/api/team/sheikha-customer/retry', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const id = String(((request.body ?? {}) as { inboundId?: unknown }).inboundId ?? '');
+    const m = await pool.query<{ phone: string; body: string }>(`SELECT phone, body FROM whatsapp_messages WHERE wa_message_id = $1 AND direction = 'in'`, [id]);
+    if (!m.rows[0]) return reply.code(404).send({ error: 'message not found' });
+    await pool.query(`DELETE FROM ai_customer_replies WHERE inbound_id = $1`, [id]);
+    const { sheikhaCustomerInbound } = await import('../domain/sheikhaCustomer.js');
+    await sheikhaCustomerInbound({ phone: m.rows[0].phone, name: null, messageId: id, text: m.rows[0].body, timestamp: new Date() } as any, { late: true, force: true });
+    const r = await pool.query(`SELECT status, reply, escalation, error FROM ai_customer_replies WHERE inbound_id = $1`, [id]);
+    return { ok: true, result: r.rows[0] ?? null };
+  });
+
   // Wake Sheikha on a pending customer task now (e.g. a follow-up the watch missed).
   app.post('/api/team/sheikha/followup', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);

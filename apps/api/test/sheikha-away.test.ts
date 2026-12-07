@@ -54,3 +54,13 @@ describe('Sheikha learns from how Marsha answered (owner, 7 Dec)', () => {
     expect(m.intentsOf('تمام')).toEqual([]);
   });
 });
+
+describe('theme photos (owner, 7 Dec)', () => {
+  it('finds real photos for a theme by name', async () => {
+    const m = await import('../src/domain/sheikhaCustomer.js');
+    expect(m.themePhotoUrls('Hello Kitty')).toHaveLength(4);
+    expect(m.themePhotoUrls('hello kitty')[0]).toMatch(/library\/themes\/hello-kitty\/01\.jpg$/);
+    expect(m.themePhotoUrls('Spider-Man')).toHaveLength(1);
+    expect(m.themePhotoUrls('Bluey')).toEqual([]);
+  });
+});
