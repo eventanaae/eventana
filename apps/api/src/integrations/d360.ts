@@ -229,3 +229,24 @@ export async function sendImage0777(to: string, link: string, caption = ''): Pro
     await new Promise((ok) => setTimeout(ok, [3000, 8000, 15000, 30000][attempt]));
   }
 }
+
+/** Owner, 7 Dec: the first WhatsApp to a website lead (UTILITY; see domain/webLeadAuto.ts). */
+export async function createWebReplyTemplates(): Promise<Array<{ lang: string; ok: boolean; status?: number; body: string }>> {
+  const k = await key();
+  if (!k) return [{ lang: '-', ok: false, body: 'd360_key_missing' }];
+  const { WEB_REPLY_TEMPLATE, WEB_REPLY_BODIES } = await import('../domain/webLeadAuto.js');
+  const existing = await listTemplates360().catch(() => []);
+  const out = [];
+  for (const lang of ['ar', 'en'] as const) {
+    if (existing.some((e) => e.name === WEB_REPLY_TEMPLATE && e.language.startsWith(lang))) { out.push({ lang, ok: true, body: 'exists' }); continue; }
+    const b = WEB_REPLY_BODIES[lang];
+    const res = await fetch('https://waba-v2.360dialog.io/v1/configs/templates', {
+      method: 'POST', signal: AbortSignal.timeout(20000),
+      headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: WEB_REPLY_TEMPLATE, category: 'UTILITY', language: lang, allow_category_change: true,
+        components: [{ type: 'BODY', text: b.text, example: { body_text: [b.example] } }] }),
+    }).catch((e) => ({ ok: false, status: 0, text: async () => (e as Error).message }) as unknown as Response);
+    out.push({ lang, ok: res.ok, status: res.status, body: (await res.text()).slice(0, 600) });
+  }
+  return out;
+}
