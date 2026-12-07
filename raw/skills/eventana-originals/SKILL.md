@@ -122,5 +122,6 @@ the episode method that the owner approved on 6 Dec 2026 for Ep01 «الحنيش
 - Used an AI-drawn easel (white, gold text) instead of her real entrance stand → always
   build the easel from `items/entrance_easel_REAL_ref.jpg`.
 - Owner notes for character shots (7 Dec): Um Wadeema's abaya has tiny crystals that must
-  sparkle a little; no need to show the whole villa, keep shots close; Mahra greets her
+  sparkle a little; close shots, but the villa STAYS in the background (lower part
+  visible, top cut by the frame) — never remove it; Mahra greets her
   with a Gulf greeting (hug + cheek kisses) when she arrives.
