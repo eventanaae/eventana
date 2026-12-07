@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { C, fredoka, money, SectionTitle, wasPriceFils, cld } from '../ui';
-import { pkgName, pkgCapacity, pkgTag, thName } from '../pkgAr';
+import { pkgName, pkgCapacity, pkgTag, thName, sortPackages, FIRST_PKG_ID } from '../pkgAr';
 
 export function Home({ catalogue, draft, shopCart, update, go, customerName, t, lang }: ScreenProps) {
   const hour = new Date().getHours();
@@ -40,8 +40,10 @@ export function Home({ catalogue, draft, shopCart, update, go, customerName, t, 
     (resumePkg ? pkgName(resumePkg.id, resumePkg.name, lang === 'ar') : null) ??
     (resumeCt ? (lang === 'ar' ? (resumeCt.labelAr ?? resumeCt.label) : resumeCt.label) : null) ??
     t('home.resumeParty');
-  // The Home "popular packages" strip is the kids-birthday showcase.
-  const popular = catalogue.packages.filter((p) => p.celebrationType === 'kids').slice(0, 3);
+  // The Home "popular packages" strip is the kids-birthday showcase, Bronze
+  // first (owner, 7 Dec): the catalogue arrives priciest-first, which used to
+  // show Golden/Spa/Summer here and leave Bronze out of the strip entirely.
+  const popular = sortPackages(catalogue.packages.filter((p) => p.celebrationType === 'kids')).slice(0, 3);
   const popularThemes = catalogue.themes.filter((t) => t.popular && t.celebrationType === 'kids');
   const kidsThemesAll = catalogue.themes.filter((t) => t.celebrationType === 'kids');
   const trending = (popularThemes.length >= 4 ? popularThemes : kidsThemesAll).slice(0, 12);
@@ -216,11 +218,11 @@ export function Home({ catalogue, draft, shopCart, update, go, customerName, t, 
           <div
             key={p.id}
             onClick={() => { update({ celebrationType: p.celebrationType ?? 'kids', packageId: p.id, services: {} }); go('package'); }}
-            style={{ flex: 'none', width: 230, background: '#fff', borderRadius: 22, overflow: 'hidden', boxShadow: C.shadowLg, cursor: 'pointer' }}
+            style={{ flex: 'none', width: 230, background: '#fff', borderRadius: 22, overflow: 'hidden', boxShadow: C.shadowLg, cursor: 'pointer', border: p.id === FIRST_PKG_ID ? `2.5px solid ${C.pink}` : undefined }}
           >
             <div style={{ height: 120, background: p.coverImageUrl ? `#f2e7ee url(${cld(p.coverImageUrl, 320)}) center/cover no-repeat` : p.gradient, position: 'relative' }}>
-              <span style={{ position: 'absolute', top: 10, left: 10, background: '#fff', color: C.pinkDeep, fontSize: 9.5, fontWeight: 700, padding: '4px 9px', borderRadius: 20, letterSpacing: '.5px' }}>
-                {pkgTag(p.id, p.tag, lang === 'ar')}
+              <span style={{ position: 'absolute', top: 10, left: 10, background: p.id === FIRST_PKG_ID ? C.pink : '#fff', color: p.id === FIRST_PKG_ID ? '#fff' : C.pinkDeep, fontSize: 9.5, fontWeight: 700, padding: '4px 9px', borderRadius: 20, letterSpacing: '.5px' }}>
+                {p.id === FIRST_PKG_ID ? `★ ${t('pkg.bestStart')}` : pkgTag(p.id, p.tag, lang === 'ar')}
               </span>
             </div>
             <div style={{ padding: '13px 15px 15px' }}>

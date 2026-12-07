@@ -48,13 +48,22 @@ function qaQs(): string {
  * (kept in localStorage, hashed server-side) once per session. Never throws —
  * analytics must not affect the page. No personal data, no cookies.
  */
-export function trackVisit(): void {
+/** The random per-browser analytics id (hashed server-side); null when storage is blocked. */
+export function visitorId(): string | null {
   try {
     let vid = localStorage.getItem('ev_vid');
     if (!vid) {
       vid = (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
       localStorage.setItem('ev_vid', vid);
     }
+    return vid;
+  } catch { return null; }
+}
+
+export function trackVisit(): void {
+  try {
+    const vid = visitorId();
+    if (!vid) return;
     if (sessionStorage.getItem('ev_tracked')) return; // one ping per session
     sessionStorage.setItem('ev_tracked', '1');
     void fetch(`${BASE}/api/track`, {
@@ -202,7 +211,9 @@ export const api = {
     }>(`/api/weather?lat=${lat}&lng=${lng}&date=${date}`),
 
   quote: (cart: CartInput, offerToken?: string | null, provider?: string | null) =>
-    request<QuoteResult>('/api/quote', { method: 'POST', body: JSON.stringify({ ...cart, ...(offerToken ? { offerToken } : {}), ...(provider ? { provider } : {}) }) }),
+    // `vid` (the anonymous analytics id) lets the server log the price this
+    // visitor was shown; it never changes the price.
+    request<QuoteResult>('/api/quote', { method: 'POST', body: JSON.stringify({ ...cart, ...(offerToken ? { offerToken } : {}), ...(provider ? { provider } : {}), ...(visitorId() ? { vid: visitorId() } : {}) }) }),
 
   /** A manual-order offer link — the products the team pre-selected. */
   getOffer: (token: string) =>

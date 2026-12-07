@@ -32,6 +32,7 @@ const TermsSheet = lazy(() => import('./screens/Terms').then((m) => ({ default: 
 const PrivacySheet = lazy(() => import('./screens/Privacy').then((m) => ({ default: m.PrivacySheet })));
 import { landingFromPath, LANDING_ROUTES, type LandingRoute } from './landing';
 import { navBack, syncHistory } from './nav';
+import { stepFor, trackPage } from './pageTrack';
 
 /** On a laptop, the bare home shows this full marketing page (a real website)
  *  instead of the mobile app in a phone frame. The flagship "Party organizer in
@@ -523,6 +524,15 @@ export default function App() {
   // Back button returns to the previous step instead of leaving the site (see
   // nav.ts). The checkout wizard adds one entry per step on top of this.
   useEffect(() => { syncHistory(screen); }, [screen]);
+  // Anonymous page analytics (pageTrack.ts): one page view per landing page /
+  // screen. The checkout wizard records its own per-step views.
+  const onLandingPage = Boolean(landing) || (isDesktop && !enteredApp && !resetToken && !deepLinkIntent);
+  const onboarding = !onLandingPage && !profile && !deepLinkIntent;
+  useEffect(() => {
+    if (onLandingPage) trackPage(window.location.pathname || '/');
+    else if (onboarding) trackPage('/app/onboarding');
+    else if (screen !== 'checkout') trackPage(`/app/${screen}`, stepFor(screen));
+  }, [screen, onLandingPage, onboarding]);
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
       const s = (e.state as { evS?: unknown } | null)?.evS;

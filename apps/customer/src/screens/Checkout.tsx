@@ -11,6 +11,7 @@ import { MapPicker } from '../MapPicker';
 import { svcName } from '../serviceAr';
 import { thName } from '../pkgAr';
 import { navBack, navState, syncHistory } from '../nav';
+import { stepFor, trackPage } from '../pageTrack';
 import { TermsSheet } from './Terms';
 import { uaeMobile } from './ShopCheckout';
 
@@ -127,6 +128,7 @@ export function Checkout({
     const first = !stepSynced.current;
     stepSynced.current = true;
     syncHistory('checkout', step, { replace: first && navState()?.evS === 'checkout' });
+    trackPage('/app/checkout', stepFor('checkout', step));
   }, [step]);
 
   const [account, setAccount] = useState<Account | null>(() => loadAccount());
@@ -1507,6 +1509,50 @@ export function Checkout({
       </div>
         </>
       )}
+
+      {/* ------------- full total, visible on every step before payment ------------- */}
+      {/* Owner (7 Dec): visitors met the full price only on the pay step and
+          went back to retry cheaper packages. Show the whole amount (package +
+          add-ons + delivery + fees, from the same live quote that step 6 and the
+          Pay button use) on steps 1–5. Display only; the server decides the charge. */}
+      {step < 6 && quote && (() => {
+        const lines = quote.lines;
+        const sum = (pred: (l: (typeof lines)[number]) => boolean) =>
+          lines.filter(pred).reduce((n, l) => n + l.amountFils, 0);
+        const packageFils = sum((l) => l.kind === 'package');
+        const itemsFils = sum((l) => l.kind === 'service' || l.kind === 'addon');
+        const deliveryLineFils = sum((l) => l.kind === 'delivery');
+        const feesFils = sum((l) => l.kind !== 'package' && l.kind !== 'service' && l.kind !== 'addon' && l.kind !== 'delivery' && l.kind !== 'discount');
+        const discountFils = sum((l) => l.kind === 'discount' && !(droppedByo && isByoLine(l)));
+        const rows: Array<{ label: string; fils: number | null; tone?: 'green'; note?: string }> = [];
+        if (packageFils) rows.push({ label: t('checkout.ftPackage'), fils: packageFils });
+        if (itemsFils) rows.push({ label: draft.packageId ? t('checkout.ftAddons') : t('checkout.ftItems'), fils: itemsFils });
+        rows.push(draft.emirate || deliveryLineFils
+          ? { label: t('checkout.ftDelivery'), fils: deliveryLineFils }
+          : { label: t('checkout.ftDelivery'), fils: null, note: t('checkout.ftDeliveryLater') });
+        if (feesFils) rows.push({ label: t('checkout.ftFees'), fils: feesFils });
+        if (discountFils) rows.push({ label: t('checkout.ftDiscount'), fils: discountFils, tone: 'green' });
+        if (savingsFils > 0) rows.push({ label: t('checkout.ftSavings'), fils: -savingsFils, tone: 'green' });
+        return (
+          <div style={{ ...cardStyle, marginTop: 6, border: `1.5px solid ${C.pinkLine}` }}>
+            <div style={{ fontWeight: 800, fontSize: 13.5, marginBottom: 6 }}>{t('checkout.fullTotal')}</div>
+            {rows.map((r) => (
+              <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 12.5, padding: '3px 0', color: r.tone === 'green' ? C.green : C.ink, fontWeight: r.tone === 'green' ? 700 : 600 }}>
+                <span>{r.label}</span>
+                <span style={{ whiteSpace: 'nowrap', color: r.fils === null ? C.muted : undefined }}>
+                  {r.fils === null ? r.note : `${r.fils < 0 ? '−' : ''}${t('common.aed')} ${money(Math.abs(r.fils))}`}
+                </span>
+              </div>
+            ))}
+            <div style={{ borderTop: '1px solid #f6e7ef', margin: '7px 0' }} />
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 800, color: C.pinkDeep }}>
+              <span>{t('checkout.total')}</span>
+              <span>{t('common.aed')} {money(estTotalFils)}</span>
+            </div>
+            <div style={{ fontSize: 11, fontWeight: 600, color: C.muted, marginTop: 6, lineHeight: 1.5 }}>{t('checkout.ftNote')}</div>
+          </div>
+        );
+      })()}
 
       {/* --------------------- wizard footer: Back / Next --------------------- */}
       {/* Back is hidden on step 1 (the top go(...) control covers that);
