@@ -133,7 +133,7 @@ CUSTOM CREATIONS: digital drawing 350 (with a free matching invitation card; fre
 export const CATALOG_FILS: Record<string, number> = {
   popcorn: 78_000, cotton: 78_000, hotdog: 90_000, icecream: 90_000, corn: 120_000, chocfountain: 150_000, pancake: 160_000, nachos: 150_000,
   burger: 220_000, hotchoc: 150_000, castle: 110_000, amwaj: 125_000, bubblehouse: 150_000, foam: 150_000, bubbles: 25_000, clown: 150_000,
-  facepaint: 95_000, mascot: 95_000, tshirt10: 3_900, tshirtpaint: 7_500, banner: 5_000, 'custom-giveaways': 3_500, 'give-aways-p323': 3_500,
+  facepaint: 95_000, mascot: 95_000, tshirt10: 3_900, tshirtpaint: 7_500, banner: 5_000, snow: 40_000, notebook: 9_500, cupcake: 7_500, canvas: 5_500, pottery: 5_500, cookie: 7_500, 'custom-giveaways': 3_500, 'give-aways-p323': 3_500,
 };
 
 /** Owner, 7 Dec («قبل سويتو ثيم هيلوكيتي؟ طرشيلي»): real photos of our past parties per theme, served by the stories-media site. */
