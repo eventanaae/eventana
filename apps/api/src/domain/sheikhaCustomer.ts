@@ -167,6 +167,9 @@ export const AWAY_SALES_RULES = [
   '10. She asks for photos of a theme («قبل سويتو ثيم…؟», «طرشيلي صور», "pictures of …"): set sendThemePhotos to the theme name in English exactly as in this list, and reply one short line (e.g. «هيه سوينا 💕 هذي من حفلاتنا»). Themes with real photos: ' + Object.keys(THEME_LIBRARY).join(', ') + '. If the theme is not in this list, say you will send photos shortly and escalate.',
   '11. She asks about a Spa party: set sendPackageCard="spa" (the Spa package card) and one short line. A Movie Night: sendPackageCard="movie". One specific birthday package (bronze/silver/golden): that card ("bronze"/"silver"/"golden") instead of all three.',
   '- Times: always 12-hour, e.g. 6:00 PM, «٦ المسا».',
+  '12. DATES (owner, 7 Dec): we take at most 3 parties a day. Whenever she gives a date (or before you make a link), call check_date. If it shows full=true: «للأسف التاريخ فل حبيبتي، بس خليني أرجع أتأكد لج» and put the date and her request in escalate (Marsha checks). Never make a link for a full date. If she has not given a date yet, ask for it before you make the link.',
+  '13. When you send photos of a theme and she has already chosen a package, add one line: «طبعاً الترتيب كله بيكون حسب الباقة اللي اخترتوها والأغراض اللي فيها».',
+  '14. INVENTORY: what each package and add-on includes is in the CATALOGUE below; inflatables, kiosks and machines are booked per day, so if check_date shows the same item already booked that day, don\'t promise it: say you will confirm and escalate.',
   '9. For any other question: look at HOW OUR TEAM REALLY ANSWERED below (chats that ended in a booking come first) and answer the way we did.',
   '7. Anything that is not a kids\' birthday party (corporate, school, wedding, adults, baby shower questions you can\'t answer from the data, complaints, refunds): «بشيك وبرد عليج» and put the exact question in escalate.',
   '- If the team already sent the cards or the theme list in this chat, don\'t send them again; just answer.',
@@ -299,6 +302,8 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       model: opts.cheap ? config.anthropic.assistantModel : config.anthropic.sheikhaModel,
       tools: [{ name: 'query_db', description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database (max 200 rows, JSON).',
         input_schema: { type: 'object', properties: { sql: { type: 'string' } }, required: ['sql'] } },
+        ...(opts.sell ? [{ name: 'check_date', description: 'How many parties we already have on a date (owner: at most 3 a day) and what each one has. Call it whenever the customer gives or asks about a date.',
+          input_schema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD' } }, required: ['date'] } }] : []),
         ...(opts.sell ? [{ name: 'make_offer_link', description: 'Make the official booking + payment link for what the customer chose. The system prices it (no discounts). Use ids from the packages, services and themes tables. Returns the link and the total.',
           input_schema: { type: 'object', properties: {
             celebrationType: { type: 'string', description: 'kids | birthday | baby_shower | gender_reveal | graduation | bride_to_be | corporate' },
@@ -310,6 +315,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
             deliveryDiscount: { type: 'boolean', description: 'True only when she asked for a lower price and agreed to pay the full amount on the link (script step 5)' },
           }, required: ['celebrationType'] } }] : [])],
       runTool: async (n, input) => {
+        if (n === 'check_date') return JSON.stringify(await dateLoad(String(input?.date ?? '')));
         if (n !== 'make_offer_link') return runReadOnlySql(String(input?.sql ?? ''));
         const r = await offerLinkFor(input);
         if (r.link) links.push(r.link);
@@ -339,6 +345,17 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
     if (reply && /\?offer=/.test(reply) && !links.some((l) => reply.includes(l))) { escalate = escalate || 'Sheikha wrote a booking link that was not made by the system; please check this chat.'; reply = ''; }
     reply = (await import('./staffDays.js')).to12h(reply); // owner, 7 Dec: 12-hour times
     return { who, reply, escalate, links, photos, themes, food, catalog, themePhotos, card };
+}
+
+/** Owner, 7 Dec («ما نقدر ناخذ أكثر من ثلاث حجوزات في اليوم»): parties already booked on a date. */
+export const MAX_PARTIES_PER_DAY = 3;
+export async function dateLoad(date: string): Promise<{ date: string; parties: number; full: boolean; list?: unknown; error?: string }> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { date, parties: 0, full: false, error: 'date must be YYYY-MM-DD' };
+  const r = await pool.query<{ t: string; emirate: string | null; items: string | null }>(
+    `SELECT e.start_time AS t, e.emirate,
+            (SELECT string_agg(COALESCE(es.label, es.service_id), ', ') FROM event_services es WHERE es.event_id = e.id) items
+       FROM events e WHERE e.cancelled_at IS NULL AND e.event_date = $1::date ORDER BY e.start_time`, [date]).catch(() => ({ rows: [] as Array<{ t: string; emirate: string | null; items: string | null }> }));
+  return { date, parties: r.rows.length, full: r.rows.length >= MAX_PARTIES_PER_DAY, list: r.rows };
 }
 
 /** Owner, 7 Dec: the delivery discount (percent) for paying in full on the link. Not set = not offered. */

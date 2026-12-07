@@ -77,3 +77,14 @@ describe('12-hour times (owner, 7 Dec)', () => {
     expect(to12h('https://maps.google.com/?q=24.08,55.73')).toBe('https://maps.google.com/?q=24.08,55.73');
   });
 });
+
+describe('three parties a day (owner, 7 Dec)', () => {
+  it('reports a bad date and caps at 3', async () => {
+    const m = await import('../src/domain/sheikhaCustomer.js');
+    expect(m.MAX_PARTIES_PER_DAY).toBe(3);
+    expect((await m.dateLoad('12/12')).error).toMatch(/YYYY-MM-DD/);
+    const r = await m.dateLoad('2031-01-01');
+    expect(r.parties).toBe(0);
+    expect(r.full).toBe(false);
+  });
+});
