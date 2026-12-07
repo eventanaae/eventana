@@ -60,8 +60,13 @@ async function rememberKind(phone: string, kind: string): Promise<void> {
 async function chatHistory(phone: string): Promise<string> {
   const r = await pool.query<{ direction: string; body: string; sent_by: string | null; at: string }>(
     `SELECT direction, body, sent_by, to_char(created_at AT TIME ZONE 'Asia/Dubai','DD Mon HH24:MI') AS at FROM whatsapp_messages
-      WHERE right(phone,9) = $1 AND COALESCE(body,'') <> '' ORDER BY created_at DESC LIMIT 40`, [tail9(phone)]);
-  return r.rows.reverse().map((m) => `[${m.at}] ${m.direction === 'in' ? 'Customer' : m.sent_by === 'agent' ? 'Sheikha' : 'Eventana team'}: ${m.body}`).join('\n');
+      WHERE right(phone,9) = $1 AND COALESCE(body,'') <> '' ORDER BY created_at DESC LIMIT 400`, [tail9(phone)]);
+  // Owner, 7 Dec: «قبل لا تجاوب اي شي تراجع المحادثه كامله». The WHOLE chat (voice notes are text,
+  // photos show as [photo]), newest kept if it is very long.
+  const lines = r.rows.reverse().map((m) => `[${m.at}] ${m.direction === 'in' ? 'Customer' : m.sent_by === 'agent' ? 'Sheikha' : 'Eventana team'}: ${m.body}`);
+  let out = lines.join('\n');
+  while (out.length > 60000 && lines.length > 1) { lines.shift(); out = '(older messages cut)\n' + lines.join('\n'); }
+  return out;
 }
 
 /** Marsha's messages to Sheikha in the last 3 days that mention this customer (last digits or name). */
@@ -97,6 +102,7 @@ export async function think(phone: string, text: string): Promise<{ who: string;
       'THIS CUSTOMER\'S CHAT (oldest first):', await chatHistory(phone), '',
       // Owner, 29 Nov: Marsha's own words about this customer (prices, decisions) win over anything else.
       'MARSHA\'S INSTRUCTIONS TO YOU ABOUT THIS CUSTOMER (last 3 days, newest last; her latest word wins):', await marshaAbout(phone), '',
+      'BEFORE YOU ANSWER (owner, 7 Dec): read the WHOLE chat above first (what she asked, what we already told her, prices already quoted, what is still open) and answer in line with it; then use the PLAYBOOK (how we answered past customers) and the data. Prices only from the database or prices already sent in this chat; if they differ or you are not sure, do not guess: say you are confirming it and escalate.', '',
       'HOW LONG: answer ONLY the customer\'s new question in 1-2 short lines. Never resend the full quote or repeat prices already sent unless Marsha asked for a full quote. Never invent, scale or "correct" a price.', '',
       await teamRules(),
     ].join('\n');
@@ -159,8 +165,15 @@ export async function sheikhaCustomerInbound(msg: InboundMessage): Promise<void>
       } else { status = 'send_failed'; error = r.error ?? 'failed'; }
     }
     if (escalate) {
-      const { sendBrief } = await import('./sheikha.js');
-      await sendBrief(`Customer question for you (from 0777, ${(await import('./sheikha.js')).tapNumber(String(msg.phone))}):\n${escalate}`, 'Customer needs you').catch(() => {});
+      // Owner, 7 Dec: on Marsha's day off her questions go to Sheem (owner digest via Shamma), not to Marsha.
+      const { marshaOff } = await import('./staffDays.js');
+      if ((await marshaOff().catch(() => ({ off: false }))).off) {
+        const { queueOwnerDigest } = await import('./ownerTasks.js');
+        await queueOwnerDigest('📨 زبونة تحتاج رد (مارشا إجازة)', `${(await import('./sheikha.js')).tapNumber(String(msg.phone))}: ${escalate}`).catch(() => {});
+      } else {
+        const { sendBrief } = await import('./sheikha.js');
+        await sendBrief(`Customer question for you (from 0777, ${(await import('./sheikha.js')).tapNumber(String(msg.phone))}):\n${escalate}`, 'Customer needs you').catch(() => {});
+      }
     }
     await pool.query(`UPDATE ai_customer_replies SET reply=$2, escalation=$3, status=$4, error=$5 WHERE id=$1`, [id, reply, escalate || null, status, error]);
   } catch (err) {
