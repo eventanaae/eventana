@@ -38,14 +38,15 @@ export const AUTO_GREETING_SQL = `COALESCE(o.body,'') NOT ILIKE 'أهلاً وس
 
 /**
  * Owner, 7 Dec («شيخة لازم تجيب مبيعات… تشتغل في الأوقات اللي مارشا ما تكون فيها موجودة»): when Sheikha
- * answers customers herself. 'day_off' = Marsha's day off (from the schedule), 'night' = 22:00–09:00 Dubai.
+ * answers customers herself. 'day_off' = Marsha's day off (from the schedule), 'night' = 22:00–10:00 Dubai.
  * Daytime chats that waited 30+ minutes are picked up by sweepLateCustomers().
  */
 export async function marshaAway(now = new Date()): Promise<'day_off' | 'night' | null> {
   const { marshaOff, dubaiYmd } = await import('./staffDays.js');
   if ((await marshaOff(dubaiYmd(now)).catch(() => ({ off: false }))).off) return 'day_off';
   const h = new Date(now.getTime() + 4 * 3600 * 1000).getUTCHours();
-  return h >= 22 || h < 9 ? 'night' : null;
+  // Owner, 7 Dec: «شغله من 10 لين عشر» = 22:00 to 10:00.
+  return h >= 22 || h < 10 ? 'night' : null;
 }
 
 /** The three package cards the owner sends (owner, 7 Dec). Served by the customer site. */
@@ -103,6 +104,10 @@ export const THEME_LIST_EN = THEME_LIST_AR
   .replace('لو تحتاجين صور للثيمات، ممكن نرسلها لج! 📸✨', 'If you\'d like photos of any theme, we can send them! 📸✨')
   .replace('وإذا تبين ثيم خاص مب موجود في القائمة، نقدر نصممه وننفذه لج مقابل رسوم إضافية قدرها 800 درهم. 💖', 'And if you want a special theme that isn\'t on the list, we can design it for an extra AED 800. 💖');
 
+/** Owner, 7 Dec: the food-kiosk catalogue (PDF) sent when a customer asks only about food kiosks/stations. */
+export const FOOD_CATALOG_URL = 'https://eventanauae.com/catalog/food-kiosks.pdf';
+export const FOOD_KIOSKS = 'FOOD KIOSKS (owner\'s catalogue, 7 Dec; each with a friendly assistant, up to 40 guests, 4 hours): Popcorn AED 780, Cotton Candy 780, Hot Dog 900, Ice Cream 900, Corn 1,200 (new), Chocolate Fountain 1,500 (new), Pancake 1,600 (new), Nachos 1,500 (new), Burger Slider 2,200 (new). If the services table shows a different price, the services table wins.';
+
 /** New (custom) theme fee, owner 7 Dec. */
 export const NEW_THEME_FILS = 80_000;
 
@@ -115,6 +120,8 @@ export const AWAY_SALES_RULES = [
   '4. Delivery: the fee per emirate from delivery_zones (fee_fils ÷ 100). We don\'t deliver to Al Gharbia.',
   '5. She asks for a lower price («نقصي», «راعيني», «خصم»): «هذي أفضل الأسعار يا قلبي، بس لو بتدفعين المبلغ كامل من اللينك بنسوي لج خصم على التوصيل». When she accepts, the link is made with deliveryDiscount=true (the system applies it). Never any other discount, free item or deal, and never the «Eventana Exclusive» package.',
   '6. When she confirms what she wants: call make_offer_link (package + theme or newTheme + add-ons + emirate), then send her the list of the items she chose with their prices, the delivery, the total and the payment link, in short lines. Paying on the link is what reserves the date: never say a date is booked before she pays, and never promise a date is free.',
+  '8. She asks ONLY about food kiosks / food stations (popcorn, cotton candy, hot dog, ice cream, corn, chocolate fountain, pancake, nachos, burger…): set sendFoodCatalog=true (the catalogue PDF goes before your text) and answer her question in one short line. ' + FOOD_KIOSKS,
+  '9. For any other question: look at HOW OUR TEAM REALLY ANSWERED below (chats that ended in a booking come first) and answer the way we did.',
   '7. Anything that is not a kids\' birthday party (corporate, school, wedding, adults, baby shower questions you can\'t answer from the data, complaints, refunds): «بشيك وبرد عليج» and put the exact question in escalate.',
   '- If the team already sent the cards or the theme list in this chat, don\'t send them again; just answer.',
   '- If our team is in the middle of something with her (a quote, a custom design, a complaint), don\'t change it: answer only what is safe and escalate the rest.',
@@ -175,8 +182,50 @@ async function playbook(): Promise<string> {
   return String(r.rows[0]?.v ?? '').slice(0, 12000);
 }
 
+/**
+ * Owner, 7 Dec («ليش ما ترد مثل طريقة مارشا… ما تعلمت؟»): the playbook is only a summary. For every
+ * customer message Sheikha now also sees how the team REALLY answered the same kind of question
+ * (the customer's words and the team's next replies, photos marked), most recent first.
+ */
+const INTENTS: Array<[string, RegExp]> = [
+  ['discount', /(خصم|نقص|راعي|عرض|discount|cheaper|offer|best price)/i],
+  ['packages', /(باق|باك|بكج|مكج|package)/i],
+  ['theme', /(ثيم|theme)/i],
+  ['delivery', /(توصيل|delivery|منطق)/i],
+  ['payment', /(تابي|tabby|تمارا|tamara|عربون|deposit|ادفع|أدفع|دفع|pay)/i],
+  ['availability', /(متوفر|available|فاضي|تاريخ|موعد)/i],
+  ['photos', /(صور|photo|picture|تنسيق)/i],
+  ['price', /(كم|سعر|اسعار|أسعار|بكم|price|how much|cost)/i],
+];
+export function intentsOf(text: string): string[] {
+  return INTENTS.filter(([, re]) => re.test(text)).map(([k]) => k).slice(0, 2);
+}
+export async function marshaExamples(text: string, phone: string): Promise<string> {
+  const keys = intentsOf(text);
+  if (!keys.length) return '(no similar past questions found)';
+  const re = INTENTS.filter(([k]) => keys.includes(k)).map(([, r]) => r.source).join('|');
+  const r = await pool.query<{ qb: string; a: string | null }>(`
+    WITH q AS (
+      SELECT i.phone, i.created_at, i.body FROM whatsapp_messages i
+       WHERE i.direction = 'in' AND i.created_at > now() - interval '150 days' AND length(COALESCE(i.body,'')) BETWEEN 3 AND 300
+         AND i.body ~* $1 AND right(i.phone,9) NOT IN ('564500777','566069616','564534077', right($2,9))
+         AND NOT EXISTS (SELECT 1 FROM ai_contact_kind k WHERE k.phone9 = right(i.phone,9) AND k.kind NOT IN ('customer','customer_no_kpi'))
+       -- Owner, 7 Dec («خاصه اللي حجزو»): chats that ended in a booking teach best, so they come first.
+       ORDER BY EXISTS (SELECT 1 FROM whatsapp_leads l WHERE right(l.phone,9) = right(i.phone,9) AND l.status = 'booked') DESC, i.created_at DESC LIMIT 60)
+    SELECT q.body AS qb,
+      (SELECT string_agg(CASE WHEN COALESCE(btrim(o.body),'') = '' THEN '[photo]' ELSE left(o.body, 500) END, '\n' ORDER BY o.created_at)
+         FROM (SELECT body, created_at FROM whatsapp_messages o
+                WHERE o.phone = q.phone AND o.direction = 'out' AND o.sent_by = 'staff' AND o.created_at > q.created_at
+                  AND o.created_at < q.created_at + interval '3 hours' AND COALESCE(o.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%'
+                ORDER BY o.created_at LIMIT 5) o) AS a
+      FROM q`, [re, String(phone).replace(/\D/g, '')]).catch(() => ({ rows: [] as Array<{ qb: string; a: string | null }> }));
+  const clean = (t: string) => String(t ?? '').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]').replace(/\+?\d[\d\s-]{8,}\d/g, '[number]');
+  const ex = r.rows.filter((x) => x.a && x.a.replace(/\[photo\]|\s/g, '').length > 0 || (x.a ?? '').includes('[photo]')).slice(0, 8);
+  return ex.length ? ex.map((x, n) => `Example ${n + 1}\nCustomer: ${clean(x.qb)}\nTeam: ${clean(String(x.a)).replace(/\n/g, ' ⏎ ')}`).join('\n\n') : '(no similar past questions found)';
+}
+
 /** Sheikha's decision for one message: who is writing and what to answer. No side effects. */
-export async function think(phone: string, text: string, opts: { cheap?: boolean; sell?: boolean } = {}): Promise<{ who: string; reply: string; escalate: string; links: string[]; photos: boolean; themes: boolean }> {
+export async function think(phone: string, text: string, opts: { cheap?: boolean; sell?: boolean } = {}): Promise<{ who: string; reply: string; escalate: string; links: string[]; photos: boolean; themes: boolean; food: boolean }> {
     const { lookups, teamRules } = await import('./sheikha.js');
     const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
     const system = [
@@ -184,6 +233,8 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       'HOW TO ANSWER HERE: decide who is writing, then answer by calling the answer tool. Many 0777 chats are suppliers, part-timers (clowns, face painters, drivers) or staff: for them set who accordingly and leave reply empty (Marsha handles them). For customers write the full reply; if you must escalate, the reply tells the customer naturally that you are checking with the team. Use the query_db tool for anything not below (bookings, customers, themes, packages, services, delivery zones, payments). Amounts in the database are fils (÷100). Dubai time.',
       `Today in Dubai: ${new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ')}.`, '',
       'PLAYBOOK FROM 6 MONTHS OF EVENTANA CHATS:', (await playbook()) || '(not built yet: rely on the master prompt and the data)', '',
+      'HOW OUR TEAM (MARSHA) REALLY ANSWERED THIS KIND OF QUESTION (chats that ended in a booking first, then the most recent; ⏎ = her next message, [photo] = she sent a photo). Answer like her: the same length, words and tone, and send what she sends. Prices in these examples may be old: prices only from the data.',
+      await marshaExamples(text, phone), '',
       'EVENTANA OPS GUIDE:', OPS_GUIDE, '', await lookups(text), '',
       'DATABASE TABLES:', await dbSchema().catch(() => ''), '',
       'THIS CUSTOMER\'S CHAT (oldest first):', await chatHistory(phone), '',
@@ -226,17 +277,18 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
           ...(opts.sell ? {
             sendPackagePhotos: { type: 'boolean', description: 'Send the 3 package cards before your text (script steps 1 and 2).' },
             sendThemeList: { type: 'boolean', description: "Send the owner's theme list after the cards (script step 2)." },
+            sendFoodCatalog: { type: 'boolean', description: 'Send the food-kiosk catalogue PDF (script step 8).' },
           } : {}),
         }, required: ['who', 'reply', 'escalate'] } },
     });
-    let reply = '', escalate = '', who = 'customer', photos = false, themes = false;
+    let reply = '', escalate = '', who = 'customer', photos = false, themes = false, food = false;
     if (out) {
-      try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); photos = opts.sell === true && j.sendPackagePhotos === true; themes = opts.sell === true && j.sendThemeList === true; }
+      try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); photos = opts.sell === true && j.sendPackagePhotos === true; themes = opts.sell === true && j.sendThemeList === true; food = opts.sell === true && j.sendFoodCatalog === true; }
       catch { reply = ''; }
     }
     // Never send a booking link the system didn't make in this answer.
     if (reply && /\?offer=/.test(reply) && !links.some((l) => reply.includes(l))) { escalate = escalate || 'Sheikha wrote a booking link that was not made by the system; please check this chat.'; reply = ''; }
-    return { who, reply, escalate, links, photos, themes };
+    return { who, reply, escalate, links, photos, themes, food };
 }
 
 /** Owner, 7 Dec: the delivery discount (percent) for paying in full on the link. Not set = not offered. */
@@ -313,13 +365,13 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     }
 
     const think0 = think(msg.phone, msg.text, { cheap: mode === 'shadow', sell: mode === 'away' });
-    const { who, reply, escalate, photos, themes } = await think0;
+    const { who, reply, escalate, photos, themes, food } = await think0;
     if (who !== 'customer') {
       await rememberKind(msg.phone, who);
       await pool.query(`UPDATE ai_customer_replies SET status='not_customer', error=$2 WHERE id=$1`, [id, who]);
       return;
     }
-    if (!reply && !escalate && !photos && !themes) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
+    if (!reply && !escalate && !photos && !themes && !food) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
     if (mode === 'shadow') {
       await pool.query(`UPDATE ai_customer_replies SET reply=$2, escalation=$3, status='draft' WHERE id=$1`, [id, reply, escalate || null]);
       return;
@@ -334,6 +386,12 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       const im = await sendImage0777(msg.phone, url).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
       if (im.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[photo]','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
         [msg.phone, im.messageId ?? `sheikha-${id}-${url.slice(-10)}`]).catch(() => {});
+    }
+    if (r0.food) {
+      const { sendDocument0777 } = await import('../integrations/d360.js');
+      const d = await sendDocument0777(msg.phone, FOOD_CATALOG_URL, 'Eventana Food Kiosks.pdf');
+      if (d.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[file] Eventana Food Kiosks.pdf','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+        [msg.phone, d.messageId ?? `sheikha-${id}-food`]).catch(() => {});
     }
     if (r0.themes) {
       const list = /[\u0600-\u06FF]/.test(msg.text) ? THEME_LIST_AR : THEME_LIST_EN;

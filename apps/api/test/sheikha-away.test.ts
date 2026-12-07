@@ -14,6 +14,8 @@ describe('Sheikha covering for Marsha', () => {
     expect(await marshaAway(new Date('2026-12-08T10:00:00Z'))).toBe('day_off'); // Tue 14:00 Dubai
     expect(await marshaAway(new Date('2026-12-07T19:30:00Z'))).toBe('night'); // Mon 23:30 Dubai
     expect(await marshaAway(new Date('2026-12-07T03:00:00Z'))).toBe('night'); // Mon 07:00 Dubai
+    expect(await marshaAway(new Date('2026-12-07T05:30:00Z'))).toBe('night'); // Mon 09:30 Dubai (owner: 10 to 10)
+    expect(await marshaAway(new Date('2026-12-07T06:05:00Z'))).toBe(null); // Mon 10:05 Dubai
     expect(await marshaAway(new Date('2026-12-07T10:00:00Z'))).toBe(null); // Mon 14:00 Dubai
   });
 
@@ -40,5 +42,15 @@ describe("the owner's selling script (7 Dec)", () => {
     await pool.query(`DELETE FROM settings WHERE key = 'away_delivery_discount_pct'`);
     expect(await m.deliveryDiscountPct()).toBe(null);
     expect((await m.offerLinkFor({ celebrationType: 'kids', packageId: 'bronze', deliveryDiscount: true, emirate: 'Dubai' })).error).toMatch(/not set/);
+  });
+});
+
+describe('Sheikha learns from how Marsha answered (owner, 7 Dec)', () => {
+  it('recognises the kind of question', async () => {
+    const m = await import('../src/domain/sheikhaCustomer.js');
+    expect(m.intentsOf('راعيني في سعر')).toContain('discount');
+    expect(m.intentsOf('شو الباكجات اللي عندكم')).toContain('packages');
+    expect(m.intentsOf('May I know the price of delivery to Al ain?')).toEqual(['delivery', 'price']);
+    expect(m.intentsOf('تمام')).toEqual([]);
   });
 });

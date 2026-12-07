@@ -288,6 +288,22 @@ export async function sendImage0777(to: string, link: string, caption = ''): Pro
   }
 }
 
+/** Send a document (public URL, e.g. a PDF catalogue) from 0777. Owner, 7 Dec: the food-kiosk catalogue. */
+export async function sendDocument0777(to: string, link: string, filename: string, caption = ''): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  const k = await key();
+  if (!k) return { ok: false, error: 'd360_key_missing' };
+  try {
+    const res = await fetch('https://waba-v2.360dialog.io/messages', {
+      method: 'POST', signal: AbortSignal.timeout(20000),
+      headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: String(to).replace(/\D/g, ''), type: 'document',
+        document: { link, filename, ...(caption ? { caption: caption.slice(0, 1000) } : {}) } }),
+    });
+    if (res.ok) { const j = (await res.json()) as { messages?: Array<{ id?: string }> }; return { ok: true, messageId: j.messages?.[0]?.id }; }
+    return { ok: false, error: `${res.status}: ${(await res.text()).slice(0, 300)}` };
+  } catch (e) { return { ok: false, error: (e as Error).message.slice(0, 300) }; }
+}
+
 /** Owner, 7 Dec: the first WhatsApp to a website lead (UTILITY; see domain/webLeadAuto.ts). */
 export async function createWebReplyTemplates(): Promise<Array<{ lang: string; ok: boolean; status?: number; body: string }>> {
   const k = await key();
