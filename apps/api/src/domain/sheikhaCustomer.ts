@@ -37,7 +37,7 @@ const tail9 = (p: string) => String(p ?? '').replace(/\D/g, '').slice(-9);
 
 export async function isInternal(phone: string): Promise<boolean> {
   const p9 = tail9(phone);
-  if (['564500777', '566069616'].includes(p9)) return true;
+  if (['564500777', '566069616', '564534077'].includes(p9)) return true; // 4077 = the system number (Sheikha's own sender)
   const tm = await pool.query(`SELECT 1 FROM team_members WHERE right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) = $1 LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
   if (tm.rowCount) return true;
   const { supplierName } = await import('./suppliers.js');
