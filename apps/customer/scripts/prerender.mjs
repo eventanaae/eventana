@@ -22,10 +22,16 @@
  * with the live app, so a human sees exactly what they saw before — this is the
  * same content, stated twice, not a different page shown to crawlers.
  *
- * Both languages are emitted. The app serves Arabic and English from one URL
- * behind a toggle, so there is no separate URL to point hreflang at; instead
- * the Arabic text ships inside the same document, where an AI crawler reading
- * raw HTML will find it.
+ * Both languages are emitted, each at its own URL: English at /<slug>/ and
+ * Arabic at /ar/<slug>/ (the home page at / and /ar/). Each document is in one
+ * language, with <html lang>, hreflang alternates and a self-canonical, so
+ * Google can rank the Arabic page for Arabic searches instead of seeing one
+ * mixed-language page. The SPA reads the /ar/ prefix to open in Arabic.
+ *
+ * Slashless URLs (/kids-birthday) are answered by Render's catch-all rewrite
+ * with the home document, which made them duplicates of the home page. Every
+ * document therefore carries a tiny inline script that, before anything else
+ * runs, replaces a slashless landing URL with its canonical /<slug>/ form.
  *
  * Everything below is derived from src/seo.json. No fact is written here.
  */
@@ -96,7 +102,12 @@ const ogImg = (url) =>
  * URL this script emits — canonical, sitemap, internal links, llms.txt — uses
  * the form that resolves correctly on its own.
  */
-const pageUrl = (slug) => (slug ? `${ORIGIN}/${slug}/` : `${ORIGIN}/`);
+const pageUrl = (slug, lang = 'en') =>
+  `${ORIGIN}/${lang === 'ar' ? 'ar/' : ''}${slug ? `${slug}/` : ''}`;
+
+/** The home page's own copy (seo.json `home`), so / is not a copy of
+ *  /party-organizer-dubai/. */
+const HOME = seo.home;
 
 /** The one page that carries the full photo gallery. */
 const THEMES_SLUG = 'party-themes-dubai';
@@ -173,18 +184,19 @@ const website = {
   publisher: { '@id': `${ORIGIN}/#business` },
 };
 
-const serviceLd = (page, url) => ({
+const serviceLd = (page, url, lang) => ({
   '@context': 'https://schema.org',
   '@type': 'Service',
-  name: page.en.headline,
+  name: page[lang].headline,
   serviceType: page.en.headline,
+  inLanguage: lang,
   url,
   provider: { '@id': `${ORIGIN}/#business` },
   image: imageFor(page),
   areaServed: (page.areaName
-    ? [{ '@type': 'City', name: page.areaName }]
+    ? [{ '@type': 'City', name: page.areaName, containedInPlace: { '@type': 'Country', name: 'United Arab Emirates' } }]
     : areasServed.map((a) => ({ '@type': 'City', name: a.name }))),
-  description: page.en.description,
+  description: page[lang].description,
   ...(page.priceFromAed
     ? {
         offers: {
@@ -204,22 +216,23 @@ const serviceLd = (page, url) => ({
     : {}),
 });
 
-const faqLd = (page) => ({
+const faqLd = (page, lang) => ({
   '@context': 'https://schema.org',
   '@type': 'FAQPage',
-  mainEntity: [...page.en.faq, ...page.ar.faq].map((f) => ({
+  inLanguage: lang,
+  mainEntity: page[lang].faq.map((f) => ({
     '@type': 'Question',
     name: f.q,
     acceptedAnswer: { '@type': 'Answer', text: f.a },
   })),
 });
 
-const breadcrumbLd = (page, url) => ({
+const breadcrumbLd = (page, url, lang) => ({
   '@context': 'https://schema.org',
   '@type': 'BreadcrumbList',
   itemListElement: [
-    { '@type': 'ListItem', position: 1, name: 'Eventana Events', item: `${ORIGIN}/` },
-    { '@type': 'ListItem', position: 2, name: page.en.headline, item: url },
+    { '@type': 'ListItem', position: 1, name: lang === 'ar' ? 'إيفنتانا إيفنتس' : 'Eventana Events', item: pageUrl('', lang) },
+    { '@type': 'ListItem', position: 2, name: page[lang].headline, item: url },
   ],
 });
 
@@ -266,7 +279,7 @@ const contactBlock = (lang) => {
   const head = lang === 'ar' ? 'الحجز والتواصل' : 'How to book';
   const body =
     lang === 'ar'
-      ? `<p>اختاري نوع المناسبة والثيم على <a href="${ORIGIN}/">${esc(ORIGIN.replace('https://', ''))}</a>، أضيفي الباقات والإضافات، تأكدي من تاريخك، شوفي السعر الإجمالي وادفعي أونلاين — التأكيد فوري. أو تواصلي مباشرة على <a href="tel:${esc(business.telephone)}" dir="ltr">${esc(business.telephoneDisplay)}</a> أو <a href="${esc(business.whatsapp)}">واتساب</a>.</p>`
+      ? `<p>اختاري نوع المناسبة والثيم على <a href="${pageUrl('', 'ar')}">${esc(ORIGIN.replace('https://', ''))}</a>، أضيفي الباقات والإضافات، تأكدي من تاريخك، شوفي السعر الإجمالي وادفعي أونلاين — التأكيد فوري. أو تواصلي مباشرة على <a href="tel:${esc(business.telephone)}" dir="ltr">${esc(business.telephoneDisplay)}</a> أو <a href="${esc(business.whatsapp)}">واتساب</a>.</p>`
       : `<p>Pick your celebration and theme at <a href="${ORIGIN}/">${esc(ORIGIN.replace('https://', ''))}</a>, add the packages and extras you want, check your date, see the total and pay online — confirmation is immediate. Or contact us on <a href="tel:${esc(business.telephone)}" dir="ltr">${esc(business.telephoneDisplay)}</a> or <a href="${esc(business.whatsapp)}">WhatsApp</a>.</p>`;
   const hours = business.openingHours[0];
   const hoursLine =
@@ -292,16 +305,15 @@ const themeNames = (lang) =>
   themes.map((t) => (lang === 'ar' ? t.ar : t.name)).join(lang === 'ar' ? '، ' : ', ');
 
 const themeLine = (lang, page) => {
-  /* On the themes page the photographs are emitted once, in the English
-     section, with bilingual captions — the same 31 files repeated in the
-     Arabic section would be 62 <img> tags pointing at 31 images. The Arabic
-     section names every theme in Arabic instead and points at the grid. */
+  /* On the themes page the photographs are emitted with bilingual captions.
+     English and Arabic are separate documents now, so each carries the grid
+     once; the Arabic one adds the theme names as a sentence too. */
   if (page.slug === THEMES_SLUG) {
     return lang === 'ar'
-      ? `<h2>الثيمات</h2><p>الثيمات الجاهزة بالعربي: ${esc(themeNames('ar'))}. الصور فوق، وكل ثيم منها مشمول في سعر الباقة بدون رسوم إضافية. وإذا ما لقيتِ ثيمك، فريق التصميم يصمّمه من الصفر برسم تصميم 800 درهم لحفلات الأطفال.</p>`
-      : themeGallery();
+      ? `<h2>الثيمات</h2><p>الثيمات الجاهزة بالعربي: ${esc(themeNames('ar'))}. الصور تحت، وكل ثيم منها مشمول في سعر الباقة بدون رسوم إضافية. وإذا ما لقيتِ ثيمك، فريق التصميم يصمّمه من الصفر برسم تصميم 800 درهم لحفلات الأطفال.</p>${themeGallery('ar')}`
+      : themeGallery('en');
   }
-  const href = pageUrl(THEMES_SLUG);
+  const href = pageUrl(THEMES_SLUG, lang);
   return lang === 'ar'
     ? `<h2>الثيمات</h2><p>40 ثيم جاهز لحفلات الأطفال بدون رسوم إضافية، منها: ${esc(themeNames('ar'))}. <a href="${href}">شوفي كل الثيمات بالصور</a>. وإذا ما لقيتِ ثيمك، فريق التصميم يصممه من الصفر برسم تصميم 800 درهم لحفلات الأطفال.</p>`
     : `<h2>Themes</h2><p>40 ready themes for kids parties at no extra charge, including: ${esc(themeNames('en'))}. <a href="${href}">See every theme with photos</a>. If yours isn't listed, our design team builds it from scratch for an AED 800 design fee on kids parties.</p>`;
@@ -343,11 +355,14 @@ const THEME_GRID_CSS =
   `border-radius:12px;display:block}` +
   `.theme-grid figcaption{font-size:.85rem;padding-top:4px}</style>`;
 
-const themeGallery = () => {
+const themeGallery = (lang = 'en') => {
   const note =
-    `<p>These are photographs of real Eventana setups. Every theme below is ` +
-    `included in the package price at no extra charge, and the final design is ` +
-    `tailored to your celebration.</p>`;
+    lang === 'ar'
+      ? `<p>هذي صور تجهيزات حقيقية من إيفنتانا.</p>`
+      : `<p>These are photographs of real Eventana setups. Every theme below is ` +
+        `included in the package price at no extra charge, and the final design is ` +
+        `tailored to your celebration.</p>`;
+  const heading = lang === 'ar' ? 'كل الثيمات بالصور' : 'Every theme, with photos';
   const cards = themes
     .map((t) => {
       /* The alt text carries both languages because this is the only place the
@@ -361,7 +376,7 @@ const themeGallery = () => {
       );
     })
     .join('');
-  return `<h2>Every theme, with photos</h2>${note}<ul class="theme-grid">${cards}</ul>`;
+  return `<h2>${heading}</h2>${note}<ul class="theme-grid">${cards}</ul>`;
 };
 
 function sectionFor(page, lang) {
@@ -387,30 +402,70 @@ function sectionFor(page, lang) {
 /* ------------------------------------------------------------------ */
 
 const shell = readFileSync(join(DIST, 'index.html'), 'utf8');
+if (!shell.includes('<html lang="en">')) {
+  throw new Error('prerender: dist/index.html must open with <html lang="en">');
+}
 
-function render(page, url) {
-  const en = page.en;
+const LANGS = ['en', 'ar'];
+
+/**
+ * Slashless-URL fix, run inline before the app bundle.
+ *
+ * Render answers /kids-birthday (no slash) with the home document through its
+ * catch-all rewrite, so a crawler saw the home page's title and canonical at
+ * a landing URL: a duplicate of the home page. This script sends any known
+ * landing path that is not already in canonical form (/<slug>/ or
+ * /ar/<slug>/, lower case) to that form, keeping the query string (ad click
+ * ids) and the hash. Google follows a script redirect like a server one. On a
+ * canonical URL it does nothing; on an app route (/book, /pay/return…) it
+ * does nothing.
+ */
+const redirectScript = () => {
+  const slugs = JSON.stringify(pages.map((p) => p.slug));
+  return (
+    `<script>(function(){try{var S=${slugs},p=location.pathname,` +
+    `l=p.toLowerCase().replace(/\\/index\\.html$/,'').replace(/^\\/+|\\/+$/g,''),a=0;` +
+    `if(l==='ar'){a=1;l=''}else if(l.indexOf('ar/')===0){a=1;l=l.slice(3)}` +
+    `if(l&&S.indexOf(l)<0)return;if(!l&&!a)return;` +
+    `var t='/'+(a?'ar/':'')+(l?l+'/':'');` +
+    `if(p!==t)location.replace(t+location.search+location.hash)}catch(e){}})();</script>`
+  );
+};
+
+/** hreflang alternates: en, ar and x-default (English). */
+const alternates = (slug) => [
+  `<link rel="alternate" hreflang="en" href="${esc(pageUrl(slug, 'en'))}" />`,
+  `<link rel="alternate" hreflang="ar" href="${esc(pageUrl(slug, 'ar'))}" />`,
+  `<link rel="alternate" hreflang="x-default" href="${esc(pageUrl(slug, 'en'))}" />`,
+];
+
+/** A complete document for one page in one language. */
+function render({ slug, lang, copy, image, body, extraLd = [], extraHead = [] }) {
+  const url = pageUrl(slug, lang);
+  const other = lang === 'ar' ? 'en' : 'ar';
+  const img = ogImg(image);
   const head = [
-    `<title>${esc(en.title)}</title>`,
-    `<meta name="description" content="${esc(en.description)}" />`,
+    `<title>${esc(copy.title)}</title>`,
+    `<meta name="description" content="${esc(copy.description)}" />`,
     `<link rel="canonical" href="${esc(url)}" />`,
+    ...alternates(slug),
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="${esc(business.name)}" />`,
-    `<meta property="og:title" content="${esc(en.title)}" />`,
-    `<meta property="og:description" content="${esc(en.description)}" />`,
+    `<meta property="og:title" content="${esc(copy.title)}" />`,
+    `<meta property="og:description" content="${esc(copy.description)}" />`,
     `<meta property="og:url" content="${esc(url)}" />`,
-    `<meta property="og:locale" content="en_AE" />`,
-    `<meta property="og:locale:alternate" content="ar_AE" />`,
-    `<meta property="og:image" content="${esc(ogImg(imageFor(page)))}" />`,
-    `<meta property="og:image:secure_url" content="${esc(ogImg(imageFor(page)))}" />`,
+    `<meta property="og:locale" content="${lang}_AE" />`,
+    `<meta property="og:locale:alternate" content="${other}_AE" />`,
+    `<meta property="og:image" content="${esc(img)}" />`,
+    `<meta property="og:image:secure_url" content="${esc(img)}" />`,
     `<meta property="og:image:type" content="image/jpeg" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
-    `<meta property="og:image:alt" content="${esc(en.headline)} — Eventana Events" />`,
+    `<meta property="og:image:alt" content="${esc(copy.headline)} — Eventana Events" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
-    `<meta name="twitter:title" content="${esc(en.title)}" />`,
-    `<meta name="twitter:description" content="${esc(en.description)}" />`,
-    `<meta name="twitter:image" content="${esc(ogImg(imageFor(page)))}" />`,
+    `<meta name="twitter:title" content="${esc(copy.title)}" />`,
+    `<meta name="twitter:description" content="${esc(copy.description)}" />`,
+    `<meta name="twitter:image" content="${esc(img)}" />`,
     `<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />`,
     `<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />`,
     `<link rel="manifest" href="/manifest.webmanifest" />`,
@@ -418,64 +473,119 @@ function render(page, url) {
     `<meta name="geo.placename" content="Dubai" />`,
     ld(organisation),
     ld(website),
-    ld(serviceLd(page, url)),
-    ld(faqLd(page)),
-    ld(breadcrumbLd(page, url)),
-    ...(page.slug === THEMES_SLUG ? [ld(themeListLd(url)), THEME_GRID_CSS] : []),
+    ...extraLd.map(ld),
+    ...extraHead,
   ].join('\n    ');
 
-  const body =
-    `<main>` +
-    sectionFor(page, 'en') +
-    `<section lang="ar" dir="rtl">` +
-    sectionFor(page, 'ar') +
-    `</section>` +
-    `<nav><h2>More from Eventana</h2><ul>` +
-    pages
-      .filter((p) => p.slug !== page.slug)
-      .map((p) => `<li><a href="${pageUrl(p.slug)}">${esc(p.en.headline)}</a></li>`)
-      .join('') +
-    `</ul></nav>` +
-    `</main>`;
-
   return shell
+    .replace('<html lang="en">', lang === 'ar' ? '<html lang="ar" dir="rtl">' : '<html lang="en">')
     // Replace the shell's placeholder title and description outright, so no
     // page ever ships two of either.
     .replace(/<title>[\s\S]*?<\/title>/, '')
     .replace(/<meta\s+name="description"[\s\S]*?\/>/, '')
+    // The redirect goes right after <meta charset>, ahead of every resource.
+    .replace(/(<meta charset="utf-8" \/>)/, `$1\n    ${redirectScript()}`)
     .replace('</head>', `    ${head}\n  </head>`)
-    .replace('<div id="root"></div>', `<div id="root">${body}</div>`);
+    .replace('<div id="root"></div>', `<div id="root"><main>${body}</main></div>`);
 }
+
+const langSwitch = (slug, lang) =>
+  lang === 'ar'
+    ? `<p><a href="${pageUrl(slug, 'en')}" hreflang="en" lang="en" dir="ltr">English version</a></p>`
+    : `<p><a href="${pageUrl(slug, 'ar')}" hreflang="ar" lang="ar" dir="rtl">النسخة العربية</a></p>`;
+
+const moreLinks = (lang, exceptSlug) =>
+  `<nav><h2>${lang === 'ar' ? 'المزيد من إيفنتانا' : 'More from Eventana'}</h2><ul>` +
+  pages
+    .filter((p) => p.slug !== exceptSlug)
+    .map((p) => `<li><a href="${pageUrl(p.slug, lang)}">${esc(p[lang].headline)}</a></li>`)
+    .join('') +
+  `</ul></nav>`;
 
 let written = 0;
 for (const page of pages) {
-  const url = pageUrl(page.slug);
-  const dir = join(DIST, page.slug);
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'index.html'), render(page, url), 'utf8');
-  written += 1;
+  for (const lang of LANGS) {
+    const url = pageUrl(page.slug, lang);
+    const dir = lang === 'ar' ? join(DIST, 'ar', page.slug) : join(DIST, page.slug);
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+    const html = render({
+      slug: page.slug,
+      lang,
+      copy: page[lang],
+      image: imageFor(page),
+      body: langSwitch(page.slug, lang) + sectionFor(page, lang) + moreLinks(lang, page.slug),
+      extraLd: [
+        serviceLd(page, url, lang),
+        faqLd(page, lang),
+        breadcrumbLd(page, url, lang),
+        ...(page.slug === THEMES_SLUG ? [themeListLd(url)] : []),
+      ],
+      extraHead: page.slug === THEMES_SLUG ? [THEME_GRID_CSS] : [],
+    });
+    writeFileSync(join(dir, 'index.html'), html, 'utf8');
+    written += 1;
+  }
 }
 
-/* The home page gets the same treatment, built from the Dubai page's copy —
-   it is the one visitors and crawlers reach first. */
-const home = pages.find((p) => p.slug === 'party-organizer-dubai') ?? pages[0];
-writeFileSync(join(DIST, 'index.html'), render({ ...home, slug: '' }, pageUrl('')), 'utf8');
+/* The home page: its own title, H1 and intro (seo.json `home`), the offer in
+   numbers, and a link to every landing page with what it covers. It used to be
+   the Dubai page word for word, which left / and /party-organizer-dubai/
+   competing as duplicates. */
+const homeBody = (lang) => {
+  const c = HOME[lang];
+  const ar = lang === 'ar';
+  const isArea = (p) => Boolean(p.areaName);
+  const linkList = (ps) =>
+    `<ul>${ps
+      .map(
+        (p) =>
+          `<li><a href="${pageUrl(p.slug, lang)}">${esc(p[lang].headline)}</a> — ${esc(p[lang].description)}</li>`,
+      )
+      .join('')}</ul>`;
+  return [
+    langSwitch('', lang),
+    `<h1>${esc(c.headline)}</h1>`,
+    `<p>${esc(c.subhead)}</p>`,
+    `<p>${esc(c.intro)}</p>`,
+    `<h2>${ar ? 'المناسبات اللي ننظّمها' : 'Celebrations we organise'}</h2>`,
+    linkList(pages.filter((p) => !isArea(p))),
+    `<h2>${ar ? 'تنظيم حفلات حسب المنطقة' : 'Party organizers by area'}</h2>`,
+    linkList(pages.filter(isArea)),
+    priceTable(lang),
+    areaTable(lang),
+    contactBlock(lang),
+  ].join('');
+};
+
+for (const lang of LANGS) {
+  const html = render({ slug: '', lang, copy: HOME[lang], image: DEFAULT_IMAGE, body: homeBody(lang) });
+  if (lang === 'ar') {
+    mkdirSync(join(DIST, 'ar'), { recursive: true });
+    writeFileSync(join(DIST, 'ar', 'index.html'), html, 'utf8');
+  } else {
+    writeFileSync(join(DIST, 'index.html'), html, 'utf8');
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* sitemap, robots, llms.txt                                          */
 /* ------------------------------------------------------------------ */
 
 const today = new Date().toISOString().slice(0, 10);
+/* Every page in both languages; each entry lists its alternates, which is the
+   sitemap form of hreflang. */
+const smEntry = (slug, lang, changefreq, priority) =>
+  `  <url><loc>${pageUrl(slug, lang)}</loc>` +
+  LANGS.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${pageUrl(slug, l)}"/>`).join('') +
+  `<xhtml:link rel="alternate" hreflang="x-default" href="${pageUrl(slug, 'en')}"/>` +
+  `<lastmod>${today}</lastmod><changefreq>${changefreq}</changefreq><priority>${priority}</priority></url>`;
 const sitemap =
   `<?xml version="1.0" encoding="UTF-8"?>\n` +
-  `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-  `  <url><loc>${ORIGIN}/</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>\n` +
-  pages
-    .map(
-      (p) =>
-        `  <url><loc>${pageUrl(p.slug)}</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>${p.priority}</priority></url>`,
-    )
-    .join('\n') +
+  `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n` +
+  [
+    ...LANGS.map((l) => smEntry('', l, 'weekly', '1.0')),
+    ...pages.flatMap((p) => LANGS.map((l) => smEntry(p.slug, l, 'monthly', p.priority))),
+  ].join('\n') +
   `\n</urlset>\n`;
 writeFileSync(join(DIST, 'sitemap.xml'), sitemap, 'utf8');
 
@@ -586,9 +696,11 @@ These change the total, so an assistant quoting a price should quote them too.
 ## Pages
 
 ${pages.map((p) => `- [${p.en.headline}](${pageUrl(p.slug)}): ${p.en.description}`).join('\n')}
+
+Every page also exists in Arabic at ${ORIGIN}/ar/<page>/ (for example ${pageUrl('kids-birthday', 'ar')}).
 `;
 writeFileSync(join(DIST, 'llms.txt'), llms, 'utf8');
 
 console.log(
-  `prerender: ${written} landing pages + home, sitemap (${pages.length + 1} urls), robots.txt, llms.txt`,
+  `prerender: ${written} landing documents (${pages.length} pages x en/ar) + home en/ar, sitemap (${(pages.length + 1) * LANGS.length} urls), robots.txt, llms.txt`,
 );

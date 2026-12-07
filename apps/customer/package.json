@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --port 5173",
     "build": "tsc -b && vite build && node scripts/prerender.mjs",
+    "check:seo": "node scripts/check-prerender.mjs",
     "preview": "vite preview --port 5173"
   },
   "dependencies": {

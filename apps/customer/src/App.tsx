@@ -787,6 +787,7 @@ export default function App() {
     return (
       <Landing
         route={HOME_LANDING}
+        home
         lang={lang}
         setLang={setLang}
         social={social}

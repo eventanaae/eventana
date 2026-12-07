@@ -18,6 +18,9 @@ const KEY = 'eventana.lang';
 
 export function loadLang(): Lang {
   try {
+    // An Arabic landing URL (/ar/, /ar/<slug>/) is an Arabic page: the search
+    // result promised Arabic, so it wins over a stored or device language.
+    if (/^\/ar(\/|$)/i.test(window.location.pathname)) return 'ar';
     const v = localStorage.getItem(KEY);
     if (v === 'ar' || v === 'en') return v;
     // First run with no choice: follow the device language if it is Arabic.
