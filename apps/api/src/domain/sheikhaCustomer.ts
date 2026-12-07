@@ -170,7 +170,11 @@ export const AWAY_SALES_RULES = [
   '11b. PACKAGE GIVEAWAYS (owner, 7 Dec): the 10 giveaways in our packages are drawing tablets (LCD writing tablet with pen). When she asks what the giveaways are or wants a picture: sendPackageCard="giveaway" and one line. Extra tablets on top of the 10: AED 35 each, NO minimum. (This is different from the customised water bottle / surprise box, which have a minimum of 20.) Add extra tablets to the link with the "Give Aways" service (quantity = how many extra).',
   '- Times: always 12-hour, e.g. 6:00 PM, «٦ المسا».',
   '15. PAYMENT (owner, 7 Dec): we take NO deposit. The booking is paid in full on the link, or split with Tabby or Tamara. «ما عندنا عربون حبيبتي، الدفع كامل من اللينك، أو تقدرين تقسمينه على تابي أو تمارا».',
-  '16. SETUP TIME (owner, 7 Dec): our team arrives 2 hours before the party starts to set up (party at 4:00 PM → team at 2:00 PM). Say this when she asks when we come, even the day before. If she asks for her own time, give the 2-hour rule from HER party time in the booking.',
+  '16. SETUP TIME (owner, 7 Dec): our team arrives 2 hours before the party, and everything can be ready at most HALF AN HOUR before the party starts. Never give any other time. When she asks when we come or when it will be ready, call my_booking and say: «نقدر نجهزه نص ساعة قبل الحفلة. حفلتكم من [start] لين [end]، والتيم بيوصل قبل الحفلة بساعتين».',
+  '16a. If she says her party really starts at another time (e.g. «تبدا ٧»): «الحجز عندنا من [start] لين [end]، تبين أعدله لج من [her time] لين [her time + same length]؟».',
+  '16b. If she says NO (keep the booked time) and she needs it ready early (photographer, photo shoot): call add_team_note, e.g. "Customer has a photo shoot: everything ready by 5:30 PM. Party starts 6:00 PM." (ready = half an hour before the booked start), and tell her it is noted for the team.',
+  '16c. If she says YES: call change_party_time with the new start (the system updates her booking and sends her the updated booking with the new time), then add_team_note with the ready time half an hour before the NEW start (e.g. "Customer has a photo shoot: everything ready by 6:30 PM. Party starts 7:00 PM."), and tell her the new time in one line.',
+  '16d. If she wants it ready more than half an hour early (e.g. an hour before): «نقدر نجهزه نص ساعة قبل الحفلة ماكسيمم، أو ممكن نعدل لج وقت الحفلة». If change_party_time returns an error: tell her you will check and escalate.',
   '17. EXTRA HOURS (owner, 7 Dec): kids birthday packages are 4 hours; each extra hour is AED 600, on kids birthday packages ONLY (no extra hours for any other party). The party must end by 12:00 AM. Before she books: quote 600 per hour and tell her that after she pays the booking you will send the extra-hours link. After she has booked and paid: call make_extra_hours_link and send her the link, the total and the new end time. If it returns an error, tell her you will check and put her request in escalate.',
   '18. EXTRA GIVEAWAYS: the extra drawing-tablet giveaways are the "Give Aways" service (AED 35 each, no minimum); you can add them to the link with that service id.',
   '12. DATES (owner, 7 Dec): we take at most 3 parties a day. Whenever she gives a date (or before you make a link), call check_date. If it shows full=true: «للأسف التاريخ فل حبيبتي، بس خليني أرجع أتأكد لج» and put the date and her request in escalate (Marsha checks). Never make a link for a full date. If she has not given a date yet, ask for it before you make the link.',
@@ -184,6 +188,50 @@ export const AWAY_SALES_RULES = [
 ].join('\n');
 
 const tail9 = (p: string) => String(p ?? '').replace(/\D/g, '').slice(-9);
+
+/** The customer's nearest upcoming booking on this number (owner, 7 Dec: setup-time flow). */
+async function upcomingEvent(phone: string): Promise<{ id: string; d: string; start_time: string; base_end_time: string; emirate: string | null; team_note: string | null } | undefined> {
+  const r = await pool.query<{ id: string; d: string; start_time: string; base_end_time: string; emirate: string | null; team_note: string | null }>(
+    `SELECT e.id, to_char(e.event_date,'YYYY-MM-DD') d, e.start_time, e.base_end_time, e.emirate, e.team_note FROM events e JOIN customers c ON c.id = e.customer_id
+      WHERE right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = $1 AND e.cancelled_at IS NULL
+        AND e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date ORDER BY e.event_date LIMIT 1`, [tail9(phone)]).catch(() => ({ rows: [] as never[] }));
+  return r.rows[0];
+}
+
+export async function myBooking(phone: string): Promise<Record<string, unknown>> {
+  const e = await upcomingEvent(phone);
+  if (!e) return { error: 'no upcoming booking on this number' };
+  const { formatHour, parseHour, parseEndHour } = await import('@eventana/shared');
+  const st = parseHour(e.start_time);
+  return { eventId: e.id, date: e.d, start: formatHour(st), end: formatHour(parseEndHour(e.base_end_time)), teamArrives: formatHour(st - 2), readyBy: formatHour(st - 0.5), emirate: e.emirate, teamNote: e.team_note ?? '' };
+}
+
+export async function changePartyTime(phone: string, newStart: string): Promise<Record<string, unknown>> {
+  if (!/^\d{2}:\d{2}$/.test(newStart)) return { error: 'newStart must be HH:MM (24h)' };
+  const e = await upcomingEvent(phone);
+  if (!e) return { error: 'no upcoming booking on this number' };
+  const { formatHour, formatHour24, parseHour, parseEndHour, DEFAULT_PRICING_RULES } = await import('@eventana/shared');
+  const len = parseEndHour(e.base_end_time) - parseHour(e.start_time);
+  const end = parseHour(newStart) + (len > 0 ? len : 4);
+  if (!Number.isFinite(end) || end > DEFAULT_PRICING_RULES.latestEndHour) return { error: 'the party would end after 12:00 AM' };
+  try {
+    const { staffUpdateEvent } = await import('./eventEdit.js');
+    await staffUpdateEvent(e.id, { startTime: newStart, endTime: formatHour24(end) });
+    console.log(`[sheikha-customer] ${e.id} time moved to ${newStart} at the customer's request`);
+    return { ok: true, eventId: e.id, date: e.d, start: formatHour(parseHour(newStart)), end: formatHour(end), note: 'The customer is sent the updated booking automatically.' };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'failed' };
+  }
+}
+
+export async function addTeamNote(phone: string, note: string): Promise<Record<string, unknown>> {
+  const n = note.trim().slice(0, 300);
+  if (!n) return { error: 'empty note' };
+  const e = await upcomingEvent(phone);
+  if (!e) return { error: 'no upcoming booking on this number' };
+  await pool.query(`UPDATE events SET team_note = concat_ws(' · ', NULLIF(trim(COALESCE(team_note,'')), ''), $2::text) WHERE id = $1`, [e.id, n]);
+  return { ok: true, eventId: e.id };
+}
 
 /** Owner, 7 Dec: a pay link for extra hours on the customer's own upcoming booking (kids birthday packages only, AED 600/hour). */
 export async function extraHoursLinkFor(phone: string, hours: number): Promise<{ link?: string; total?: string; eventDate?: string; newEnd?: string; error?: string }> {
@@ -342,9 +390,18 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
             deliveryDiscount: { type: 'boolean', description: 'True only when she asked for a lower price and agreed to pay the full amount on the link (script step 5)' },
           }, required: ['celebrationType'] } }] : []),
         ...(opts.sell ? [{ name: 'make_extra_hours_link', description: 'For a customer who ALREADY booked and paid a kids birthday package: make the payment link for extra party hours (AED 600 each). Paying it extends her booking automatically. Returns the link, the total and the new end time, or an error.',
-          input_schema: { type: 'object', properties: { hours: { type: 'number', description: 'How many extra hours (1-3)' } }, required: ['hours'] } }] : [])],
+          input_schema: { type: 'object', properties: { hours: { type: 'number', description: 'How many extra hours (1-3)' } }, required: ['hours'] } }] : []),
+        ...(opts.sell ? [{ name: 'my_booking', description: "The customer's own upcoming booking on this number: date, start and end time (12-hour), emirate, team note. Call it before you answer about her party time or setup time.",
+          input_schema: { type: 'object', properties: {} } }] : []),
+        ...(opts.sell ? [{ name: 'change_party_time', description: 'Only after the customer clearly said YES to moving her party to a new start time: moves her booking to the new start (same length), and the system sends her the updated booking. Returns the new time or an error.',
+          input_schema: { type: 'object', properties: { newStart: { type: 'string', description: 'New start, 24h HH:MM, e.g. 19:00' } }, required: ['newStart'] } }] : []),
+        ...(opts.sell ? [{ name: 'add_team_note', description: 'Add a note for the setup team on her booking, e.g. "Customer has a photo shoot: everything ready by 5:30 PM. Party starts 6:00 PM."',
+          input_schema: { type: 'object', properties: { note: { type: 'string' } }, required: ['note'] } }] : [])],
       runTool: async (n, input) => {
         if (n === 'check_date') return JSON.stringify(await dateLoad(String(input?.date ?? '')));
+        if (n === 'my_booking') return JSON.stringify(await myBooking(phone));
+        if (n === 'change_party_time') return JSON.stringify(await changePartyTime(phone, String(input?.newStart ?? '')));
+        if (n === 'add_team_note') return JSON.stringify(await addTeamNote(phone, String(input?.note ?? '')));
         if (n === 'make_extra_hours_link') {
           const r = await extraHoursLinkFor(phone, Number(input?.hours));
           if (r.link) links.push(r.link);
