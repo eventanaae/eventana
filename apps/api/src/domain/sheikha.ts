@@ -995,7 +995,7 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
         intro.trim(),
         okL.length ? `✅ Sent (${okL.length}):\n${okL.map((x) => `• ${x.name ? x.name + ' ' : ''}${link(x.phone)}`).join('\n')}` : '',
         later.length ? `⏰ Not sent yet (${later.length}), scheduled. I'll tell you when it goes:\n${later.map((x) => `• ${x.name ? x.name + ' ' : ''}${link(x.phone)}: ${x.queuedAt}`).join('\n')}` : '',
-        no24.length ? `🚫 Not sent (${no24.length}): they haven't written to us in the last 24 hours, so WhatsApp blocks a normal message:\n${no24.map((x) => `• ${x.name ? x.name + ' ' : ''}${link(x.phone)}`).join('\n')}\nPlease call them, or message them yourself from the phone.` : '',
+        no24.length ? `🚫 Not sent (${no24.length}): they haven't written to us in the last 24 hours, so WhatsApp blocks a normal message:\n${no24.map((x) => `• ${x.name ? x.name + ' ' : ''}${link(x.phone)}`).join('\n')}\nPlease message them yourself from the phone (owner rule: we don't phone customers).` : '',
         bad.length ? `❌ Not sent (${bad.length}), WhatsApp blocked it for a moment:\n${bad.map((x) => `• ${x.name ? x.name + ' ' : ''}${link(x.phone)}`).join('\n')}\nSay "send again" and I'll retry.` : '',
       ].filter(Boolean).join('\n\n');
     }
