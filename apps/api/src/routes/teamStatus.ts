@@ -599,6 +599,22 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (status.length) return { exists: true, status };
     return { created: await d.createBookingQuestionTemplates() };
   });
+  // Owner, 7 Dec («مارشا اجازه»): record Marsha's approved leave for given dates, so Sheikha sends
+  // customer questions to the owner digest instead of Marsha on those days. Office key only.
+  app.post('/api/team/marsha-leave', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { start?: unknown; end?: unknown; reason?: unknown };
+    const start = String(b.start ?? ''), end = String(b.end ?? b.start ?? '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) return reply.code(400).send({ error: 'start/end YYYY-MM-DD' });
+    const m = await pool.query<{ id: string }>(`SELECT id FROM team_members WHERE active AND lower(split_part(name,' ',1)) = 'marsha' LIMIT 1`);
+    if (!m.rows[0]) return reply.code(404).send({ error: 'marsha not found' });
+    const dup = await pool.query(`SELECT 1 FROM staff_days_off WHERE member_id = $1 AND status = 'approved' AND start_date = $2 AND end_date = $3`, [m.rows[0].id, start, end]);
+    if (!dup.rowCount) await pool.query(`INSERT INTO staff_days_off (member_id, start_date, end_date, reason, status) VALUES ($1,$2,$3,$4,'approved')`,
+      [m.rows[0].id, start, end, String(b.reason ?? 'Leave (owner)').slice(0, 200)]);
+    const { marshaOff } = await import('../domain/staffDays.js');
+    return { ok: true, offToday: (await marshaOff()).off };
+  });
   app.post('/api/team/stt/test', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
