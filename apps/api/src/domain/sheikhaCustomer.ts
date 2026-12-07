@@ -168,6 +168,7 @@ export const AWAY_SALES_RULES = [
   '11. She asks about a Spa party: set sendPackageCard="spa" (the Spa package card) and one short line. A Movie Night: sendPackageCard="movie". One specific birthday package (bronze/silver/golden): that card ("bronze"/"silver"/"golden") instead of all three.',
   '- Times: always 12-hour, e.g. 6:00 PM, «٦ المسا».',
   '12. DATES (owner, 7 Dec): we take at most 3 parties a day. Whenever she gives a date (or before you make a link), call check_date. If it shows full=true: «للأسف التاريخ فل حبيبتي، بس خليني أرجع أتأكد لج» and put the date and her request in escalate (Marsha checks). Never make a link for a full date. If she has not given a date yet, ask for it before you make the link.',
+  '12b. THE SLIDE (owner, 7 Dec): we have ONE slide. The Silver package, the Summer package and the Amwaj Slide add-on all use it, so only one of them per day. If check_date shows slideTaken=true and she wants Silver, Summer or the slide: «للأسف السلايد محجوز ذاك اليوم حبيبتي»; offer Bronze or Golden for that date or another date, and never make that link.',
   '13. When you send photos of a theme and she has already chosen a package, add one line: «طبعاً الترتيب كله بيكون حسب الباقة اللي اخترتوها والأغراض اللي فيها».',
   '14. INVENTORY: what each package and add-on includes is in the CATALOGUE below; inflatables, kiosks and machines are booked per day, so if check_date shows the same item already booked that day, don\'t promise it: say you will confirm and escalate.',
   '9. For any other question: look at HOW OUR TEAM REALLY ANSWERED below (chats that ended in a booking come first) and answer the way we did.',
@@ -349,13 +350,16 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
 
 /** Owner, 7 Dec («ما نقدر ناخذ أكثر من ثلاث حجوزات في اليوم»): parties already booked on a date. */
 export const MAX_PARTIES_PER_DAY = 3;
-export async function dateLoad(date: string): Promise<{ date: string; parties: number; full: boolean; list?: unknown; error?: string }> {
+export async function dateLoad(date: string): Promise<{ date: string; parties: number; full: boolean; slideTaken?: boolean; list?: unknown; error?: string }> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { date, parties: 0, full: false, error: 'date must be YYYY-MM-DD' };
   const r = await pool.query<{ t: string; emirate: string | null; items: string | null }>(
     `SELECT e.start_time AS t, e.emirate,
             (SELECT string_agg(COALESCE(es.label, es.service_id), ', ') FROM event_services es WHERE es.event_id = e.id) items
        FROM events e WHERE e.cancelled_at IS NULL AND e.event_date = $1::date ORDER BY e.start_time`, [date]).catch(() => ({ rows: [] as Array<{ t: string; emirate: string | null; items: string | null }> }));
-  return { date, parties: r.rows.length, full: r.rows.length >= MAX_PARTIES_PER_DAY, list: r.rows };
+  // Owner, 7 Dec: «ما نقدر ناخذ اثنين فضية نفس اليوم أو صيفية اثنين نفس اليوم لأن السلايد واحد». Silver, Summer and
+  // the Amwaj slide add-on all use our ONE slide.
+  const slideTaken = r.rows.some((x) => /(silver|summer|amwaj|slide)/i.test(String(x.items ?? '')));
+  return { date, parties: r.rows.length, full: r.rows.length >= MAX_PARTIES_PER_DAY, slideTaken, list: r.rows };
 }
 
 /** Owner, 7 Dec: the delivery discount (percent) for paying in full on the link. Not set = not offered. */
