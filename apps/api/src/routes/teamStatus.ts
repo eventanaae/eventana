@@ -381,6 +381,24 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true, mode };
   });
 
+  // Owner, 7 Dec («عدل الأسعار من السيستم وحطها مثل الكتالوج»): set service prices to the catalogue. Returns the old prices.
+  app.post('/api/team/catalog-prices', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const items = Array.isArray((request.body as { items?: unknown })?.items) ? (request.body as { items: Array<{ id?: unknown; aed?: unknown }> }).items : [];
+    const changed: Array<{ id: string; name: string; oldAed: number; newAed: number }> = [];
+    for (const it of items.slice(0, 50)) {
+      const id = String(it.id ?? ''), aed = Number(it.aed);
+      if (!id || !(aed > 0 && aed < 100000)) continue;
+      const r = await pool.query<{ name: string; old: number }>(`UPDATE services s SET price_fils = $2 FROM (SELECT id, price_fils AS old FROM services WHERE id = $1) o
+          WHERE s.id = o.id RETURNING s.name, o.old`, [id, Math.round(aed * 100)]);
+      if (r.rows[0]) changed.push({ id, name: r.rows[0].name, oldAed: Number(r.rows[0].old) / 100, newAed: aed });
+    }
+    const { loadConfig } = await import('../domain/settings.js');
+    await loadConfig(pool, { fresh: true }).catch(() => {});
+    return { ok: true, changed };
+  });
+
   // Owner, 7 Dec: answer a customer message again now (e.g. one Sheikha stayed out of), covering for Marsha.
   app.post('/api/team/sheikha-customer/retry', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
