@@ -9,6 +9,51 @@ import { pool } from '../db/pool.js';
  */
 export const SILENT_OFFER_KEY = 'silent_offer_on';
 
+/** Owner, 7 Dec: a customer who asked about one package gets that package discounted + free delivery to all emirates instead. */
+export const PACKAGE_OFFER: Record<'bronze' | 'silver' | 'golden', { fils: number; was: number; ar: string; en: string }> = {
+  bronze: { fils: 339_900, was: 359_900, ar: 'البرونزية', en: 'Bronze' },
+  silver: { fils: 459_900, was: 479_900, ar: 'الفضية', en: 'Silver' },
+  golden: { fils: 589_900, was: 599_900, ar: 'الذهبية', en: 'Golden' },
+};
+const aedTxt = (f: number) => (f / 100).toLocaleString('en-US');
+
+export function packageOfferText(lang: 'ar' | 'en', name: string, pkg: keyof typeof PACKAGE_OFFER): string {
+  const p = PACKAGE_OFFER[pkg];
+  if (lang === 'en') {
+    return [
+      `Hi ${name || 'dear'} 💕`,
+      `We made you a special price on the ${p.en} package: AED ${aedTxt(p.fils)} instead of ${aedTxt(p.was)} 😍`,
+      'And delivery is free to all emirates, no problem at all 🚚',
+      '',
+      '🚨 A booking is confirmed only after full payment, and the offer is not available with Tabby or Tamara',
+      '⏳ The offer is valid for 24 hours only',
+      '',
+      'Shall I book the date for you? 💕',
+    ].join('\n');
+  }
+  return [
+    `هلا ${name || 'يا قلبي'} 💕`,
+    `عشانج سوينا لج سعر خاص على الباقة ${p.ar}: بـ ${aedTxt(p.fils)} درهم بدل ${aedTxt(p.was)} 😍`,
+    'والتوصيل مجاني لكل الإمارات، ما عندنا مشكلة 🚚',
+    '',
+    '🚨 الحجز يتأكد بعد الدفع الكامل، والعرض ما يشمل تابي أو تمارا',
+    '⏳ العرض ساري 24 ساعة بس',
+    '',
+    'تبين أحجز لج التاريخ؟ 💕',
+  ].join('\n');
+}
+
+/** Which package she asked about, from her own messages (the last one she named). 'other' = Summer/Spa/Movie. */
+export function askedPackage(texts: string[]): keyof typeof PACKAGE_OFFER | 'other' | null {
+  let found: keyof typeof PACKAGE_OFFER | 'other' | null = null, at = -1;
+  const pats: Array<[keyof typeof PACKAGE_OFFER | 'other', RegExp]> = [
+    ['bronze', /برونز|bronze|bronz/i], ['silver', /فضي|silver/i], ['golden', /ذهبي|ذهبيه|golden|\bgold\b/i],
+    ['other', /صيفي|summer|سبا|\bspa\b|موفي|movie|سينما/i],
+  ];
+  texts.forEach((t, i) => { for (const [k, re] of pats) if (re.test(t) && i >= at) { found = k; at = i; } });
+  return found;
+}
+
 export function silentOfferText(lang: 'ar' | 'en', name: string): string {
   if (lang === 'en') {
     return [
@@ -58,10 +103,10 @@ export function silentOfferText(lang: 'ar' | 'en', name: string): string {
 const CLOSING = /^\s*(شكرا|شكراً|مشكور[ةه]?|تسلمين|تسلمون|تمام|اوك|أوك|اوكي|ok|okay|thanks|thank you|thx|👍|🙏|❤️|💕|🌸|🤍|[\s\p{Extended_Pictographic}]+)[\s!.\p{Extended_Pictographic}]*$/iu;
 const COMPANY_NAME = /\b(llc|l\.l\.c|fzco|fze|fz-llc|trading|group|services|company|co\.|est\.?|establishment|hotel|mall|school|catering|events?|management|solutions|technical|contracting)\b|شركة|مؤسسة|مدرسة/i;
 
-export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9: string; name: string; lang: 'ar' | 'en'; lastIn: string }>> {
+export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9: string; name: string; lang: 'ar' | 'en'; lastIn: string; pkg: keyof typeof PACKAGE_OFFER | 'other' | null }>> {
   const { NON_KIDS_RE } = await import('./campaigns.js');
   await ensure();
-  const r = await pool.query<{ phone: string; p9: string; last_in_body: string | null; last_in_at: string; last_dir: string; lead_name: string | null; ar: boolean }>(`
+  const r = await pool.query<{ phone: string; p9: string; last_in_body: string | null; last_in_at: string; last_dir: string; lead_name: string | null; ar: boolean; ins: string[] | null }>(`
     WITH m AS (
       SELECT right(regexp_replace(phone,'\\D','','g'),9) p9, phone, direction, body, created_at
         FROM whatsapp_messages WHERE line = '0777' AND created_at > now() - interval '3 days'),
@@ -70,7 +115,8 @@ export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9
             WHERE COALESCE(body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' ORDER BY p9, created_at DESC)
     SELECT li.phone, li.p9, li.last_in_body, li.last_in_at, la.last_dir,
            (SELECT name FROM whatsapp_leads w WHERE right(w.phone,9) = li.p9 ORDER BY updated_at DESC NULLS LAST LIMIT 1) lead_name,
-           EXISTS (SELECT 1 FROM m x WHERE x.p9 = li.p9 AND x.direction = 'in' AND x.body ~ '[\\u0600-\\u06FF]') ar
+           EXISTS (SELECT 1 FROM m x WHERE x.p9 = li.p9 AND x.direction = 'in' AND x.body ~ '[\\u0600-\\u06FF]') ar,
+           (SELECT array_agg(COALESCE(body,'') ORDER BY created_at) FROM whatsapp_messages y WHERE right(regexp_replace(y.phone,'\\D','','g'),9) = li.p9 AND y.direction = 'in' AND y.created_at > now() - interval '30 days') ins
       FROM li JOIN la ON la.p9 = li.p9
      WHERE li.last_in_at BETWEEN now() - interval '23 hours 30 minutes' AND now() - interval '20 hours'
        AND li.phone ~ '^9715'
@@ -88,14 +134,14 @@ export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9
        AND li.p9 NOT IN ('564500777','566069616','564534077')
        -- kids parties only
        AND NOT EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = li.p9 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}')`);
-  const out: Array<{ phone: string; p9: string; name: string; lang: 'ar' | 'en'; lastIn: string }> = [];
+  const out: Array<{ phone: string; p9: string; name: string; lang: 'ar' | 'en'; lastIn: string; pkg: keyof typeof PACKAGE_OFFER | 'other' | null }> = [];
   for (const x of r.rows) {
     // She went quiet after our answer, or her last word ended the chat. An unanswered question is not "silent": that one is ours to answer.
     if (x.last_dir !== 'out' && !CLOSING.test(String(x.last_in_body ?? ''))) continue;
     if (COMPANY_NAME.test(String(x.lead_name ?? ''))) continue;
     const first = String(x.lead_name ?? '').replace(/[‎‏]/g, '').trim().split(/\s+/)[0] ?? '';
     const name = /^[\p{L}]{2,20}$/u.test(first) ? first : '';
-    out.push({ phone: x.phone.replace(/\D/g, ''), p9: x.p9, name, lang: x.ar ? 'ar' : 'en', lastIn: x.last_in_at });
+    out.push({ phone: x.phone.replace(/\D/g, ''), p9: x.p9, name, lang: x.ar ? 'ar' : 'en', lastIn: x.last_in_at, pkg: askedPackage(x.ins ?? []) });
   }
   return out;
 }
@@ -103,6 +149,7 @@ export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9
 async function ensure(): Promise<void> {
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_contact_kind (phone9 TEXT PRIMARY KEY, kind TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_silent_offers (phone9 TEXT PRIMARY KEY, phone TEXT NOT NULL, lang TEXT, ok BOOLEAN, error TEXT, sent_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await pool.query(`ALTER TABLE ai_silent_offers ADD COLUMN IF NOT EXISTS package TEXT`);
 }
 
 export async function silentOfferOn(): Promise<boolean> {
@@ -125,8 +172,10 @@ export async function sweepSilentOffer(): Promise<void> {
     const { sendFrom0777 } = await import('../integrations/d360.js');
     const sent: string[] = [];
     for (const c of list.slice(0, 20)) {
-      const text = silentOfferText(c.lang, c.name);
-      const claim = await pool.query(`INSERT INTO ai_silent_offers (phone9, phone, lang) VALUES ($1,$2,$3) ON CONFLICT (phone9) DO NOTHING`, [c.p9, c.phone, c.lang]);
+      // Asked about Summer / Spa / Movie Night: no offer for those (owner gave none).
+      if (c.pkg === 'other') continue;
+      const text = c.pkg ? packageOfferText(c.lang, c.name, c.pkg) : silentOfferText(c.lang, c.name);
+      const claim = await pool.query(`INSERT INTO ai_silent_offers (phone9, phone, lang, package) VALUES ($1,$2,$3,$4) ON CONFLICT (phone9) DO NOTHING`, [c.p9, c.phone, c.lang, c.pkg ?? 'party3499']);
       if (!claim.rowCount) continue;
       const r = await sendFrom0777(c.phone, text).catch((e) => ({ ok: false, error: (e as Error).message } as { ok: boolean; messageId?: string; error?: string }));
       await pool.query(`UPDATE ai_silent_offers SET ok = $2, error = $3 WHERE phone9 = $1`, [c.p9, r.ok, r.ok ? null : (r.error ?? 'failed')]);

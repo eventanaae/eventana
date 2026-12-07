@@ -176,6 +176,7 @@ export const AWAY_SALES_RULES = [
   '15. PAYMENT (owner, 7 Dec): we take NO deposit. The booking is paid in full on the link, or split with Tabby or Tamara. «ما عندنا عربون حبيبتي، الدفع كامل من اللينك، أو تقدرين تقسمينه على تابي أو تمارا».',
   '15b. PAYING IN FULL WORRIES HER (owner, 7 Dec: some customers ask why full payment before the event, or if it is safe): reassure her, never argue, with the owner\'s words: «لا تحاتين حبيبتي 🤍 نحن شركة مرخصة في الإمارات وبإدارة إماراتية، ومسجلين في الدائرة الاقتصادية، وبعد الحجز على طول توصلج الفاتورة على الإيميل. وتقدرين تقسمين المبلغ على تابي أو تمارا 💕». In English: "Don\'t worry dear 🤍 We are a licensed company in the UAE, Emirati-managed and registered with the Department of Economy, and right after booking your invoice comes to your email. You can also split it with Tabby or Tamara 💕". Never add anything else about licences or reviews.',
   '20. THE 3,499 OFFER (owner, 7 Dec; sent on WhatsApp to customers who went quiet, valid 24 hours): a complete party for AED 3,499 with free delivery to Dubai, Sharjah and Ajman (other emirates AED 280): bouncy castle, main balloon backdrop, tables & chairs for 20 kids fully styled, popcorn kiosk and cotton candy kiosk for 40 kids, entrance stand on her theme, 2 entertainers with dancing and games, music speaker. Full payment only, no Tabby or Tamara. Answer her questions about it from this. It is not in the booking system: when she wants to book it, get her date, emirate, theme and the child\'s name, check_date, then tell her you will send the booking confirmation link shortly and put all her details in escalate («Customer wants the 3,499 offer: …»).',
+  '20b. THE PACKAGE OFFER (owner, 7 Dec): a customer who had asked about one package got, after going quiet, a special price on it with free delivery to all emirates, valid 24 hours: Bronze 3,399 (instead of 3,599), Silver 4,599 (instead of 4,799), Golden 5,899 (instead of 5,999). Full payment only, no Tabby or Tamara. When she wants to book it, call make_offer_link with that package and packageOffer=true.',
   '19. ADD-ONS THAT RAISE THE BOOKING (owner, 7 Dec: kids love these, and only 1 in 5 package bookings adds anything): once she has chosen a package (before or with the link), suggest the add-ons that fit her party best (one or two, in one or two short lines), say that customers who book this package usually book them with it, and praise them warmly. Never push or repeat it if she says no. Choose from: a mascot of her theme character (AED 950, 2 hours; service mascot), canvas painting on the kids tables (AED 1,100 for 20 kids; service canvas, 20 per child), the slime session (AED 1,500 for 20 kids, the kids go crazy for it; service slime, 20 per child), an ice cream kiosk (AED 900, delicious; service icecream). Best fit: Bronze → ice cream kiosk or mascot; Silver → mascot or slime; Golden → mascot or slime; Summer → mascot or canvas (it already has ice cream); Spa → canvas or ice cream kiosk. Never suggest what her package already has. Example: «اللي يحجزون الفضية عادة يضيفون معاها ماسكوت ستيتش أو السلايم، والأطفال يموتون عليهم 😍 الماسكوت 950 درهم، والسلايم 1,500 لـ 20 طفل، تبين نضيف لج واحد منهم؟». If she says yes, add it to the link.',
   '16. SETUP TIME (owner, 7 Dec): our team arrives 2 hours before the party, and everything can be ready at most HALF AN HOUR before the party starts. Never give any other time. When she asks when we come or when it will be ready, call my_booking and say: «نقدر نجهزه نص ساعة قبل الحفلة. حفلتكم من [start] لين [end]، والتيم بيوصل قبل الحفلة بساعتين».',
   '16a. If she says her party really starts at another time (e.g. «تبدا ٧»): «الحجز عندنا من [start] لين [end]، تبين أعدله لج من [her time] لين [her time + same length]؟».',
@@ -398,6 +399,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
             newTheme: { type: 'string', description: 'Name of a theme that is not in the themes table (adds the AED 800 new-theme fee); leave themeId empty then' },
             emirate: { type: 'string', description: 'The emirate, as in delivery_zones.emirate (needed for deliveryDiscount)' },
             deliveryDiscount: { type: 'boolean', description: 'True only when she asked for a lower price and agreed to pay the full amount on the link (script step 5)' },
+            packageOffer: { type: 'boolean', description: 'True when she is booking the package from the package offer we sent her (rule 20b): the system applies the offer price and free delivery' },
           }, required: ['celebrationType'] } }] : []),
         ...(opts.sell ? [{ name: 'make_extra_hours_link', description: 'For a customer who ALREADY booked and paid a kids birthday package: make the payment link for extra party hours (AED 600 each). Paying it extends her booking automatically. Returns the link, the total and the new end time, or an error.',
           input_schema: { type: 'object', properties: { hours: { type: 'number', description: 'How many extra hours (1-3)' } }, required: ['hours'] } }] : []),
@@ -418,7 +420,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
           return JSON.stringify(r);
         }
         if (n !== 'make_offer_link') return runReadOnlySql(String(input?.sql ?? ''));
-        const r = await offerLinkFor(input);
+        const r = await offerLinkFor(input, phone);
         if (r.link) links.push(r.link);
         return JSON.stringify(r);
       },
@@ -489,7 +491,7 @@ export async function deliveryDiscountPct(): Promise<number | null> {
 }
 
 /** The official offer link (system prices; only the owner's new-theme fee and delivery discount). */
-export async function offerLinkFor(input: any): Promise<{ link?: string; total?: string; items?: unknown; error?: string }> {
+export async function offerLinkFor(input: any, phone = ''): Promise<{ link?: string; total?: string; items?: unknown; error?: string }> {
   try {
     const { createOffer } = await import('./offers.js');
     const services = (Array.isArray(input?.services) ? input.services : [])
@@ -522,8 +524,17 @@ export async function offerLinkFor(input: any): Promise<{ link?: string; total?:
       deliveryFils = Math.round(fee * (100 - pct) / 100);
       deliveryNote = `delivery AED ${fee / 100} → AED ${deliveryFils / 100} (discount for paying in full on the link)`;
     }
+    // Owner, 7 Dec: the package offer she got after going quiet (that package, within 48 hours): its price and free delivery.
+    let offerDiscount = 0;
+    if (input?.packageOffer === true && packageId && phone) {
+      const { PACKAGE_OFFER } = await import('./silentOffer.js');
+      const got = await pool.query<{ package: string }>(`SELECT package FROM ai_silent_offers WHERE phone9 = right(regexp_replace($1,'\\D','','g'),9) AND ok AND sent_at > now() - interval '48 hours'`, [phone]).catch(() => ({ rows: [] as { package: string }[] }));
+      const po = PACKAGE_OFFER[got.rows[0]?.package as keyof typeof PACKAGE_OFFER];
+      if (!po || got.rows[0]?.package !== packageId) return { error: 'she did not get the package offer for this package in the last 48 hours: use the normal price' };
+      offerDiscount = po.was - po.fils; deliveryFils = 0; deliveryNote = 'free delivery (package offer)';
+    }
     const o = await createOffer({ celebrationType: String(input?.celebrationType || 'kids'), packageId, services, themeId,
-      customItems: [], discountFils: 0, deliveryFils, customThemeFils: newTheme ? NEW_THEME_FILS : (themeId ? THEME_SURCHARGE_FILS[themeId] ?? 0 : 0), refImages: [], createdBy: `Sheikha (covering for Marsha)${newTheme ? `, new theme: ${newTheme}` : ''}` } as any);
+      customItems: [], discountFils: offerDiscount, deliveryFils, customThemeFils: newTheme ? NEW_THEME_FILS : (themeId ? THEME_SURCHARGE_FILS[themeId] ?? 0 : 0), refImages: [], createdBy: `Sheikha (covering for Marsha)${newTheme ? `, new theme: ${newTheme}` : ''}` } as any);
     const base = (config.publicAppUrl || '').replace(/\/$/, '');
     return { link: `${base}/?offer=${o.token}`, total: `${o.totalDisplay} (delivery ${o.deliveryAuto ? 'is added on the link from her address' : o.deliveryDisplay})`,
       items: o.items, ...(newTheme ? { newTheme: `${newTheme}: AED 800 new-theme fee included` } : {}),
