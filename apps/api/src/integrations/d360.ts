@@ -133,8 +133,29 @@ export async function bookingQuestionLangs(): Promise<Set<string>> {
   bqCache = { at: Date.now(), ok };
   return ok;
 }
+/**
+ * Owner, 7 Dec: the template already says «Hi {{1}} … This is Eventana about your party on {{2}} … one detail: {{3}}. Please reply here».
+ * Sheikha writes a whole message, so strip its own greeting, "this is Eventana", the party date and the thanks,
+ * and keep only the question itself. The customer's name moves to {{1}} when it was only in the greeting.
+ */
+export function cleanBookingQuestion(question: string, name = ''): { name: string; question: string } {
+  let q = String(question ?? '').replace(/\s+/g, ' ').trim();
+  let n = String(name ?? '').trim();
+  const greet = /^(?:hi|hello|hey|dear|هلا|هلا والله|مرحبا|أهلاً|اهلا)\s*([^\s,،.!🎈🌿💕💖😊]*)?\s*[,،.!]?\s*(?:[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\s*)*/iu;
+  const m = greet.exec(q);
+  if (m) { if (!n && m[1] && !/^(dear|there|all)$/i.test(m[1])) n = m[1]; q = q.slice(m[0].length).trim(); }
+  q = q.replace(/^(?:this is|it'?s|we are|معاكم|معج|معك)\s+(?:eventana|إيفنتانا|ايفنتانا)[^.!،,]*[.!،,]?\s*(?:[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\s*)*/iu, '').trim();
+  q = q.replace(/^(?:for|about|regarding)\s+your\s+(?:party|event|celebration)[^,]*,\s*/i, '').trim();
+  q = q.replace(/^(?:بخصوص|عشان)\s+حفلت(?:كم|ج|ك)[^،,]*[،,]\s*/u, '').trim();
+  q = q.replace(/\s*(?:thank you|thanks|شكراً|شكرا)[^.!?]*[.!]*\s*(?:[\u{1F300}-\u{1FAFF}\u2600-\u27BF]\s*)*$/iu, '').trim();
+  q = q.replace(/[.!؟?\s]+$/u, '');
+  if (q && /^[A-Z][a-z]/.test(q) && !/^I\b/.test(q)) q = q[0]!.toLowerCase() + q.slice(1);
+  return { name: n, question: q.slice(0, 300) };
+}
+
 export async function sendBookingQuestion0777(to: string, lang: 'en' | 'ar', name: string, date: string, question: string): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
-  const params = [name || (lang === 'ar' ? 'حبيبتي' : 'dear'), date, question.replace(/\s+/g, ' ').trim().slice(0, 300)];
+  const c = cleanBookingQuestion(question, name);
+  const params = [c.name || (lang === 'ar' ? 'حبيبتي' : 'dear'), date, c.question || question.replace(/\s+/g, ' ').trim().slice(0, 300)];
   const text = BOOKING_Q_BODIES[lang].text.replace('{{1}}', params[0]!).replace('{{2}}', params[1]!).replace('{{3}}', params[2]!);
   const k = await key();
   if (!k) return { ok: false, error: 'd360_key_missing', text };
