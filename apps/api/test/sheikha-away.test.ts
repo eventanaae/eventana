@@ -75,6 +75,8 @@ describe('12-hour times (owner, 7 Dec)', () => {
     expect(to12h('at 10:00 AM')).toBe('at 10:00 AM');
     expect(to12h('EV-2026-0279, receipt 1753, +971 50 113 5815')).toBe('EV-2026-0279, receipt 1753, +971 50 113 5815');
     expect(to12h('https://maps.google.com/?q=24.08,55.73')).toBe('https://maps.google.com/?q=24.08,55.73');
+    expect(to12h('التيم بيوصل الساعة ٤ وكل شي جاهز ٥:٣٠ المسا، الساعة بـ ٦٠٠ درهم')).toBe('التيم بيوصل الساعة 4 وكل شي جاهز 5:30 المسا، الساعة بـ 600 درهم');
+    expect(to12h('من ١٨:٠٠ لين ٢٢:٠٠')).toBe('من 6:00 PM لين 10:00 PM');
   });
 });
 

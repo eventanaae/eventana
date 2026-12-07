@@ -85,7 +85,10 @@ export async function restoreMarshaTuesday(): Promise<void> { await applyWeekDay
  * "18:00" → "6:00 PM", "18:00 to 22:00" → "6:00 PM to 10:00 PM". Times already followed by AM/PM are kept.
  */
 export function to12h(text: string): string {
-  return String(text ?? '').replace(/(?<![\d:/.\w])([01]?\d|2[0-3]):([0-5]\d)(?!\d|:\d|\s?(?:am|pm|AM|PM|a\.m|p\.m|ص|م\b))/g, (_m, h: string, mm: string) => {
+  // Owner, 7 Dec («الارقام بس دوم تكتبها انقلش»): digits are always English (٦ → 6).
+  const western = String(text ?? '').replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (d) => String((d.charCodeAt(0) & 0xf) % 10));
+  // A time already said the Arabic way («5:30 المسا», «10 بالليل») is left as it is.
+  return western.replace(/(?<![\d:/.\w])([01]?\d|2[0-3]):([0-5]\d)(?!\d|:\d|\s?(?:am|pm|AM|PM|a\.m|p\.m|ص|م\b)|\s*(?:ال|بال)?(?:مسا|مساء|صبح|صباح|ظهر|عصر|ليل|فجر))/g, (_m, h: string, mm: string) => {
     const n = Number(h);
     return `${n % 12 === 0 ? 12 : n % 12}:${mm} ${n < 12 ? 'AM' : 'PM'}`;
   });
