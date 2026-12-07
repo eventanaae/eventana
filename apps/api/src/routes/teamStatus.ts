@@ -577,6 +577,19 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     return { text: await (await import('../domain/shammaMorning.js')).shammaMorningText() };
   });
+  // Owner, 7 Dec: Gulf voices (Microsoft) for the drama reels. Office key only; Arabic voices only.
+  app.post('/api/team/tts', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const ssml = String((request.body as { ssml?: unknown } | null)?.ssml ?? '');
+    if (!ssml || ssml.length > 8000) return reply.code(400).send({ error: 'ssml required (max 8000 chars)' });
+    const voices = [...ssml.matchAll(/<voice[^>]*name=["']([^"']+)["']/g)].map((m) => m[1]!);
+    if (!voices.length || voices.some((v) => !/^ar-[A-Z]{2}-[A-Za-z]+Neural$/.test(v))) return reply.code(400).send({ error: 'Arabic neural voices only' });
+    const { synthesize } = await import('../integrations/stt.js');
+    const audio = await synthesize(ssml);
+    if (!audio) return reply.code(502).send({ error: 'speech service failed' });
+    return reply.header('content-type', 'audio/mpeg').send(audio);
+  });
   app.post('/api/team/stt/test', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
