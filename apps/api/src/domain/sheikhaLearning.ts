@@ -87,17 +87,22 @@ export async function learnFromWeek(): Promise<{ ok: boolean; lessons?: string; 
       // Once a week and small: 'normal' so the daily cap for background jobs never skips it.
       priority: 'normal',
       model: config.anthropic.shammaModel,
-      maxTokens: 3000, timeoutMs: 240000,
+      maxTokens: 6000, timeoutMs: 280000,
       system: `You are Sheikha, the WhatsApp sales assistant of Eventana (kids parties, UAE). Every week you learn from real results to sell better.
 Rewrite your LESSONS: short, practical bullet points (max 25 bullets, under 500 words, English with the exact Arabic phrases that worked) about what customers like and book most (packages, themes, add-ons), which replies and offers got answers and bookings, what made customers stop, and how to answer better.
 Keep last week's lessons that are still true, drop the ones this week's results contradict, add new ones. Base every lesson on the chats or numbers given; no guesses.
 You may NOT change prices, discounts, delivery fees, payment rules or any owner rule: those come from the owner and the catalogue, never from lessons.
 Then write a SUMMARY for the owner in Gulf Arabic (4-6 short lines, English digits): what you learned this week and what you will do differently.
-Answer as JSON: {"lessons": "...", "summary_ar": "..."}`,
+Answer in exactly this format, nothing else:
+===LESSONS===
+(the bullets)
+===SUMMARY_AR===
+(the Arabic lines)`,
       prompt: `LAST WEEK'S LESSONS:\n${before || '(none yet)'}\n\nNUMBERS (bookings, add-ons, themes: last ${(stats as { periodDays: number }).periodDays} days; offers: last 7 days):\n${JSON.stringify(stats)}\n\nTHIS WEEK'S CHATS:\n${chats}`,
     });
     if (!out) return { ok: false, error: 'no answer from the model (credit or budget)' };
-    const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)) as { lessons?: string; summary_ar?: string };
+    const lm = out.split('===SUMMARY_AR===');
+    const j = { lessons: (lm[0] ?? '').replace('===LESSONS===', '').trim(), summary_ar: (lm[1] ?? '').trim() };
     const lessons = String(j.lessons ?? '').trim();
     if (!lessons) return { ok: false, error: 'empty lessons' };
     await setSetting('sheikha_lessons', { lessons, summary_ar: j.summary_ar ?? '', at: new Date().toISOString(), stats });
