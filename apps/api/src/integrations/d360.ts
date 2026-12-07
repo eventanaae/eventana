@@ -152,13 +152,13 @@ export async function sendBookingQuestion0777(to: string, lang: 'en' | 'ar', nam
 
 /** Owner, 7 Dec: two MARKETING templates to re-contact website leads (submitted for Meta review; used only when the owner says). */
 export const WEB_LEAD_TEMPLATES: Array<{ name: string; lang: 'ar' | 'en'; header: string; body: string; footer: string; buttons: string[]; example: string[] }> = [
-  { name: 'web_lead_followup', lang: 'ar', header: 'إيفنتانا 🎈', footer: 'إيفنتانا لتنظيم الحفلات', buttons: ['أبي الباقات', 'أكلمكم بعدين', 'إيقاف العروض'], example: ['ايمان', 'حفلتكم', 'WELCOME10'],
+  { name: 'web_lead_followup', lang: 'ar', header: 'إيفنتانا', footer: 'إيفنتانا لتنظيم الحفلات', buttons: ['أبي الباقات', 'أكلمكم بعدين', 'إيقاف العروض'], example: ['ايمان', 'حفلتكم', 'WELCOME10'],
     body: 'هلا {{1}} 🌸\nشفنا إنج تواصلتي ويانا من موقع إيفنتانا، وحابين نساعدج في التحضير لـ {{2}}.\nعندنا ثيمات للأطفال والبنات والمواليد، والتوصيل لكل الإمارات.\nولأنج من زوار الموقع، لج خصم 10% على أول حجز بكود {{3}} ✨\nتبين نرسل لج الباقات والأسعار؟' },
-  { name: 'web_lead_followup', lang: 'en', header: 'Eventana 🎈', footer: 'Eventana Events', buttons: ['Send packages', 'Maybe later', 'Stop promotions'], example: ['Lisa', 'your celebration', 'WELCOME10'],
+  { name: 'web_lead_followup', lang: 'en', header: 'Eventana', footer: 'Eventana Events', buttons: ['Send packages', 'Maybe later', 'Stop promotions'], example: ['Lisa', 'your celebration', 'WELCOME10'],
     body: "Hi {{1}} 🌸\nYou reached out to us through the Eventana website, and we'd love to help you plan {{2}}.\nWe have themes for kids, girls and newborns, with delivery across the UAE.\nAs a website visitor, you get 10% off your first booking with code {{3}} ✨\nShall we send you our packages and prices?" },
-  { name: 'web_checkout_reminder', lang: 'ar', header: 'حفلتج تنتظرج 🎉', footer: 'إيفنتانا لتنظيم الحفلات', buttons: ['أبي أكمل الحجز', 'عندي سؤال', 'إيقاف العروض'], example: ['بدريه', 'الأميرات', '27 ديسمبر'],
+  { name: 'web_checkout_reminder', lang: 'ar', header: 'حفلتج تنتظرج', footer: 'إيفنتانا لتنظيم الحفلات', buttons: ['أبي أكمل الحجز', 'عندي سؤال', 'إيقاف العروض'], example: ['بدريه', 'الأميرات', '27 ديسمبر'],
     body: 'هلا {{1}} 💕\nلاحظنا إنج بديتي حجز ثيم {{2}} بتاريخ {{3}} وما كمل الدفع.\nالتاريخ للحين متوفر، بس الويكند يتعبى بسرعة.\nإذا عندج أي سؤال عن الوقت أو الدفع (تابي، تمارا أو البطاقة)، ردي علينا هني ونساعدج.' },
-  { name: 'web_checkout_reminder', lang: 'en', header: 'Your party is waiting 🎉', footer: 'Eventana Events', buttons: ['Complete my booking', 'I have a question', 'Stop promotions'], example: ['Sara', 'Frozen', '27 December'],
+  { name: 'web_checkout_reminder', lang: 'en', header: 'Your party is waiting', footer: 'Eventana Events', buttons: ['Complete my booking', 'I have a question', 'Stop promotions'], example: ['Sara', 'Frozen', '27 December'],
     body: "Hi {{1}} 💕\nWe noticed you started booking the {{2}} theme for {{3}} but didn't finish the payment.\nThe date is still available, but weekends fill up fast.\nIf you have any question about timing or payment (Tabby, Tamara or card), just reply here and we'll help." },
 ];
 export async function createWebLeadTemplates(): Promise<Array<{ name: string; lang: string; ok: boolean; status?: number; body: string }>> {
