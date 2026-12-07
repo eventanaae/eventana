@@ -89,7 +89,7 @@ async function playbook(): Promise<string> {
 }
 
 /** Sheikha's decision for one message: who is writing and what to answer. No side effects. */
-export async function think(phone: string, text: string): Promise<{ who: string; reply: string; escalate: string }> {
+export async function think(phone: string, text: string, opts: { cheap?: boolean } = {}): Promise<{ who: string; reply: string; escalate: string }> {
     const { lookups, teamRules } = await import('./sheikha.js');
     const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
     const system = [
@@ -108,7 +108,9 @@ export async function think(phone: string, text: string): Promise<{ who: string;
     ].join('\n');
     const out = await generateWithTools({
       priority: 'essential',
-      system, prompt: `The latest message in this chat: ${text.slice(0, 1500)}`, maxTokens: 6000, maxSteps: 5, model: config.anthropic.sheikhaModel,
+      system, prompt: `The latest message in this chat: ${text.slice(0, 1500)}`, maxTokens: 6000, maxSteps: 5,
+      // Shadow drafts (nobody reads them live) stay on the cheap model; real sends use Sheikha's top model (owner, 7 Dec).
+      model: opts.cheap ? config.anthropic.assistantModel : config.anthropic.sheikhaModel,
       tools: [{ name: 'query_db', description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database (max 200 rows, JSON).',
         input_schema: { type: 'object', properties: { sql: { type: 'string' } }, required: ['sql'] } }],
       runTool: async (_n, input) => runReadOnlySql(String(input?.sql ?? '')),
@@ -143,7 +145,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage): Promise<void>
         AND created_at > now() - interval '6 hours' LIMIT 1`, [tail9(msg.phone)]);
     if (human.rowCount && mode === 'live') { await pool.query(`UPDATE ai_customer_replies SET status='paused_human' WHERE id=$1`, [id]); return; }
 
-    const { who, reply, escalate } = await think(msg.phone, msg.text);
+    const { who, reply, escalate } = await think(msg.phone, msg.text, { cheap: mode === 'shadow' });
     if (who !== 'customer') {
       await rememberKind(msg.phone, who);
       await pool.query(`UPDATE ai_customer_replies SET status='not_customer', error=$2 WHERE id=$1`, [id, who]);
