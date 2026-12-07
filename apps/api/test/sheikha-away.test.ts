@@ -106,3 +106,12 @@ describe('Polo theme fee (owner, 7 Dec)', () => {
     expect(THEME_SURCHARGE_FILS.t3).toBe(120_000);
   });
 });
+
+describe('link words (owner, 7 Dec)', () => {
+  it('says booking confirmation link, never payment link', async () => {
+    const { linkWords } = await import('../src/domain/sheikhaCustomer.js');
+    expect(linkWords('لينك الدفع: https://x')).toBe('لينك تأكيد الحجز: https://x');
+    expect(linkWords('هذا لنك الدفع')).toBe('هذا لينك تأكيد الحجز');
+    expect(linkWords('Here is the payment link')).toBe('Here is the booking confirmation link');
+  });
+});

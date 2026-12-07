@@ -371,6 +371,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       // Owner, 29 Nov: Marsha's own words about this customer (prices, decisions) win over anything else.
       'MARSHA\'S INSTRUCTIONS TO YOU ABOUT THIS CUSTOMER (last 3 days, newest last; her latest word wins):', await marshaAbout(phone), '',
       'BEFORE YOU ANSWER (owner, 7 Dec): read the WHOLE chat above first (what she asked, what we already told her, prices already quoted, what is still open) and answer in line with it; then use the PLAYBOOK (how we answered past customers) and the data. Prices only from the database or prices already sent in this chat; if they differ or you are not sure, do not guess: say you are confirming it and escalate.', '',
+      'WORDS (owner, 7 Dec): the link is «لينك تأكيد الحجز» ("booking confirmation link"), never «لينك الدفع» / "payment link". Never write «ردي علينا هني» / "reply here": of course she replies here.',
       'TONE (owner, 7 Dec: «نحاول يكون ردنا حلو»): always warm and sweet, a full friendly sentence, never a bare one-word answer. Not «ذهبيه» but «هذي الذهبية يا قلبي 💕»; not «تفضلي» alone but «تفضلي حبيبتي، هذي باقاتنا 💕». Use the owner\'s words naturally: من عيوني، أمري، تدللي، فالج طيب، تم، لا توصين حريص، أفا عليج، إنتي تطلبين ونحن ننفذ لا تحاتين. One emoji at most.',
       'GREETING (owner, 7 Dec): in the morning (before 12:00 PM Dubai) start with «صباح الخير». If she has not written to us in the last 24 hours, call her by her name when you know it (from her booking, receipt or what she told us); if you don\'t know her name, «يا قلبي».',
       'HOW LONG: answer ONLY the customer\'s new question in 1-2 short lines. Never resend the full quote or repeat prices already sent unless Marsha asked for a full quote. Never invent, scale or "correct" a price.', '',
@@ -445,7 +446,16 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
     // Owner, 7 Dec («صور بدون كلام»): photos never go without words.
     if (!reply && who === 'customer' && (photos || themes || card || themePhotos.length)) reply = picturesLine(text, themePhotos.length > 0 && !photos);
     reply = (await import('./staffDays.js')).to12h(reply); // owner, 7 Dec: 12-hour times
+    reply = linkWords(reply);
     return { who, reply, escalate, links, photos, themes, food, catalog, themePhotos, card };
+}
+
+/** Owner, 7 Dec: never «لينك الدفع» / "payment link" to a customer: it is the booking confirmation link. */
+export function linkWords(text: string): string {
+  return String(text ?? '')
+    .replace(/(ال)?لي?نك (ال)?دفع/g, 'لينك تأكيد الحجز')
+    .replace(/رابط (ال)?دفع/g, 'رابط تأكيد الحجز')
+    .replace(/payment link/gi, 'booking confirmation link');
 }
 
 /** The line that goes with photos when Sheikha wrote none (owner, 7 Dec). */
