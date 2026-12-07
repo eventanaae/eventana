@@ -48,14 +48,75 @@ export async function marshaAway(now = new Date()): Promise<'day_off' | 'night' 
   return h >= 22 || h < 9 ? 'night' : null;
 }
 
-/** The selling rules for when Marsha is away (added to the owner's master prompt). */
+/** The three package cards the owner sends (owner, 7 Dec). Served by the customer site. */
+export const PACKAGE_PHOTOS = ['bronze', 'silver', 'golden'].map((k) => `https://eventanauae.com/packages/${k}.jpg`);
+
+/** The owner's exact theme-list message (7 Dec). */
+export const THEME_LIST_AR = `عندنا أكثر من 30 ثيم مميز، وكل ثيم بيكون مصمم باسم الطفل ليضيف لمسة خاصة ومميزة! 💖✨
+
+🌴 Jungle
+🍄 Super Mario
+🎀 Barbie
+👑 Disney Princess
+👶🏼 Cocomelon
+❄️ Frozen
+🪐 Space
+🧜🏻‍♀️ Mermaid
+🦋 Butterfly
+🕷️ Spider Man
+🍥 Cinnamon
+🌺 Lilo
+🧚‍♀️ Fairy
+🎀 Hello Kitty
+🎀 Bow
+🐎 Horses
+🦕 Dinosaur
+🚗 Cars
+⚽️ Football
+🐥 Old MacDonald’s
+🦄 Unicorn
+🎪 Carnaval
+🧸 Teddy Bear
+👩🏼 Princess Peach
+💘 Angel and Stitch
+🏇🏼 Toy Story
+🧸 Masha & The Bear
+🐾 Paw Patrol
+💜 Kpop Demon Hunter
+🍌 Minions
+💛 Retro Mickey
+💕 Gabby’s Dollhouse
+🩵 Cinderella
+✨ Fancy Nancy
+🌺 Moana
+🦩 Flamingo
+❤️ Snow White
+🍓 Strawberry
+⚡️ Power Puff Girls
+
+لو تحتاجين صور للثيمات، ممكن نرسلها لج! 📸✨
+
+وإذا تبين ثيم خاص مب موجود في القائمة، نقدر نصممه وننفذه لج مقابل رسوم إضافية قدرها 800 درهم. 💖`;
+
+export const THEME_LIST_EN = THEME_LIST_AR
+  .replace('عندنا أكثر من 30 ثيم مميز، وكل ثيم بيكون مصمم باسم الطفل ليضيف لمسة خاصة ومميزة! 💖✨', 'We have 30+ lovely themes, and every theme is designed with your child\'s name for a special personal touch! 💖✨')
+  .replace('لو تحتاجين صور للثيمات، ممكن نرسلها لج! 📸✨', 'If you\'d like photos of any theme, we can send them! 📸✨')
+  .replace('وإذا تبين ثيم خاص مب موجود في القائمة، نقدر نصممه وننفذه لج مقابل رسوم إضافية قدرها 800 درهم. 💖', 'And if you want a special theme that isn\'t on the list, we can design it for an extra AED 800. 💖');
+
+/** New (custom) theme fee, owner 7 Dec. */
+export const NEW_THEME_FILS = 80_000;
+
+/** The selling script for when Marsha is away (owner, 7 Dec; her exact steps). */
 export const AWAY_SALES_RULES = [
-  'YOU ARE COVERING FOR MARSHA RIGHT NOW (owner, 7 Dec): Marsha is away, so you handle this customer yourself and your goal is a booking. Answer fully and warmly, then move her one step closer to booking.',
-  '- Prices, packages, themes, add-ons and delivery only from the database (packages, services, themes, delivery zones) or what our team already told her in this chat. Never a discount, a free item or a special deal: those are only the owner\'s (through Marsha). Never offer the «Eventana Exclusive» package.',
-  '- Package photos/price list: if the team already sent them in this chat, refer to them; otherwise list the packages with their prices in short lines.',
-  '- When she has chosen (package + theme, and any add-ons), make the official booking link with make_offer_link: the system prices it, she fills her details and date and pays on it, and paying is what reserves the date. Send the link with the total the tool returns, in one or two lines. Never say a date is reserved or confirmed before she has paid.',
-  '- Availability: never promise a date is free; say the link shows the available times when she picks the date.',
-  '- Anything you can\'t answer from the data (a new theme, unusual customisation, corporate/wedding, complaint, refund, a price that isn\'t in the system): tell her naturally you\'re checking with the team, and put the exact question in escalate.',
+  'YOU ARE COVERING FOR MARSHA RIGHT NOW (owner, 7 Dec): Marsha is away, so you handle this customer yourself and your goal is a booking. Follow the owner\'s script exactly:',
+  '1. She names a theme: tell her we can do it on any package she likes, and set sendPackagePhotos=true (the 3 package cards go before your text).',
+  '2. She asks about the packages or prices: set sendPackagePhotos=true AND sendThemeList=true (the owner\'s theme list goes after the cards); your own reply is then one short line (e.g. «أي باقة عجبتج؟ ومتى الحفلة؟») or empty. For an English-speaking customer the theme list goes in English automatically.',
+  '3. A theme that is NOT in the list / not in the themes table: there is an extra fee of AED 800 for a new custom theme.',
+  '4. Delivery: the fee per emirate from delivery_zones (fee_fils ÷ 100). We don\'t deliver to Al Gharbia.',
+  '5. She asks for a lower price («نقصي», «راعيني», «خصم»): «هذي أفضل الأسعار يا قلبي، بس لو بتدفعين المبلغ كامل من اللينك بنسوي لج خصم على التوصيل». When she accepts, the link is made with deliveryDiscount=true (the system applies it). Never any other discount, free item or deal, and never the «Eventana Exclusive» package.',
+  '6. When she confirms what she wants: call make_offer_link (package + theme or newTheme + add-ons + emirate), then send her the list of the items she chose with their prices, the delivery, the total and the payment link, in short lines. Paying on the link is what reserves the date: never say a date is booked before she pays, and never promise a date is free.',
+  '7. Anything that is not a kids\' birthday party (corporate, school, wedding, adults, baby shower questions you can\'t answer from the data, complaints, refunds): «بشيك وبرد عليج» and put the exact question in escalate.',
+  '- If the team already sent the cards or the theme list in this chat, don\'t send them again; just answer.',
   '- If our team is in the middle of something with her (a quote, a custom design, a complaint), don\'t change it: answer only what is safe and escalate the rest.',
 ].join('\n');
 
@@ -115,7 +176,7 @@ async function playbook(): Promise<string> {
 }
 
 /** Sheikha's decision for one message: who is writing and what to answer. No side effects. */
-export async function think(phone: string, text: string, opts: { cheap?: boolean; sell?: boolean } = {}): Promise<{ who: string; reply: string; escalate: string; links: string[] }> {
+export async function think(phone: string, text: string, opts: { cheap?: boolean; sell?: boolean } = {}): Promise<{ who: string; reply: string; escalate: string; links: string[]; photos: boolean; themes: boolean }> {
     const { lookups, teamRules } = await import('./sheikha.js');
     const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
     const system = [
@@ -147,6 +208,9 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
             packageId: { type: 'string', description: 'packages.id, or empty for add-ons only' },
             themeId: { type: 'string', description: 'themes.id, or empty' },
             services: { type: 'array', items: { type: 'object', properties: { serviceId: { type: 'string' }, quantity: { type: 'number' } }, required: ['serviceId', 'quantity'] } },
+            newTheme: { type: 'string', description: 'Name of a theme that is not in the themes table (adds the AED 800 new-theme fee); leave themeId empty then' },
+            emirate: { type: 'string', description: 'The emirate, as in delivery_zones.emirate (needed for deliveryDiscount)' },
+            deliveryDiscount: { type: 'boolean', description: 'True only when she asked for a lower price and agreed to pay the full amount on the link (script step 5)' },
           }, required: ['celebrationType'] } }] : [])],
       runTool: async (n, input) => {
         if (n !== 'make_offer_link') return runReadOnlySql(String(input?.sql ?? ''));
@@ -159,19 +223,30 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
           who: { type: 'string', enum: ['customer', 'supplier', 'part_timer', 'staff', 'other'], description: 'Who is writing: a customer (or someone asking about a party), a supplier/vendor, a part-timer/freelancer (clown, face painter, driver), Eventana staff, or other (spam, personal).' },
           reply: { type: 'string', description: 'The WhatsApp message to send if who=customer: ONLY the answer to their new question, 1-2 short lines; empty if no reply is needed (ok/thanks).' },
           escalate: { type: 'string', description: 'Exact question for Marsha if needed, else empty.' },
+          ...(opts.sell ? {
+            sendPackagePhotos: { type: 'boolean', description: 'Send the 3 package cards before your text (script steps 1 and 2).' },
+            sendThemeList: { type: 'boolean', description: "Send the owner's theme list after the cards (script step 2)." },
+          } : {}),
         }, required: ['who', 'reply', 'escalate'] } },
     });
-    let reply = '', escalate = '', who = 'customer';
+    let reply = '', escalate = '', who = 'customer', photos = false, themes = false;
     if (out) {
-      try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); }
+      try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); photos = opts.sell === true && j.sendPackagePhotos === true; themes = opts.sell === true && j.sendThemeList === true; }
       catch { reply = ''; }
     }
     // Never send a booking link the system didn't make in this answer.
     if (reply && /\?offer=/.test(reply) && !links.some((l) => reply.includes(l))) { escalate = escalate || 'Sheikha wrote a booking link that was not made by the system; please check this chat.'; reply = ''; }
-    return { who, reply, escalate, links };
+    return { who, reply, escalate, links, photos, themes };
 }
 
-/** The official offer link (system prices, no discount, no custom items). */
+/** Owner, 7 Dec: the delivery discount (percent) for paying in full on the link. Not set = not offered. */
+export async function deliveryDiscountPct(): Promise<number | null> {
+  const r = await pool.query<{ v: string }>(`SELECT value #>> '{}' AS v FROM settings WHERE key = 'away_delivery_discount_pct'`).catch(() => ({ rows: [] as { v: string }[] }));
+  const n = Number(r.rows[0]?.v);
+  return Number.isFinite(n) && n > 0 && n <= 100 ? n : null;
+}
+
+/** The official offer link (system prices; only the owner's new-theme fee and delivery discount). */
 export async function offerLinkFor(input: any): Promise<{ link?: string; total?: string; items?: unknown; error?: string }> {
   try {
     const { createOffer } = await import('./offers.js');
@@ -189,10 +264,22 @@ export async function offerLinkFor(input: any): Promise<{ link?: string; total?:
       const ok = await pool.query(`SELECT 1 FROM themes WHERE id = $1`, [themeId]);
       if (!ok.rowCount) return { error: `no theme with id ${themeId}` };
     }
+    const newTheme = !themeId ? String(input?.newTheme ?? '').trim() : '';
+    let deliveryFils: number | null = null, deliveryNote = '';
+    if (input?.deliveryDiscount === true) {
+      const pct = await deliveryDiscountPct();
+      if (pct == null) return { error: 'the delivery discount amount is not set yet: tell her you are checking and escalate' };
+      const z = await pool.query<{ fee_fils: number | null }>(`SELECT fee_fils FROM delivery_zones WHERE available AND lower(emirate) = lower($1) LIMIT 1`, [String(input?.emirate ?? '')]);
+      const fee = Number(z.rows[0]?.fee_fils ?? NaN);
+      if (!Number.isFinite(fee)) return { error: 'unknown emirate for delivery (use delivery_zones.emirate)' };
+      deliveryFils = Math.round(fee * (100 - pct) / 100);
+      deliveryNote = `delivery AED ${fee / 100} → AED ${deliveryFils / 100} (discount for paying in full on the link)`;
+    }
     const o = await createOffer({ celebrationType: String(input?.celebrationType || 'kids'), packageId, services, themeId,
-      customItems: [], discountFils: 0, deliveryFils: null, customThemeFils: 0, refImages: [], createdBy: 'Sheikha (covering for Marsha)' } as any);
+      customItems: [], discountFils: 0, deliveryFils, customThemeFils: newTheme ? NEW_THEME_FILS : 0, refImages: [], createdBy: `Sheikha (covering for Marsha)${newTheme ? `, new theme: ${newTheme}` : ''}` } as any);
     const base = (config.publicAppUrl || '').replace(/\/$/, '');
-    return { link: `${base}/?offer=${o.token}`, total: `${o.totalDisplay} (delivery ${o.deliveryAuto ? 'is added on the link from her address' : o.deliveryDisplay})`, items: o.items };
+    return { link: `${base}/?offer=${o.token}`, total: `${o.totalDisplay} (delivery ${o.deliveryAuto ? 'is added on the link from her address' : o.deliveryDisplay})`,
+      items: o.items, ...(newTheme ? { newTheme: `${newTheme}: AED 800 new-theme fee included` } : {}), ...(deliveryNote ? { delivery: deliveryNote } : {}) };
   } catch (e) { return { error: (e as Error).message }; }
 }
 
@@ -225,13 +312,14 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       if (newer.rowCount) { await pool.query(`UPDATE ai_customer_replies SET status='merged_into_next' WHERE id=$1`, [id]); return; }
     }
 
-    const { who, reply, escalate } = await think(msg.phone, msg.text, { cheap: mode === 'shadow', sell: mode === 'away' });
+    const think0 = think(msg.phone, msg.text, { cheap: mode === 'shadow', sell: mode === 'away' });
+    const { who, reply, escalate, photos, themes } = await think0;
     if (who !== 'customer') {
       await rememberKind(msg.phone, who);
       await pool.query(`UPDATE ai_customer_replies SET status='not_customer', error=$2 WHERE id=$1`, [id, who]);
       return;
     }
-    if (!reply && !escalate) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
+    if (!reply && !escalate && !photos && !themes) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
     if (mode === 'shadow') {
       await pool.query(`UPDATE ai_customer_replies SET reply=$2, escalation=$3, status='draft' WHERE id=$1`, [id, reply, escalate || null]);
       return;
@@ -239,6 +327,20 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     // live
     const { sendFrom0777 } = await import('../integrations/d360.js');
     let status = 'sent', error: string | null = null;
+    // Owner's script (7 Dec): the 3 package cards first, then her theme list, then the reply.
+    const r0 = await think0;
+    if (r0.photos) for (const url of PACKAGE_PHOTOS) {
+      const { sendImage0777 } = await import('../integrations/d360.js');
+      const im = await sendImage0777(msg.phone, url).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
+      if (im.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[photo]','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+        [msg.phone, im.messageId ?? `sheikha-${id}-${url.slice(-10)}`]).catch(() => {});
+    }
+    if (r0.themes) {
+      const list = /[\u0600-\u06FF]/.test(msg.text) ? THEME_LIST_AR : THEME_LIST_EN;
+      const t = await sendFrom0777(msg.phone, list);
+      if (t.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+        [msg.phone, t.messageId ?? `sheikha-${id}-themes`, list]).catch(() => {});
+    }
     if (reply) {
       const r = await sendFrom0777(msg.phone, reply);
       if (r.ok) {

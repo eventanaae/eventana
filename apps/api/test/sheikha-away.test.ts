@@ -20,7 +20,25 @@ describe('Sheikha covering for Marsha', () => {
   it('never makes a link for an unknown package or theme, and never with a discount', async () => {
     expect((await offerLinkFor({ celebrationType: 'kids', packageId: 'no-such-package' })).error).toMatch(/no package/);
     expect((await offerLinkFor({ celebrationType: 'kids' })).error).toMatch(/pick a package/);
-    expect(AWAY_SALES_RULES).toMatch(/Never a discount/);
+    expect(AWAY_SALES_RULES).toMatch(/Never any other discount/);
     expect(AWAY_SALES_RULES).toMatch(/Eventana Exclusive/);
+  });
+});
+
+describe("the owner's selling script (7 Dec)", () => {
+  it('has the owner theme list in Arabic and English, with the AED 800 new-theme fee', async () => {
+    const m = await import('../src/domain/sheikhaCustomer.js');
+    expect(m.THEME_LIST_AR).toContain('Power Puff Girls');
+    expect(m.THEME_LIST_AR).toContain('800 درهم');
+    expect(m.THEME_LIST_EN).toContain('AED 800');
+    expect(m.THEME_LIST_EN).not.toMatch(/[؀-ۿ]/);
+    expect(m.NEW_THEME_FILS).toBe(80_000);
+    expect(m.PACKAGE_PHOTOS).toHaveLength(3);
+  });
+  it('offers no delivery discount until the owner sets the amount', async () => {
+    const m = await import('../src/domain/sheikhaCustomer.js');
+    await pool.query(`DELETE FROM settings WHERE key = 'away_delivery_discount_pct'`);
+    expect(await m.deliveryDiscountPct()).toBe(null);
+    expect((await m.offerLinkFor({ celebrationType: 'kids', packageId: 'bronze', deliveryDiscount: true, emirate: 'Dubai' })).error).toMatch(/not set/);
   });
 });
