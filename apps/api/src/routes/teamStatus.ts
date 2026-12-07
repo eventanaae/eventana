@@ -568,6 +568,16 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     void buildPlaybook();
     return { started: true };
   });
+  // Audit 8 Dec: save a corrected playbook (old habits that contradicted the owner's rules removed).
+  app.post('/api/team/playbook/save', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const text = String((request.body as { text?: unknown } | null)?.text ?? '').slice(0, 20000);
+    if (text.trim().length < 500) return reply.code(400).send({ error: 'text required' });
+    await pool.query(`INSERT INTO settings (key, value, updated_by) VALUES ('sheikha_playbook', $1::jsonb, 'ai-team')
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = 'ai-team'`, [JSON.stringify(text)]);
+    return { ok: true, chars: text.length };
+  });
   app.get('/api/team/playbook', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
