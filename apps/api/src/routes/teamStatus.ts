@@ -394,10 +394,6 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
           WHERE s.id = o.id RETURNING s.name, o.old`, [id, Math.round(aed * 100)]);
       if (r.rows[0]) changed.push({ id, name: r.rows[0].name, oldAed: Number(r.rows[0].old) / 100, newAed: aed });
     }
-    for (const it of (Array.isArray(b.packages) ? b.packages : []).slice(0, 20)) {
-      const r = await pool.query(`UPDATE packages SET capacity = $2 WHERE id = $1`, [String(it.id ?? ''), String(it.capacity ?? '').slice(0, 60)]);
-      if (r.rowCount) changed.push(`${it.id}: capacity ${it.capacity}`);
-    }
     const { loadConfig } = await import('../domain/settings.js');
     await loadConfig(pool, { fresh: true }).catch(() => {});
     return { ok: true, changed };
@@ -420,6 +416,10 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
         [String(it.id ?? ''), it.shortDescription == null ? null : String(it.shortDescription).slice(0, 160), it.detail == null ? null : String(it.detail).slice(0, 600),
           it.perPiece === true ? 1 : Math.max(0, Math.min(500, Math.round(Number(it.perPiece) || 0)))]);
       if (r.rowCount) changed.push(`${it.id}: ${it.shortDescription}`);
+    }
+    for (const it of (Array.isArray(b.packages) ? b.packages : []).slice(0, 20)) {
+      const r = await pool.query(`UPDATE packages SET capacity = $2 WHERE id = $1`, [String(it.id ?? ''), String(it.capacity ?? '').slice(0, 60)]);
+      if (r.rowCount) changed.push(`${it.id}: capacity ${it.capacity}`);
     }
     const { loadConfig } = await import('../domain/settings.js');
     await loadConfig(pool, { fresh: true }).catch(() => {});
