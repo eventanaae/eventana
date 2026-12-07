@@ -178,6 +178,17 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const inv = await setInvoiceReminder(r.rows[0].id, Boolean(b.on));
     return { ok: true, number: String(b.number), remindDaily: Boolean(b.on), customer: (inv as any)?.customerName ?? null };
   });
+  /** POST /api/team/invoice-delete { number } — owner, 7 Dec: delete one invoice she named. Returns the full row first, as a backup. */
+  app.post('/api/team/invoice-delete', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const number = String(((request.body ?? {}) as { number?: unknown }).number ?? '').trim();
+    const r = await pool.query(`SELECT * FROM finance_invoices WHERE number = $1 LIMIT 1`, [number]);
+    if (!r.rows[0]) return reply.code(404).send({ error: 'invoice_not_found' });
+    const { deleteInvoice } = await import('../domain/finance.js');
+    await deleteInvoice(r.rows[0].id);
+    return { ok: true, deleted: number, backup: r.rows[0] };
+  });
   app.get('/api/team/refund-check', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
