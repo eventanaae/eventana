@@ -167,6 +167,17 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true, name };
   });
   /** GET /api/team/refund-check — refunds recorded in Ops vs what Stripe/Tabby/Tamara really refunded (read-only at the provider). */
+  /** POST /api/team/invoice-reminder { number, on } — owner, 7 Dec: companies get no automatic payment reminders; Marsha follows them herself. */
+  app.post('/api/team/invoice-reminder', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { number?: unknown; on?: unknown };
+    const r = await pool.query<{ id: number }>(`SELECT id FROM finance_invoices WHERE number = $1 LIMIT 1`, [String(b.number ?? '')]);
+    if (!r.rows[0]) return reply.code(404).send({ error: 'invoice not found' });
+    const { setInvoiceReminder } = await import('../domain/finance.js');
+    const inv = await setInvoiceReminder(r.rows[0].id, Boolean(b.on));
+    return { ok: true, number: String(b.number), remindDaily: Boolean(b.on), customer: (inv as any)?.customerName ?? null };
+  });
   app.get('/api/team/refund-check', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
