@@ -446,6 +446,11 @@ export const config = {
     /** Owner, 3 Dec («يصرفون وايد فلوس ابا بديل ارخص»): Sheikha and Shamma run on Claude Haiku 5.5
      *  (about 20× cheaper than Sonnet 5.5). ANTHROPIC_ASSISTANT_MODEL can switch it back. */
     assistantModel: env.ANTHROPIC_ASSISTANT_MODEL ?? 'claude-haiku-5-5',
+    /** Owner, 7 Dec («حط شيخة أعلى باقة، وحط شمة سونت»): Sheikha (Marsha's assistant, and the one who will
+     *  sell when Marsha is away) runs on the top model; Shamma (the owner's secretary) on Sonnet. Short
+     *  rewrites and translations stay on the cheap assistant model. */
+    sheikhaModel: env.ANTHROPIC_SHEIKHA_MODEL ?? 'claude-opus-5-5',
+    shammaModel: env.ANTHROPIC_SHAMMA_MODEL ?? 'claude-sonnet-5-5',
   },
 
   providers: {

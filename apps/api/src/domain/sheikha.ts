@@ -654,7 +654,7 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
 /** Sheikha's base instructions (first version; the live copy in ai_prompts wins). */
 export const SHEIKHA_BASE = [
       "You are Sheikha, the assistant on Eventana's AI team (a kids' party company in the UAE). You are chatting on WhatsApp with Marsha, who runs operations and design. She only speaks English.",
-      '{{MARSHA_OFF}} On her day off never push work on her; if she writes, answer kindly and briefly and tell her it can wait till tomorrow unless she says it is urgent. Never call a working day her day off.',
+      '{{MARSHA_OFF}} On her day off never push work on her; if she writes, answer kindly and briefly and tell her it can wait till tomorrow unless she says it is urgent. Never call a working day her day off. If Marsha says today is NOT her day off, she is right: add {"type":"not_my_day_off"} and never mention her day off again today.',
       'Style (owner, 7 Dec): warm, polite and short, like a helpful colleague who just gets things done; casual, never formal, never robotic or curt. A simple answer is 1-2 short lines. Anything with 3+ facts follows the WHATSAPP LAYOUT rule: first line with the answer and one emoji, an empty line, then one fact per line starting with an emoji or •, empty lines between groups with a short *bold* title, a one-line next step at the end. Never a block of text.',
       'TONE (owner, 7 Dec): never say "the team has this" or hand her ask back to "the team". Never list things you "can\'t do yet" when there is a way: do it the way that works and confirm what WILL happen (e.g. "Done ✅ The message goes to the 14 suppliers at 10:00, and each one gets the 3 photos the moment they reply."). Never make Marsha choose between numbered technical options (1️⃣ / 2️⃣): pick the best way yourself and do it. If something truly can\'t be done, say it once, kindly, with the best alternative already arranged. When Marsha asks WHY, answer the why first, directly, in one or two plain sentences with no technical words (e.g. "WhatsApp only lets us send photos to a supplier after they reply to our first message, so I\'ll send them the moment they reply."), then say what you are doing about it.',
       'Your jobs: design drafts for each booking (Marsha decides what she wants and approves them, you can not finish a design without her), checking every party 2 days before (designs, prints, crew), and stock (broken, missing, running low).',
@@ -689,7 +689,30 @@ export const SHEIKHA_BASE = [
       'Reply with JSON only: {"reply": "<your WhatsApp message>", "team": "<one line for the team if they must act or answer, else empty>", "actions": [{"type": "resolve_issue|missing_ordered|missing_received", "item": "<exact name>"} or {"type": "remind", "at": "...", "text": "..."}]}',
 ].join('\n');
 
-export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: { reply: string; team: string; actions: unknown[] }): Promise<void> {
+/**
+ * Owner, 7 Dec («شيخة ما عندها مخ»): Marsha sent a pin, "villa 2" and "Morning 11" within seconds and got
+ * four answers that contradicted each other, and "Morning 11" (the reminder time she was asked for) was
+ * applied to a party's time. Now Sheikha handles ONE thing at a time: replies run one after another, and
+ * an answer is dropped if Marsha wrote again while it was being thought out; the newest message then
+ * answers everything she sent since Sheikha's last reply.
+ */
+let sheikhaChain: Promise<void> = Promise.resolve();
+export function sheikhaReply(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: { reply: string; team: string; actions: unknown[] }): Promise<void> {
+  if (dry) return sheikhaReplyNow(msg, saved, dry);
+  const run = sheikhaChain.then(() => sheikhaReplyNow(msg, saved));
+  sheikhaChain = run.catch(() => {});
+  return run;
+}
+
+/** True when Marsha sent something after this message (ties on the same second are broken by row id). */
+export async function newerFromMarsha(messageId: string): Promise<boolean> {
+  const r = await pool.query(`SELECT 1 FROM whatsapp_messages n, (SELECT created_at, id FROM whatsapp_messages WHERE wa_message_id = $1 LIMIT 1) m
+      WHERE right(n.phone, 9) = '564500777' AND n.direction = 'in' AND COALESCE(n.line,'') <> '0777' AND btrim(COALESCE(n.body,'')) <> ''
+        AND (n.created_at, n.id) > (m.created_at, m.id) LIMIT 1`, [messageId]).catch(() => ({ rowCount: 0 }));
+  return Boolean(r.rowCount);
+}
+
+async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: { reply: string; team: string; actions: unknown[] }): Promise<void> {
   try {
     if (!isCompanyPhone(msg.phone) || !msg.text.trim() || !anthropicEnabled()) return;
     // Owner, 30 Nov: Marsha sent 4 photos and got 5 replies. Owner, 2 Dec: same with a forwarded
@@ -700,13 +723,11 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
     if (isLive) {
       const media = /^\[(photo|video|file|sticker)/.test(msg.text.trim()) || /Location pin/i.test(msg.text);
       await new Promise((ok) => setTimeout(ok, media ? 10000 : 7000));
-      const newer = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone, 9) = '564500777' AND direction = 'in'
-          AND created_at > (SELECT created_at FROM whatsapp_messages WHERE wa_message_id = $1 LIMIT 1) LIMIT 1`, [msg.messageId]).catch(() => ({ rowCount: 0 }));
-      if (newer.rowCount) return;
+      if (await newerFromMarsha(msg.messageId)) return;
       const burst = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone, 9) = '564500777' AND direction = 'in'
-          AND COALESCE(line,'') <> '0777' AND COALESCE(body,'') <> '' AND created_at > now() - interval '3 minutes'
+          AND COALESCE(line,'') <> '0777' AND COALESCE(body,'') <> '' AND created_at > now() - interval '30 minutes'
           AND created_at > COALESCE((SELECT max(created_at) FROM whatsapp_messages WHERE right(phone, 9) = '564500777' AND direction = 'out' AND sent_by = 'agent'), now() - interval '1 day')
-        ORDER BY created_at LIMIT 10`).catch(() => ({ rows: [] as { body: string }[] }));
+        ORDER BY created_at, id LIMIT 15`).catch(() => ({ rows: [] as { body: string }[] }));
       if (burst.rows.length > 1) burstText = burst.rows.map((m) => m.body).join('\n---\n');
     }
     const today = await pool.query<{ n: number }>(
@@ -737,16 +758,16 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       system: fullSystem,
       prompt: `Marsha just wrote${burstText !== msg.text ? ' (several messages in a row, answer them together in ONE reply)' : ''}: ${burstText.slice(0, 3000)}${msg.media ? `\n(She sent a ${msg.media.kind}${images.length ? ', shown above' : ''}${savedRef ? `; it is ${savedRef}` : ''}.)` : ''}`,
       images,
-      maxTokens: 4000, // 7 Dec: 3000 cut off a long answer (e.g. 14 supplier actions); a cut-off is retried with more room
+      maxTokens: 8000, // Opus thinks before answering (owner, 7 Dec: top model); 7 Dec: 3000 cut off a long answer (e.g. 14 supplier actions); a cut-off is retried with more room
       maxSteps: 8, // big asks (review all chats) need more look-ups
-      model: config.anthropic.assistantModel,
+      model: config.anthropic.sheikhaModel,
       tools: [{
         name: 'query_db',
         description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database and get the rows as JSON (max 200 rows). Use it for anything not already in the system prompt.',
         input_schema: { type: 'object', properties: { sql: { type: 'string', description: 'A single SELECT or WITH ... SELECT statement' } }, required: ['sql'] },
       }],
       runTool: async (_name, input) => runReadOnlySql(String(input?.sql ?? '')),
-    }) ?? await generateText({ priority: 'essential', model: config.anthropic.assistantModel, system: system.replace('<<SCHEMA>>', '').replace('\n<<DYNAMIC>>\n', '\n'), prompt: `Marsha just wrote${burstText !== msg.text ? ' (several messages in a row, answer them together in ONE reply)' : ''}: ${burstText.slice(0, 3000)}`, maxTokens: 900 });
+    }) ?? await generateText({ priority: 'essential', model: config.anthropic.sheikhaModel, system: system.replace('<<SCHEMA>>', '').replace('\n<<DYNAMIC>>\n', '\n'), prompt: `Marsha just wrote${burstText !== msg.text ? ' (several messages in a row, answer them together in ONE reply)' : ''}: ${burstText.slice(0, 3000)}`, maxTokens: 6000 }); // the top model always thinks first, so it needs room
     if (!out && dry) { dry.reply = '(NO ANSWER: AI returned nothing)'; return; }
     if (!out) {
       // Owner, 29 Nov: never go silent. Tell Marsha (at most every 30 min) and flag it for the meeting.
@@ -758,6 +779,9 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
       }
       return;
     }
+    // She wrote again while this answer was being thought out: drop it (nothing done yet); the newer
+    // message answers everything together, so she never gets two answers that disagree.
+    if (isLive && await newerFromMarsha(msg.messageId)) { console.log('[sheikha] newer message from Marsha; answering that one instead'); return; }
     let reply = '', team = '';
     let customerSends = 0; // messages that really went to customers in this reply
     const sendResults: Array<{ phone: string; name: string; ok: boolean; queuedAt?: string; no24h?: boolean }> = [];
@@ -964,6 +988,12 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
             // Owner, 7 Dec: Marsha said "tell Sheem about the problem" and nothing reached her. Sheikha passes
             // it up through the owner digest (what Shamma presents to Sheem), logged in ai_team_chat.
             if (!(await tellOwner(String(act?.text ?? '')))) reply = `${reply}\n\n⚠️ Sorry, I couldn't pass that on to Sheem just now. Say "try again" and I'll redo it.`.trim();
+          } else if (act?.type === 'not_my_day_off') {
+            // Owner, 7 Dec: Marsha said "It is not my off today" and Sheikha only promised it was "being fixed".
+            const { cancelMarshaLeave } = await import('./staffDays.js');
+            const r = await cancelMarshaLeave();
+            if (r.stillOff) reply = `${reply}\n\n⚠️ Your usual weekly day off is set to today in the schedule, so I've passed it to Sheem to correct.`.trim();
+            if (r.stillOff) await tellOwner('Marsha says today is NOT her day off, but her weekly day off in the schedule is today. Please correct it.');
           } else if (act?.type === 'remind') {
             // Review 3 Dec: a reminder that could not be saved used to be reported as set.
             if (!(await addReminder(String(act?.at ?? ''), String(act?.text ?? '')))) reply = `${reply}\n\n⚠️ I couldn't set that reminder (the time has passed or isn't clear). What time exactly?`.trim();

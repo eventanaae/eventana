@@ -763,8 +763,10 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/team/marsha-leave', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const b = (request.body ?? {}) as { start?: unknown; end?: unknown; reason?: unknown };
+    const b = (request.body ?? {}) as { start?: unknown; end?: unknown; reason?: unknown; cancel?: unknown };
     const start = String(b.start ?? ''), end = String(b.end ?? b.start ?? '');
+    // Owner, 7 Dec: undo a leave day saved by mistake ({start, cancel:true}).
+    if (b.cancel === true && /^\d{4}-\d{2}-\d{2}$/.test(start)) return { ok: true, ...(await (await import('../domain/staffDays.js')).cancelMarshaLeave(start)) };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) return reply.code(400).send({ error: 'start/end YYYY-MM-DD' });
     const m = await pool.query<{ id: string }>(`SELECT id FROM team_members WHERE active AND lower(split_part(name,' ',1)) = 'marsha' LIMIT 1`);
     if (!m.rows[0]) return reply.code(404).send({ error: 'marsha not found' });

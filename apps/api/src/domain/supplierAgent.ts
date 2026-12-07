@@ -73,8 +73,8 @@ export async function decideSupplierReply(name: string, need: string, brief: str
     'THE CHAT SO FAR (oldest first):', chat,
   ].join('\n');
   const out = await generateWithTools({
-    priority: 'essential', system, prompt: 'Decide your next message to this supplier now.', maxTokens: 1200, maxSteps: 2,
-    model: config.anthropic.assistantModel, tools: [], runTool: async () => '',
+    priority: 'essential', system, prompt: 'Decide your next message to this supplier now.', maxTokens: 6000, maxSteps: 2,
+    model: config.anthropic.sheikhaModel, tools: [], runTool: async () => '',
     finalTool: { name: 'supplier_turn', description: 'Your reply to the supplier and what you learned.',
       input_schema: { type: 'object', properties: {
         reply: { type: 'string', description: 'The WhatsApp message to send now, or empty if none is needed.' },
