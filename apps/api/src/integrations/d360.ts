@@ -352,7 +352,8 @@ export async function sendDocument0777(to: string, link: string, filename: strin
 export async function createWebReplyTemplates(): Promise<Array<{ lang: string; ok: boolean; status?: number; body: string }>> {
   const k = await key();
   if (!k) return [{ lang: '-', ok: false, body: 'd360_key_missing' }];
-  const { WEB_REPLY_TEMPLATE, WEB_REPLY_BODIES } = await import('../domain/webLeadAuto.js');
+  // Owner, 7 Dec: the v2 wording (Sheikha introduces herself, no «reply here»).
+  const { WEB_REPLY_TEMPLATE_V2: WEB_REPLY_TEMPLATE, WEB_REPLY_BODIES_V2: WEB_REPLY_BODIES } = await import('../domain/webLeadAuto.js');
   const existing = await listTemplates360().catch(() => []);
   const out = [];
   for (const lang of ['ar', 'en'] as const) {

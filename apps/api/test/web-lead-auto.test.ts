@@ -18,9 +18,10 @@ describe('website lead first message (owner, 7 Dec)', () => {
     expect(en).toContain('27 December');
     expect(en).toContain('AED 6,579');
   });
-  it('asks the occasion, date and kids when nothing was picked', () => {
-    expect(leadLine('account', 'ar')).toContain('عدد الأطفال');
-    expect(leadLine('form', 'en')).toContain('how many kids');
+  it('asks only the occasion and the date when nothing was picked (owner, 7 Dec: may not be a kids party)', () => {
+    expect(leadLine('account', 'ar')).toBe('شو المناسبة ومتى التاريخ؟');
+    expect(leadLine('form', 'en')).toContain("What's the occasion and the date?");
+    expect(leadLine('form', 'en')).not.toContain('kids');
   });
   it('never puts line breaks in a template parameter, and the bodies have two variables', () => {
     for (const k of ['form', 'account'] as const) for (const l of ['ar', 'en'] as const) expect(leadLine(k, l)).not.toMatch(/[\r\n\t]/);
