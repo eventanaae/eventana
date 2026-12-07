@@ -200,7 +200,13 @@ export async function recordQuote(
     total: totalFils,
   };
   const cartKey = createHash('sha256').update(JSON.stringify(fields)).digest('hex').slice(0, 32);
-  const r = await pool.query(
+  // Quotes for the same cart can arrive together (fire-and-forget logging): take a lock on that
+  // visitor+cart so the "already logged" check and the insert are one step, never two rows.
+  const client = await pool.connect();
+  try {
+  await client.query('BEGIN');
+  await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`site_quote:${vh ?? ''}:${cartKey}`]);
+  const r = await client.query(
     `INSERT INTO site_quotes (visitor_hash, cart_key, day, theme_id, package_id, addons, event_date, kids, emirate, total_fils)
      SELECT $1::text, $2::text, $3::date, $4::text, $5::text, $6::jsonb, $7::text, $8::int, $9::text, $10::bigint
       WHERE NOT EXISTS (
@@ -211,7 +217,9 @@ export async function recordQuote(
       fields.kids == null ? null : Math.max(0, Math.min(100000, Math.round(Number(fields.kids)) || 0)),
       fields.emirate ? String(fields.emirate).slice(0, 60) : null, Math.round(totalFils), QUOTE_DEDUPE_MINUTES],
   );
+  await client.query('COMMIT');
   return (r.rowCount ?? 0) > 0;
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
 }
 
 const num = (v: unknown) => Number(v ?? 0);
