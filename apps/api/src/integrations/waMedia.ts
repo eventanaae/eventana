@@ -149,3 +149,29 @@ export async function recentPhotosText(): Promise<string> {
   return 'PHOTOS (newest first; use the P-ref with attach_photo):\n' + r.rows.map((p: any) =>
     `P${p.id} · ${p.at} · from ${p.who} · ${p.kind}${p.caption ? ` · caption "${p.caption}"` : ''}${p.url ? '' : ' · (could not be downloaded)'}`).join('\n');
 }
+
+/**
+ * Owner, 7 Dec: photos for a supplier. `"latest"` (or true) = Marsha's photos from the last
+ * 3 hours (oldest first, max 10, like send_photos); an array of P-refs = those photos, in that
+ * order. Only hosted images (a file can't go as a photo). Never throws.
+ */
+export async function photoUrls(photos: unknown): Promise<{ urls: string[]; missing: string[] }> {
+  try {
+    if (photos === true || String(photos ?? '').trim().toLowerCase() === 'latest') {
+      const r = await pool.query<{ url: string }>(`SELECT url FROM wa_media WHERE right(phone, 9) = '564500777' AND kind = 'image'
+          AND url IS NOT NULL AND created_at > now() - interval '3 hours' ORDER BY created_at DESC LIMIT 10`);
+      return { urls: r.rows.map((x) => x.url).reverse(), missing: [] };
+    }
+    const refs = (Array.isArray(photos) ? photos : typeof photos === 'string' ? photos.split(/[\s,]+/) : [])
+      .map((p) => String(p ?? '').replace(/\D/g, '')).filter(Boolean);
+    const ids = [...new Set(refs)].slice(0, 10);
+    if (!ids.length) return { urls: [], missing: [] };
+    const r = await pool.query<{ id: string; url: string }>(
+      `SELECT id::text, url FROM wa_media WHERE id = ANY($1::bigint[]) AND kind = 'image' AND url IS NOT NULL`, [ids]);
+    const byId = new Map(r.rows.map((x) => [x.id, x.url]));
+    return { urls: ids.map((i) => byId.get(i)).filter((u): u is string => !!u), missing: ids.filter((i) => !byId.has(i)).map((i) => `P${i}`) };
+  } catch (e) {
+    console.error('[wa-media] photo lookup failed:', (e as Error).message);
+    return { urls: [], missing: [] };
+  }
+}

@@ -314,6 +314,54 @@ async function sendWhatsAppTextRaw(args: {
 }
 
 /**
+ * Sends a photo by public link (owner, 7 Dec: Marsha's photos go to a supplier once they reply).
+ * A free-form message, so WhatsApp only delivers it inside the 24-hour window. Same guards as text.
+ */
+async function sendWhatsAppImageRaw(args: {
+  to: string;
+  link: string;
+  caption?: string;
+  fromStaff?: boolean;
+  allowCompanyPhone?: boolean;
+}): Promise<SendResult> {
+  if (!whatsappEnabled()) return { ok: false, error: 'whatsapp_disabled' };
+  if (!args.allowCompanyPhone && String(args.to ?? '').replace(/\D/g, '').endsWith('564500777')) {
+    return { ok: false, error: 'company_phone_muted' };
+  }
+  if (!args.fromStaff && agentMode() === 'off') return { ok: false, error: 'agent_off' };
+  if (!/^https:\/\//.test(String(args.link ?? ''))) return { ok: false, error: 'bad_link' };
+
+  const url =
+    `https://graph.facebook.com/${config.meta.graphVersion}` +
+    `/${config.whatsapp.phoneNumberId}/messages`;
+
+  try {
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(20000),
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${config.whatsapp.accessToken}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: args.to,
+        type: 'image',
+        image: { link: args.link, ...(args.caption ? { caption: args.caption.slice(0, 1000) } : {}) },
+      }),
+    });
+    if (!res.ok) {
+      return { ok: false, error: `${res.status}: ${(await res.text()).slice(0, 300)}` };
+    }
+    const json = (await res.json()) as { messages?: Array<{ id?: string }> };
+    return { ok: true, messageId: json.messages?.[0]?.id };
+  } catch (err) {
+    return { ok: false, error: (err as Error).message.slice(0, 300) };
+  }
+}
+
+/**
  * Sends an approved WhatsApp message TEMPLATE — the only way to reach a customer
  * proactively (outside the 24-hour service window). `params` fill the body's
  * {{1}}, {{2}}… in order; each must be a non-empty single line (Meta rejects
@@ -407,5 +455,11 @@ export async function sendWhatsAppText(args: Parameters<typeof sendWhatsAppTextR
 export async function sendWhatsAppTemplate(args: Parameters<typeof sendWhatsAppTemplateRaw>[0]): Promise<SendResult> {
   const res = await sendWhatsAppTemplateRaw(args);
   await logIfTeam(args.to, `template:${args.name}`, (args.params ?? []).join(' | '), res);
+  return res;
+}
+
+export async function sendWhatsAppImage(args: Parameters<typeof sendWhatsAppImageRaw>[0]): Promise<SendResult> {
+  const res = await sendWhatsAppImageRaw(args);
+  await logIfTeam(args.to, 'image', args.caption ?? args.link, res);
   return res;
 }
