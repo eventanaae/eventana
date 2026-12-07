@@ -64,3 +64,16 @@ describe('theme photos (owner, 7 Dec)', () => {
     expect(m.themePhotoUrls('Bluey')).toEqual([]);
   });
 });
+
+describe('12-hour times (owner, 7 Dec)', () => {
+  it('writes times 12-hour and leaves the rest alone', async () => {
+    const { to12h } = await import('../src/domain/staffDays.js');
+    expect(to12h('everything ready by 18:00 at the latest')).toBe('everything ready by 6:00 PM at the latest');
+    expect(to12h('18:00 to 22:00')).toBe('6:00 PM to 10:00 PM');
+    expect(to12h('reminder at 09:30 and 12:00')).toBe('reminder at 9:30 AM and 12:00 PM');
+    expect(to12h('00:15')).toBe('12:15 AM');
+    expect(to12h('at 10:00 AM')).toBe('at 10:00 AM');
+    expect(to12h('EV-2026-0279, receipt 1753, +971 50 113 5815')).toBe('EV-2026-0279, receipt 1753, +971 50 113 5815');
+    expect(to12h('https://maps.google.com/?q=24.08,55.73')).toBe('https://maps.google.com/?q=24.08,55.73');
+  });
+});

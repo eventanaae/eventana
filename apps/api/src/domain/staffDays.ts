@@ -79,3 +79,14 @@ export async function applyWeekDayOffs(): Promise<void> {
 }
 /** Kept for callers: now handled by applyWeekDayOffs(). */
 export async function restoreMarshaTuesday(): Promise<void> { await applyWeekDayOffs(); }
+
+/**
+ * Owner, 7 Dec («توقيت ١٢ ساعه بليز»): times in Sheikha's WhatsApp messages are written 12-hour.
+ * "18:00" → "6:00 PM", "18:00 to 22:00" → "6:00 PM to 10:00 PM". Times already followed by AM/PM are kept.
+ */
+export function to12h(text: string): string {
+  return String(text ?? '').replace(/(?<![\d:/.\w])([01]?\d|2[0-3]):([0-5]\d)(?!\d|:\d|\s?(?:am|pm|AM|PM|a\.m|p\.m|ص|م\b))/g, (_m, h: string, mm: string) => {
+    const n = Number(h);
+    return `${n % 12 === 0 ? 12 : n % 12}:${mm} ${n < 12 ? 'AM' : 'PM'}`;
+  });
+}
