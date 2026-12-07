@@ -415,11 +415,17 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/team/test/customer', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const b = (request.body ?? {}) as { phone?: unknown; text?: unknown };
+    const b = (request.body ?? {}) as { phone?: unknown; text?: unknown; sell?: unknown };
     const { think } = await import('../domain/sheikhaCustomer.js');
+    let text = String(b.text ?? '').trim();
+    // Owner, 7 Dec: with no text, use the customer's latest message; sell:true = covering for Marsha (may make an offer link).
+    if (!text) {
+      const last = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone,9) = right($1,9) AND direction = 'in' AND COALESCE(body,'') <> '' ORDER BY created_at DESC LIMIT 1`, [String(b.phone ?? '').replace(/\D/g, '')]);
+      text = String(last.rows[0]?.body ?? '');
+    }
     const t0 = Date.now();
-    const r = await think(String(b.phone ?? ''), String(b.text ?? ''));
-    return { ...r, ms: Date.now() - t0 };
+    const r = await think(String(b.phone ?? ''), text, { sell: b.sell === true });
+    return { text, ...r, ms: Date.now() - t0 };
   });
 
   // Build Sheikha's playbook from 6 months of chats (background) and read it / its progress.
@@ -512,23 +518,6 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
       await ownerInbound({ ...msg, phone: OWNER_PHONE }, null, dry);
     }
     return { ...dry, ms: Date.now() - t0 };
-  });
-  // Owner, 7 Dec: try Sheikha covering for Marsha on a real customer chat. Sends nothing (an offer link may be made).
-  app.post('/api/team/test/customer', async (request, reply) => {
-    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
-    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const b = (request.body ?? {}) as { phone?: unknown; text?: unknown };
-    const p9 = String(b.phone ?? '').replace(/\D/g, '').slice(-9);
-    if (p9.length !== 9) return reply.code(400).send({ error: 'phone required' });
-    let text = String(b.text ?? '').trim();
-    if (!text) {
-      const last = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' AND COALESCE(body,'') <> '' ORDER BY created_at DESC LIMIT 1`, [p9]);
-      text = String(last.rows[0]?.body ?? '');
-    }
-    if (!text) return reply.code(404).send({ error: 'no customer message' });
-    const t0 = Date.now();
-    const r = await (await import('../domain/sheikhaCustomer.js')).think('971' + p9, text, { sell: true });
-    return { text, ...r, ms: Date.now() - t0 };
   });
   // Voice check: is speech-to-text set up, and does it work on the latest real voice note?
   // Owner, 29 Nov: a WhatsApp-approved offer message on 0777. POST creates it; GET shows approval.
