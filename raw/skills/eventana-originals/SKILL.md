@@ -65,7 +65,7 @@ the episode method that the owner approved on 6 Dec 2026 for Ep01 «الحنيش
 | Water | small clear bottle (~15 cm), **pink cap** — on the placemat |
 | Main stand | white arches, rainbow arch, giant dusty-pink bow, name sign, bow panel, garland white/light pink/deep pink, white fluted column + two-tier cake; light-pink fabric only behind the opening, stand stays WHITE |
 | Popcorn sign | "POPCORN / A PARTY IN EVERY POP!" |
-| Easel | "Welcome To / <Name>'s / BIRTHDAY PARTY" |
+| Easel (entrance stand) | REAL one only: `items/entrance_easel_REAL_ref.jpg`. Natural light-wood easel, white board with a pink bow drawing, black script "Welcome To" + "<Name>'s", small spaced caps "BIRTHDAY PARTY", big puffy blush satin bow on top with long tails to the grass. NOT a white easel with gold text (plate_c5a is wrong, owner 7 Dec) |
 
 **Table setting plan (owner's drawing, `tables/table_layout_plan_owner.pdf`)**
 - 4 A3 mats along each long side, long edge on the table edge; all 4 start on the
@@ -119,3 +119,8 @@ the episode method that the owner approved on 6 Dec 2026 for Ep01 «الحنيش
   items stacked, mats smaller at the ends, mats hanging off the table.
 - Used the old pilot (old venue, black abaya, daraa) when asked for the video.
 - Forest / walls / cypress / date palms / fake bananas beside the villa.
+- Used an AI-drawn easel (white, gold text) instead of her real entrance stand → always
+  build the easel from `items/entrance_easel_REAL_ref.jpg`.
+- Owner notes for character shots (7 Dec): Um Wadeema's abaya has tiny crystals that must
+  sparkle a little; no need to show the whole villa, keep shots close; Mahra greets her
+  with a Gulf greeting (hug + cheek kisses) when she arrives.
