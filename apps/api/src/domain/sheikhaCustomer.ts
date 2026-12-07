@@ -129,6 +129,20 @@ export const CATALOG_FILS: Record<string, number> = {
   facepaint: 95_000, mascot: 95_000, tshirt10: 3_900, tshirtpaint: 7_500,
 };
 
+/** Owner, 7 Dec («قبل سويتو ثيم هيلوكيتي؟ طرشيلي»): real photos of our past parties per theme, served by the stories-media site. */
+export const THEME_LIBRARY: Record<string, [string, number]> = {"Ballerina": ["ballerina", 6], "Disney Gender Reveal": ["disney-gender-reveal", 7], "Minions": ["minions", 6], "Polo": ["polo", 5], "Power puff girls": ["power-puff-girls", 4], "Retro Mickey": ["retro-mickey", 7], "Spa party": ["spa-party", 8], "barbie": ["barbie", 5], "bow": ["bow", 8], "butterfly": ["butterfly", 5], "carnival": ["carnival", 4], "cars": ["cars", 6], "cocomelon": ["cocomelon", 3], "dinosaur": ["dinosaur", 5], "disney princess": ["disney-princess", 4], "fairy": ["fairy", 5], "frozen": ["frozen", 6], "gabby's doll house": ["gabby-s-doll-house", 3], "halloween": ["halloween", 16], "hello kitty": ["hello-kitty", 4], "horses": ["horses", 4], "jungle": ["jungle", 8], "kpop demon hunter": ["kpop-demon-hunter", 6], "lilo": ["lilo", 4], "mermaid": ["mermaid", 9], "moon": ["moon", 5], "paw patrol": ["paw-patrol", 3], "princess peach": ["princess-peach", 1], "snow white": ["snow-white", 6], "space": ["space", 5], "spider man": ["spider-man", 1], "stitch and lilo": ["stitch-and-lilo", 6], "strawberry": ["strawberry", 3], "super mario": ["super-mario", 5], "teddy bear": ["teddy-bear", 4], "toy story": ["toy-story", 3], "unicorn": ["unicorn", 7]};
+export const THEME_PHOTO_BASE = 'https://eventana-stories-media.onrender.com/library/themes';
+/** Up to 4 photo URLs for a theme name (loose match: «هيلوكيتي» is matched by the model to "hello kitty"). */
+export function themePhotoUrls(theme: string, max = 4): string[] {
+  const want = String(theme ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  if (!want) return [];
+  const key = Object.keys(THEME_LIBRARY).find((k) => k.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === want)
+    ?? Object.keys(THEME_LIBRARY).find((k) => { const kk = k.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); return kk.includes(want) || want.includes(kk); });
+  if (!key) return [];
+  const [slug, n] = THEME_LIBRARY[key]!;
+  return Array.from({ length: Math.min(n, max) }, (_, i) => `${THEME_PHOTO_BASE}/${slug}/${String(i + 1).padStart(2, '0')}.jpg`);
+}
+
 /** New (custom) theme fee, owner 7 Dec. */
 export const NEW_THEME_FILS = 80_000;
 
@@ -144,6 +158,7 @@ export const AWAY_SALES_RULES = [
   '8. She asks about ALL our services / what else we have: set sendFullCatalog=true and reply one line: «تفضلي الكاتالوج، فيه كل الخدمات والأسعار 💕». She asks ONLY about food kiosks: set sendFoodCatalog=true. She asks about one specific item: answer its price and duration from the CATALOGUE below in one or two lines (no file needed).',
   '- Prices: always the CATALOGUE prices below (they are the 4-hour prices; the owner approved them). make_offer_link refuses an add-on whose system price differs from the catalogue: then tell her you will send the final total shortly and put her exact choice in escalate.',
   CATALOG_TEXT,
+  '10. She asks for photos of a theme («قبل سويتو ثيم…؟», «طرشيلي صور», "pictures of …"): set sendThemePhotos to the theme name in English exactly as in this list, and reply one short line (e.g. «هيه سوينا 💕 هذي من حفلاتنا»). Themes with real photos: ' + Object.keys(THEME_LIBRARY).join(', ') + '. If the theme is not in this list, say you will send photos shortly and escalate.',
   '9. For any other question: look at HOW OUR TEAM REALLY ANSWERED below (chats that ended in a booking come first) and answer the way we did.',
   '7. Anything that is not a kids\' birthday party (corporate, school, wedding, adults, baby shower questions you can\'t answer from the data, complaints, refunds): «بشيك وبرد عليج» and put the exact question in escalate.',
   '- If the team already sent the cards or the theme list in this chat, don\'t send them again; just answer.',
@@ -248,7 +263,7 @@ export async function marshaExamples(text: string, phone: string): Promise<strin
 }
 
 /** Sheikha's decision for one message: who is writing and what to answer. No side effects. */
-export async function think(phone: string, text: string, opts: { cheap?: boolean; sell?: boolean } = {}): Promise<{ who: string; reply: string; escalate: string; links: string[]; photos: boolean; themes: boolean; food: boolean; catalog: boolean }> {
+export async function think(phone: string, text: string, opts: { cheap?: boolean; sell?: boolean } = {}): Promise<{ who: string; reply: string; escalate: string; links: string[]; photos: boolean; themes: boolean; food: boolean; catalog: boolean; themePhotos: string[] }> {
     const { lookups, teamRules } = await import('./sheikha.js');
     const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
     const system = [
@@ -302,17 +317,18 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
             sendThemeList: { type: 'boolean', description: "Send the owner's theme list after the cards (script step 2)." },
             sendFoodCatalog: { type: 'boolean', description: 'Send the food-kiosk catalogue PDF (script step 8).' },
             sendFullCatalog: { type: 'boolean', description: 'Send the full catalogue PDF (all services and prices; script step 8).' },
+            sendThemePhotos: { type: 'string', description: 'Theme name (from the list in step 10) whose real party photos to send; empty if none.' },
           } : {}),
         }, required: ['who', 'reply', 'escalate'] } },
     });
-    let reply = '', escalate = '', who = 'customer', photos = false, themes = false, food = false, catalog = false;
+    let reply = '', escalate = '', who = 'customer', photos = false, themes = false, food = false, catalog = false; let themePhotos: string[] = [];
     if (out) {
-      try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); photos = opts.sell === true && j.sendPackagePhotos === true; themes = opts.sell === true && j.sendThemeList === true; food = opts.sell === true && j.sendFoodCatalog === true; catalog = opts.sell === true && j.sendFullCatalog === true; }
+      try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); photos = opts.sell === true && j.sendPackagePhotos === true; themes = opts.sell === true && j.sendThemeList === true; food = opts.sell === true && j.sendFoodCatalog === true; catalog = opts.sell === true && j.sendFullCatalog === true; themePhotos = opts.sell === true ? themePhotoUrls(String(j.sendThemePhotos ?? '')) : []; }
       catch { reply = ''; }
     }
     // Never send a booking link the system didn't make in this answer.
     if (reply && /\?offer=/.test(reply) && !links.some((l) => reply.includes(l))) { escalate = escalate || 'Sheikha wrote a booking link that was not made by the system; please check this chat.'; reply = ''; }
-    return { who, reply, escalate, links, photos, themes, food, catalog };
+    return { who, reply, escalate, links, photos, themes, food, catalog, themePhotos };
 }
 
 /** Owner, 7 Dec: the delivery discount (percent) for paying in full on the link. Not set = not offered. */
@@ -365,7 +381,7 @@ export async function offerLinkFor(input: any): Promise<{ link?: string; total?:
 }
 
 /** Called for every customer message that reached 0777. Never throws. */
-export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?: boolean } = {}): Promise<void> {
+export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?: boolean; force?: boolean } = {}): Promise<void> {
   try {
     if (!msg.text?.trim()) return;
     const mode = await customerMode();
@@ -381,10 +397,10 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     const id = claim.rows[0]?.id;
     if (!id) return;
     // A person on the team replied to this customer from the phone in the last 6 hours: stay out.
-    // Covering for Marsha: stay out only if she (or the team) is answering this chat right now (last 30 min).
+    // Covering for Marsha: stay out only if she (or the team) is answering this chat right now (last 15 min; owner's test 7 Dec).
     const human = await pool.query(`SELECT 1 FROM whatsapp_messages o WHERE right(o.phone,9) = $1 AND o.direction = 'out' AND o.sent_by = 'staff'
-        AND ${AUTO_GREETING_SQL} AND o.created_at > now() - ($2 || ' minutes')::interval LIMIT 1`, [tail9(msg.phone), mode === 'away' ? '30' : '360']);
-    if (human.rowCount && mode !== 'shadow') { await pool.query(`UPDATE ai_customer_replies SET status='paused_human' WHERE id=$1`, [id]); return; }
+        AND ${AUTO_GREETING_SQL} AND o.created_at > now() - ($2 || ' minutes')::interval LIMIT 1`, [tail9(msg.phone), mode === 'away' ? '15' : '360']);
+    if (human.rowCount && mode !== 'shadow' && !opts.force) { await pool.query(`UPDATE ai_customer_replies SET status='paused_human' WHERE id=$1`, [id]); return; }
     if (mode === 'away' && !opts.late) {
       // Messages in a burst: wait a little and answer only the last one, seeing them all.
       await new Promise((ok) => setTimeout(ok, 20_000));
@@ -394,13 +410,13 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     }
 
     const think0 = think(msg.phone, msg.text, { cheap: mode === 'shadow', sell: mode === 'away' });
-    const { who, reply, escalate, photos, themes, food, catalog } = await think0;
+    const { who, reply, escalate, photos, themes, food, catalog, themePhotos } = await think0;
     if (who !== 'customer') {
       await rememberKind(msg.phone, who);
       await pool.query(`UPDATE ai_customer_replies SET status='not_customer', error=$2 WHERE id=$1`, [id, who]);
       return;
     }
-    if (!reply && !escalate && !photos && !themes && !food && !catalog) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
+    if (!reply && !escalate && !photos && !themes && !food && !catalog && !themePhotos.length) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
     if (mode === 'shadow') {
       await pool.query(`UPDATE ai_customer_replies SET reply=$2, escalation=$3, status='draft' WHERE id=$1`, [id, reply, escalate || null]);
       return;
@@ -415,6 +431,12 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       const im = await sendImage0777(msg.phone, url).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
       if (im.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[photo]','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
         [msg.phone, im.messageId ?? `sheikha-${id}-${url.slice(-10)}`]).catch(() => {});
+    }
+    for (const url of r0.themePhotos) {
+      const { sendImage0777 } = await import('../integrations/d360.js');
+      const im = await sendImage0777(msg.phone, url).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
+      if (im.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[photo]','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+        [msg.phone, im.messageId ?? `sheikha-${id}-${url.slice(-12)}`]).catch(() => {});
     }
     if (r0.catalog) {
       const { sendDocument0777 } = await import('../integrations/d360.js');
