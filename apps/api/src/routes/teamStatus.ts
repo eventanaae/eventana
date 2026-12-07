@@ -403,7 +403,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/team/catalog-text', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const b = (request.body ?? {}) as { packageItems?: Array<{ packageId?: unknown; from?: unknown; name?: unknown; detail?: unknown }>; services?: Array<{ id?: unknown; shortDescription?: unknown }> };
+    const b = (request.body ?? {}) as { packageItems?: Array<{ packageId?: unknown; from?: unknown; name?: unknown; detail?: unknown }>; services?: Array<{ id?: unknown; shortDescription?: unknown; detail?: unknown; perPiece?: unknown }> };
     const changed: string[] = [];
     for (const it of (Array.isArray(b.packageItems) ? b.packageItems : []).slice(0, 40)) {
       const r = await pool.query(`UPDATE package_items SET name = $3, detail = COALESCE($4, detail) WHERE package_id = $1 AND name = $2`,
@@ -411,7 +411,9 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
       if (r.rowCount) changed.push(`${it.packageId}: ${it.from} → ${it.name}`);
     }
     for (const it of (Array.isArray(b.services) ? b.services : []).slice(0, 40)) {
-      const r = await pool.query(`UPDATE services SET short_description = $2 WHERE id = $1`, [String(it.id ?? ''), String(it.shortDescription ?? '').slice(0, 160)]);
+      const r = await pool.query(`UPDATE services SET short_description = COALESCE($2, short_description), detail = COALESCE($3, detail),
+          pricing = CASE WHEN $4::boolean THEN '{"kind":"per_piece","minQuantity":1}'::jsonb ELSE pricing END WHERE id = $1`,
+        [String(it.id ?? ''), it.shortDescription == null ? null : String(it.shortDescription).slice(0, 160), it.detail == null ? null : String(it.detail).slice(0, 600), it.perPiece === true]);
       if (r.rowCount) changed.push(`${it.id}: ${it.shortDescription}`);
     }
     const { loadConfig } = await import('../domain/settings.js');
