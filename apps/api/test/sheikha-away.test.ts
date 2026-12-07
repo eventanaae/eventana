@@ -42,3 +42,13 @@ describe("the owner's selling script (7 Dec)", () => {
     expect((await m.offerLinkFor({ celebrationType: 'kids', packageId: 'bronze', deliveryDiscount: true, emirate: 'Dubai' })).error).toMatch(/not set/);
   });
 });
+
+describe('Sheikha learns from how Marsha answered (owner, 7 Dec)', () => {
+  it('recognises the kind of question', async () => {
+    const m = await import('../src/domain/sheikhaCustomer.js');
+    expect(m.intentsOf('راعيني في سعر')).toContain('discount');
+    expect(m.intentsOf('شو الباكجات اللي عندكم')).toContain('packages');
+    expect(m.intentsOf('May I know the price of delivery to Al ain?')).toEqual(['delivery', 'price']);
+    expect(m.intentsOf('تمام')).toEqual([]);
+  });
+});

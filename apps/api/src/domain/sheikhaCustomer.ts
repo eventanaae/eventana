@@ -175,6 +175,47 @@ async function playbook(): Promise<string> {
   return String(r.rows[0]?.v ?? '').slice(0, 12000);
 }
 
+/**
+ * Owner, 7 Dec («ليش ما ترد مثل طريقة مارشا… ما تعلمت؟»): the playbook is only a summary. For every
+ * customer message Sheikha now also sees how the team REALLY answered the same kind of question
+ * (the customer's words and the team's next replies, photos marked), most recent first.
+ */
+const INTENTS: Array<[string, RegExp]> = [
+  ['discount', /(خصم|نقص|راعي|عرض|discount|cheaper|offer|best price)/i],
+  ['packages', /(باق|باك|بكج|مكج|package)/i],
+  ['theme', /(ثيم|theme)/i],
+  ['delivery', /(توصيل|delivery|منطق)/i],
+  ['payment', /(تابي|tabby|تمارا|tamara|عربون|deposit|ادفع|أدفع|دفع|pay)/i],
+  ['availability', /(متوفر|available|فاضي|تاريخ|موعد)/i],
+  ['photos', /(صور|photo|picture|تنسيق)/i],
+  ['price', /(كم|سعر|اسعار|أسعار|بكم|price|how much|cost)/i],
+];
+export function intentsOf(text: string): string[] {
+  return INTENTS.filter(([, re]) => re.test(text)).map(([k]) => k).slice(0, 2);
+}
+export async function marshaExamples(text: string, phone: string): Promise<string> {
+  const keys = intentsOf(text);
+  if (!keys.length) return '(no similar past questions found)';
+  const re = INTENTS.filter(([k]) => keys.includes(k)).map(([, r]) => r.source).join('|');
+  const r = await pool.query<{ qb: string; a: string | null }>(`
+    WITH q AS (
+      SELECT i.phone, i.created_at, i.body FROM whatsapp_messages i
+       WHERE i.direction = 'in' AND i.created_at > now() - interval '150 days' AND length(COALESCE(i.body,'')) BETWEEN 3 AND 300
+         AND i.body ~* $1 AND right(i.phone,9) NOT IN ('564500777','566069616','564534077', right($2,9))
+         AND NOT EXISTS (SELECT 1 FROM ai_contact_kind k WHERE k.phone9 = right(i.phone,9) AND k.kind NOT IN ('customer','customer_no_kpi'))
+       ORDER BY i.created_at DESC LIMIT 60)
+    SELECT q.body AS qb,
+      (SELECT string_agg(CASE WHEN COALESCE(btrim(o.body),'') = '' THEN '[photo]' ELSE left(o.body, 500) END, '\n' ORDER BY o.created_at)
+         FROM (SELECT body, created_at FROM whatsapp_messages o
+                WHERE o.phone = q.phone AND o.direction = 'out' AND o.sent_by = 'staff' AND o.created_at > q.created_at
+                  AND o.created_at < q.created_at + interval '3 hours' AND COALESCE(o.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%'
+                ORDER BY o.created_at LIMIT 5) o) AS a
+      FROM q`, [re, String(phone).replace(/\D/g, '')]).catch(() => ({ rows: [] as Array<{ qb: string; a: string | null }> }));
+  const clean = (t: string) => String(t ?? '').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]').replace(/\+?\d[\d\s-]{8,}\d/g, '[number]');
+  const ex = r.rows.filter((x) => x.a && x.a.replace(/\[photo\]|\s/g, '').length > 0 || (x.a ?? '').includes('[photo]')).slice(0, 8);
+  return ex.length ? ex.map((x, n) => `Example ${n + 1}\nCustomer: ${clean(x.qb)}\nTeam: ${clean(String(x.a)).replace(/\n/g, ' ⏎ ')}`).join('\n\n') : '(no similar past questions found)';
+}
+
 /** Sheikha's decision for one message: who is writing and what to answer. No side effects. */
 export async function think(phone: string, text: string, opts: { cheap?: boolean; sell?: boolean } = {}): Promise<{ who: string; reply: string; escalate: string; links: string[]; photos: boolean; themes: boolean }> {
     const { lookups, teamRules } = await import('./sheikha.js');
@@ -184,6 +225,8 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       'HOW TO ANSWER HERE: decide who is writing, then answer by calling the answer tool. Many 0777 chats are suppliers, part-timers (clowns, face painters, drivers) or staff: for them set who accordingly and leave reply empty (Marsha handles them). For customers write the full reply; if you must escalate, the reply tells the customer naturally that you are checking with the team. Use the query_db tool for anything not below (bookings, customers, themes, packages, services, delivery zones, payments). Amounts in the database are fils (÷100). Dubai time.',
       `Today in Dubai: ${new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ')}.`, '',
       'PLAYBOOK FROM 6 MONTHS OF EVENTANA CHATS:', (await playbook()) || '(not built yet: rely on the master prompt and the data)', '',
+      'HOW OUR TEAM (MARSHA) REALLY ANSWERED THIS KIND OF QUESTION (most recent first; ⏎ = her next message, [photo] = she sent a photo). Answer like her: the same length, words and tone, and send what she sends. Prices in these examples may be old: prices only from the data.',
+      await marshaExamples(text, phone), '',
       'EVENTANA OPS GUIDE:', OPS_GUIDE, '', await lookups(text), '',
       'DATABASE TABLES:', await dbSchema().catch(() => ''), '',
       'THIS CUSTOMER\'S CHAT (oldest first):', await chatHistory(phone), '',
