@@ -115,3 +115,23 @@ describe('link words (owner, 7 Dec)', () => {
     expect(linkWords('Here is the payment link')).toBe('Here is the booking confirmation link');
   });
 });
+
+describe('audit 8 Dec fixes', () => {
+  it('keeps 12-hour times as they are and converts only clear 24-hour ones', async () => {
+    const { to12h } = await import('../src/domain/staffDays.js');
+    expect(to12h('كل شي جاهز 5:30')).toBe('كل شي جاهز 5:30');
+    expect(to12h('الساعة 6:00 م')).toBe('الساعة 6:00 م');
+    expect(to12h('من 18:00 لين 22:00')).toBe('من 6:00 PM لين 10:00 PM');
+  });
+  it('lets the customer-facing database tool read catalogue tables only', async () => {
+    const { customerSafeSql } = await import('../src/domain/sheikhaCustomer.js');
+    const run = async () => 'OK';
+    expect(await customerSafeSql('SELECT id, price_fils FROM services', run)).toBe('OK');
+    expect(await customerSafeSql('SELECT * FROM customers', run)).toMatch(/only the catalogue/);
+    expect(await customerSafeSql('SELECT s.id FROM services s JOIN events e ON true', run)).toMatch(/not: events/);
+  });
+  it('never says a wrong date is free', async () => {
+    const { dateLoad } = await import('../src/domain/sheikhaCustomer.js');
+    expect((await dateLoad('2026-02-30')).error).toMatch(/real date/);
+  });
+});

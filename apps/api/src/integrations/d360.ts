@@ -327,7 +327,8 @@ export async function sendImage0777(to: string, link: string, caption = ''): Pro
       if (res.ok) { const j = (await res.json()) as { messages?: Array<{ id?: string }> }; return { ok: true, messageId: j.messages?.[0]?.id }; }
       const err = `${res.status}: ${(await res.text()).slice(0, 300)}`;
       if (res.status !== 429 || attempt >= 4) return { ok: false, error: err };
-    } catch (e) { if (attempt >= 4) return { ok: false, error: (e as Error).message.slice(0, 300) }; }
+    // Audit 8 Dec: a timeout may mean WhatsApp already took the photo; retrying sent it up to 5 times. Only a 429 is retried.
+    } catch (e) { return { ok: false, error: (e as Error).message.slice(0, 300) }; }
     await new Promise((ok) => setTimeout(ok, [3000, 8000, 15000, 30000][attempt]));
   }
 }

@@ -34,7 +34,7 @@ export async function customerMode(): Promise<'off' | 'shadow' | 'live' | 'away'
 }
 
 /** Our WhatsApp Business auto-greeting is not a real reply from the team. */
-export const AUTO_GREETING_SQL = `COALESCE(o.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%'`;
+export const AUTO_GREETING_SQL = `COALESCE(o.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(o.body,'') NOT ILIKE '%welcome to eventana%'`;
 
 /**
  * Owner, 7 Dec («شيخة لازم تجيب مبيعات… تشتغل في الأوقات اللي مارشا ما تكون فيها موجودة»): when Sheikha
@@ -297,6 +297,28 @@ async function chatHistory(phone: string): Promise<string> {
   return out;
 }
 
+/** Audit 8 Dec: the customer-facing database tool reads catalogue tables only. */
+const CUSTOMER_TABLES = new Set(['packages', 'package_items', 'services', 'themes', 'delivery_zones', 'service_categories', 'categories']);
+export async function customerSafeSql(sql: string, run: (s: string) => Promise<string>): Promise<string> {
+  const names = [...String(sql).matchAll(/\b(?:from|join)\s+([a-z_][a-z0-9_.]*)/gi)].map((m) => m[1]!.toLowerCase().replace(/^public\./, ''));
+  const ctes = new Set([...String(sql).matchAll(/\b([a-z_][a-z0-9_]*)\s+as\s*\(/gi)].map((m) => m[1]!.toLowerCase()));
+  const bad = names.filter((n) => !CUSTOMER_TABLES.has(n) && !ctes.has(n));
+  if (!names.length || bad.length) return `ERROR: only the catalogue tables (${[...CUSTOMER_TABLES].join(', ')}) can be read here${bad.length ? ` (not: ${bad.join(', ')})` : ''}`;
+  return run(sql);
+}
+
+/** This customer's own bookings (upcoming and the last 6 months), for her answer. */
+async function ownBookings(phone: string): Promise<string> {
+  const r = await pool.query<{ id: string; d: string; t: string; e: string; pkg: string | null; theme: string | null; emirate: string | null; phase: string | null }>(
+    `SELECT e.id, to_char(e.event_date,'Dy DD Mon YYYY') d, e.start_time t, e.base_end_time e, p.name pkg, th.name theme, e.emirate, e.phase
+       FROM events e JOIN customers c ON c.id = e.customer_id LEFT JOIN packages p ON p.id = e.package_id LEFT JOIN themes th ON th.id = e.theme_id
+      WHERE (right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = $1 OR right(regexp_replace(COALESCE(c.backup_phone,''),'\\D','','g'),9) = $1)
+        AND e.event_date > now() - interval '180 days' ORDER BY e.event_date DESC LIMIT 5`, [tail9(phone)]).catch(() => ({ rows: [] as never[] }));
+  if (!r.rows.length) return 'THIS CUSTOMER\'S BOOKINGS: none on this number.';
+  const { to12h } = await import('./staffDays.js');
+  return 'THIS CUSTOMER\'S BOOKINGS (hers only):\n' + r.rows.map((x) => `- ${x.id}: ${x.d}, ${to12h(`${x.t} to ${x.e}`)}, ${x.pkg ?? 'no package'}${x.theme ? `, theme ${x.theme}` : ''}${x.emirate ? `, ${x.emirate}` : ''}${x.phase ? ` (${x.phase})` : ''}`).join('\n');
+}
+
 /** Marsha's messages to Sheikha in the last 3 days that mention this customer (last digits or name). */
 async function marshaAbout(phone: string): Promise<string> {
   const d = String(phone).replace(/\D/g, '');
@@ -306,8 +328,8 @@ async function marshaAbout(phone: string): Promise<string> {
   const r = await pool.query<{ body: string; at: string }>(
     `SELECT body, to_char(created_at AT TIME ZONE 'Asia/Dubai','Dy HH24:MI') AS at FROM whatsapp_messages
       WHERE right(phone,9) = '564500777' AND direction = 'in' AND COALESCE(line,'') <> '0777' AND created_at > now() - interval '3 days'
-        AND (body LIKE '%' || $1 || '%' OR ($2 <> '' AND body ILIKE '%' || $2 || '%'))
-      ORDER BY created_at DESC LIMIT 12`, [last4, first.length >= 3 ? first : '']).catch(() => ({ rows: [] as { body: string; at: string }[] }));
+        AND (regexp_replace(body,'\\D','','g') LIKE '%' || $1 || '%' OR ($2 <> '' AND body ILIKE '%' || $2 || '%'))
+      ORDER BY created_at DESC LIMIT 12`, [d.slice(-9), String(nm.rows[0]?.name ?? '').trim().split(/\s+/).length >= 2 ? String(nm.rows[0]?.name).trim() : '']).catch(() => ({ rows: [] as { body: string; at: string }[] }));
   return r.rows.length ? r.rows.reverse().map((m) => `- ${m.at}: ${m.body.slice(0, 600)}`).join('\n') : '(none)';
 }
 
@@ -359,19 +381,20 @@ export async function marshaExamples(text: string, phone: string): Promise<strin
 }
 
 /** Sheikha's decision for one message: who is writing and what to answer. No side effects. */
-export async function think(phone: string, text: string, opts: { cheap?: boolean; sell?: boolean } = {}): Promise<{ who: string; reply: string; escalate: string; links: string[]; photos: boolean; themes: boolean; food: boolean; catalog: boolean; themePhotos: string[]; card: string }> {
-    const { lookups, teamRules } = await import('./sheikha.js');
+export async function think(phone: string, text: string, opts: { cheap?: boolean; sell?: boolean } = {}): Promise<{ who: string; reply: string; escalate: string; links: string[]; photos: boolean; themes: boolean; food: boolean; catalog: boolean; themePhotos: string[]; card: string; aiFailed?: boolean }> {
+    const { teamRules } = await import('./sheikha.js');
     const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
     const system = [
       SHEIKHA_CUSTOMER_PROMPT, '',
       'HOW TO ANSWER HERE: decide who is writing, then answer by calling the answer tool. Many 0777 chats are suppliers, part-timers (clowns, face painters, drivers) or staff: for them set who accordingly and leave reply empty (Marsha handles them). For customers write the full reply; if you must escalate, the reply tells the customer naturally that you are checking with the team. Use the query_db tool for anything not below (bookings, customers, themes, packages, services, delivery zones, payments). Amounts in the database are fils (÷100). Dubai time.',
-      `Today in Dubai: ${new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ')}.`, '',
+      `Today in Dubai: ${new Date(Date.now() + 4 * 3600 * 1000).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })} ${new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ')}.`, '',
       'PLAYBOOK FROM 6 MONTHS OF EVENTANA CHATS:', (await playbook()) || '(not built yet: rely on the master prompt and the data)', '',
       'WHAT YOU LEARNED FROM REAL RESULTS (your weekly self-review of what customers booked, liked and answered; owner rules, prices and the catalogue always win over this):',
       (await (await import('./sheikhaLearning.js')).currentLessons().catch(() => '')) || '(first weekly review not done yet)', '',
       'HOW OUR TEAM (MARSHA) REALLY ANSWERED THIS KIND OF QUESTION (chats that ended in a booking first, then the most recent; ⏎ = her next message, [photo] = she sent a photo). Answer like her: the same length, words and tone, and send what she sends. Prices in these examples may be old: prices only from the data.',
       await marshaExamples(text, phone), '',
-      'EVENTANA OPS GUIDE:', OPS_GUIDE, '', await lookups(text), '',
+      // Audit 8 Dec: no other customer's data in a customer's answer (lookups() was built for Marsha): only this customer's own bookings.
+      'EVENTANA OPS GUIDE:', OPS_GUIDE, '', await ownBookings(phone), '',
       'DATABASE TABLES:', await dbSchema().catch(() => ''), '',
       'THIS CUSTOMER\'S CHAT (oldest first):', await chatHistory(phone), '',
       // Owner, 29 Nov: Marsha's own words about this customer (prices, decisions) win over anything else.
@@ -390,7 +413,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       system, prompt: `The latest message in this chat: ${text.slice(0, 1500)}`, maxTokens: 6000, maxSteps: 5,
       // Shadow drafts (nobody reads them live) stay on the cheap model; real sends use Sheikha's top model (owner, 7 Dec).
       model: opts.cheap ? config.anthropic.assistantModel : config.anthropic.sheikhaModel,
-      tools: [{ name: 'query_db', description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database (max 200 rows, JSON).',
+      tools: [{ name: 'query_db', description: 'Run ONE read-only PostgreSQL SELECT on the catalogue tables only: packages, package_items, services, themes, delivery_zones (max 200 rows, JSON). Other customers and bookings are not available.',
         input_schema: { type: 'object', properties: { sql: { type: 'string' } }, required: ['sql'] } },
         ...(opts.sell ? [{ name: 'check_date', description: 'How many parties we already have on a date (owner: at most 3 a day) and what each one has. Call it whenever the customer gives or asks about a date.',
           input_schema: { type: 'object', properties: { date: { type: 'string', description: 'YYYY-MM-DD' } }, required: ['date'] } }] : []),
@@ -423,7 +446,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
           if (r.link) links.push(r.link);
           return JSON.stringify(r);
         }
-        if (n !== 'make_offer_link') return runReadOnlySql(String(input?.sql ?? ''));
+        if (n !== 'make_offer_link') return customerSafeSql(String(input?.sql ?? ''), runReadOnlySql);
         const r = await offerLinkFor(input, phone);
         if (r.link) links.push(r.link);
         return JSON.stringify(r);
@@ -444,12 +467,18 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
         }, required: ['who', 'reply', 'escalate'] } },
     });
     let reply = '', escalate = '', who = 'customer', photos = false, themes = false, food = false, catalog = false; let themePhotos: string[] = []; let card = '';
+    if (!out) return { who: 'customer', reply: '', escalate: '', links, photos: false, themes: false, food: false, catalog: false, themePhotos: [], card: '', aiFailed: true };
     if (out) {
       try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); photos = opts.sell === true && j.sendPackagePhotos === true; themes = opts.sell === true && j.sendThemeList === true; food = opts.sell === true && j.sendFoodCatalog === true; catalog = opts.sell === true && j.sendFullCatalog === true; themePhotos = opts.sell === true ? themePhotoUrls(String(j.sendThemePhotos ?? '')) : []; card = opts.sell === true ? (PACKAGE_CARDS[String(j.sendPackageCard ?? '')] ?? '') : ''; }
       catch { reply = ''; }
     }
     // Never send a booking link the system didn't make in this answer.
-    if (reply && /\?offer=/.test(reply) && !links.some((l) => reply.includes(l))) { escalate = escalate || 'Sheikha wrote a booking link that was not made by the system; please check this chat.'; reply = ''; }
+    // Audit 8 Dec: every eventana link in the reply must be one the system made in this answer.
+    const urls = reply.match(/https?:\/\/\S+|eventanauae\.com\/\S*/gi) ?? [];
+    const allowed = [...links, FULL_CATALOG_URL, FOOD_CATALOG_URL];
+    if (urls.some((u) => /eventana|offer=|pay|tabby|ziina|tamara/i.test(u) && !allowed.some((l) => u.includes(l) || l.includes(u.replace(/[.,!?؟)]+$/, ''))))) {
+      escalate = escalate || 'Sheikha wrote a link that was not made by the system; please check this chat.'; reply = '';
+    }
     // Owner, 7 Dec («صور بدون كلام»): photos never go without words.
     if (!reply && who === 'customer' && (photos || themes || card || themePhotos.length)) reply = picturesLine(text, themePhotos.length > 0 && !photos);
     reply = (await import('./staffDays.js')).to12h(reply); // owner, 7 Dec: 12-hour times
@@ -476,11 +505,16 @@ export function picturesLine(customerText: string, themePhotosOnly = false): str
 /** Owner, 7 Dec («ما نقدر ناخذ أكثر من ثلاث حجوزات في اليوم»): parties already booked on a date. */
 export const MAX_PARTIES_PER_DAY = 3;
 export async function dateLoad(date: string): Promise<{ date: string; parties: number; full: boolean; slideTaken?: boolean; list?: unknown; error?: string }> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { date, parties: 0, full: false, error: 'date must be YYYY-MM-DD' };
-  const r = await pool.query<{ t: string; emirate: string | null; items: string | null }>(
-    `SELECT e.start_time AS t, e.emirate,
-            (SELECT string_agg(COALESCE(es.label, es.service_id), ', ') FROM event_services es WHERE es.event_id = e.id) items
-       FROM events e WHERE e.cancelled_at IS NULL AND e.event_date = $1::date ORDER BY e.start_time`, [date]).catch(() => ({ rows: [] as Array<{ t: string; emirate: string | null; items: string | null }> }));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) return { date, parties: 0, full: false, error: 'date must be a real date, YYYY-MM-DD' };
+  // Audit 8 Dec: a database error must not read as "the date is free"; cancelled (by phase too) and undated placeholder events don't count.
+  let r: { rows: Array<{ t: string; items: string | null }> };
+  try {
+    r = await pool.query<{ t: string; items: string | null }>(
+      `SELECT e.start_time AS t,
+              (SELECT string_agg(COALESCE(es.label, es.service_id), ', ') FROM event_services es WHERE es.event_id = e.id) items
+         FROM events e WHERE e.cancelled_at IS NULL AND COALESCE(e.phase,'') <> 'Cancelled' AND e.date_tbd IS NOT TRUE
+          AND e.event_date = $1::date ORDER BY e.start_time`, [date]);
+  } catch { return { date, parties: 0, full: false, error: 'could not check the date right now: tell her you are confirming it and escalate' }; }
   // Owner, 7 Dec: «ما نقدر ناخذ اثنين فضية نفس اليوم أو صيفية اثنين نفس اليوم لأن السلايد واحد». Silver, Summer and
   // the Amwaj slide add-on all use our ONE slide.
   const slideTaken = r.rows.some((x) => /(silver|summer|amwaj|slide)/i.test(String(x.items ?? '')));
@@ -508,6 +542,9 @@ export async function offerLinkFor(input: any, phone = ''): Promise<{ link?: str
       if (!ok.rowCount) return { error: `no package with id ${packageId}` };
     }
     if (services.length) {
+      const known = await pool.query<{ id: string }>(`SELECT id FROM services WHERE id = ANY($1) AND active`, [services.map((x: { serviceId: string }) => x.serviceId)]);
+      const missing = services.filter((x: { serviceId: string }) => !known.rows.some((k) => k.id === x.serviceId)).map((x: { serviceId: string }) => x.serviceId);
+      if (missing.length) return { error: `unknown or inactive service id(s): ${missing.join(', ')} — use ids from the services table` };
       const sp = await pool.query<{ id: string; price_fils: number }>(`SELECT id, price_fils FROM services WHERE id = ANY($1)`, [services.map((x: { serviceId: string }) => x.serviceId)]);
       const off = sp.rows.filter((r) => CATALOG_FILS[r.id] != null && Number(r.price_fils) !== CATALOG_FILS[r.id]).map((r) => r.id);
       if (off.length) return { error: `the system price of ${off.join(', ')} differs from the catalogue: no link; tell her you will send the final total shortly and escalate her exact choice` };
@@ -569,18 +606,32 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     const human = await pool.query(`SELECT 1 FROM whatsapp_messages o WHERE right(o.phone,9) = $1 AND o.direction = 'out' AND o.sent_by = 'staff'
         AND ${AUTO_GREETING_SQL} AND o.created_at > now() - ($2 || ' minutes')::interval LIMIT 1`, [tail9(msg.phone), mode === 'away' ? '15' : '360']);
     if (human.rowCount && mode !== 'shadow' && !opts.force) { await pool.query(`UPDATE ai_customer_replies SET status='paused_human' WHERE id=$1`, [id]); return; }
+    // Audit 8 Dec: a newer real message (not a reaction or an empty media row, and on this line) takes over.
+    const newerSql = `SELECT 1 FROM whatsapp_messages n, (SELECT created_at, id FROM whatsapp_messages WHERE wa_message_id = $1 LIMIT 1) m
+          WHERE right(n.phone,9) = $2 AND n.direction = 'in' AND COALESCE(n.line,'0777') = '0777' AND btrim(COALESCE(n.body,'')) <> ''
+            AND (n.created_at, n.id) > (m.created_at, m.id) LIMIT 1`;
     if (mode === 'away' && !opts.late) {
       // Messages in a burst: wait a little and answer only the last one, seeing them all.
       await new Promise((ok) => setTimeout(ok, 20_000));
-      const newer = await pool.query(`SELECT 1 FROM whatsapp_messages n, (SELECT created_at, id FROM whatsapp_messages WHERE wa_message_id = $1 LIMIT 1) m
-          WHERE right(n.phone,9) = $2 AND n.direction = 'in' AND (n.created_at, n.id) > (m.created_at, m.id) LIMIT 1`, [msg.messageId, tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
+      const newer = await pool.query(newerSql, [msg.messageId, tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
       if (newer.rowCount) { await pool.query(`UPDATE ai_customer_replies SET status='merged_into_next' WHERE id=$1`, [id]); return; }
     }
+    // A bare "ok", sticker or emoji needs no AI answer (audit 8 Dec: it spent a full top-model call).
+    const { isAckOnly } = await import('./sheikhaWatch.js');
+    if (isAckOnly(msg.text)) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
 
     const think0 = think(msg.phone, msg.text, { cheap: mode === 'shadow', sell: mode === 'away' });
     const { who, reply, escalate, photos, themes, food, catalog, themePhotos, card } = await think0;
+    if ((await think0).aiFailed && mode !== 'shadow') {
+      // Audit 8 Dec: the AI call failed: never drop the customer silently.
+      const { sendBrief } = await import('./sheikha.js');
+      await sendBrief(`Sheikha could not answer this customer (AI error), please reply: ${(await import('./sheikha.js')).tapNumber(String(msg.phone))}\n«${msg.text.slice(0, 300)}»`, 'Customer needs you').catch(() => {});
+      await pool.query(`UPDATE ai_customer_replies SET status='ai_failed' WHERE id=$1`, [id]);
+      return;
+    }
     if (who !== 'customer') {
-      await rememberKind(msg.phone, who);
+      // A cheap shadow draft's guess never silences a customer for good.
+      if (mode !== 'shadow') await rememberKind(msg.phone, who);
       await pool.query(`UPDATE ai_customer_replies SET status='not_customer', error=$2 WHERE id=$1`, [id, who]);
       return;
     }
@@ -590,6 +641,12 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       return;
     }
     // live
+    // Audit 8 Dec: the team (or a newer message from her) may have come in while Sheikha was thinking: check again right before sending.
+    const humanNow = await pool.query(`SELECT 1 FROM whatsapp_messages o WHERE right(o.phone,9) = $1 AND o.direction = 'out' AND o.sent_by = 'staff'
+        AND ${AUTO_GREETING_SQL} AND o.created_at > now() - interval '3 minutes' LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
+    if (humanNow.rowCount && !opts.force) { await pool.query(`UPDATE ai_customer_replies SET reply=$2, status='paused_human' WHERE id=$1`, [id, reply]); return; }
+    const newerNow = await pool.query(newerSql, [msg.messageId, tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
+    if (newerNow.rowCount && !opts.force) { await pool.query(`UPDATE ai_customer_replies SET reply=$2, status='merged_into_next' WHERE id=$1`, [id, reply]); return; }
     const { sendFrom0777 } = await import('../integrations/d360.js');
     let status = 'sent', error: string | null = null;
     // Owner's script (7 Dec): the 3 package cards first, then her theme list, then the reply.
@@ -618,16 +675,19 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       if (d.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[file] Eventana Food Kiosks.pdf','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
         [msg.phone, d.messageId ?? `sheikha-${id}-food`]).catch(() => {});
     }
+    // Audit 8 Dec: her language from her recent messages, not only the last («Barbie», «ok», a photo).
+    const recentIn = await pool.query<{ b: string }>(`SELECT string_agg(COALESCE(body,''), ' ') b FROM (SELECT body FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' ORDER BY created_at DESC LIMIT 6) x`, [tail9(msg.phone)]).catch(() => ({ rows: [] as { b: string }[] }));
+    const arabic = /[\u0600-\u06FF]/.test(`${msg.text} ${recentIn.rows[0]?.b ?? ''}`) || !/[a-z]/i.test(`${msg.text} ${recentIn.rows[0]?.b ?? ''}`);
     if (r0.themes) {
-      const list = /[\u0600-\u06FF]/.test(msg.text) ? THEME_LIST_AR : THEME_LIST_EN;
+      const list = arabic ? THEME_LIST_AR : THEME_LIST_EN;
       const t = await sendFrom0777(msg.phone, list);
       if (t.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
         [msg.phone, t.messageId ?? `sheikha-${id}-themes`, list]).catch(() => {});
     }
     // Owner, 7 Dec («ما تسوي لنك على طول، ان شاء الله من عيوني تقول أول شي»): the link never comes cold —
     // first a warm «إن شاء الله، من عيوني», then the booking details and link.
-    if (reply && r0.links.length) {
-      const ack = /[\u0600-\u06FF]/.test(msg.text) || !/[a-z]/i.test(msg.text) ? 'إن شاء الله، من عيوني 💕' : 'Of course dear, with pleasure 💕';
+    if (reply && r0.links.some((l) => reply.includes(l))) {
+      const ack = arabic ? 'إن شاء الله، من عيوني 💕' : 'Of course dear, with pleasure 💕';
       const a = await sendFrom0777(msg.phone, ack).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
       if (a.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
         [msg.phone, a.messageId ?? `sheikha-${id}-ack`, ack]).catch(() => {});
@@ -644,12 +704,27 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       // Owner, 7 Dec: on Marsha's day off her questions go to Sheem (owner digest via Shamma), not to Marsha.
       const { marshaOff } = await import('./staffDays.js');
       const awayNow = mode === 'away' ? await marshaAway() : null;
-      if (awayNow === 'night') {
-        // Night: Marsha gets it at 09:00, not in the middle of the night.
+      // Night (or 'live' mode at night): hold it for the morning. Audit 8 Dec: between 09:00 and 10:00 the
+      // 09:00 reminder was already in the past and was dropped; and a morning that is Marsha's day off goes to Sheem.
+      const dh = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
+      const nightNow = awayNow === 'night' || (mode !== 'away' && (dh >= 22 || dh < 9));
+      if (nightNow) {
         const { addReminder } = await import('./sheikha.js');
         const d = new Date(Date.now() + 4 * 3600 * 1000);
         if (d.getUTCHours() >= 22) d.setUTCDate(d.getUTCDate() + 1);
-        await addReminder(`${d.toISOString().slice(0, 10)} 09:00`, `Customer ${(await import('./sheikha.js')).tapNumber(String(msg.phone))} (night chat): ${escalate}`.slice(0, 600)).catch(() => {});
+        const morning = `${d.toISOString().slice(0, 10)} 09:00`;
+        const soon = new Date(Date.now() + 4 * 3600 * 1000 + 60_000).toISOString().slice(0, 16).replace('T', ' ');
+        const when = d.getUTCHours() >= 9 && d.getUTCHours() < 22 ? soon : morning;
+        const { marshaOff } = await import('./staffDays.js');
+        const offTomorrow = (await marshaOff(d.toISOString().slice(0, 10)).catch(() => ({ off: false }))).off;
+        const text = `Customer ${(await import('./sheikha.js')).tapNumber(String(msg.phone))} (night chat): ${escalate}`.slice(0, 600);
+        if (offTomorrow) {
+          const { queueOwnerDigest } = await import('./ownerTasks.js');
+          await queueOwnerDigest('📨 زبونة تحتاج رد (مارشا إجازة)', text).catch(() => {});
+        } else {
+          const ok = await addReminder(when, text).catch(() => false);
+          if (!ok) { const { sendBrief } = await import('./sheikha.js'); await sendBrief(text, 'Customer needs you').catch(() => {}); }
+        }
       } else if ((await marshaOff().catch(() => ({ off: false }))).off && await sendToSheem(`📨 زبونة تحتاج رد (مارشا إجازة)\n${(await import('./sheikha.js')).tapNumber(String(msg.phone))}\n${escalate}`)) {
         // Owner, 7 Dec («لما مارشا اوف شيخة تطرش لشيم»): straight to Sheem on WhatsApp, not the 5:30 meeting.
       } else if ((await marshaOff().catch(() => ({ off: false }))).off) {
@@ -673,7 +748,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
 export async function replyOnRequest(phone: string, hint = ''): Promise<{ ok: boolean; sent?: string; error?: string }> {
   const p9 = tail9(phone);
   const last = await pool.query<{ phone: string; body: string }>(
-    `SELECT phone, body FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' AND COALESCE(body,'') <> ''
+    `SELECT phone, body FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' AND COALESCE(body,'') <> '' AND COALESCE(line,'0777') = '0777'
       ORDER BY created_at DESC LIMIT 1`, [p9]);
   const m = last.rows[0];
   if (!m) return { ok: false, error: `no customer message found for the number ending ${p9.slice(-4)}` };
@@ -694,7 +769,9 @@ export async function replyOnRequest(phone: string, hint = ''): Promise<{ ok: bo
  */
 let lateBusy = false;
 export async function sweepLateCustomers(): Promise<number> {
-  if (lateBusy || (await customerMode()) !== 'away' || await marshaAway()) return 0;
+  // Audit 8 Dec: also while Marsha is away, so a daytime chat still waiting at 22:00 (or when her day off starts) is answered.
+  if (lateBusy || (await customerMode()) !== 'away') return 0;
+  const awayNow = await marshaAway();
   lateBusy = true;
   let n = 0;
   try {
@@ -703,19 +780,24 @@ export async function sweepLateCustomers(): Promise<number> {
       SELECT DISTINCT ON (right(w.phone,9)) w.phone, w.wa_message_id, w.body
         FROM whatsapp_messages w
        WHERE w.direction = 'in' AND w.line = '0777' AND COALESCE(btrim(w.body),'') <> '' AND w.wa_message_id IS NOT NULL
-         AND w.created_at < now() - interval '30 minutes' AND w.created_at > now() - interval '3 hours'
+         AND w.created_at > now() - interval '3 hours'
        ORDER BY right(w.phone,9), w.created_at DESC, w.id DESC`);
     for (const m of r.rows) {
       if (n >= 5) break; // a few per tick
+      // Her LATEST message decides (audit 8 Dec: an older one was answered while a newer one waited). In the day, it must have waited 30 minutes.
+      const at = await pool.query<{ age: number }>(`SELECT extract(epoch FROM now() - created_at)::int age FROM whatsapp_messages WHERE wa_message_id = $1`, [m.wa_message_id]);
+      if (!awayNow && Number(at.rows[0]?.age ?? 0) < 1800) continue;
       const replied = await pool.query(`SELECT 1 FROM whatsapp_messages o, (SELECT created_at FROM whatsapp_messages WHERE wa_message_id = $2) w
           WHERE right(o.phone,9) = $1 AND o.direction = 'out' AND o.created_at > w.created_at AND ${AUTO_GREETING_SQL} LIMIT 1`, [tail9(m.phone), m.wa_message_id]);
       if (replied.rowCount) continue;
       const { isAckOnly } = await import('./sheikhaWatch.js');
       if (isAckOnly(m.body)) continue;
       if (await isInternal(m.phone)) continue;
-      const seen = await pool.query(`SELECT 1 FROM ai_customer_replies WHERE inbound_id = $1`, [m.wa_message_id]);
+      const seen = await pool.query(`SELECT 1 FROM ai_customer_replies WHERE inbound_id = $1 AND NOT (status = 'thinking' AND created_at < now() - interval '15 minutes')`, [m.wa_message_id]);
       if (seen.rowCount) continue;
       n++;
+      // Stale 'thinking' rows (a restart mid-answer) are retried.
+      await pool.query(`DELETE FROM ai_customer_replies WHERE inbound_id = $1 AND status = 'thinking' AND created_at < now() - interval '15 minutes'`, [m.wa_message_id]).catch(() => {});
       await sheikhaCustomerInbound({ phone: m.phone, name: null, messageId: m.wa_message_id, text: m.body, timestamp: new Date() } as any, { late: true });
     }
   } catch (e) { console.error('[sheikha-late] failed:', (e as Error).message); }
@@ -729,7 +811,8 @@ export async function sendToSheem(text: string): Promise<boolean> {
   if (h < 9 || h >= 23) return false; // never at night; the meeting digest takes it
   const { OWNER_PHONE } = await import('./owner.js');
   const { sendWhatsAppText, sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
-  const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = right($1, 9) AND created_at > now() - interval '23 hours' LIMIT 1`, [OWNER_PHONE]).catch(() => ({ rows: [] }));
+  // Audit 8 Dec: the window that matters is the one on the line this goes out from (not 0777).
+  const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = right($1, 9) AND COALESCE(line,'') <> '0777' AND created_at > now() - interval '23 hours' LIMIT 1`, [OWNER_PHONE]).catch(() => ({ rows: [] }));
   const one = (x: string) => x.replace(/\s*\n+\s*/g, ' • ').trim().slice(0, 900);
   const r = open24.rows.length
     ? await sendWhatsAppText({ to: OWNER_PHONE, body: text.slice(0, 1500), fromStaff: true })
