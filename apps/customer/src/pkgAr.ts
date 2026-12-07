@@ -107,3 +107,10 @@ export const pkgNameByEn = (en: string | null | undefined, ar: boolean): string 
 export const pkgName = (id: string, en: string, ar: boolean): string => (ar ? (PKG_AR[id]?.name ?? en) : en);
 export const pkgCapacity = (id: string, en: string, ar: boolean): string => (ar ? (PKG_AR[id]?.capacity ?? en) : en);
 export const pkgTag = (id: string, en: string, ar: boolean): string => (ar ? (PKG_AR[id]?.tag ?? en) : en);
+
+/** Owner-chosen package order: cheapest tier first (Bronze), then specials. */
+export const PKG_SORT = ['bronze', 'silver', 'golden', 'summer', 'spa', 'movie'];
+/** The package shown first and highlighted, so visitors see the entry price first (owner, 7 Dec). */
+export const FIRST_PKG_ID = 'bronze';
+export const sortPackages = <T extends { id: string }>(list: readonly T[]): T[] =>
+  [...list].sort((a, b) => (PKG_SORT.indexOf(a.id) + 1 || 99) - (PKG_SORT.indexOf(b.id) + 1 || 99));

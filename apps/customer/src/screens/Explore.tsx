@@ -1,10 +1,7 @@
 import type { ScreenProps } from '../App';
 import { C, fredoka, money, Notice, wasPriceFils, cld } from '../ui';
-import { pkgName, pkgCapacity, pkgTag, COMING_AR, thName } from '../pkgAr';
+import { pkgName, pkgCapacity, pkgTag, COMING_AR, thName, sortPackages, FIRST_PKG_ID } from '../pkgAr';
 import { MIN_PACKAGE_REVIEWS } from '../rating';
-
-/** Owner-chosen package order (cheapest tier first, then specials). */
-const PKG_SORT = ['bronze', 'silver', 'golden', 'summer', 'spa', 'movie'];
 
 export function Explore({ catalogue, draft, update, go, t, social, lang }: ScreenProps) {
   // Celebrations with their own ready-made packages + themes (Kids, Gender
@@ -113,18 +110,26 @@ export function Explore({ catalogue, draft, update, go, t, social, lang }: Scree
 
           <div style={{ ...fredoka(17), margin: '20px 0 12px' }}>{t('explore.readyMade')}</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {[...catalogue.packages].filter((p) => p.celebrationType === draft.celebrationType).sort((a, b) => (PKG_SORT.indexOf(a.id) + 1 || 99) - (PKG_SORT.indexOf(b.id) + 1 || 99)).map((p) => {
+          {sortPackages(catalogue.packages.filter((p) => p.celebrationType === draft.celebrationType)).map((p) => {
             // A short, on-brand reason to book — falls back to nothing if a
             // package has no blurb yet (t() returns the key when unknown).
             const descKey = `pkgDesc.${p.id}`;
             const desc = t(descKey);
             const hasDesc = Boolean(desc) && desc !== descKey;
+            // Bronze leads, highlighted, so the entry price is the first one seen.
+            const first = p.id === FIRST_PKG_ID;
             return (
               <div
                 key={p.id}
                 onClick={() => { update({ packageId: p.id, services: {} }); go('package'); }}
-                style={{ background: '#fff', borderRadius: 24, overflow: 'hidden', boxShadow: C.shadowLg, cursor: 'pointer' }}
+                style={{ background: '#fff', borderRadius: 24, overflow: 'hidden', boxShadow: C.shadowLg, cursor: 'pointer', border: first ? `2.5px solid ${C.pink}` : undefined }}
               >
+                {first && (
+                  <div style={{ background: C.pink, color: '#fff', fontSize: 11.5, fontWeight: 800, padding: '7px 14px', display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+                    <span>★ {t('pkg.bestStart')}</span>
+                    <span style={{ whiteSpace: 'nowrap' }}>{t('common.aed')} {money(p.priceFils)}</span>
+                  </div>
+                )}
                 <div style={{ height: 150, background: p.coverImageUrl ? `#f2e7ee url(${cld(p.coverImageUrl, 380)}) center/cover no-repeat` : p.gradient, position: 'relative' }}>
                   <span style={{ position: 'absolute', top: 12, left: 12, background: p.id === 'summer' ? C.pink : '#fff', color: p.id === 'summer' ? '#fff' : C.pinkDeep, fontSize: 9.5, fontWeight: 700, padding: '4px 10px', borderRadius: 20, letterSpacing: '.5px' }}>
                     {p.id === 'summer' ? t('explore.limitedTime') : pkgTag(p.id, p.tag, lang === 'ar')}

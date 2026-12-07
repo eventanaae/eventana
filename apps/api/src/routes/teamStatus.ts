@@ -372,6 +372,18 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return updateBooking(request.body ?? {});
   });
 
+  /**
+   * GET /api/team/site-funnel?days=30 — anonymous website analytics: visitors,
+   * sessions, time on site, top/exit pages, booking-step funnel, devices,
+   * referrers, and the prices visitors were quoted. No personal data. SELECTs only.
+   */
+  app.get('/api/team/site-funnel', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { siteFunnelReport } = await import('../domain/siteAnalytics.js');
+    return siteFunnelReport((request.query as { days?: string })?.days ?? 30);
+  });
+
   // Latest team rules (raw/RULES.md): the team pushes every change here so Sheikha and
   // Shamma never work from old information (owner, 28 Nov).
   app.get('/api/team/rules', async (request, reply) => {

@@ -18,6 +18,7 @@ import {
   type CartInput,
 } from '@eventana/shared';
 import { pool } from '../db/pool.js';
+import { recordPageEvents, recordQuote } from '../domain/siteAnalytics.js';
 import { clientIp } from '../util/clientIp.js';
 import { config } from '../config.js';
 import { checkCalendarConnection } from '../integrations/googleCalendar.js';
@@ -507,6 +508,9 @@ export async function publicRoutes(app: FastifyInstance) {
     // the live total updates the moment the customer picks one of them.
     const provider = typeof (request.body as any)?.provider === 'string' ? (request.body as any).provider : null;
     const result = await previewQuote(parsed.data as unknown as CartInput, offerToken, provider);
+    // Anonymous price log (site-funnel report). Fire-and-forget: a logging
+    // failure must never fail or slow the quote.
+    void recordQuote((request.body as any)?.vid, parsed.data as any, result.totalFils).catch(() => {});
     return {
       ...result,
       totalDisplay: formatAed(result.totalFils),
@@ -949,7 +953,17 @@ export async function publicRoutes(app: FastifyInstance) {
    *  visitors → registered → booked funnel. Always 204, never errors the page. */
   app.post('/api/track', async (request, reply) => {
     try {
-      const b = (request.body ?? {}) as { vid?: string };
+      // sendBeacon posts text/plain (a "simple" request: no CORS preflight), so
+      // the body may arrive as a JSON string.
+      let raw: unknown = request.body ?? {};
+      if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch { raw = {}; } }
+      const b = (raw && typeof raw === 'object' ? raw : {}) as { vid?: string; sid?: string; events?: unknown };
+      // Page-level analytics (time on page, exit page, booking step). A call with
+      // `events` is a page event, not the once-per-session visit ping.
+      if (Array.isArray(b.events)) {
+        await recordPageEvents(b, request.headers['user-agent']);
+        return reply.status(204).send();
+      }
       const vid = String(b.vid ?? '').trim();
       if (vid && vid.length <= 200) {
         const hash = createHash('sha256').update(vid).digest('hex').slice(0, 32);
