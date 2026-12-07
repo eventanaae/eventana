@@ -496,6 +496,8 @@ export async function runSheikhaSweeps(
     // Owner, 7 Dec («محد حجز منها خلاص نشيلها»): the 3-day follow-up offer is stopped.
     // Owner, 7 Dec: the 3,499 full-party offer, 20 hours after a customer went quiet (off until the owner switches it on).
     ['silent-offer', async () => (await import('./silentOffer.js')).sweepSilentOffer()],
+    // Owner, 7 Dec: Sheikha's weekly self-learning (Sundays) from what customers booked, liked and answered.
+    ['sheikha-learning', async () => (await import('./sheikhaLearning.js')).sweepLearning()],
     ['offer-blast', async () => (await import('./offerBlast.js')).sweepOfferBlast()],
     // Owner, 5 Dec: offer campaigns started by the owner through Shamma, and their unanswered replies.
     ['campaigns', async () => (await import('./campaigns.js')).sweepCampaigns()],

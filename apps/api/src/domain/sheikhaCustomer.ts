@@ -365,6 +365,8 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       'HOW TO ANSWER HERE: decide who is writing, then answer by calling the answer tool. Many 0777 chats are suppliers, part-timers (clowns, face painters, drivers) or staff: for them set who accordingly and leave reply empty (Marsha handles them). For customers write the full reply; if you must escalate, the reply tells the customer naturally that you are checking with the team. Use the query_db tool for anything not below (bookings, customers, themes, packages, services, delivery zones, payments). Amounts in the database are fils (÷100). Dubai time.',
       `Today in Dubai: ${new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ')}.`, '',
       'PLAYBOOK FROM 6 MONTHS OF EVENTANA CHATS:', (await playbook()) || '(not built yet: rely on the master prompt and the data)', '',
+      'WHAT YOU LEARNED FROM REAL RESULTS (your weekly self-review of what customers booked, liked and answered; owner rules, prices and the catalogue always win over this):',
+      (await (await import('./sheikhaLearning.js')).currentLessons().catch(() => '')) || '(first weekly review not done yet)', '',
       'HOW OUR TEAM (MARSHA) REALLY ANSWERED THIS KIND OF QUESTION (chats that ended in a booking first, then the most recent; ⏎ = her next message, [photo] = she sent a photo). Answer like her: the same length, words and tone, and send what she sends. Prices in these examples may be old: prices only from the data.',
       await marshaExamples(text, phone), '',
       'EVENTANA OPS GUIDE:', OPS_GUIDE, '', await lookups(text), '',
