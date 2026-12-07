@@ -156,6 +156,8 @@ export interface Catalogue {
   notices: Record<string, string>;
   missingServiceNotes: Record<string, string>;
   paymentMethods: Array<{ name: string; label: string; tagline: string; mode: string }>;
+  /** Tabby promo snippet config (PUBLIC key + merchant code); null when Tabby is not offered. */
+  tabbyPromo?: { publicKey: string; merchantCode: string; live: boolean } | null;
   mapsKey: string | null;
 }
 

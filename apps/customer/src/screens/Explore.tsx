@@ -9,6 +9,9 @@ export function Explore({ catalogue, draft, update, go, t, social, lang }: Scree
   const showsFixed = draft.celebrationType === 'kids' || draft.celebrationType === 'gender';
   // Only advertise "pay in 4" when a BNPL method is actually live.
   const bnplLive = (catalogue.paymentMethods ?? []).some((p: any) => (p.name === 'tabby' || p.name === 'tamara') && p.mode === 'live');
+  // Tabby is offered on this visit (live, or the partner's QA link): name it on
+  // the card instead of a generic "pay in 4" pill. Null when Tabby is off.
+  const tabbyShown = Boolean(catalogue.tabbyPromo) && (catalogue.paymentMethods ?? []).some((p: any) => p.name === 'tabby');
   const evType = catalogue.celebrationTypes.find((e) => e.id === draft.celebrationType);
   const evLabel = (lang === 'ar' ? (evType?.labelAr ?? evType?.label) : evType?.label) ?? 'Celebration';
   const themesForType = catalogue.themes.filter((t) => t.celebrationType === draft.celebrationType);
@@ -134,7 +137,12 @@ export function Explore({ catalogue, draft, update, go, t, social, lang }: Scree
                   <span style={{ position: 'absolute', top: 12, left: 12, background: p.id === 'summer' ? C.pink : '#fff', color: p.id === 'summer' ? '#fff' : C.pinkDeep, fontSize: 9.5, fontWeight: 700, padding: '4px 10px', borderRadius: 20, letterSpacing: '.5px' }}>
                     {p.id === 'summer' ? t('explore.limitedTime') : pkgTag(p.id, p.tag, lang === 'ar')}
                   </span>
-                  {bnplLive && (
+                  {tabbyShown ? (
+                  <span data-testid="tabby-label" style={{ position: 'absolute', top: 12, right: 12, background: '#3EEDBF', color: '#292929', fontSize: 9.5, fontWeight: 700, padding: '4px 10px', borderRadius: 20, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <span style={{ fontWeight: 900, letterSpacing: '.2px' }}>tabby</span>
+                    <span>{t('explore.tabbyInstallments', { aed: `${t('common.aed')} ${money(Math.round(p.priceFils / 4))}` })}</span>
+                  </span>
+                  ) : bnplLive && (
                   <span style={{ position: 'absolute', top: 12, right: 12, background: '#C7F2C2', color: '#2e7d4f', fontSize: 9.5, fontWeight: 700, padding: '4px 10px', borderRadius: 20 }}>
                     {t('explore.installments', { aed: `${t('common.aed')} ${money(Math.round(p.priceFils / 4))}` })}
                   </span>

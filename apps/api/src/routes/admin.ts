@@ -7884,8 +7884,9 @@ const ITEMS_REQUIRED = {
     const url = `${config.publicApiUrl}/api/webhooks/tabby`;
     const isTest = cfg.mode !== 'live';
     try {
-      const result = await provider.registerWebhook(url, isTest);
-      return { ok: true, url, isTest, result };
+      const result: any = await provider.registerWebhook(url, isTest);
+      // Tabby's response echoes the header value (our secret): return only the id.
+      return { ok: true, url, isTest, id: result?.id ?? null };
     } catch (err) {
       return reply.status(502).send({ error: 'register_failed', message: (err as Error).message });
     }

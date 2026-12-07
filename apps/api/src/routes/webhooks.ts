@@ -368,9 +368,7 @@ export async function webhookRoutes(app: FastifyInstance) {
       rawBody,
     });
 
-    if (result.httpStatus === 401) {
-      request.log.warn({ provider }, 'webhook rejected: bad signature');
-    }
+    // A 401 is logged once, without values, inside receiveWebhook.
     return reply.status(result.httpStatus).send({ outcome: result.outcome });
   });
 

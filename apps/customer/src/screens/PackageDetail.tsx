@@ -3,6 +3,7 @@ import type { ScreenProps } from '../App';
 import { C, fredoka, money, Notice, PrimaryButton, Sheet, itemIcon, wasPriceFils, cld } from '../ui';
 import { pkgName, itemNameAr } from '../pkgAr';
 import { packageRating } from '../rating';
+import { TabbyPromoSnippet } from '../TabbyPromo';
 
 export function PackageDetail({ catalogue, draft, update, go, t, social, lang }: ScreenProps) {
   const pkg = catalogue.packages.find((p) => p.id === draft.packageId);
@@ -64,6 +65,8 @@ export function PackageDetail({ catalogue, draft, update, go, t, social, lang }:
             <span style={{ display: 'inline-block', marginTop: 3, fontSize: 10, fontWeight: 800, color: '#fff', background: C.pink, borderRadius: 8, padding: '2px 8px' }}>{t('pkg.percentOff')}</span>
           </div>
         </div>
+        {/* Tabby on-site messaging under the price (only when Tabby is offered). */}
+        <TabbyPromoSnippet config={catalogue.tabbyPromo} priceFils={pkg.priceFils} lang={lang} source="product" />
         {rating && (
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, color: C.yellowInk, background: C.yellowSoft, borderRadius: 12, padding: '5px 11px', fontSize: 12.5, marginBottom: 14 }}>
             ⭐ {rating.avg}
