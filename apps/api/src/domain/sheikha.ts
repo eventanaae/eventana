@@ -259,12 +259,18 @@ export async function sweepTomorrowBrief(): Promise<void> {
  * ONE editable text (ai_prompts), read on every message, so an update reaches them the same
  * minute with no deploy. The code copy is only the first version / fallback.
  */
-export async function livePrompt(who: 'sheikha' | 'shamma', fallback: string): Promise<string> {
+export async function livePrompt(who: 'sheikha' | 'shamma', fallback: string, override?: string): Promise<string> {
+  if (override) return fillPrompt(override);
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_prompts (who TEXT PRIMARY KEY, text TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
   const r = await pool.query<{ text: string }>(`SELECT text FROM ai_prompts WHERE who = $1`, [who]).catch(() => ({ rows: [] as { text: string }[] }));
   const t = String(r.rows[0]?.text ?? '').trim();
-  const now = new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
-  let out = (t || fallback).split('{{NOW_DUBAI}}').join(now);
+  return fillPrompt(t || fallback);
+}
+
+async function fillPrompt(text: string): Promise<string> {
+  const d = new Date(Date.now() + 4 * 3600 * 1000);
+  const now = `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()]} ${d.toISOString().slice(0, 16).replace('T', ' ')}`;
+  let out = text.split('{{NOW_DUBAI}}').join(now);
   if (out.includes('{{MARSHA_OFF}}')) out = out.split('{{MARSHA_OFF}}').join(await (await import('./staffDays.js')).marshaOffLine());
   return out;
 }
@@ -304,13 +310,15 @@ export async function facts(): Promise<string> {
   ].join('\n');
 }
 
+/** RECENT CHAT with Marsha, each line with its Dubai day and time (owner, 7 Dec: without times Sheikha
+ *  could not tell which question an answer like "Morning 11" belonged to). */
 async function thread(): Promise<string> {
-  const r = await pool.query<{ direction: string; body: string }>(
-    `SELECT direction, body FROM whatsapp_messages WHERE right(phone, 9) = '564500777' AND COALESCE(body,'') <> '' AND COALESCE(line,'') <> '0777'
-      ORDER BY created_at DESC LIMIT 16`).catch(() => ({ rows: [] as { direction: string; body: string }[] }));
-  return r.rows.reverse().map((m) => `${m.direction === 'in' ? 'Marsha' : 'Sheikha'}: ${m.body}`).join('\n');
+  const r = await pool.query<{ direction: string; body: string; at: string }>(
+    `SELECT direction, body, to_char(created_at AT TIME ZONE 'Asia/Dubai', 'Dy DD Mon HH24:MI') AS at FROM whatsapp_messages
+      WHERE right(phone, 9) = '564500777' AND COALESCE(body,'') <> '' AND COALESCE(line,'') <> '0777'
+      ORDER BY created_at DESC, id DESC LIMIT 20`).catch(() => ({ rows: [] as { direction: string; body: string; at: string }[] }));
+  return r.rows.reverse().map((m) => `[${m.at}] ${m.direction === 'in' ? 'Marsha' : 'Sheikha'}: ${m.body}`).join('\n');
 }
-
 
 /**
  * Stock updates Sheikha may make (owner, 27 Nov: «شيخة لازم تسوي ابديت هي مسؤوله»).
@@ -696,8 +704,10 @@ export const SHEIKHA_BASE = [
  * an answer is dropped if Marsha wrote again while it was being thought out; the newest message then
  * answers everything she sent since Sheikha's last reply.
  */
+/** Test mode: nothing is sent or saved. A test can replay a past chat (history) and try new instructions (prompt). */
+export type SheikhaDry = { reply: string; team: string; actions: unknown[]; history?: Array<{ who: string; text: string; at?: string }>; prompt?: string };
 let sheikhaChain: Promise<void> = Promise.resolve();
-export function sheikhaReply(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: { reply: string; team: string; actions: unknown[] }): Promise<void> {
+export function sheikhaReply(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: SheikhaDry): Promise<void> {
   if (dry) return sheikhaReplyNow(msg, saved, dry);
   const run = sheikhaChain.then(() => sheikhaReplyNow(msg, saved));
   sheikhaChain = run.catch(() => {});
@@ -712,7 +722,7 @@ export async function newerFromMarsha(messageId: string): Promise<boolean> {
   return Boolean(r.rowCount);
 }
 
-async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: { reply: string; team: string; actions: unknown[] }): Promise<void> {
+async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: SheikhaDry): Promise<void> {
   try {
     if (!isCompanyPhone(msg.phone) || !msg.text.trim() || !anthropicEnabled()) return;
     // Owner, 30 Nov: Marsha sent 4 photos and got 5 replies. Owner, 2 Dec: same with a forwarded
@@ -737,8 +747,8 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
     // and Sheikha went silent (28 Nov). Never fail silently.
     if ((today.rows[0]?.n ?? 0) >= 150) { console.error('[sheikha] daily cap reached, not replying'); return; }
     const system = [
-      await livePrompt('sheikha', SHEIKHA_BASE),
-      '', 'EVENTANA OPS GUIDE (know this system completely; teach Marsha from it):', OPS_GUIDE, '<<SCHEMA>>', '<<DYNAMIC>>', await facts(), '', await (await import('./readiness.js')).readinessText(7), '', await lookups(msg.text), '', await (await import('../integrations/waMedia.js')).recentPhotosText(), '', 'RECENT CHAT:', await thread(),
+      await livePrompt('sheikha', SHEIKHA_BASE, dry?.prompt),
+      '', 'EVENTANA OPS GUIDE (know this system completely; teach Marsha from it):', OPS_GUIDE, '<<SCHEMA>>', '<<DYNAMIC>>', await facts(), '', await (await import('./readiness.js')).readinessText(7), '', await lookups(msg.text), '', await (await import('../integrations/waMedia.js')).recentPhotosText(), '', 'RECENT CHAT:', dry?.history ? dry.history.map((m) => `${m.at ? `[${m.at}] ` : ''}${/^m/i.test(m.who) ? 'Marsha' : 'Sheikha'}: ${m.text}`).join('\n') : await thread(),
       // The owner's newest rules go LAST so they always win (owner, 29 Nov).
       '', await teamRules(),
     ].join('\n');
