@@ -140,6 +140,24 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   });
 
   /**
+   * POST /api/team/prep-task/:id/complete { by?: string }
+   * Owner, 7 Dec («تسعه وعشره قفلهم»): close one Ops task by id when the owner says so.
+   * Same effect as ticking it in the Ops app; the closer is recorded as the owner's order.
+   */
+  app.post('/api/team/prep-task/:id/complete', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const id = String((request.params as { id: string }).id ?? '');
+    if (!/^\d+$/.test(id)) return reply.code(400).send({ error: 'bad_id' });
+    const by = String(((request.body ?? {}) as { by?: unknown }).by ?? 'Closed on Sheem\'s order').slice(0, 120);
+    const before = await pool.query<{ title: string; status: string }>(`SELECT title, status FROM prep_tasks WHERE id = $1`, [id]);
+    if (!before.rows[0]) return reply.code(404).send({ error: 'not_found' });
+    const { completePrepTask } = await import('../domain/prep.js');
+    await completePrepTask(id, { completedBy: by, actor: 'owner via AI team' });
+    return { ok: true, id: Number(id), title: before.rows[0].title, was: before.rows[0].status };
+  });
+
+  /**
    * POST /api/team/close-past-tasks { dryRun?: boolean }
    * Owner (27 Nov): «خله شيخه تسكر كل المهام». Marks every unfinished prep task of
    * a party that is already over (event date before today, Dubai) as completed,
