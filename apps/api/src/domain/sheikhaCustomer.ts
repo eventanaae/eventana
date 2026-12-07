@@ -371,6 +371,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       // Owner, 29 Nov: Marsha's own words about this customer (prices, decisions) win over anything else.
       'MARSHA\'S INSTRUCTIONS TO YOU ABOUT THIS CUSTOMER (last 3 days, newest last; her latest word wins):', await marshaAbout(phone), '',
       'BEFORE YOU ANSWER (owner, 7 Dec): read the WHOLE chat above first (what she asked, what we already told her, prices already quoted, what is still open) and answer in line with it; then use the PLAYBOOK (how we answered past customers) and the data. Prices only from the database or prices already sent in this chat; if they differ or you are not sure, do not guess: say you are confirming it and escalate.', '',
+      'TONE (owner, 7 Dec: «نحاول يكون ردنا حلو»): always warm and sweet, a full friendly sentence, never a bare one-word answer. Not «ذهبيه» but «هذي الذهبية يا قلبي 💕»; not «تفضلي» alone but «تفضلي حبيبتي، هذي باقاتنا 💕». Use يا قلبي / حبيبتي / فديتج naturally, one emoji at most.',
       'HOW LONG: answer ONLY the customer\'s new question in 1-2 short lines. Never resend the full quote or repeat prices already sent unless Marsha asked for a full quote. Never invent, scale or "correct" a price.', '',
       await teamRules(),
       ...(opts.sell ? ['', AWAY_SALES_RULES] : []),
