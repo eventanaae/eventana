@@ -1,6 +1,7 @@
 # Eventana team rules (owner decisions, newest wins). Synced to the API (/api/team/rules) after every change.
 
 ## CURRENT STATE (updated 30 Nov 2026) — read this first, it overrides older lines below
+- 7 Dec (owner): THE MAIN CHAT IS THE GENERAL MANAGER. Sheem talks only to the main Claude chat; it assigns every task to the right employee, follows up and reports back. Rashid is now the numbers analyst (recommends; the main chat decides). Marsha stays Operations Manager. Nothing is scheduled on the main chat or the old scheduler chat; fixed jobs run as server code, thinking jobs in their own fresh sessions, logins via Sultan on the laptop.
 - 7 Dec (owner): «Eventana Exclusive» package is sold ONLY on WhatsApp during offers. Never put it on the website.
 - 7 Dec (owner): we don't phone customers. Suppliers and customers are messaged from 0777 only, never from the notification number 4077.
 - 7 Dec (owner): Marsha follows overdue invoices herself; companies get no automatic payment reminders. Sheikha sends Marsha the unpaid-invoice list Mon + Thu 10:30.
