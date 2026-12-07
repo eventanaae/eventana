@@ -415,11 +415,17 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/team/test/customer', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const b = (request.body ?? {}) as { phone?: unknown; text?: unknown };
+    const b = (request.body ?? {}) as { phone?: unknown; text?: unknown; sell?: unknown };
     const { think } = await import('../domain/sheikhaCustomer.js');
+    let text = String(b.text ?? '').trim();
+    // Owner, 7 Dec: with no text, use the customer's latest message; sell:true = covering for Marsha (may make an offer link).
+    if (!text) {
+      const last = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone,9) = right($1,9) AND direction = 'in' AND COALESCE(body,'') <> '' ORDER BY created_at DESC LIMIT 1`, [String(b.phone ?? '').replace(/\D/g, '')]);
+      text = String(last.rows[0]?.body ?? '');
+    }
     const t0 = Date.now();
-    const r = await think(String(b.phone ?? ''), String(b.text ?? ''));
-    return { ...r, ms: Date.now() - t0 };
+    const r = await think(String(b.phone ?? ''), text, { sell: b.sell === true });
+    return { text, ...r, ms: Date.now() - t0 };
   });
 
   // Build Sheikha's playbook from 6 months of chats (background) and read it / its progress.

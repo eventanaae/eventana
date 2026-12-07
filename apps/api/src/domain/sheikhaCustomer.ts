@@ -27,11 +27,37 @@ async function ensure(): Promise<void> {
   ready = true;
 }
 
-export async function customerMode(): Promise<'off' | 'shadow' | 'live'> {
+export async function customerMode(): Promise<'off' | 'shadow' | 'live' | 'away'> {
   const r = await pool.query<{ v: string }>(`SELECT value #>> '{}' AS v FROM settings WHERE key = 'sheikha_customer_mode'`).catch(() => ({ rows: [] as { v: string }[] }));
   const v = r.rows[0]?.v;
-  return v === 'off' || v === 'live' ? v : 'shadow';
+  return v === 'off' || v === 'live' || v === 'away' ? v : 'shadow';
 }
+
+/** Our WhatsApp Business auto-greeting is not a real reply from the team. */
+export const AUTO_GREETING_SQL = `COALESCE(o.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%'`;
+
+/**
+ * Owner, 7 Dec («شيخة لازم تجيب مبيعات… تشتغل في الأوقات اللي مارشا ما تكون فيها موجودة»): when Sheikha
+ * answers customers herself. 'day_off' = Marsha's day off (from the schedule), 'night' = 22:00–09:00 Dubai.
+ * Daytime chats that waited 30+ minutes are picked up by sweepLateCustomers().
+ */
+export async function marshaAway(now = new Date()): Promise<'day_off' | 'night' | null> {
+  const { marshaOff, dubaiYmd } = await import('./staffDays.js');
+  if ((await marshaOff(dubaiYmd(now)).catch(() => ({ off: false }))).off) return 'day_off';
+  const h = new Date(now.getTime() + 4 * 3600 * 1000).getUTCHours();
+  return h >= 22 || h < 9 ? 'night' : null;
+}
+
+/** The selling rules for when Marsha is away (added to the owner's master prompt). */
+export const AWAY_SALES_RULES = [
+  'YOU ARE COVERING FOR MARSHA RIGHT NOW (owner, 7 Dec): Marsha is away, so you handle this customer yourself and your goal is a booking. Answer fully and warmly, then move her one step closer to booking.',
+  '- Prices, packages, themes, add-ons and delivery only from the database (packages, services, themes, delivery zones) or what our team already told her in this chat. Never a discount, a free item or a special deal: those are only the owner\'s (through Marsha). Never offer the «Eventana Exclusive» package.',
+  '- Package photos/price list: if the team already sent them in this chat, refer to them; otherwise list the packages with their prices in short lines.',
+  '- When she has chosen (package + theme, and any add-ons), make the official booking link with make_offer_link: the system prices it, she fills her details and date and pays on it, and paying is what reserves the date. Send the link with the total the tool returns, in one or two lines. Never say a date is reserved or confirmed before she has paid.',
+  '- Availability: never promise a date is free; say the link shows the available times when she picks the date.',
+  '- Anything you can\'t answer from the data (a new theme, unusual customisation, corporate/wedding, complaint, refund, a price that isn\'t in the system): tell her naturally you\'re checking with the team, and put the exact question in escalate.',
+  '- If our team is in the middle of something with her (a quote, a custom design, a complaint), don\'t change it: answer only what is safe and escalate the rest.',
+].join('\n');
 
 const tail9 = (p: string) => String(p ?? '').replace(/\D/g, '').slice(-9);
 
@@ -89,7 +115,7 @@ async function playbook(): Promise<string> {
 }
 
 /** Sheikha's decision for one message: who is writing and what to answer. No side effects. */
-export async function think(phone: string, text: string, opts: { cheap?: boolean } = {}): Promise<{ who: string; reply: string; escalate: string }> {
+export async function think(phone: string, text: string, opts: { cheap?: boolean; sell?: boolean } = {}): Promise<{ who: string; reply: string; escalate: string; links: string[] }> {
     const { lookups, teamRules } = await import('./sheikha.js');
     const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
     const system = [
@@ -105,15 +131,29 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       'BEFORE YOU ANSWER (owner, 7 Dec): read the WHOLE chat above first (what she asked, what we already told her, prices already quoted, what is still open) and answer in line with it; then use the PLAYBOOK (how we answered past customers) and the data. Prices only from the database or prices already sent in this chat; if they differ or you are not sure, do not guess: say you are confirming it and escalate.', '',
       'HOW LONG: answer ONLY the customer\'s new question in 1-2 short lines. Never resend the full quote or repeat prices already sent unless Marsha asked for a full quote. Never invent, scale or "correct" a price.', '',
       await teamRules(),
+      ...(opts.sell ? ['', AWAY_SALES_RULES] : []),
     ].join('\n');
+    const links: string[] = [];
     const out = await generateWithTools({
       priority: 'essential',
       system, prompt: `The latest message in this chat: ${text.slice(0, 1500)}`, maxTokens: 6000, maxSteps: 5,
       // Shadow drafts (nobody reads them live) stay on the cheap model; real sends use Sheikha's top model (owner, 7 Dec).
       model: opts.cheap ? config.anthropic.assistantModel : config.anthropic.sheikhaModel,
       tools: [{ name: 'query_db', description: 'Run ONE read-only PostgreSQL SELECT on the Eventana Ops database (max 200 rows, JSON).',
-        input_schema: { type: 'object', properties: { sql: { type: 'string' } }, required: ['sql'] } }],
-      runTool: async (_n, input) => runReadOnlySql(String(input?.sql ?? '')),
+        input_schema: { type: 'object', properties: { sql: { type: 'string' } }, required: ['sql'] } },
+        ...(opts.sell ? [{ name: 'make_offer_link', description: 'Make the official booking + payment link for what the customer chose. The system prices it (no discounts). Use ids from the packages, services and themes tables. Returns the link and the total.',
+          input_schema: { type: 'object', properties: {
+            celebrationType: { type: 'string', description: 'kids | birthday | baby_shower | gender_reveal | graduation | bride_to_be | corporate' },
+            packageId: { type: 'string', description: 'packages.id, or empty for add-ons only' },
+            themeId: { type: 'string', description: 'themes.id, or empty' },
+            services: { type: 'array', items: { type: 'object', properties: { serviceId: { type: 'string' }, quantity: { type: 'number' } }, required: ['serviceId', 'quantity'] } },
+          }, required: ['celebrationType'] } }] : [])],
+      runTool: async (n, input) => {
+        if (n !== 'make_offer_link') return runReadOnlySql(String(input?.sql ?? ''));
+        const r = await offerLinkFor(input);
+        if (r.link) links.push(r.link);
+        return JSON.stringify(r);
+      },
       finalTool: { name: 'answer', description: 'Your final decision for this message.',
         input_schema: { type: 'object', properties: {
           who: { type: 'string', enum: ['customer', 'supplier', 'part_timer', 'staff', 'other'], description: 'Who is writing: a customer (or someone asking about a party), a supplier/vendor, a part-timer/freelancer (clown, face painter, driver), Eventana staff, or other (spam, personal).' },
@@ -126,26 +166,66 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); }
       catch { reply = ''; }
     }
-    return { who, reply, escalate };
+    // Never send a booking link the system didn't make in this answer.
+    if (reply && /\?offer=/.test(reply) && !links.some((l) => reply.includes(l))) { escalate = escalate || 'Sheikha wrote a booking link that was not made by the system; please check this chat.'; reply = ''; }
+    return { who, reply, escalate, links };
+}
+
+/** The official offer link (system prices, no discount, no custom items). */
+export async function offerLinkFor(input: any): Promise<{ link?: string; total?: string; items?: unknown; error?: string }> {
+  try {
+    const { createOffer } = await import('./offers.js');
+    const services = (Array.isArray(input?.services) ? input.services : [])
+      .map((x: any) => ({ serviceId: String(x?.serviceId ?? ''), quantity: Math.max(1, Math.min(50, Math.round(Number(x?.quantity) || 1))) }))
+      .filter((x: { serviceId: string }) => x.serviceId);
+    const packageId = String(input?.packageId ?? '').trim() || null;
+    if (!packageId && !services.length) return { error: 'pick a package or at least one add-on' };
+    if (packageId) {
+      const ok = await pool.query(`SELECT 1 FROM packages WHERE id = $1`, [packageId]);
+      if (!ok.rowCount) return { error: `no package with id ${packageId}` };
+    }
+    const themeId = String(input?.themeId ?? '').trim() || null;
+    if (themeId) {
+      const ok = await pool.query(`SELECT 1 FROM themes WHERE id = $1`, [themeId]);
+      if (!ok.rowCount) return { error: `no theme with id ${themeId}` };
+    }
+    const o = await createOffer({ celebrationType: String(input?.celebrationType || 'kids'), packageId, services, themeId,
+      customItems: [], discountFils: 0, deliveryFils: null, customThemeFils: 0, refImages: [], createdBy: 'Sheikha (covering for Marsha)' } as any);
+    const base = (config.publicAppUrl || '').replace(/\/$/, '');
+    return { link: `${base}/?offer=${o.token}`, total: `${o.totalDisplay} (delivery ${o.deliveryAuto ? 'is added on the link from her address' : o.deliveryDisplay})`, items: o.items };
+  } catch (e) { return { error: (e as Error).message }; }
 }
 
 /** Called for every customer message that reached 0777. Never throws. */
-export async function sheikhaCustomerInbound(msg: InboundMessage): Promise<void> {
+export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?: boolean } = {}): Promise<void> {
   try {
     if (!msg.text?.trim()) return;
     const mode = await customerMode();
-    if (mode === 'off' || await isInternal(msg.phone)) return;
+    if (mode === 'off') return;
+    // Owner, 7 Dec: in 'away' mode Sheikha only acts while Marsha is away (day off / night); otherwise
+    // nothing at all (no draft, no cost). Late daytime chats are picked up by sweepLateCustomers().
+    const away = mode === 'away' ? await marshaAway() : null;
+    if (mode === 'away' && !away && !opts.late) return;
+    if (await isInternal(msg.phone)) return;
     await ensure();
     const claim = await pool.query(`INSERT INTO ai_customer_replies (phone, inbound_id, inbound, mode, status) VALUES ($1,$2,$3,$4,'thinking')
         ON CONFLICT (inbound_id) DO NOTHING RETURNING id`, [msg.phone, msg.messageId, msg.text.slice(0, 2000), mode]);
     const id = claim.rows[0]?.id;
     if (!id) return;
     // A person on the team replied to this customer from the phone in the last 6 hours: stay out.
-    const human = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND sent_by = 'staff'
-        AND created_at > now() - interval '6 hours' LIMIT 1`, [tail9(msg.phone)]);
-    if (human.rowCount && mode === 'live') { await pool.query(`UPDATE ai_customer_replies SET status='paused_human' WHERE id=$1`, [id]); return; }
+    // Covering for Marsha: stay out only if she (or the team) is answering this chat right now (last 30 min).
+    const human = await pool.query(`SELECT 1 FROM whatsapp_messages o WHERE right(o.phone,9) = $1 AND o.direction = 'out' AND o.sent_by = 'staff'
+        AND ${AUTO_GREETING_SQL} AND o.created_at > now() - ($2 || ' minutes')::interval LIMIT 1`, [tail9(msg.phone), mode === 'away' ? '30' : '360']);
+    if (human.rowCount && mode !== 'shadow') { await pool.query(`UPDATE ai_customer_replies SET status='paused_human' WHERE id=$1`, [id]); return; }
+    if (mode === 'away' && !opts.late) {
+      // Messages in a burst: wait a little and answer only the last one, seeing them all.
+      await new Promise((ok) => setTimeout(ok, 20_000));
+      const newer = await pool.query(`SELECT 1 FROM whatsapp_messages n, (SELECT created_at, id FROM whatsapp_messages WHERE wa_message_id = $1 LIMIT 1) m
+          WHERE right(n.phone,9) = $2 AND n.direction = 'in' AND (n.created_at, n.id) > (m.created_at, m.id) LIMIT 1`, [msg.messageId, tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
+      if (newer.rowCount) { await pool.query(`UPDATE ai_customer_replies SET status='merged_into_next' WHERE id=$1`, [id]); return; }
+    }
 
-    const { who, reply, escalate } = await think(msg.phone, msg.text, { cheap: mode === 'shadow' });
+    const { who, reply, escalate } = await think(msg.phone, msg.text, { cheap: mode === 'shadow', sell: mode === 'away' });
     if (who !== 'customer') {
       await rememberKind(msg.phone, who);
       await pool.query(`UPDATE ai_customer_replies SET status='not_customer', error=$2 WHERE id=$1`, [id, who]);
@@ -169,7 +249,14 @@ export async function sheikhaCustomerInbound(msg: InboundMessage): Promise<void>
     if (escalate) {
       // Owner, 7 Dec: on Marsha's day off her questions go to Sheem (owner digest via Shamma), not to Marsha.
       const { marshaOff } = await import('./staffDays.js');
-      if ((await marshaOff().catch(() => ({ off: false }))).off) {
+      const awayNow = mode === 'away' ? await marshaAway() : null;
+      if (awayNow === 'night') {
+        // Night: Marsha gets it at 09:00, not in the middle of the night.
+        const { addReminder } = await import('./sheikha.js');
+        const d = new Date(Date.now() + 4 * 3600 * 1000);
+        if (d.getUTCHours() >= 22) d.setUTCDate(d.getUTCDate() + 1);
+        await addReminder(`${d.toISOString().slice(0, 10)} 09:00`, `Customer ${(await import('./sheikha.js')).tapNumber(String(msg.phone))} (night chat): ${escalate}`.slice(0, 600)).catch(() => {});
+      } else if ((await marshaOff().catch(() => ({ off: false }))).off) {
         const { queueOwnerDigest } = await import('./ownerTasks.js');
         await queueOwnerDigest('📨 زبونة تحتاج رد (مارشا إجازة)', `${(await import('./sheikha.js')).tapNumber(String(msg.phone))}: ${escalate}`).catch(() => {});
       } else {
@@ -203,4 +290,39 @@ export async function replyOnRequest(phone: string, hint = ''): Promise<{ ok: bo
   await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
     [m.phone, s.messageId ?? `sheikha-${Date.now()}`, r.reply]).catch(() => {});
   return { ok: true, sent: r.reply };
+}
+
+/**
+ * Owner, 7 Dec («إجازة + الليل + التأخير»): in the day, a customer who has waited 30+ minutes with no
+ * reply from the team gets Sheikha's answer. Only real customers, only their latest message, once.
+ */
+let lateBusy = false;
+export async function sweepLateCustomers(): Promise<number> {
+  if (lateBusy || (await customerMode()) !== 'away' || await marshaAway()) return 0;
+  lateBusy = true;
+  let n = 0;
+  try {
+    await ensure();
+    const r = await pool.query<{ phone: string; wa_message_id: string; body: string }>(`
+      SELECT DISTINCT ON (right(w.phone,9)) w.phone, w.wa_message_id, w.body
+        FROM whatsapp_messages w
+       WHERE w.direction = 'in' AND w.line = '0777' AND COALESCE(btrim(w.body),'') <> '' AND w.wa_message_id IS NOT NULL
+         AND w.created_at < now() - interval '30 minutes' AND w.created_at > now() - interval '3 hours'
+       ORDER BY right(w.phone,9), w.created_at DESC, w.id DESC`);
+    for (const m of r.rows) {
+      if (n >= 5) break; // a few per tick
+      const replied = await pool.query(`SELECT 1 FROM whatsapp_messages o, (SELECT created_at FROM whatsapp_messages WHERE wa_message_id = $2) w
+          WHERE right(o.phone,9) = $1 AND o.direction = 'out' AND o.created_at > w.created_at AND ${AUTO_GREETING_SQL} LIMIT 1`, [tail9(m.phone), m.wa_message_id]);
+      if (replied.rowCount) continue;
+      const { isAckOnly } = await import('./sheikhaWatch.js');
+      if (isAckOnly(m.body)) continue;
+      if (await isInternal(m.phone)) continue;
+      const seen = await pool.query(`SELECT 1 FROM ai_customer_replies WHERE inbound_id = $1`, [m.wa_message_id]);
+      if (seen.rowCount) continue;
+      n++;
+      await sheikhaCustomerInbound({ phone: m.phone, name: null, messageId: m.wa_message_id, text: m.body, timestamp: new Date() } as any, { late: true });
+    }
+  } catch (e) { console.error('[sheikha-late] failed:', (e as Error).message); }
+  finally { lateBusy = false; }
+  return n;
 }
