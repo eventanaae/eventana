@@ -10,10 +10,14 @@ import { pool } from '../db/pool.js';
 export const SILENT_OFFER_KEY = 'silent_offer_on';
 
 /** Owner, 7 Dec: a customer who asked about one package gets that package discounted + free delivery to all emirates instead. */
-export const PACKAGE_OFFER: Record<'bronze' | 'silver' | 'golden', { fils: number; was: number; ar: string; en: string }> = {
+export const PACKAGE_OFFER: Record<'bronze' | 'silver' | 'golden' | 'spa' | 'summer' | 'movie', { fils: number; was: number; ar: string; en: string }> = {
   bronze: { fils: 339_900, was: 359_900, ar: 'البرونزية', en: 'Bronze' },
   silver: { fils: 459_900, was: 479_900, ar: 'الفضية', en: 'Silver' },
   golden: { fils: 589_900, was: 599_900, ar: 'الذهبية', en: 'Golden' },
+  spa: { fils: 549_900, was: 599_900, ar: 'السبا', en: 'Spa' },
+  // Owner, 7 Dec: Summer and Movie Night keep their price; the offer is the free delivery.
+  summer: { fils: 499_900, was: 499_900, ar: 'الصيفية', en: 'Summer' },
+  movie: { fils: 219_900, was: 219_900, ar: 'الموفي نايت', en: 'Movie Night' },
 };
 const aedTxt = (f: number) => (f / 100).toLocaleString('en-US');
 
@@ -22,8 +26,9 @@ export function packageOfferText(lang: 'ar' | 'en', name: string, pkg: keyof typ
   if (lang === 'en') {
     return [
       `Hi ${name || 'dear'} 💕`,
-      `We made you a special price on the ${p.en} package: AED ${aedTxt(p.fils)} instead of ${aedTxt(p.was)} 😍`,
-      'And delivery is free to all emirates, no problem at all 🚚',
+      ...(p.fils < p.was
+        ? [`We made you a special price on the ${p.en} package: AED ${aedTxt(p.fils)} instead of ${aedTxt(p.was)} 😍`, 'And delivery is free to all emirates, no problem at all 🚚']
+        : [`Book the ${p.en} package (AED ${aedTxt(p.fils)}) and the delivery is on us, free to all emirates 😍🚚`]),
       '',
       '🚨 A booking is confirmed only after full payment, and the offer is not available with Tabby or Tamara',
       '⏳ The offer is valid for 24 hours only',
@@ -33,8 +38,9 @@ export function packageOfferText(lang: 'ar' | 'en', name: string, pkg: keyof typ
   }
   return [
     `هلا ${name || 'يا قلبي'} 💕`,
-    `عشانج سوينا لج سعر خاص على الباقة ${p.ar}: بـ ${aedTxt(p.fils)} درهم بدل ${aedTxt(p.was)} 😍`,
-    'والتوصيل مجاني لكل الإمارات، ما عندنا مشكلة 🚚',
+    ...(p.fils < p.was
+      ? [`عشانج سوينا لج سعر خاص على الباقة ${p.ar}: بـ ${aedTxt(p.fils)} درهم بدل ${aedTxt(p.was)} 😍`, 'والتوصيل مجاني لكل الإمارات، ما عندنا مشكلة 🚚']
+      : [`احجزي باقة ${p.ar} (${aedTxt(p.fils)} درهم) والتوصيل علينا، مجاني لكل الإمارات 😍🚚`]),
     '',
     '🚨 الحجز يتأكد بعد الدفع الكامل، والعرض ما يشمل تابي أو تمارا',
     '⏳ العرض ساري 24 ساعة بس',
@@ -46,9 +52,9 @@ export function packageOfferText(lang: 'ar' | 'en', name: string, pkg: keyof typ
 /** Which package she asked about, from her own messages (the last one she named). 'other' = Summer/Spa/Movie. */
 export function askedPackage(texts: string[]): keyof typeof PACKAGE_OFFER | 'other' | null {
   let found: keyof typeof PACKAGE_OFFER | 'other' | null = null, at = -1;
-  const pats: Array<[keyof typeof PACKAGE_OFFER | 'other', RegExp]> = [
+  const pats: Array<[keyof typeof PACKAGE_OFFER, RegExp]> = [
     ['bronze', /برونز|bronze|bronz/i], ['silver', /فضي|silver/i], ['golden', /ذهبي|ذهبيه|golden|\bgold\b/i],
-    ['other', /صيفي|summer|سبا|\bspa\b|موفي|movie|سينما/i],
+    ['summer', /صيفي|summer/i], ['spa', /سبا|\bspa\b/i], ['movie', /موفي|movie|سينما/i],
   ];
   texts.forEach((t, i) => { for (const [k, re] of pats) if (re.test(t) && i >= at) { found = k; at = i; } });
   return found;

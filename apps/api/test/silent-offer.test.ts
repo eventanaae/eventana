@@ -47,7 +47,11 @@ describe('package offer (owner, 7 Dec)', () => {
     const { askedPackage, packageOfferText } = await import('../src/domain/silentOffer.js');
     expect(askedPackage(['كم السعر', 'الباقة الذهبية شو فيها؟'])).toBe('golden');
     expect(askedPackage(['bronze?', 'and silver?'])).toBe('silver');
-    expect(askedPackage(['ابي باقة السبا'])).toBe('other');
+    expect(askedPackage(['ابي باقة السبا'])).toBe('spa');
+    expect(askedPackage(['movie night price?'])).toBe('movie');
+    expect(packageOfferText('ar', '', 'spa')).toContain('5,499');
+    expect(packageOfferText('ar', '', 'movie')).toContain('والتوصيل علينا، مجاني لكل الإمارات');
+    expect(packageOfferText('ar', '', 'summer')).not.toContain('بدل');
     expect(askedPackage(['كم الباقات'])).toBe(null);
     const t = packageOfferText('ar', 'مريم', 'bronze');
     expect(t).toContain('هلا مريم');
