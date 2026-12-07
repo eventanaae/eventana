@@ -222,6 +222,13 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const rows = await checkProviderRefunds();
     return { rows, notSentBack: rows.filter((r) => (r.gapAed ?? 0) > 0) };
   });
+  app.post('/api/team/d360/follow-up-template', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const d = await import('../integrations/d360.js');
+    if ((request.body as { check?: boolean })?.check) return { templates: (await d.listTemplates360()).filter((t) => t.name === d.FOLLOW_UP_TEMPLATE).map((t) => `${t.language}:${t.status}`) };
+    return { results: await d.createFollowUpTemplates() };
+  });
   app.post('/api/team/d360/booking-q-short-template', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
@@ -793,10 +800,16 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/team/customer-queue', async (request, reply) => {
     const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
-    const b = (request.body ?? {}) as { phone?: string; name?: string; text?: string; photos?: unknown; at?: string };
+    const b = (request.body ?? {}) as { phone?: string; name?: string; text?: string; photos?: unknown; at?: string; followUp?: { lang?: string; name?: string; message?: string } };
     const at = b.at ? new Date(b.at) : new Date();
     if (!b.phone || Number.isNaN(at.getTime())) return reply.code(400).send({ error: 'phone and a valid at required' });
     const q = await import('../domain/customerQueue.js');
+    // Owner, 7 Dec: a follow-up past the 24-hour window goes as the approved eventana_follow_up template.
+    if (b.followUp?.message) {
+      const lang = b.followUp.lang === 'ar' ? 'ar' : 'en';
+      await q.queueCustomer(String(b.phone), String(b.name ?? ''), JSON.stringify({ kind: 'follow_up', lang, name: String(b.followUp.name ?? ''), message: String(b.followUp.message) }), at, true);
+      return { ok: true, at: at.toISOString(), template: 'eventana_follow_up' };
+    }
     const payload = Array.isArray(b.photos) ? JSON.stringify({ photos: b.photos.map(String).slice(0, 10), text: String(b.text ?? '') }) : String(b.text ?? '');
     if (!payload) return reply.code(400).send({ error: 'text or photos required' });
     await q.queueCustomer(String(b.phone), String(b.name ?? ''), payload, at);

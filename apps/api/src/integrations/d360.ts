@@ -208,6 +208,49 @@ export async function sendBookingQuestion0777(to: string, lang: 'en' | 'ar', nam
   } catch (e) { return { ok: false, error: (e as Error).message.slice(0, 300), text }; }
 }
 
+/** Owner, 7 Dec: a follow-up to a customer who wrote to us more than 24 hours ago (an unanswered question, a complaint). */
+export const FOLLOW_UP_TEMPLATE = 'eventana_follow_up';
+export const FOLLOW_UP_BODIES: Record<'en' | 'ar', { text: string; example: string[] }> = {
+  en: { text: 'Hi {{1}} 🌸 This is Eventana, following up on your message to us. {{2}} Just reply here and we will help 🙏',
+        example: ['Sara', 'Sorry for the late reply! Yes, we take bookings for February too. What date is your event and how many kids?'] },
+  ar: { text: 'هلا {{1}} 🌸 معاكم إيفنتانا بخصوص رسالتج لنا. {{2}} ردي علينا هني ونساعدج 🙏',
+        example: ['فاطمة', 'نعتذر على تأخر الرد! أكيد نستقبل حجوزات شهر فبراير، متى تاريخ الحفلة وكم عدد الأطفال؟'] },
+};
+export async function createFollowUpTemplates(): Promise<Array<{ lang: string; ok: boolean; status?: number; body: string }>> {
+  const k = await key();
+  if (!k) return [{ lang: '-', ok: false, body: 'd360_key_missing' }];
+  const existing = await listTemplates360().catch(() => []);
+  const out = [];
+  for (const lang of ['ar', 'en'] as const) {
+    if (existing.some((e) => e.name === FOLLOW_UP_TEMPLATE && e.language.startsWith(lang))) { out.push({ lang, ok: true, body: 'exists' }); continue; }
+    const b = FOLLOW_UP_BODIES[lang];
+    const res = await fetch('https://waba-v2.360dialog.io/v1/configs/templates', {
+      method: 'POST', signal: AbortSignal.timeout(20000),
+      headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
+      body: JSON.stringify({ name: FOLLOW_UP_TEMPLATE, category: 'UTILITY', language: lang, allow_category_change: true,
+        components: [{ type: 'BODY', text: b.text, example: { body_text: [b.example] } }] }),
+    }).catch((e) => ({ ok: false, status: 0, text: async () => (e as Error).message }) as unknown as Response);
+    out.push({ lang, ok: res.ok, status: res.status, body: (await res.text()).slice(0, 400) });
+  }
+  return out;
+}
+export async function sendFollowUp0777(to: string, lang: 'en' | 'ar', name: string, message: string): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
+  const params = [name || (lang === 'ar' ? 'حبيبتي' : 'dear'), message.replace(/\s+/g, ' ').trim().slice(0, 900)];
+  const text = FOLLOW_UP_BODIES[lang].text.replace('{{1}}', params[0]!).replace('{{2}}', params[1]!);
+  const k = await key();
+  if (!k) return { ok: false, error: 'd360_key_missing', text };
+  try {
+    const res = await fetch('https://waba-v2.360dialog.io/messages', {
+      method: 'POST', signal: AbortSignal.timeout(15000),
+      headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: String(to).replace(/\D/g, ''), type: 'template',
+        template: { name: FOLLOW_UP_TEMPLATE, language: { code: lang }, components: [{ type: 'body', parameters: params.map((t) => ({ type: 'text', text: t })) }] } }),
+    });
+    if (res.ok) { const j = (await res.json()) as { messages?: Array<{ id?: string }> }; return { ok: true, messageId: j.messages?.[0]?.id, text }; }
+    return { ok: false, error: `${res.status}: ${(await res.text()).slice(0, 300)}`, text };
+  } catch (e) { return { ok: false, error: (e as Error).message.slice(0, 300), text }; }
+}
+
 /** Owner, 7 Dec: two MARKETING templates to re-contact website leads (submitted for Meta review; used only when the owner says). */
 export const WEB_LEAD_TEMPLATES: Array<{ name: string; lang: 'ar' | 'en'; header: string; body: string; footer: string; buttons: string[]; example: string[] }> = [
   { name: 'web_lead_followup', lang: 'ar', header: 'إيفنتانا', footer: 'إيفنتانا لتنظيم الحفلات', buttons: ['أبي الباقات', 'أكلمكم بعدين', 'إيقاف العروض'], example: ['ايمان', 'حفلتكم', 'WELCOME10'],

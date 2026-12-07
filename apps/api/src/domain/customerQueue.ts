@@ -85,8 +85,11 @@ async function sweepCustomerQueueOnce(): Promise<void> {
         for (const u of photos.photos) { if (!r.ok) break; await new Promise((ok) => setTimeout(ok, 1500)); r = await sendImage0777(m.phone, u); }
         body = `${photos.text}\n[${photos.photos.length} photo(s)]`;
       } else if (m.template) {
-        const t = JSON.parse(m.text) as { kind?: string; lang: 'en' | 'ar'; name: string; offer: string; date?: string; question?: string };
-        if (t.kind === 'booking_q') {
+        const t = JSON.parse(m.text) as { kind?: string; lang: 'en' | 'ar'; name: string; offer: string; date?: string; question?: string; message?: string };
+        if (t.kind === 'follow_up') {
+          const { sendFollowUp0777 } = await import('../integrations/d360.js');
+          const o = await sendFollowUp0777(m.phone, t.lang, t.name, String(t.message ?? '')); r = o; body = o.text;
+        } else if (t.kind === 'booking_q') {
           const { sendBookingQuestion0777 } = await import('../integrations/d360.js');
           const o = await sendBookingQuestion0777(m.phone, t.lang, t.name, String(t.date ?? ''), String(t.question ?? '')); r = o; body = o.text;
         } else { const o = await sendOffer0777(m.phone, t.lang, t.name, t.offer); r = o; body = o.text; }
