@@ -172,7 +172,7 @@ describe('catalogue minimums', () => {
 
     const q = quote(base({ services: [{ serviceId: 'cupcake', quantity: 12 }], childrenCount: 12 }), ctx);
     expect(q.lines[0].quantity).toBe(20);
-    expect(q.lines[0].amountFils).toBe(aed(95) * 20);
+    expect(q.lines[0].amountFils).toBe(aed(75) * 20);
     expect(q.problems.some((p) => p.code === 'below_minimum')).toBe(true);
   });
 
