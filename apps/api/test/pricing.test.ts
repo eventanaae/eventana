@@ -68,14 +68,14 @@ describe('Build Your Own discount', () => {
       base({
         services: [
           { serviceId: 'backdropM', quantity: 1 }, // 1650
-          { serviceId: 'hotdog', quantity: 1 }, // 1200 -> 2850
+          { serviceId: 'hotdog', quantity: 1 }, // 900 (catalogue, 7 Dec) -> 2550
         ],
       }),
       ctx,
     );
-    expect(q.eligibleSubtotalFils).toBe(aed(2850));
+    expect(q.eligibleSubtotalFils).toBe(aed(2550));
     expect(q.discountUnlocked).toBe(true);
-    expect(q.discountFils).toBe(aed(427.5));
+    expect(q.discountFils).toBe(aed(382.5));
   });
 
   it('never discounts the AED 800 custom theme fee, and never counts it to the threshold', () => {
@@ -96,15 +96,16 @@ describe('Build Your Own discount', () => {
     const q = quote(
       base({
         services: [
-          { serviceId: 'chocfountain', quantity: 1 }, // 2200
-          { serviceId: 'hotdog', quantity: 1 }, // 1200 -> 3400
+          { serviceId: 'chocfountain', quantity: 1 }, // 1500 (catalogue, 7 Dec)
+          { serviceId: 'hotdog', quantity: 1 }, // 900 -> 2400 + burger below
+          { serviceId: 'burger', quantity: 1 }, // 2200 -> 4600
         ],
       }),
       ctx,
     );
-    expect(q.discountFils).toBe(percentOf(aed(3400), 15));
+    expect(q.discountFils).toBe(percentOf(aed(4600), 15));
     expect(q.deliveryFils).toBe(aed(280));
-    expect(q.totalFils).toBe(aed(3400) - percentOf(aed(3400), 15) + aed(280));
+    expect(q.totalFils).toBe(aed(4600) - percentOf(aed(4600), 15) + aed(280));
   });
 
   it('does not apply the Build-Your-Own discount to a fixed package', () => {
