@@ -1016,6 +1016,7 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
     }
     if (!reply) return;
     reply = await shortenForMarsha(reply);
+    reply = (await import('./staffDays.js')).to12h(reply); // owner, 7 Dec: 12-hour times
     if (dry) { dry.reply = reply; dry.team = team; return; }
     const r = await sendWhatsAppText({ to: COMPANY, body: reply.slice(0, 1500), fromStaff: true, allowCompanyPhone: true });
     if (r.ok) await recordOutboundMessage({ phone: COMPANY, body: reply, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
