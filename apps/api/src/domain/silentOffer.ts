@@ -1,0 +1,142 @@
+import { pool } from '../db/pool.js';
+
+/**
+ * Owner, 7 Dec («اللي ماترد … بعد عشرين ساعه تزقرها باسمها وتقول احجزي حفله كامله بـ 3499 درهم»):
+ * a customer who went quiet (didn't answer our last message, or ended with "thanks/ok") gets, 20 hours
+ * after her last message, the full-party offer by name. It goes once per person, inside WhatsApp's
+ * 24-hour window (so it is a normal message, not a template), only to kids-party enquiries, never to
+ * companies, suppliers, the team or anyone who booked. Nothing goes until the owner switches it on.
+ */
+export const SILENT_OFFER_KEY = 'silent_offer_on';
+
+export function silentOfferText(lang: 'ar' | 'en', name: string): string {
+  if (lang === 'en') {
+    return [
+      `Hi ${name || 'dear'} 💕`,
+      'Book a complete party for just AED 3,499, imagine! 😍 With free delivery 🚚',
+      '',
+      'The offer includes:',
+      '🏰 Bouncy castle',
+      '🎈 Main balloon backdrop',
+      '🪑 Tables & chairs for 20 kids, fully styled',
+      '🍿 Popcorn kiosk for 40 kids',
+      '🍭 Cotton candy kiosk for 40 kids',
+      '🎊 Entrance stand designed on your party theme',
+      '🎭 2 entertainers with dancing and games',
+      '🔊 Music speaker',
+      '',
+      '🚚 Free delivery to Dubai, Sharjah and Ajman (other emirates AED 280)',
+      '🚨 A booking is confirmed only after full payment, and the offer is not available with Tabby or Tamara',
+      '⏳ The offer is valid for 24 hours only',
+      '',
+      'Shall I book the date for you? 💕',
+    ].join('\n');
+  }
+  return [
+    `هلا ${name || 'يا قلبي'} 💕`,
+    'احجزي حفلة كاملة بـ 3,499 درهم بس، تخيلي! 😍 والتوصيل مجاني 🚚',
+    '',
+    'العرض يشمل:',
+    '🏰 نطاطية القلعة',
+    '🎈 ستاند بالونات رئيسي',
+    '🪑 طاولات وكراسي لـ 20 طفل مع كل التنسيقات',
+    '🍿 كشك بوبكورن لـ 40 طفل',
+    '🍭 كشك كوتن كاندي لـ 40 طفل',
+    '🎊 ستاند مدخل مصمم على ثيم حفلتج',
+    '🎭 2 مهرجين مع رقص ومسابقات',
+    '🔊 سماعة أغاني',
+    '',
+    '🚚 التوصيل مجاني لدبي والشارقة وعجمان، وباقي الإمارات 280 درهم',
+    '🚨 الحجز يتأكد بعد الدفع الكامل، والعرض ما يشمل تابي أو تمارا',
+    '⏳ العرض ساري 24 ساعة بس',
+    '',
+    'تبين أحجز لج التاريخ؟ 💕',
+  ].join('\n');
+}
+
+/** Her last word ended the chat («شكراً», «تمام», "ok", an emoji). */
+const CLOSING = /^\s*(شكرا|شكراً|مشكور[ةه]?|تسلمين|تسلمون|تمام|اوك|أوك|اوكي|ok|okay|thanks|thank you|thx|👍|🙏|❤️|💕|🌸|🤍|[\s\p{Extended_Pictographic}]+)[\s!.\p{Extended_Pictographic}]*$/iu;
+const COMPANY_NAME = /\b(llc|l\.l\.c|fzco|fze|fz-llc|trading|group|services|company|co\.|est\.?|establishment|hotel|mall|school|catering|events?|management|solutions|technical|contracting)\b|شركة|مؤسسة|مدرسة/i;
+
+export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9: string; name: string; lang: 'ar' | 'en'; lastIn: string }>> {
+  const { NON_KIDS_RE } = await import('./campaigns.js');
+  await ensure();
+  const r = await pool.query<{ phone: string; p9: string; last_in_body: string | null; last_in_at: string; last_dir: string; lead_name: string | null; ar: boolean }>(`
+    WITH m AS (
+      SELECT right(regexp_replace(phone,'\\D','','g'),9) p9, phone, direction, body, created_at
+        FROM whatsapp_messages WHERE line = '0777' AND created_at > now() - interval '3 days'),
+    li AS (SELECT DISTINCT ON (p9) p9, phone, body last_in_body, created_at last_in_at FROM m WHERE direction = 'in' ORDER BY p9, created_at DESC),
+    la AS (SELECT DISTINCT ON (p9) p9, direction last_dir FROM m
+            WHERE COALESCE(body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' ORDER BY p9, created_at DESC)
+    SELECT li.phone, li.p9, li.last_in_body, li.last_in_at, la.last_dir,
+           (SELECT name FROM whatsapp_leads w WHERE right(w.phone,9) = li.p9 ORDER BY updated_at DESC NULLS LAST LIMIT 1) lead_name,
+           EXISTS (SELECT 1 FROM m x WHERE x.p9 = li.p9 AND x.direction = 'in' AND x.body ~ '[\\u0600-\\u06FF]') ar
+      FROM li JOIN la ON la.p9 = li.p9
+     WHERE li.last_in_at BETWEEN now() - interval '23 hours 30 minutes' AND now() - interval '20 hours'
+       AND li.phone ~ '^9715'
+       AND NOT EXISTS (SELECT 1 FROM ai_silent_offers s WHERE s.phone9 = li.p9)
+       -- anyone who booked or has an order, ever
+       AND NOT EXISTS (SELECT 1 FROM customers c WHERE (right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = li.p9 OR right(regexp_replace(COALESCE(c.backup_phone,''),'\\D','','g'),9) = li.p9)
+                         AND (EXISTS (SELECT 1 FROM events e WHERE e.customer_id = c.id) OR EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)))
+       AND NOT EXISTS (SELECT 1 FROM whatsapp_leads w WHERE right(w.phone,9) = li.p9 AND w.status IN ('booked','confirmed'))
+       -- companies (owner: «لا تطرش للشركات»)
+       AND NOT EXISTS (SELECT 1 FROM corporate_leads k WHERE right(regexp_replace(COALESCE(k.phone,''),'\\D','','g'),9) = li.p9)
+       -- the team, suppliers, part-timers, drivers, and contacts already known not to be customers
+       AND li.p9 NOT IN (SELECT right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) FROM (
+             SELECT phone FROM team_members UNION ALL SELECT phone FROM part_timers UNION ALL SELECT phone FROM drivers UNION ALL SELECT phone FROM suppliers) x WHERE phone IS NOT NULL)
+       AND li.p9 NOT IN (SELECT phone9 FROM ai_contact_kind WHERE kind NOT IN ('customer','customer_no_kpi'))
+       AND li.p9 NOT IN ('564500777','566069616','564534077')
+       -- kids parties only
+       AND NOT EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = li.p9 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}')`);
+  const out: Array<{ phone: string; p9: string; name: string; lang: 'ar' | 'en'; lastIn: string }> = [];
+  for (const x of r.rows) {
+    // She went quiet after our answer, or her last word ended the chat. An unanswered question is not "silent": that one is ours to answer.
+    if (x.last_dir !== 'out' && !CLOSING.test(String(x.last_in_body ?? ''))) continue;
+    if (COMPANY_NAME.test(String(x.lead_name ?? ''))) continue;
+    const first = String(x.lead_name ?? '').replace(/[‎‏]/g, '').trim().split(/\s+/)[0] ?? '';
+    const name = /^[\p{L}]{2,20}$/u.test(first) ? first : '';
+    out.push({ phone: x.phone.replace(/\D/g, ''), p9: x.p9, name, lang: x.ar ? 'ar' : 'en', lastIn: x.last_in_at });
+  }
+  return out;
+}
+
+async function ensure(): Promise<void> {
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_contact_kind (phone9 TEXT PRIMARY KEY, kind TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_silent_offers (phone9 TEXT PRIMARY KEY, phone TEXT NOT NULL, lang TEXT, ok BOOLEAN, error TEXT, sent_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+}
+
+export async function silentOfferOn(): Promise<boolean> {
+  const r = await pool.query(`SELECT 1 FROM app_kv WHERE k = $1`, [SILENT_OFFER_KEY]).catch(() => ({ rowCount: 0 }));
+  return Boolean(r.rowCount);
+}
+
+/** Every few minutes, 10 AM to 9:30 PM Dubai: send the offer to whoever reached 20 hours of silence. */
+let busy = false;
+export async function sweepSilentOffer(): Promise<void> {
+  const now = new Date(Date.now() + 4 * 3600 * 1000);
+  const mins = now.getUTCHours() * 60 + now.getUTCMinutes();
+  if (mins < 10 * 60 || mins > 21 * 60 + 30 || busy) return;
+  if (!(await silentOfferOn())) return;
+  busy = true;
+  try {
+    await ensure();
+    const list = await silentOfferCandidates();
+    if (!list.length) return;
+    const { sendFrom0777 } = await import('../integrations/d360.js');
+    const sent: string[] = [];
+    for (const c of list.slice(0, 20)) {
+      const text = silentOfferText(c.lang, c.name);
+      const claim = await pool.query(`INSERT INTO ai_silent_offers (phone9, phone, lang) VALUES ($1,$2,$3) ON CONFLICT (phone9) DO NOTHING`, [c.p9, c.phone, c.lang]);
+      if (!claim.rowCount) continue;
+      const r = await sendFrom0777(c.phone, text).catch((e) => ({ ok: false, error: (e as Error).message } as { ok: boolean; messageId?: string; error?: string }));
+      await pool.query(`UPDATE ai_silent_offers SET ok = $2, error = $3 WHERE phone9 = $1`, [c.p9, r.ok, r.ok ? null : (r.error ?? 'failed')]);
+      if (r.ok) {
+        sent.push(`• ${c.name || '…' + c.p9.slice(-4)}`);
+        await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+          [c.phone, r.messageId ?? `silent-offer-${c.p9}-${Date.now()}`, text]).catch(() => {});
+      }
+      await new Promise((ok) => setTimeout(ok, 2500));
+    }
+    if (sent.length) console.log(`[silent-offer] sent ${sent.length}: ${sent.join(' ')}`);
+  } finally { busy = false; }
+}

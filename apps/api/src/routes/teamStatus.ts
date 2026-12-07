@@ -222,6 +222,19 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const rows = await checkProviderRefunds();
     return { rows, notSentBack: rows.filter((r) => (r.gapAed ?? 0) > 0) };
   });
+  // Owner, 7 Dec: the 3,499 offer to customers who went quiet. {on?: boolean} switches it; always returns who would get it now.
+  app.post('/api/team/silent-offer', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const m = await import('../domain/silentOffer.js');
+    const on = (request.body as { on?: unknown })?.on;
+    if (on === true) await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT (k) DO NOTHING`, [m.SILENT_OFFER_KEY]);
+    if (on === false) await pool.query(`DELETE FROM app_kv WHERE k = $1`, [m.SILENT_OFFER_KEY]);
+    await pool.query(`CREATE TABLE IF NOT EXISTS ai_silent_offers (phone9 TEXT PRIMARY KEY, phone TEXT NOT NULL, lang TEXT, ok BOOLEAN, error TEXT, sent_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    const list = await m.silentOfferCandidates();
+    const sent = await pool.query(`SELECT count(*)::int n FROM ai_silent_offers WHERE ok`);
+    return { on: await m.silentOfferOn(), wouldGetItNow: list.map((c) => ({ name: c.name, end: c.p9.slice(-4), lang: c.lang })), sentSoFar: sent.rows[0]?.n ?? 0, sample: m.silentOfferText('ar', 'فاطمة') };
+  });
   app.post('/api/team/d360/follow-up-template', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

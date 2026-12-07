@@ -1,0 +1,43 @@
+/** Owner, 7 Dec: the 3,499 offer 20 hours after a customer went quiet. */
+import { afterAll, describe, expect, it } from 'vitest';
+import { closePool, pool } from '../src/db/pool.js';
+import { silentOfferCandidates, silentOfferText } from '../src/domain/silentOffer.js';
+
+afterAll(async () => { await closePool(); });
+
+async function chat(phone: string, msgs: Array<[string, string, number]>) {
+  for (const [dir, body, hoursAgo] of msgs) {
+    await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line, created_at)
+      VALUES ($1, $2, $3, $4, $5, '0777', now() - ($6 || ' hours')::interval)`,
+      [phone, `t-${phone}-${Math.random()}`, dir, body, dir === 'out' ? 'staff' : null, String(hoursAgo)]);
+  }
+}
+
+describe('silent offer', () => {
+  it('picks a kids enquiry that went quiet 20+ hours ago, by name, and skips the rest', async () => {
+    const quiet = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
+    const thanks = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
+    const unanswered = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
+    const baby = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
+    const company = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
+    const tooSoon = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
+    await chat(quiet, [['in', 'كم سعر الباقات؟', 21], ['out', 'هذي الباقات يا قلبي', 20.9]]);
+    await chat(thanks, [['in', 'كم الباقة الذهبية', 22], ['out', '5,999 درهم', 21.9], ['in', 'شكرا', 21]]);
+    await chat(unanswered, [['in', 'متوفر يوم 12؟', 21]]);
+    await chat(baby, [['in', 'ابي استقبال مولود', 21], ['out', 'بشيك لج', 20.9]]);
+    await chat(company, [['in', 'need a quote', 21], ['out', 'sure', 20.9]]);
+    await chat(tooSoon, [['in', 'كم السعر', 5], ['out', 'تفضلي', 4.9]]);
+    await pool.query(`INSERT INTO whatsapp_leads (phone, name, status) VALUES ($1, 'Fatima Ali', 'new'), ($2, 'ABC Trading LLC', 'new')`, [quiet, company]).catch(() => {});
+    const list = await silentOfferCandidates();
+    const ids = list.map((c) => c.phone);
+    expect(ids).toContain(quiet);
+    expect(ids).toContain(thanks);
+    expect(ids).not.toContain(unanswered);
+    expect(ids).not.toContain(baby);
+    expect(ids).not.toContain(company);
+    expect(ids).not.toContain(tooSoon);
+    expect(list.find((c) => c.phone === quiet)?.name).toBe('Fatima');
+    expect(silentOfferText('ar', '')).toContain('هلا يا قلبي');
+    expect(silentOfferText('ar', 'فاطمة')).toContain('3,499');
+  });
+});
