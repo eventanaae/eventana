@@ -496,10 +496,12 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/team/test/assistant', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const b = (request.body ?? {}) as { who?: unknown; text?: unknown };
-    const text = String(b.text ?? '').trim().slice(0, 1500);
+    const b = (request.body ?? {}) as { who?: unknown; text?: unknown; history?: unknown; prompt?: unknown };
+    const text = String(b.text ?? '').trim().slice(0, 3000);
     if (!text) return reply.code(400).send({ error: 'text required' });
-    const dry = { reply: '', team: '', actions: [] as unknown[] };
+    // Owner, 7 Dec: replay a real past chat (history) and try new instructions (prompt) before they go live.
+    const history = Array.isArray(b.history) ? (b.history as any[]).slice(-30).map((m) => ({ who: String(m?.who ?? ''), text: String(m?.text ?? '').slice(0, 3000), at: m?.at ? String(m.at) : undefined })) : undefined;
+    const dry = { reply: '', team: '', actions: [] as unknown[], history, prompt: typeof b.prompt === 'string' && b.prompt.length > 200 ? b.prompt : undefined };
     const t0 = Date.now();
     const msg = { phone: '', name: null, messageId: `test-${Date.now()}`, text, timestamp: new Date(), ctwaClid: null, sourceAdId: null, sourceHeadline: null, media: null };
     if (b.who === 'sheikha') {
