@@ -146,6 +146,12 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
    * POST /api/team/web-leads/contact { phone, name, lang, line, ref }  one contact the owner ordered (old leads).
    * POST /api/team/web-leads/auto { on }    switch the automatic contact on or off.
    */
+  app.post('/api/team/d360/supplier-template', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { createSupplier0777Template, supplier0777Ready } = await import('../integrations/d360.js');
+    return { result: await createSupplier0777Template(), approved: await supplier0777Ready() };
+  });
   app.post('/api/team/d360/web-reply-template', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

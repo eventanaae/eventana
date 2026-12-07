@@ -250,3 +250,46 @@ export async function createWebReplyTemplates(): Promise<Array<{ lang: string; o
   }
   return out;
 }
+
+/**
+ * Owner, 7 Dec («المفروض تتم على ٠٧٧٧ عشان أتابع وأكلمهم»): supplier messages go from 0777, so the
+ * owner and Marsha see the chat and the replies on the company phone.
+ */
+export const SUPPLIER_0777_TEMPLATE = 'eventana_supplier_inquiry';
+export const SUPPLIER_0777_BODY = 'Hello, this is Eventana Events, a kids party company in the UAE. We are looking for {{1}}. Could you please share your price and how long it would take? Thank you!';
+export async function createSupplier0777Template(): Promise<{ ok: boolean; status?: number; body: string }> {
+  const k = await key();
+  if (!k) return { ok: false, body: 'd360_key_missing' };
+  const existing = await listTemplates360().catch(() => []);
+  if (existing.some((e) => e.name === SUPPLIER_0777_TEMPLATE)) return { ok: true, body: 'exists' };
+  const res = await fetch('https://waba-v2.360dialog.io/v1/configs/templates', {
+    method: 'POST', signal: AbortSignal.timeout(20000),
+    headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
+    body: JSON.stringify({ name: SUPPLIER_0777_TEMPLATE, category: 'UTILITY', language: 'en', allow_category_change: true,
+      components: [{ type: 'BODY', text: SUPPLIER_0777_BODY, example: { body_text: [['spare parts for a hot chocolate machine']] } }] }),
+  }).catch((e) => ({ ok: false, status: 0, text: async () => (e as Error).message }) as unknown as Response);
+  return { ok: res.ok, status: res.status, body: (await res.text()).slice(0, 600) };
+}
+let supCache: { at: number; ok: boolean } | null = null;
+export async function supplier0777Ready(): Promise<boolean> {
+  if (supCache && Date.now() - supCache.at < 600000) return supCache.ok;
+  const t = await listTemplates360().catch(() => []);
+  const ok = t.some((x) => x.name === SUPPLIER_0777_TEMPLATE && x.status.toLowerCase() === 'approved');
+  supCache = { at: Date.now(), ok };
+  return ok;
+}
+export async function sendSupplier0777(to: string, need: string): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
+  const text = SUPPLIER_0777_BODY.replace('{{1}}', need);
+  const k = await key();
+  if (!k) return { ok: false, error: 'd360_key_missing', text };
+  try {
+    const res = await fetch('https://waba-v2.360dialog.io/messages', {
+      method: 'POST', signal: AbortSignal.timeout(15000),
+      headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: String(to).replace(/\D/g, ''), type: 'template',
+        template: { name: SUPPLIER_0777_TEMPLATE, language: { code: 'en' }, components: [{ type: 'body', parameters: [{ type: 'text', text: need }] }] } }),
+    });
+    if (res.ok) { const j = (await res.json()) as { messages?: Array<{ id?: string }> }; return { ok: true, messageId: j.messages?.[0]?.id, text }; }
+    return { ok: false, error: `${res.status}: ${(await res.text()).slice(0, 300)}`, text };
+  } catch (e) { return { ok: false, error: (e as Error).message.slice(0, 300), text }; }
+}
