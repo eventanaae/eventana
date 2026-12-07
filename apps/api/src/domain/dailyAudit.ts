@@ -1141,6 +1141,35 @@ export async function syncBnplCaptured(): Promise<number> {
   return fixed;
 }
 
+/**
+ * Owner, 7 Dec (Latifa): a refund typed into Ops ("manual") does not move money at Stripe/Tabby/Tamara.
+ * Read-only: ask the provider how much it really refunded, store it on payments.refunded_fils, and list
+ * every order where Ops shows more refunded than the provider did (money promised but not sent back).
+ */
+export async function checkProviderRefunds(): Promise<Array<{ orderId: string; customer: string | null; provider: string; opsRefundAed: number; providerRefundAed: number | null; gapAed: number | null; error?: string }>> {
+  const { rows } = await pool.query<{ order_id: string; customer: string | null; pay_id: string; provider: string; ppid: string; ops_fils: string }>(
+    `SELECT r.order_id, c.name AS customer, p.id AS pay_id, p.provider, p.provider_payment_id AS ppid, SUM(r.amount_fils)::bigint AS ops_fils
+       FROM refunds r JOIN payments p ON p.order_id = r.order_id AND p.provider_payment_id IS NOT NULL
+         AND p.provider IN ('stripe','tabby','tamara','ziina') AND p.status IN ('captured','paid','refunded','partially_refunded')
+       LEFT JOIN customers c ON c.id = r.customer_id
+      WHERE r.created_at > now() - interval '180 days'
+      GROUP BY 1,2,3,4,5 ORDER BY 1 LIMIT 50`);
+  const { getProvider } = await import('../payments/index.js');
+  const out = [];
+  for (const r of rows) {
+    const ops = Number(r.ops_fils);
+    try {
+      const remote = await getProvider(r.provider).retrievePayment(r.ppid);
+      const ref = Number(remote.refundedFils ?? 0) || 0;
+      await pool.query(`UPDATE payments SET refunded_fils = $2, updated_at = now() WHERE id = $1 AND COALESCE(refunded_fils,0) <> $2`, [r.pay_id, ref]).catch(() => {});
+      out.push({ orderId: r.order_id, customer: r.customer, provider: r.provider, opsRefundAed: ops / 100, providerRefundAed: ref / 100, gapAed: Math.max(0, ops - ref) / 100 });
+    } catch (e) {
+      out.push({ orderId: r.order_id, customer: r.customer, provider: r.provider, opsRefundAed: ops / 100, providerRefundAed: null, gapAed: null, error: (e as Error).message.slice(0, 200) });
+    }
+  }
+  return out;
+}
+
 export async function runDailyAudit(opts: { timeoutMs?: number; checks?: AuditCheck[] } = {}): Promise<AuditRun> {
   if (!opts.checks) await syncBnplCaptured();
   const timeoutMs = opts.timeoutMs ?? 15_000;

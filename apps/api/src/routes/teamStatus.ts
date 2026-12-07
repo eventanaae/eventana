@@ -166,6 +166,14 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     void (await import('../domain/supplierAgent.js')).handleSupplierMessage(phone, name);
     return { ok: true, name };
   });
+  /** GET /api/team/refund-check — refunds recorded in Ops vs what Stripe/Tabby/Tamara really refunded (read-only at the provider). */
+  app.get('/api/team/refund-check', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { checkProviderRefunds } = await import('../domain/dailyAudit.js');
+    const rows = await checkProviderRefunds();
+    return { rows, notSentBack: rows.filter((r) => (r.gapAed ?? 0) > 0) };
+  });
   app.post('/api/team/d360/supplier-template', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
