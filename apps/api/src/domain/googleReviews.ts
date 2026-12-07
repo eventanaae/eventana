@@ -109,6 +109,7 @@ export async function exchangeCode(code: string, connectedBy: string): Promise<v
     redirect_uri: config.google.redirectUri,
   }));
   await saveTokens(t, connectedBy);
+  await clearNeedsReconnect(); // a fresh consent ends the pause
 }
 
 async function saveTokens(t: TokenResponse, connectedBy?: string): Promise<void> {
@@ -141,17 +142,61 @@ export async function isConnected(): Promise<boolean> {
   return Boolean(await getConnection());
 }
 
+// ── Login rejected (invalid_grant) → wait for the owner to reconnect ─────────
+//
+// Audit 7 Dec: a revoked/expired refresh token made every boot and every sweep
+// call Google again and log the same `invalid_grant` error (15+ times in 3 days)
+// while nobody was told. Now the first rejection is stored in `settings`, ONE
+// Arabic line goes to the owner's digest, and nothing calls Google again until
+// she reconnects (exchangeCode clears the flag).
+
+const RECONNECT_KEY = 'google_reviews.needs_reconnect';
+
+/** Google's token endpoint refused the stored login (revoked, expired, password change…). */
+export function isInvalidGrant(err: unknown): boolean {
+  return /invalid_grant/i.test(err instanceof Error ? err.message : String(err ?? ''));
+}
+
+export async function needsReconnect(): Promise<boolean> {
+  const r = await pool.query(`SELECT 1 FROM settings WHERE key = $1`, [RECONNECT_KEY]).catch(() => ({ rows: [] as unknown[] }));
+  return r.rows.length > 0;
+}
+
+/** Store the flag; the owner hears about it once (only when the flag is new). */
+export async function markNeedsReconnect(reason: string): Promise<void> {
+  const ins = await pool.query(
+    `INSERT INTO settings (key, value, updated_by) VALUES ($1, $2, 'google-reviews')
+     ON CONFLICT (key) DO NOTHING RETURNING key`,
+    [RECONNECT_KEY, JSON.stringify({ since: new Date().toISOString(), reason: reason.slice(0, 200) })],
+  );
+  if (!ins.rowCount) return;
+  P('login rejected by Google (invalid_grant) — paused until the owner reconnects');
+  const { queueOwnerDigest } = await import('./ownerTasks.js');
+  await queueOwnerDigest(
+    'قوقل للمراجعات يحتاج إعادة ربط',
+    'قوقل رفض دخول النظام لصفحة المراجعات، فوقفنا الردود التلقائية على التقييمات. نحتاج تعيدين الربط من الداشبورد (Review Report ← Google Reviews ← Connect) وبعدها يرجع يشتغل بروحه.',
+  ).catch(() => {});
+}
+
+async function clearNeedsReconnect(): Promise<void> {
+  await pool.query(`DELETE FROM settings WHERE key = $1`, [RECONNECT_KEY]).catch(() => {});
+}
+
 /** A valid access token, refreshing first if it is at/near expiry. */
 async function getAccessToken(): Promise<string> {
   const conn = await getConnection();
   if (!conn) throw new Error('Google Business Profile is not connected.');
   if (new Date(conn.expires_at).getTime() > Date.now()) return conn.access_token;
+  if (await needsReconnect()) throw new Error('Google login rejected (invalid_grant) — waiting for the owner to reconnect.');
   const t = await postToken(new URLSearchParams({
     grant_type: 'refresh_token',
     refresh_token: conn.refresh_token,
     client_id: config.google.clientId ?? '',
     client_secret: config.google.clientSecret ?? '',
-  }));
+  })).catch(async (err) => {
+    if (isInvalidGrant(err)) await markNeedsReconnect((err as Error).message).catch(() => {});
+    throw err;
+  });
   await saveTokens({ ...t, refresh_token: t.refresh_token ?? conn.refresh_token });
   return t.access_token;
 }
@@ -398,8 +443,15 @@ export async function sweepGoogleReviews(force = false): Promise<ReviewSweepResu
   const location = await resolveLocationName();
   if (!location) { P('no location set — set GOOGLE_BUSINESS_LOCATION (run GOOGLE_REVIEWS=discover first)'); return empty; }
   if (!(await isConnected())) { P('not connected — owner must authorise first'); return empty; }
+  if (await needsReconnect()) return empty; // quiet: the owner was told once (markNeedsReconnect)
 
-  const reviews = await fetchReviews(location);
+  let reviews: GoogleReview[];
+  try {
+    reviews = await fetchReviews(location);
+  } catch (err) {
+    if (isInvalidGrant(err)) return empty; // flagged + owner told inside getAccessToken
+    throw err;
+  }
   const result: ReviewSweepResult = { ...empty, fetched: reviews.length };
 
   for (const rv of reviews) {
@@ -469,7 +521,7 @@ export async function sweepGoogleReviews(force = false): Promise<ReviewSweepResu
 
 export async function status(): Promise<{
   configured: boolean; connected: boolean; locationSet: boolean; polling: boolean;
-  pendingDrafts: number; autoRepliedTotal: number;
+  needsReconnect: boolean; pendingDrafts: number; autoRepliedTotal: number;
 }> {
   const connected = await isConnected();
   const location = await resolveLocationName();
@@ -484,6 +536,7 @@ export async function status(): Promise<{
     connected,
     locationSet: Boolean(location),
     polling: String(process.env.GOOGLE_REVIEWS ?? '').toLowerCase() === 'poll',
+    needsReconnect: await needsReconnect(),
     pendingDrafts: Number(counts.rows[0]?.drafts ?? 0),
     autoRepliedTotal: Number(counts.rows[0]?.replied ?? 0),
   };
@@ -552,6 +605,7 @@ export async function disconnect(): Promise<void> {
     await fetch(`${REVOKE_URL}?token=${encodeURIComponent(conn.refresh_token)}`, { signal: AbortSignal.timeout(15000), method: 'POST' }).catch(() => {});
   }
   await pool.query(`DELETE FROM google_oauth_connection WHERE id=1`);
+  await clearNeedsReconnect();
 }
 
 // ── Boot task (env-gated preview / discovery) ────────────────────────────────
@@ -568,6 +622,7 @@ export async function googleReviewsFromEnv(): Promise<void> {
   if (!mode) return;
   if (!googleConfigured()) { P('GOOGLE_OAUTH_CLIENT_ID/SECRET not set — skipping'); return; }
   if (!(await isConnected())) { P('not connected — owner must authorise at /api/admin/google/connect first'); return; }
+  if (await needsReconnect()) { P('paused — Google rejected the login; the owner must reconnect at /api/admin/google/connect'); return; }
   try {
     if (mode === 'discover') { await discoverLocations(); return; }
     if (mode === 'list') {
@@ -583,6 +638,7 @@ export async function googleReviewsFromEnv(): Promise<void> {
     }
     // mode === 'poll' → nothing to do at boot; the reconcile sweep drives it.
   } catch (err) {
+    if (isInvalidGrant(err)) return; // flagged + owner told once (markNeedsReconnect)
     P(`failed: ${(err as Error).message}`);
   }
 }

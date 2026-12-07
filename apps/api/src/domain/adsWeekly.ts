@@ -58,3 +58,37 @@ export async function sweepAdsWeekly(): Promise<void> {
   const { queueOwnerDigest } = await import('./ownerTasks.js');
   await queueOwnerDigest('جدول الإعلانات الأسبوعي (حمدان)', await adsWeeklyText());
 }
+
+/**
+ * Ads-down alarm (audit 7 Dec: ads were dark from 1 Dec for 6 days and nothing in the system said so).
+ * When no NEW chat that came from an ad (whatsapp_leads with source_ad_id or ctwa_clid) has arrived in
+ * the last 48 hours, the owner gets ONE digest line a day. Silent until ad tracking has seen at least
+ * one ad chat ever (a fresh database, or before tracking started, never alarms).
+ * The last alert's Dubai date is kept in `settings` (ads_down.last_alert).
+ */
+export const ADS_DOWN_HOURS = 48;
+export const ADS_DOWN_HEADLINE = 'الإعلانات واقفة: ما وصلت محادثات من الإعلانات من ٤٨ ساعة';
+
+export async function sweepAdsDown(nowMs = Date.now()): Promise<boolean> {
+  const r = await pool.query<{ ever: boolean; recent: boolean; last_at: string | null }>(
+    `SELECT EXISTS (SELECT 1 FROM whatsapp_leads WHERE source_ad_id IS NOT NULL OR ctwa_clid IS NOT NULL) AS ever,
+            EXISTS (SELECT 1 FROM whatsapp_leads WHERE (source_ad_id IS NOT NULL OR ctwa_clid IS NOT NULL)
+                     AND first_message_at > to_timestamp($1::double precision / 1000) - make_interval(hours => $2)) AS recent,
+            (SELECT to_char(max(first_message_at) AT TIME ZONE 'Asia/Dubai', 'YYYY-MM-DD HH24:MI') FROM whatsapp_leads
+              WHERE source_ad_id IS NOT NULL OR ctwa_clid IS NOT NULL) AS last_at`,
+    [nowMs, ADS_DOWN_HOURS]);
+  const row = r.rows[0];
+  if (!row?.ever || row.recent) return false;
+  const today = new Date(nowMs + 4 * 3600 * 1000).toISOString().slice(0, 10); // Dubai date
+  // Claim today's alert atomically: inserted, or updated from an older date → alert; same date → already sent.
+  const claim = await pool.query(
+    `INSERT INTO settings (key, value, updated_by) VALUES ('ads_down.last_alert', to_jsonb($1::text), 'ads-down')
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+       WHERE settings.value IS DISTINCT FROM EXCLUDED.value
+     RETURNING key`, [today]);
+  if (!claim.rowCount) return false;
+  const { queueOwnerDigest } = await import('./ownerTasks.js');
+  await queueOwnerDigest(ADS_DOWN_HEADLINE,
+    `آخر محادثة يت من إعلان كانت ${row.last_at ?? '؟'} (بتوقيت دبي). يمكن الإعلان وقف (الميزانية خلصت أو تاريخ النهاية مر) أو انرفض. نحتاج نشيك على مدير الإعلانات في ميتا.`);
+  return true;
+}

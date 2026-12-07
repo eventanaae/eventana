@@ -159,6 +159,60 @@ async function pollOnce(): Promise<{ scanned: number; ingested: number }> {
   return { scanned, ingested };
 }
 
+// ── Back-off on a refused key (HTTP 403) ─────────────────────────────────────
+//
+// Audit 7 Dec: Wafeq answered 403 every hour for 3+ days and each attempt only
+// logged an error. After 3 refusals in a row we now try once every 12 hours and
+// put ONE Arabic line in the owner's digest; a successful cycle resets it all.
+// Kept in `settings` so a deploy/restart doesn't reset the count.
+
+const AUTH_KEY = 'wafeq.auth_failures';
+export const WAFEQ_403_LIMIT = 3;
+export const WAFEQ_BACKOFF_MS = 12 * 3_600_000;
+export interface WafeqAuthState { count: number; lastAt: number; notified: boolean }
+
+export function isWafeq403(err: unknown): boolean {
+  return /HTTP 403\b/.test(err instanceof Error ? err.message : String(err ?? ''));
+}
+
+/** Skip this cycle? Only after the limit is reached, and until the back-off window has passed. */
+export function wafeqShouldSkip(st: WafeqAuthState | null, nowMs: number): boolean {
+  return Boolean(st && st.count >= WAFEQ_403_LIMIT && nowMs - st.lastAt < WAFEQ_BACKOFF_MS);
+}
+
+/** The next state after one more 403, and whether this is the moment to tell the owner. */
+export function wafeqAfter403(st: WafeqAuthState | null, nowMs: number): { next: WafeqAuthState; notify: boolean } {
+  const count = (st?.count ?? 0) + 1;
+  const notify = count >= WAFEQ_403_LIMIT && !st?.notified;
+  return { next: { count, lastAt: nowMs, notified: Boolean(st?.notified) || notify }, notify };
+}
+
+async function readAuthState(): Promise<WafeqAuthState | null> {
+  const r = await pool.query<{ value: WafeqAuthState }>(`SELECT value FROM settings WHERE key = $1`, [AUTH_KEY]);
+  return r.rows[0]?.value ?? null;
+}
+
+async function record403(): Promise<WafeqAuthState> {
+  const { next, notify } = wafeqAfter403(await readAuthState(), Date.now());
+  await pool.query(
+    `INSERT INTO settings (key, value, updated_by) VALUES ($1, $2, 'wafeq-poll')
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+    [AUTH_KEY, JSON.stringify(next)],
+  );
+  if (notify) {
+    const { queueOwnerDigest } = await import('./ownerTasks.js');
+    await queueOwnerDigest(
+      'ربط وافق (حساب ويو) مرفوض',
+      `وافق رفض مفتاح النظام (خطأ 403) ${WAFEQ_403_LIMIT} مرات ورا بعض، فمعاملات حساب ويو ما توصل صندوق البنك. خففنا المحاولات لمرة وحدة كل ١٢ ساعة. نحتاج نتأكد من مفتاح وافق (API key) وصلاحياته من حساب وافق، وأول ما يشتغل يرجع كل شي طبيعي بروحه.`,
+    ).catch(() => {});
+  }
+  return next;
+}
+
+async function clearAuthState(): Promise<void> {
+  await pool.query(`DELETE FROM settings WHERE key = $1`, [AUTH_KEY]);
+}
+
 let running = false;
 let timer: NodeJS.Timeout | null = null;
 
@@ -169,12 +223,20 @@ export function startWafeqPolling(): void {
   const tick = async () => {
     if (running) return;
     running = true;
+    let auth: WafeqAuthState | null = null;
     try {
+      auth = await readAuthState().catch(() => null);
+      if (wafeqShouldSkip(auth, Date.now())) return; // backing off after repeated 403s (owner told once)
       const r = await pollOnce();
       await noteFeedSuccess('wafeq');
+      if (auth) await clearAuthState().catch(() => {});
       if (r.ingested > 0 || c.debug) console.log(`[wafeq] cycle: scanned ${r.scanned}, ingested ${r.ingested}`);
     } catch (err) {
       console.error('[wafeq] cycle failed:', err instanceof Error ? err.message : err);
+      if (isWafeq403(err)) {
+        const st = await record403().catch(() => null);
+        if (st && st.count >= WAFEQ_403_LIMIT) console.warn(`[wafeq] ${st.count} refusals (403) in a row — next try in 12h`);
+      }
     } finally {
       await checkFeedStale('wafeq', 'The Wio (Wafeq) bank feed');
       running = false;
