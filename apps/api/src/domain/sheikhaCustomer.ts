@@ -106,7 +106,7 @@ export const THEME_LIST_EN = THEME_LIST_AR
 
 /** Owner, 7 Dec: the food-kiosk catalogue (PDF) sent when a customer asks only about food kiosks/stations. */
 export const FOOD_CATALOG_URL = 'https://eventanauae.com/catalog/food-kiosks.pdf';
-export const FOOD_KIOSKS = 'FOOD KIOSKS (owner\'s catalogue, 7 Dec; each with a friendly assistant, up to 40 guests, 4 hours): Popcorn AED 780, Cotton Candy 780, Hot Dog 900, Ice Cream 900, Corn 1,200 (new), Chocolate Fountain 1,500 (new), Pancake 1,600 (new), Nachos 1,500 (new), Burger Slider 2,200 (new). If the services table shows a different price, the services table wins.';
+export const FOOD_KIOSKS = 'FOOD KIOSKS (owner\'s catalogue, 7 Dec; each with a friendly assistant, up to 40 guests, 4 hours): Popcorn AED 780, Cotton Candy 780, Hot Dog 900, Ice Cream 900, Corn 1,200 (new), Chocolate Fountain 1,500 (new), Pancake 1,600 (new), Nachos 1,500 (new), Burger Slider 2,200 (new). The customer sees THESE prices in the catalogue, so quote these. Some differ from the services table (being fixed by the owner): for a booking that includes a food kiosk, do NOT make a link; tell her you will send the final total shortly and put the exact choice in escalate.';
 
 /** New (custom) theme fee, owner 7 Dec. */
 export const NEW_THEME_FILS = 80_000;
