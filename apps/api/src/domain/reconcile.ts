@@ -487,6 +487,8 @@ export async function runSheikhaSweeps(
     ['web-leads', async () => (await import('./webLeadAuto.js')).sweepWebLeads()],
     // Owner, 7 Dec: supplier messages Marsha scheduled (or that waited for the morning / the daily limit).
     ['supplier-queue', async () => (await import('./suppliers.js')).sweepSupplierQueue()],
+    // Owner, 7 Dec: one supplier update at 4 PM (prices, who replied, questions only Marsha can answer).
+    ['supplier-update', async () => (await import('./supplierAgent.js')).sweepSupplierUpdate()],
     ['followup-offer', async () => (await import('./followupOffer.js')).sweepFollowupOffer()],
     ['offer-blast', async () => (await import('./offerBlast.js')).sweepOfferBlast()],
     // Owner, 5 Dec: offer campaigns started by the owner through Shamma, and their unanswered replies.

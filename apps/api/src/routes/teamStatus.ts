@@ -146,6 +146,26 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
    * POST /api/team/web-leads/contact { phone, name, lang, line, ref }  one contact the owner ordered (old leads).
    * POST /api/team/web-leads/auto { on }    switch the automatic contact on or off.
    */
+  /** POST /api/team/suppliers/brief { brief, phones?: string[], needLike?: string } — Marsha's full brief for Sheikha's supplier chats. */
+  app.post('/api/team/suppliers/brief', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { brief?: string; phones?: string[]; needLike?: string };
+    if (!String(b.brief ?? '').trim()) return reply.code(400).send({ error: 'brief required' });
+    const { setBrief } = await import('../domain/supplierAgent.js');
+    return { ok: true, updated: await setBrief(String(b.brief).slice(0, 6000), { phones: Array.isArray(b.phones) ? b.phones.map(String) : undefined, needLike: b.needLike ? String(b.needLike) : undefined }) };
+  });
+  /** POST /api/team/suppliers/reply-now { phone } — let Sheikha answer one supplier now (after a brief was added). */
+  app.post('/api/team/suppliers/reply-now', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const phone = String(((request.body ?? {}) as { phone?: string }).phone ?? '');
+    const { supplierName } = await import('../domain/suppliers.js');
+    const name = await supplierName(phone);
+    if (!name) return reply.code(404).send({ error: 'not a supplier' });
+    void (await import('../domain/supplierAgent.js')).handleSupplierMessage(phone, name);
+    return { ok: true, name };
+  });
   app.post('/api/team/d360/supplier-template', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

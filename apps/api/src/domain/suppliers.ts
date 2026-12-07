@@ -335,4 +335,6 @@ export async function forwardSupplierReply(msg: InboundMessage, name: string): P
   }
   // Owner, 7 Dec: their reply opened the 24-hour window, so Marsha's photos can go now.
   await sendPendingPhotos(msg.phone, name);
+  // Owner, 7 Dec: Sheikha answers the supplier herself from Marsha's brief (not awaited: it waits for a burst).
+  void (await import('./supplierAgent.js')).handleSupplierMessage(msg.phone, name);
 }
