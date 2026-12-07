@@ -56,13 +56,13 @@
     { "name": "Cotton Candy Station", "ar": "محطة غزل البنات", "priceAed": 780 },
     { "name": "Slush Station", "ar": "محطة سلاش", "priceAed": 950 },
     { "name": "Ice Cream Station", "ar": "محطة آيس كريم", "priceAed": 900 },
-    { "name": "Corn Station", "ar": "محطة ذرة", "priceAed": 900 },
-    { "name": "Hot Dog Station", "ar": "محطة هوت دوق", "priceAed": 1200 },
-    { "name": "Pancake Station", "ar": "محطة بان كيك", "priceAed": 1500 },
-    { "name": "Burger Slider Station", "ar": "محطة برجر سلايدر", "priceAed": 1500 },
-    { "name": "Nachos Station", "ar": "محطة ناتشوز", "priceAed": 1600 },
+    { "name": "Corn Station", "ar": "محطة ذرة", "priceAed": 1200 },
+    { "name": "Hot Dog Station", "ar": "محطة هوت دوق", "priceAed": 900 },
+    { "name": "Pancake Station", "ar": "محطة بان كيك", "priceAed": 1600 },
+    { "name": "Burger Slider Station", "ar": "محطة برجر سلايدر", "priceAed": 2200 },
+    { "name": "Nachos Station", "ar": "محطة ناتشوز", "priceAed": 1500 },
     { "name": "Hot Chocolate Station", "ar": "محطة شوكولاتة ساخنة", "priceAed": 1500 },
-    { "name": "Chocolate Fountain", "ar": "نافورة شوكولاتة", "priceAed": 2200 },
+    { "name": "Chocolate Fountain", "ar": "نافورة شوكولاتة", "priceAed": 1500 },
     { "name": "Face Painting", "ar": "رسم على الوجه", "priceAed": 950 },
     { "name": "Balloons Twisting", "ar": "تشكيل البالونات", "priceAed": 950 },
     { "name": "Mascot Character", "ar": "شخصية كرتونية", "priceAed": 950 },
@@ -256,7 +256,7 @@
         "description": "Baby shower decoration and gender reveal setups in Dubai and across the UAE: balloon styling, custom backdrops from AED 1,500 and dessert tables, set up before your guests arrive.",
         "intro": "Eventana styles baby showers and gender reveal celebrations at homes and venues across the UAE. Setups are built around a custom backdrop — AED 1,500 for a small, AED 1,650 medium, AED 2,200 giant — with balloon styling in your palette, a styled dessert and gift table, and signage. For a gender reveal the reveal moment itself is planned with you in advance so it happens the way you pictured it. The team sets up before your guests arrive and clears everything afterwards.",
         "faq": [
-          { "q": "How much does a baby shower setup cost in Dubai?", "a": "Setups start from AED 1,500 for a small styled backdrop with balloon decor, AED 1,650 for a medium and AED 2,200 for a giant backdrop, plus delivery from AED 280 in Dubai. Food stations, a chocolate fountain (AED 2,200) and other extras can be added." },
+          { "q": "How much does a baby shower setup cost in Dubai?", "a": "Setups start from AED 1,500 for a small styled backdrop with balloon decor, AED 1,650 for a medium and AED 2,200 for a giant backdrop, plus delivery from AED 280 in Dubai. Food stations, a chocolate fountain (AED 1,500) and other extras can be added." },
           { "q": "Do you do gender reveals as well?", "a": "Yes. Gender reveal celebrations are one of Eventana's celebration types, and the reveal moment is planned with you beforehand — the setup, the colours and how the reveal happens." },
           { "q": "Can you set up at a restaurant or a hall rather than a home?", "a": "Yes. Eventana sets up at homes, villas, gardens, majlis and booked venues. Confirm with the venue that outside styling is allowed and give us the access time." },
           { "q": "How far in advance should a baby shower be booked?", "a": "As early as your date is fixed. Weekend dates fill up first. You can check the date and see the full price online before paying." },
@@ -279,7 +279,7 @@
         "description": "تنسيق بيبي شاور وحفلات تحديد جنس المولود في دبي: بالونات وستاندات بالون فخمة وطاولات حلويات من 1,500 درهم، نجهّزها قبل وصول الضيوف.",
         "intro": "إيفنتانا تنسّق حفلات البيبي شاور وتحديد جنس المولود في البيوت والقاعات في الإمارات. التجهيز يُبنى حول ستاند بالون رئيسي فخم مخصص — 1,500 درهم للصغيرة، 1,650 للمتوسطة، 2,200 للعملاقة — مع تنسيق بالونات بألوانك وطاولة حلويات وهدايا منسّقة ولوحات باسمك. وفي حفلات تحديد الجنس نخطّط لحظة الكشف معك مسبقًا عشان تصير بالضبط مثل ما تخيّلتيها. الفريق يجهّز قبل وصول ضيوفك ويرتّب كل شيء بعدها.",
         "faq": [
-          { "q": "كم تكلفة تجهيز بيبي شاور في دبي؟", "a": "التجهيزات تبدأ من 1,500 درهم لستاند بالون صغير منسّق مع ديكور بالونات، 1,650 درهم للمتوسطة و2,200 درهم للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. وتقدرين تضيفين محطات أكل ونافورة شوكولاتة (2,200 درهم) وغيرها." },
+          { "q": "كم تكلفة تجهيز بيبي شاور في دبي؟", "a": "التجهيزات تبدأ من 1,500 درهم لستاند بالون صغير منسّق مع ديكور بالونات، 1,650 درهم للمتوسطة و2,200 درهم للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. وتقدرين تضيفين محطات أكل ونافورة شوكولاتة (1,500 درهم) وغيرها." },
           { "q": "تسوّون حفلات تحديد جنس المولود؟", "a": "نعم. تحديد جنس المولود من أنواع المناسبات اللي تجهّزها إيفنتانا، ولحظة الكشف نخطّطها معك مسبقًا — التجهيز والألوان وطريقة الكشف." },
           { "q": "تقدرون تجهّزون في مطعم أو قاعة بدل البيت؟", "a": "نعم. إيفنتانا تجهّز في البيوت والفلل والحدائق والمجالس والقاعات المحجوزة. تأكدي من القاعة أنها تسمح بتنسيق خارجي وأعطينا وقت الدخول." },
           { "q": "متى لازم أحجز البيبي شاور؟", "a": "بأبكر وقت بعد ما يتحدد تاريخك. تواريخ نهاية الأسبوع تنحجز أول. تقدرين تتأكدين من التاريخ وتشوفين السعر الكامل أونلاين قبل الدفع." },
@@ -310,7 +310,7 @@
         "faq": [
           { "q": "How much does a graduation party setup cost?", "a": "From AED 1,500 for a small styled backdrop, AED 1,650 medium and AED 2,200 for a giant backdrop, plus delivery from AED 280 in Dubai. Food stations start at AED 780 and can be added to the setup." },
           { "q": "Can the decor match my university colours?", "a": "Yes. The backdrop and balloon work are built in the colours you give us, and the signage carries the graduate's name." },
-          { "q": "Do you cater graduation parties?", "a": "Eventana provides food stations rather than catered meals — popcorn (AED 780), cotton candy (AED 780), slush (AED 950), ice cream (AED 900), hot dog (AED 1,200), pancake (AED 1,500), burger sliders (AED 1,500), nachos (AED 1,600) and a chocolate fountain (AED 2,200). Each is operated by Eventana staff." },
+          { "q": "Do you cater graduation parties?", "a": "Eventana provides food stations rather than catered meals — popcorn (AED 780), cotton candy (AED 780), slush (AED 950), ice cream (AED 900), hot dog (AED 900), pancake (AED 1,600), burger sliders (AED 2,200), nachos (AED 1,500) and a chocolate fountain (AED 1,500). Each is operated by Eventana staff." },
           { "q": "Is this only for children?", "a": "No. Graduation setups are done for school, university and adult graduations, and Eventana also has a separate Adult Birthday celebration type for grown-up parties." },
           { "q": "Which emirates do you cover?", "a": "Dubai, Sharjah, Ajman, Abu Dhabi, Al Ain, Umm Al Quwain, Ras Al Khaimah and Fujairah." }
         ]
@@ -333,7 +333,7 @@
         "faq": [
           { "q": "كم تكلفة تجهيز حفلة تخرّج؟", "a": "من 1,500 درهم لستاند بالون صغير منسّق، 1,650 للمتوسطة و2,200 للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. ومحطات الأكل تبدأ من 780 درهم وتقدرين تضيفينها." },
           { "q": "يقدر الديكور يكون بألوان جامعتي؟", "a": "نعم. ستاند البالون الرئيسي الفخم وشغل البالونات يُنفّذان بالألوان اللي تعطينا إياها، واللوحة تحمل اسم الخريج." },
-          { "q": "توفّرون ضيافة لحفلات التخرّج؟", "a": "إيفنتانا توفّر محطات أكل وليس وجبات ضيافة كاملة — بوبكورن (780 درهم)، غزل بنات (780)، سلاش (950)، آيس كريم (900)، هوت دوق (1,200)، بان كيك (1,500)، برجر سلايدر (1,500)، ناتشوز (1,600)، ونافورة شوكولاتة (2,200). وكل محطة يشغّلها فريق إيفنتانا." },
+          { "q": "توفّرون ضيافة لحفلات التخرّج؟", "a": "إيفنتانا توفّر محطات أكل وليس وجبات ضيافة كاملة — بوبكورن (780 درهم)، غزل بنات (780)، سلاش (950)، آيس كريم (900)، هوت دوق (900)، بان كيك (1,600)، برجر سلايدر (2,200)، ناتشوز (1,500)، ونافورة شوكولاتة (1,500). وكل محطة يشغّلها فريق إيفنتانا." },
           { "q": "هذا للأطفال بس؟", "a": "لا. تجهيزات التخرّج تُنفّذ لخريجي المدارس والجامعات وللكبار، وعند إيفنتانا كذلك نوع مناسبة مستقل لأعياد ميلاد الكبار." },
           { "q": "أي إمارات تغطون؟", "a": "دبي، الشارقة، عجمان، أبوظبي، العين، أم القيوين، رأس الخيمة، والفجيرة." }
         ]
@@ -361,7 +361,7 @@
         "description": "Bride to be and bridal shower styling in Dubai: custom backdrop, balloon decor and dessert table from AED 1,500, set up at your home or venue.",
         "intro": "Eventana styles bride-to-be celebrations and bridal showers at homes and venues across the UAE. Setups start from AED 1,500 for a small custom backdrop, AED 1,650 medium and AED 2,200 giant, built in the palette you choose, with balloon styling, signage carrying the bride's name and a styled dessert and gift table. Food stations, a chocolate fountain and giveaways for the guests can be added. Everything is installed before your guests arrive and taken down afterwards.",
         "faq": [
-          { "q": "How much does a bridal shower setup cost in Dubai?", "a": "From AED 1,500 for a small styled backdrop, AED 1,650 medium and AED 2,200 giant, plus delivery from AED 280 in Dubai. Extras such as a chocolate fountain (AED 2,200) or a pancake station (AED 1,500) are priced separately." },
+          { "q": "How much does a bridal shower setup cost in Dubai?", "a": "From AED 1,500 for a small styled backdrop, AED 1,650 medium and AED 2,200 giant, plus delivery from AED 280 in Dubai. Extras such as a chocolate fountain (AED 1,500) or a pancake station (AED 1,600) are priced separately." },
           { "q": "Can the setup be done in a hotel or a venue?", "a": "Yes. Eventana sets up at homes, villas, majlis and booked venues. Check that the venue permits outside styling and share the access time with us." },
           { "q": "Do you provide giveaways for the guests?", "a": "Yes — personalised keepsakes for guests are one of the catalogue categories and can be added to the setup." },
           { "q": "Can I choose the colours and the theme?", "a": "Yes. The backdrop and decor are built in your palette, and the signage carries the bride's name." },
@@ -384,7 +384,7 @@
         "description": "تنسيق حفلات العروس والبرايدل شاور في دبي: ستاند بالون رئيسي فخم مخصص وديكور بالونات وطاولة حلويات من 1,500 درهم، نجهّزها في بيتك أو موقعك.",
         "intro": "إيفنتانا تنسّق حفلات العروس والبرايدل شاور في البيوت والقاعات في الإمارات. التجهيزات تبدأ من 1,500 درهم لستاند بالون رئيسي فخم مخصص صغيرة، 1,650 للمتوسطة و2,200 للعملاقة، تُبنى باللوحة اللونية اللي تختارينها، مع تنسيق بالونات ولوحة تحمل اسم العروس وطاولة حلويات وهدايا منسّقة. وتقدرين تضيفين محطات أكل ونافورة شوكولاتة وتوزيعات للضيوف. كل شيء يُركّب قبل وصول ضيوفك ويُفكّ بعدها.",
         "faq": [
-          { "q": "كم تكلفة تجهيز برايدل شاور في دبي؟", "a": "من 1,500 درهم لستاند بالون صغير منسّق، 1,650 للمتوسطة و2,200 للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. والإضافات مثل نافورة الشوكولاتة (2,200 درهم) أو محطة البان كيك (1,500 درهم) تُحسب منفصلة." },
+          { "q": "كم تكلفة تجهيز برايدل شاور في دبي؟", "a": "من 1,500 درهم لستاند بالون صغير منسّق، 1,650 للمتوسطة و2,200 للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. والإضافات مثل نافورة الشوكولاتة (1,500 درهم) أو محطة البان كيك (1,600 درهم) تُحسب منفصلة." },
           { "q": "يقدر التجهيز يكون في فندق أو قاعة؟", "a": "نعم. إيفنتانا تجهّز في البيوت والفلل والمجالس والقاعات المحجوزة. تأكدي أن المكان يسمح بتنسيق خارجي وشاركينا وقت الدخول." },
           { "q": "توفّرون توزيعات للضيوف؟", "a": "نعم — التوزيعات والهدايا التذكارية المخصصة من فئات الكتالوج وتقدرين تضيفينها للتجهيز." },
           { "q": "أقدر أختار الألوان والثيم؟", "a": "نعم. ستاند البالون الرئيسي الفخم والديكور يُنفّذان بلوحتك اللونية، واللوحة تحمل اسم العروس." },
@@ -412,7 +412,7 @@
         "cta": "Request a plan",
         "title": "Corporate Event & Family Day Organizer Dubai | Eventana",
         "description": "Corporate family days, staff celebrations and school events in Dubai: decor, entertainment and snack stations from one team, from AED 1,500.",
-        "intro": "Eventana runs corporate family days, staff celebrations, school and nursery events across the UAE with a single team covering decor, entertainment and food stations. Branded backdrops start at AED 1,500. Food stations are operated by Eventana staff and priced individually — popcorn and cotton candy at AED 780 each, slush AED 950, ice cream AED 900, hot dog AED 1,200, pancake and burger sliders AED 1,500 each, nachos AED 1,600. Entertainment includes face painting (AED 950), balloon twisting (AED 950), mascot characters (AED 950) and an acrobat clown (AED 1,500). Inflatables such as a 4x4m bouncy castle (AED 1,100) or a 12x6m slippery football pitch (AED 1,100) can be added for family days.",
+        "intro": "Eventana runs corporate family days, staff celebrations, school and nursery events across the UAE with a single team covering decor, entertainment and food stations. Branded backdrops start at AED 1,500. Food stations are operated by Eventana staff and priced individually — popcorn and cotton candy at AED 780 each, slush AED 950, ice cream AED 900, hot dog AED 900, pancake AED 1,600, burger sliders AED 2,200, nachos AED 1,500. Entertainment includes face painting (AED 950), balloon twisting (AED 950), mascot characters (AED 950) and an acrobat clown (AED 1,500). Inflatables such as a 4x4m bouncy castle (AED 1,100) or a 12x6m slippery football pitch (AED 1,100) can be added for family days.",
         "faq": [
           { "q": "Do you handle corporate family days?", "a": "Yes — family days, staff celebrations, school and nursery events. One team covers the decor, the entertainment and the food stations, and scheduling and invoicing are arranged with your team." },
           { "q": "Can the backdrop carry our branding?", "a": "Yes. Backdrops and signage are made in your colours and can carry your branding. A small backdrop is AED 1,500, medium AED 1,650 and giant AED 2,200." },
@@ -435,7 +435,7 @@
         "cta": "اطلبي عرضًا",
         "title": "تنظيم فعاليات الشركات والأيام العائلية في دبي | إيفنتانا",
         "description": "تنظيم الأيام العائلية وفعاليات الموظفين والمناسبات المدرسية في دبي: ديكور وتسلية ومحطات تسالي من فريق واحد، من 1,500 درهم.",
-        "intro": "إيفنتانا تنظّم الأيام العائلية للشركات وفعاليات الموظفين ومناسبات المدارس والحضانات في الإمارات بفريق واحد يغطي الديكور والترفيه ومحطات الأكل. ستاندات البالون الفخمة بهوية الجهة تبدأ من 1,500 درهم. ومحطات الأكل يشغّلها فريق إيفنتانا وتُسعّر كل واحدة على حدة — البوبكورن وغزل البنات 780 درهم لكل واحدة، السلاش 950، الآيس كريم 900، الهوت دوق 1,200، البان كيك والبرجر سلايدر 1,500 لكل واحدة، الناتشوز 1,600. والترفيه يشمل الرسم على الوجه (950 درهم) وتشكيل البالونات (950) والشخصيات الكرتونية (950) والمهرج الأكروبات (1,500). وللأيام العائلية تقدرون تضيفون نطاطيات مثل القلعة 4×4 م (1,100 درهم) أو الملعب الزلق 12×6 م (1,100 درهم).",
+        "intro": "إيفنتانا تنظّم الأيام العائلية للشركات وفعاليات الموظفين ومناسبات المدارس والحضانات في الإمارات بفريق واحد يغطي الديكور والترفيه ومحطات الأكل. ستاندات البالون الفخمة بهوية الجهة تبدأ من 1,500 درهم. ومحطات الأكل يشغّلها فريق إيفنتانا وتُسعّر كل واحدة على حدة — البوبكورن وغزل البنات 780 درهم لكل واحدة، السلاش 950، الآيس كريم 900، الهوت دوق 900، البان كيك 1,600، البرجر سلايدر 2,200، الناتشوز 1,500. والترفيه يشمل الرسم على الوجه (950 درهم) وتشكيل البالونات (950) والشخصيات الكرتونية (950) والمهرج الأكروبات (1,500). وللأيام العائلية تقدرون تضيفون نطاطيات مثل القلعة 4×4 م (1,100 درهم) أو الملعب الزلق 12×6 م (1,100 درهم).",
         "faq": [
           { "q": "تنظّمون الأيام العائلية للشركات؟", "a": "نعم — أيام عائلية وفعاليات موظفين ومناسبات مدارس وحضانات. فريق واحد يغطي الديكور والترفيه ومحطات الأكل، والجدولة والفواتير تُرتّب مع فريقكم." },
           { "q": "تقدر ستاند البالون الرئيسي الفخم تحمل هويتنا؟", "a": "نعم. ستاندات البالون الفخمة واللوحات تُصنع بألوانكم وتقدر تحمل هويتكم. ستاند البالون الفخم الصغير 1,500 درهم، المتوسطة 1,650، والعملاقة 2,200." },
@@ -464,7 +464,7 @@
         "cta": "See what to rent",
         "title": "Party Rentals Dubai — Bouncy Castle, Mascots | Eventana",
         "description": "Rent bouncy castles from AED 1,100, popcorn and cotton candy stations from AED 780, mascots and slush machines in Dubai. Delivered, set up and collected.",
-        "intro": "Eventana rents party equipment across the UAE, delivered, installed and collected by our own team. Inflatables: a 4x4m bouncy castle AED 1,100 (available in Lime, Cotton Candy and Snow), a bubbles house AED 1,500, the Amwaj slide AED 1,250, the blue water slide AED 800 and a 12x6m slippery football pitch AED 1,100. Food stations, all operated by Eventana staff for 4 hours and up to 40 guests: popcorn AED 780, cotton candy AED 780, ice cream AED 900, corn AED 900, slush AED 950, hot dog AED 1,200, pancake AED 1,500, burger sliders AED 1,500, hot chocolate AED 1,500, nachos AED 1,600 and a chocolate fountain AED 2,200. Entertainment: face painting AED 950, balloon twisting AED 950, a mascot character AED 950 and an acrobat clown AED 1,500. Socks are required on the inflatables and are available at AED 12 a pair.",
+        "intro": "Eventana rents party equipment across the UAE, delivered, installed and collected by our own team. Inflatables: a 4x4m bouncy castle AED 1,100 (available in Lime, Cotton Candy and Snow), a bubbles house AED 1,500, the Amwaj slide AED 1,250, the blue water slide AED 800 and a 12x6m slippery football pitch AED 1,100. Food stations, all operated by Eventana staff for 4 hours and up to 40 guests: popcorn AED 780, cotton candy AED 780, ice cream AED 900, corn AED 1,200, slush AED 950, hot dog AED 900, pancake AED 1,600, burger sliders AED 2,200, hot chocolate AED 1,500, nachos AED 1,500 and a chocolate fountain AED 1,500. Entertainment: face painting AED 950, balloon twisting AED 950, a mascot character AED 950 and an acrobat clown AED 1,500. Socks are required on the inflatables and are available at AED 12 a pair.",
         "faq": [
           { "q": "How much is it to rent a bouncy castle in Dubai?", "a": "A 4x4m bouncy castle is AED 1,100, delivered, set up and collected. It comes in Lime, Cotton Candy and Snow. A bubbles house is AED 1,500 and the Amwaj slide AED 1,250. Maximum 10 children on each ride at a time, socks required, no food or drinks inside." },
           { "q": "How much is a popcorn or cotton candy machine?", "a": "Each station is AED 780 and includes an Eventana staff member to operate it for 4 hours, serving up to 40 guests. Children never run the machines." },
@@ -487,7 +487,7 @@
         "cta": "شوفي المتاح للتأجير",
         "title": "تأجير مستلزمات الحفلات في دبي — قلعة نطاطة وشخصيات | إيفنتانا",
         "description": "تأجير قلاع نطاطة من 1,100 درهم، ومحطات بوبكورن وغزل بنات من 780 درهم، وشخصيات ومكائن سلاش في دبي. نوصّل ونركّب ونستلم.",
-        "intro": "إيفنتانا تؤجّر مستلزمات الحفلات في الإمارات، مع التوصيل والتركيب والاستلام من فريقنا. النطاطيات: قلعة 4×4 م بـ1,100 درهم (متوفرة بألوان لايم وكوتون كاندي وسنو)، بيت فقاعات 1,500 درهم، زحليقة أمواج 1,250 درهم، الزحليقة المائية الزرقاء 800 درهم، وملعب زلق 12×6 م بـ1,100 درهم. محطات الأكل، وكلها يشغّلها فريق إيفنتانا لمدة 4 ساعات وحتى 40 ضيف: بوبكورن 780، غزل بنات 780، آيس كريم 900، ذرة 900، سلاش 950، هوت دوق 1,200، بان كيك 1,500، برجر سلايدر 1,500، شوكولاتة ساخنة 1,500، ناتشوز 1,600، ونافورة شوكولاتة 2,200. الترفيه: رسم على الوجه 950، تشكيل بالونات 950، شخصية كرتونية 950، ومهرج أكروبات 1,500. والجوارب مطلوبة على النطاطيات ومتوفرة بـ12 درهم للزوج.",
+        "intro": "إيفنتانا تؤجّر مستلزمات الحفلات في الإمارات، مع التوصيل والتركيب والاستلام من فريقنا. النطاطيات: قلعة 4×4 م بـ1,100 درهم (متوفرة بألوان لايم وكوتون كاندي وسنو)، بيت فقاعات 1,500 درهم، زحليقة أمواج 1,250 درهم، الزحليقة المائية الزرقاء 800 درهم، وملعب زلق 12×6 م بـ1,100 درهم. محطات الأكل، وكلها يشغّلها فريق إيفنتانا لمدة 4 ساعات وحتى 40 ضيف: بوبكورن 780، غزل بنات 780، آيس كريم 900، ذرة 1,200، سلاش 950، هوت دوق 900، بان كيك 1,600، برجر سلايدر 2,200، شوكولاتة ساخنة 1,500، ناتشوز 1,500، ونافورة شوكولاتة 1,500. الترفيه: رسم على الوجه 950، تشكيل بالونات 950، شخصية كرتونية 950، ومهرج أكروبات 1,500. والجوارب مطلوبة على النطاطيات ومتوفرة بـ12 درهم للزوج.",
         "faq": [
           { "q": "كم إيجار قلعة نطاطة في دبي؟", "a": "القلعة النطاطة 4×4 م بـ1,100 درهم، مع التوصيل والتركيب والاستلام. متوفرة بألوان لايم وكوتون كاندي وسنو. بيت الفقاعات 1,500 درهم وزحليقة أمواج 1,250 درهم. الحد الأقصى 10 أطفال على كل لعبة، والجوارب مطلوبة، وممنوع الأكل والشرب داخلها." },
           { "q": "كم سعر مكينة البوبكورن أو غزل البنات؟", "a": "كل محطة 780 درهم وتشمل موظف من إيفنتانا يشغّلها 4 ساعات ويخدم حتى 40 ضيف. الأطفال أبدًا ما يشغّلون المكائن." },
@@ -517,12 +517,12 @@
         "cta": "Plan my celebration",
         "title": "Adult Birthday Party Setup Dubai | Eventana",
         "description": "Adult birthday party styling in Dubai: custom backdrop, elegant balloon decor and dessert table from AED 1,500, set up at your home or venue.",
-        "intro": "Eventana styles grown-up birthday celebrations at homes and venues across the UAE. Setups start from AED 1,500 for a small custom backdrop, AED 1,650 medium and AED 2,200 giant, built in the palette you choose, with balloon styling and a styled dessert and gift table. Food stations operated by Eventana staff can be added — a chocolate fountain at AED 2,200, hot chocolate at AED 1,500, nachos at AED 1,600 or burger sliders at AED 1,500. Everything is installed before your guests arrive and taken down afterwards.",
+        "intro": "Eventana styles grown-up birthday celebrations at homes and venues across the UAE. Setups start from AED 1,500 for a small custom backdrop, AED 1,650 medium and AED 2,200 giant, built in the palette you choose, with balloon styling and a styled dessert and gift table. Food stations operated by Eventana staff can be added — a chocolate fountain at AED 1,500, hot chocolate at AED 1,500, nachos at AED 1,500 or burger sliders at AED 2,200. Everything is installed before your guests arrive and taken down afterwards.",
         "faq": [
           { "q": "Do you do birthday setups for adults, not just children?", "a": "Yes. Adult Birthday is one of Eventana's celebration types, styled for grown-up parties rather than children's themes." },
           { "q": "How much does an adult birthday setup cost?", "a": "From AED 1,500 for a small styled backdrop, AED 1,650 medium and AED 2,200 giant, plus delivery from AED 280 in Dubai. Food stations and extras are priced separately." },
           { "q": "Can you set up at a restaurant or a rented venue?", "a": "Yes — homes, villas, gardens, majlis and booked venues. Confirm the venue allows outside styling and give us the access time." },
-          { "q": "What food stations suit an adult party?", "a": "A chocolate fountain (AED 2,200), hot chocolate (AED 1,500), nachos (AED 1,600), burger sliders (AED 1,500) or a pancake station (AED 1,500). Each is run by Eventana staff for 4 hours and serves up to 40 guests." },
+          { "q": "What food stations suit an adult party?", "a": "A chocolate fountain (AED 1,500), hot chocolate (AED 1,500), nachos (AED 1,500), burger sliders (AED 2,200) or a pancake station (AED 1,600). Each is run by Eventana staff for 4 hours and serves up to 40 guests." },
           { "q": "Which emirates do you cover?", "a": "Dubai, Sharjah, Ajman, Abu Dhabi, Al Ain, Umm Al Quwain, Ras Al Khaimah and Fujairah." }
         ]
       },
@@ -540,12 +540,12 @@
         "cta": "جهّزي احتفالك",
         "title": "تجهيز أعياد ميلاد الكبار في دبي | إيفنتانا",
         "description": "تنسيق أعياد ميلاد الكبار في دبي: ستاند بالون رئيسي فخم مخصص وديكور بالونات أنيق وطاولة حلويات من 1,500 درهم، نجهّزها في بيتك أو موقعك.",
-        "intro": "إيفنتانا تنسّق احتفالات أعياد ميلاد الكبار في البيوت والقاعات في الإمارات. التجهيزات تبدأ من 1,500 درهم لستاند بالون رئيسي فخم مخصص صغيرة، 1,650 للمتوسطة و2,200 للعملاقة، تُبنى باللوحة اللونية اللي تختارينها، مع تنسيق بالونات وطاولة حلويات وهدايا منسّقة. وتقدرين تضيفين محطات أكل يشغّلها فريق إيفنتانا — نافورة شوكولاتة بـ2,200 درهم، شوكولاتة ساخنة 1,500، ناتشوز 1,600، أو برجر سلايدر 1,500. كل شيء يُركّب قبل وصول ضيوفك ويُفكّ بعدها.",
+        "intro": "إيفنتانا تنسّق احتفالات أعياد ميلاد الكبار في البيوت والقاعات في الإمارات. التجهيزات تبدأ من 1,500 درهم لستاند بالون رئيسي فخم مخصص صغيرة، 1,650 للمتوسطة و2,200 للعملاقة، تُبنى باللوحة اللونية اللي تختارينها، مع تنسيق بالونات وطاولة حلويات وهدايا منسّقة. وتقدرين تضيفين محطات أكل يشغّلها فريق إيفنتانا — نافورة شوكولاتة بـ1,500 درهم، شوكولاتة ساخنة 1,500، ناتشوز 1,500، أو برجر سلايدر 2,200. كل شيء يُركّب قبل وصول ضيوفك ويُفكّ بعدها.",
         "faq": [
           { "q": "تسوّون تجهيزات أعياد ميلاد للكبار مو بس للأطفال؟", "a": "نعم. أعياد ميلاد الكبار نوع مناسبة مستقل عند إيفنتانا، ويُنسّق بأسلوب يناسب الكبار لا بثيمات الأطفال." },
           { "q": "كم تكلفة تجهيز عيد ميلاد للكبار؟", "a": "من 1,500 درهم لستاند بالون صغير منسّق، 1,650 للمتوسطة و2,200 للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. ومحطات الأكل والإضافات تُسعّر منفصلة." },
           { "q": "تقدرون تجهّزون في مطعم أو قاعة مستأجرة؟", "a": "نعم — بيوت وفلل وحدائق ومجالس وقاعات محجوزة. تأكدي أن المكان يسمح بتنسيق خارجي وأعطينا وقت الدخول." },
-          { "q": "أي محطات أكل تناسب حفلة كبار؟", "a": "نافورة شوكولاتة (2,200 درهم)، شوكولاتة ساخنة (1,500)، ناتشوز (1,600)، برجر سلايدر (1,500)، أو محطة بان كيك (1,500). وكل واحدة يشغّلها فريق إيفنتانا 4 ساعات وتخدم حتى 40 ضيف." },
+          { "q": "أي محطات أكل تناسب حفلة كبار؟", "a": "نافورة شوكولاتة (1,500 درهم)، شوكولاتة ساخنة (1,500)، ناتشوز (1,500)، برجر سلايدر (2,200)، أو محطة بان كيك (1,600). وكل واحدة يشغّلها فريق إيفنتانا 4 ساعات وتخدم حتى 40 ضيف." },
           { "q": "أي إمارات تغطون؟", "a": "دبي، الشارقة، عجمان، أبوظبي، العين، أم القيوين، رأس الخيمة، والفجيرة." }
         ]
       }
@@ -793,7 +793,7 @@
           { "q": "What do the six packages cost?", "a": "Movie Night AED 2,199, Bronze Birthday AED 3,599, Silver Birthday AED 4,799, Summer Party AED 4,999, Spa Party AED 5,999 (up to 20 girls) and Golden Birthday AED 5,999. All run 4 hours and, apart from Spa, cover up to 40 children." },
           { "q": "How much is decoration on its own?", "a": "A small styled backdrop with balloon work is AED 1,500, a medium AED 1,650 and a giant backdrop AED 2,200. No package required." },
           { "q": "What does delivery cost?", "a": "Dubai AED 280, Sharjah and Ajman AED 380, Abu Dhabi AED 450, Umm Al Quwain AED 480, Al Ain and Ras Al Khaimah AED 530, Fujairah AED 660. One fee per booking, covering delivery, setup and collection." },
-          { "q": "How much are the food stations?", "a": "Popcorn AED 780, cotton candy AED 780, ice cream AED 900, corn AED 900, slush AED 950, hot dog AED 1,200, pancake AED 1,500, burger sliders AED 1,500, hot chocolate AED 1,500, nachos AED 1,600, chocolate fountain AED 2,200. Each runs 4 hours for up to 40 guests and is operated by Eventana staff." },
+          { "q": "How much are the food stations?", "a": "Popcorn AED 780, cotton candy AED 780, ice cream AED 900, corn AED 1,200, slush AED 950, hot dog AED 900, pancake AED 1,600, burger sliders AED 2,200, hot chocolate AED 1,500, nachos AED 1,500, chocolate fountain AED 1,500. Each runs 4 hours for up to 40 guests and is operated by Eventana staff." },
           { "q": "How much do entertainers and inflatables add?", "a": "Face painting AED 950, balloon twisting AED 950, a costumed mascot AED 950, an acrobat clown AED 1,500. A 4x4m bouncy castle is AED 1,100, a bubbles house AED 1,500, the Amwaj slide AED 1,250 and a 12x6m slippery football pitch AED 1,100." },
           { "q": "So what is a realistic total?", "a": "A common booking is a mid package plus a bouncy castle and two food stations: Silver Birthday AED 4,799 + castle AED 1,100 + popcorn AED 780 + cotton candy AED 780 + Dubai delivery AED 280 = AED 7,739. A simple one is Movie Night AED 2,199 + delivery AED 280 = AED 2,479. You can build either on the website and see the total before paying." },
           { "q": "Is there a surcharge for booking at short notice?", "a": "Yes. If the party is less than 72 hours away, an urgent booking surcharge of 25% is added. It is calculated on the setup value only — the delivery fee and any digital items are excluded from it. On a Silver Birthday at AED 4,799 that is AED 1,200. Booking earlier than 72 hours avoids it entirely." },
@@ -823,7 +823,7 @@
           { "q": "كم أسعار الباقات الست؟", "a": "ليلة السينما 2,199 درهم، البرونزية 3,599، الفضية 4,799، الحفلة الصيفية 4,999، حفلة السبا 5,999 (حتى 20 طفلة)، والذهبية 5,999. كلها 4 ساعات، وكلها حتى 40 طفل ما عدا السبا." },
           { "q": "كم سعر الديكور لحاله؟", "a": "ستاند البالون الفخم الصغير المنسّقة مع شغل البالونات 1,500 درهم، المتوسطة 1,650، والعملاقة 2,200. بدون باقة." },
           { "q": "كم رسم التوصيل؟", "a": "دبي 280 درهم، الشارقة وعجمان 380، أبوظبي 450، أم القيوين 480، العين ورأس الخيمة 530، الفجيرة 660. رسم واحد للحجز يشمل التوصيل والتركيب والاستلام." },
-          { "q": "كم أسعار محطات الأكل؟", "a": "بوبكورن 780 درهم، غزل بنات 780، آيس كريم 900، ذرة 900، سلاش 950، هوت دوق 1,200، بان كيك 1,500، برجر سلايدر 1,500، شوكولاتة ساخنة 1,500، ناتشوز 1,600، نافورة شوكولاتة 2,200. كل محطة 4 ساعات وحتى 40 ضيف ويشغّلها فريق إيفنتانا." },
+          { "q": "كم أسعار محطات الأكل؟", "a": "بوبكورن 780 درهم، غزل بنات 780، آيس كريم 900، ذرة 1,200، سلاش 950، هوت دوق 900، بان كيك 1,600، برجر سلايدر 2,200، شوكولاتة ساخنة 1,500، ناتشوز 1,500، نافورة شوكولاتة 1,500. كل محطة 4 ساعات وحتى 40 ضيف ويشغّلها فريق إيفنتانا." },
           { "q": "كم يزيد الترفيه والنطاطيات؟", "a": "رسم على الوجه 950 درهم، تشكيل بالونات 950، شخصية كرتونية 950، مهرج أكروبات 1,500. والقلعة النطاطة 4×4 م بـ1,100، بيت الفقاعات 1,500، زحليقة أمواج 1,250، والملعب الزلق 12×6 م بـ1,100." },
           { "q": "طيب كم الإجمالي الواقعي؟", "a": "حجز شائع: باقة متوسطة مع قلعة نطاطة ومحطتين — الفضية 4,799 + قلعة 1,100 + بوبكورن 780 + غزل بنات 780 + توصيل دبي 280 = 7,739 درهم. وحجز بسيط: ليلة السينما 2,199 + توصيل 280 = 2,479 درهم. تقدرين تبنين أي منهما على الموقع وتشوفين الإجمالي قبل الدفع." },
           { "q": "فيه رسم إضافي لو حجزت متأخر؟", "a": "نعم. إذا كانت الحفلة أقل من 72 ساعة، يضاف رسم حجز مستعجل 25%. ويُحسب على قيمة التجهيز فقط — رسم التوصيل والمنتجات الرقمية مستثناة منه. يعني على الباقة الفضية 4,799 درهم يكون الرسم 1,200 درهم. والحجز قبل 72 ساعة يتفاداه تمامًا." },
