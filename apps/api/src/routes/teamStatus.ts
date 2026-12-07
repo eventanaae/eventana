@@ -227,10 +227,15 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/team/customer-credit', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const b = (request.body ?? {}) as { phone?: unknown; aed?: unknown; reason?: unknown };
+    const b = (request.body ?? {}) as { phone?: unknown; aed?: unknown; reason?: unknown; ref?: unknown };
     const p9 = String(b.phone ?? '').replace(/\D/g, '').slice(-9);
     const aed = Number(b.aed);
-    if (p9.length !== 9 || !(aed > 0 && aed <= 2000)) return reply.code(400).send({ error: 'phone and aed (1-2000) required' });
+    const ref = String(b.ref ?? '').trim();
+    if (p9.length !== 9 || !(aed > 0 && aed <= 2000) || !ref) return reply.code(400).send({ error: 'phone, aed (1-2000) and ref required' });
+    // Once per ref: a retried call never doubles the credit.
+    await pool.query(`CREATE TABLE IF NOT EXISTS ai_customer_credits (ref TEXT PRIMARY KEY, phone9 TEXT NOT NULL, fils INT NOT NULL, reason TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    const first = await pool.query(`INSERT INTO ai_customer_credits (ref, phone9, fils, reason) VALUES ($1,$2,$3,$4) ON CONFLICT (ref) DO NOTHING`, [ref, p9, Math.round(aed * 100), String(b.reason ?? '').slice(0, 200)]);
+    if (!first.rowCount) return { ok: true, alreadyAdded: true };
     const r = await pool.query<{ id: string; name: string; referral_credit_fils: number }>(
       `UPDATE customers SET referral_credit_fils = referral_credit_fils + $2
         WHERE id = (SELECT id FROM customers WHERE right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) = $1 ORDER BY registered_at DESC NULLS LAST LIMIT 1)
@@ -849,9 +854,11 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (!b.phone || Number.isNaN(at.getTime())) return reply.code(400).send({ error: 'phone and a valid at required' });
     const q = await import('../domain/customerQueue.js');
     // Owner, 7 Dec: a follow-up past the 24-hour window goes as the approved eventana_follow_up template.
-    if (b.followUp?.message) {
+    if (b.followUp?.message !== undefined) {
       const lang = b.followUp.lang === 'ar' ? 'ar' : 'en';
-      await q.queueCustomer(String(b.phone), String(b.name ?? ''), JSON.stringify({ kind: 'follow_up', lang, name: String(b.followUp.name ?? ''), message: String(b.followUp.message) }), at, true);
+      const message = String(b.followUp.message ?? '').replace(/\s+/g, ' ').trim().slice(0, 900);
+      if (!message) return reply.code(400).send({ error: 'empty follow-up message' });
+      await q.queueCustomer(String(b.phone), String(b.name ?? ''), JSON.stringify({ kind: 'follow_up', lang, name: String(b.followUp.name ?? '').slice(0, 60), message }), at, true);
       return { ok: true, at: at.toISOString(), template: 'eventana_follow_up' };
     }
     const payload = Array.isArray(b.photos) ? JSON.stringify({ photos: b.photos.map(String).slice(0, 10), text: String(b.text ?? '') }) : String(b.text ?? '');

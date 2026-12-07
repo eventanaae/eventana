@@ -22,6 +22,8 @@ describe('silent offer', () => {
     const company = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
     const tooSoon = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
     const promised = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
+    const dateFull = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
+    const yesToQuestion = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
     await chat(quiet, [['in', 'كم سعر الباقات؟', 21], ['out', 'هذي الباقات يا قلبي', 20.9]]);
     await chat(thanks, [['in', 'كم الباقة الذهبية', 22], ['out', '5,999 درهم', 21.9], ['in', 'شكرا', 21]]);
     await chat(unanswered, [['in', 'متوفر يوم 12؟', 21]]);
@@ -29,6 +31,8 @@ describe('silent offer', () => {
     await chat(company, [['in', 'need a quote', 21], ['out', 'sure', 20.9]]);
     await chat(tooSoon, [['in', 'كم السعر', 5], ['out', 'تفضلي', 4.9]]);
     await chat(promised, [['in', 'تقدرون تسوون عربة سندريلا؟', 21], ['out', 'بشيك لج مع التيم وبرد عليج', 20.9]]);
+    await chat(dateFull, [['in', 'متوفر يوم 12؟', 21], ['out', 'للأسف التاريخ فل حبيبتي، بس خليني أرجع أتأكد لج', 20.9]]);
+    await chat(yesToQuestion, [['in', 'كم الذهبية', 22], ['out', '5,999 درهم، أطرش لج لينك تأكيد الحجز؟', 21.9], ['in', 'تمام', 21]]);
     await pool.query(`INSERT INTO whatsapp_leads (phone, name, status) VALUES ($1, 'Fatima Ali', 'new'), ($2, 'ABC Trading LLC', 'new')`, [quiet, company]).catch(() => {});
     const list = await silentOfferCandidates();
     const ids = list.map((c) => c.phone);
@@ -39,6 +43,8 @@ describe('silent offer', () => {
     expect(ids).not.toContain(company);
     expect(ids).not.toContain(tooSoon);
     expect(ids).not.toContain(promised);
+    expect(ids).not.toContain(dateFull);
+    expect(ids).not.toContain(yesToQuestion);
     expect(list.find((c) => c.phone === quiet)?.name).toBe('Fatima');
     expect(silentOfferText('ar', '')).toContain('هلا يا قلبي');
     expect(silentOfferText('ar', 'فاطمة')).toContain('3,499');
@@ -51,6 +57,10 @@ describe('package offer (owner, 7 Dec)', () => {
     expect(askedPackage(['كم السعر', 'الباقة الذهبية شو فيها؟'])).toBe('golden');
     expect(askedPackage(['bronze?', 'and silver?'])).toBe('silver');
     expect(askedPackage(['ابي باقة السبا'])).toBe('spa');
+    expect(askedPackage(['ثيم سبايدرمان'])).toBe(null);
+    expect(askedPackage(['حفلة سباحة في البيت'])).toBe(null);
+    expect(askedPackage(['انا فضيت الحين'])).toBe(null);
+    expect(askedPackage(['الباقة الفضية كم؟'])).toBe('silver');
     expect(askedPackage(['movie night price?'])).toBe('movie');
     expect(packageOfferText('ar', '', 'spa')).toContain('5,499');
     expect(packageOfferText('ar', '', 'movie')).toContain('والتوصيل علينا، مجاني لكل الإمارات');

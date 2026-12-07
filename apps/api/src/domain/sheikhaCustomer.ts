@@ -201,8 +201,11 @@ const tail9 = (p: string) => String(p ?? '').replace(/\D/g, '').slice(-9);
 async function upcomingEvent(phone: string): Promise<{ id: string; d: string; start_time: string; base_end_time: string; emirate: string | null; team_note: string | null } | undefined> {
   const r = await pool.query<{ id: string; d: string; start_time: string; base_end_time: string; emirate: string | null; team_note: string | null }>(
     `SELECT e.id, to_char(e.event_date,'YYYY-MM-DD') d, e.start_time, e.base_end_time, e.emirate, e.team_note FROM events e JOIN customers c ON c.id = e.customer_id
-      WHERE right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = $1 AND e.cancelled_at IS NULL
-        AND e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date ORDER BY e.event_date LIMIT 1`, [tail9(phone)]).catch(() => ({ rows: [] as never[] }));
+      WHERE (right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = $1 OR right(regexp_replace(COALESCE(c.backup_phone,''),'\\D','','g'),9) = $1)
+        AND e.cancelled_at IS NULL AND COALESCE(e.phase,'') NOT IN ('Cancelled','Event Completed')
+        AND e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date ORDER BY e.event_date, e.start_time LIMIT 2`, [tail9(phone)]).catch(() => ({ rows: [] as never[] }));
+  // Two upcoming bookings on one number: don't guess which one (the tools then escalate).
+  if (r.rows.length > 1) return undefined;
   return r.rows[0];
 }
 
@@ -217,8 +220,11 @@ export async function myBooking(phone: string): Promise<Record<string, unknown>>
 export async function changePartyTime(phone: string, newStart: string): Promise<Record<string, unknown>> {
   if (!/^\d{2}:\d{2}$/.test(newStart)) return { error: 'newStart must be HH:MM (24h)' };
   const e = await upcomingEvent(phone);
-  if (!e) return { error: 'no upcoming booking on this number' };
+  if (!e) return { error: 'no single upcoming booking on this number: escalate' };
+  const today = new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 10);
+  if (e.d <= today) return { error: 'the party is today: the team changes it, escalate' };
   const { formatHour, formatHour24, parseHour, parseEndHour, DEFAULT_PRICING_RULES } = await import('@eventana/shared');
+  if (parseHour(newStart) < 10) return { error: 'a party cannot start before 10:00 AM (did she mean PM? use 24h, e.g. 19:00 for 7 PM)' };
   const len = parseEndHour(e.base_end_time) - parseHour(e.start_time);
   const end = parseHour(newStart) + (len > 0 ? len : 4);
   if (!Number.isFinite(end) || end > DEFAULT_PRICING_RULES.latestEndHour) return { error: 'the party would end after 12:00 AM' };
@@ -226,7 +232,7 @@ export async function changePartyTime(phone: string, newStart: string): Promise<
     const { staffUpdateEvent } = await import('./eventEdit.js');
     await staffUpdateEvent(e.id, { startTime: newStart, endTime: formatHour24(end) });
     console.log(`[sheikha-customer] ${e.id} time moved to ${newStart} at the customer's request`);
-    return { ok: true, eventId: e.id, date: e.d, start: formatHour(parseHour(newStart)), end: formatHour(end), note: 'The customer is sent the updated booking automatically.' };
+    return { ok: true, eventId: e.id, date: e.d, oldStart: formatHour(parseHour(e.start_time)), start: formatHour(parseHour(newStart)), end: formatHour(end), note: 'The customer is sent the updated booking automatically.' };
   } catch (err) {
     return { error: err instanceof Error ? err.message : 'failed' };
   }
@@ -245,12 +251,8 @@ export async function addTeamNote(phone: string, note: string): Promise<Record<s
 export async function extraHoursLinkFor(phone: string, hours: number): Promise<{ link?: string; total?: string; eventDate?: string; newEnd?: string; error?: string }> {
   const h = Math.floor(Number(hours) || 0);
   if (h < 1 || h > 3) return { error: 'hours must be 1 to 3' };
-  const ev = await pool.query<{ id: string; d: string; start_time: string; base_end_time: string; extra_hours: number }>(
-    `SELECT e.id, to_char(e.event_date,'YYYY-MM-DD') d, e.start_time, e.base_end_time, e.extra_hours FROM events e JOIN customers c ON c.id = e.customer_id
-      WHERE right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = $1 AND e.cancelled_at IS NULL
-        AND e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date ORDER BY e.event_date LIMIT 1`, [tail9(phone)]).catch(() => ({ rows: [] as never[] }));
-  const e = ev.rows[0];
-  if (!e) return { error: 'no upcoming booking for this number: she must book first (or escalate)' };
+  const e = await upcomingEvent(phone);
+  if (!e) return { error: 'no single upcoming booking for this number: she must book first (or escalate)' };
   try {
     const { createEventAddonLink } = await import('./checkout.js');
     const r = await createEventAddonLink({ eventId: e.id, selection: { additionalHours: h }, createdBy: 'Sheikha' });
@@ -530,10 +532,12 @@ export async function offerLinkFor(input: any, phone = ''): Promise<{ link?: str
     let offerDiscount = 0;
     if (input?.packageOffer === true && packageId && phone) {
       const { PACKAGE_OFFER } = await import('./silentOffer.js');
-      const got = await pool.query<{ package: string }>(`SELECT package FROM ai_silent_offers WHERE phone9 = right(regexp_replace($1,'\\D','','g'),9) AND ok AND sent_at > now() - interval '48 hours'`, [phone]).catch(() => ({ rows: [] as { package: string }[] }));
+      // A little grace past the 24 hours we told her, for a customer who said yes just in time.
+      const got = await pool.query<{ package: string }>(`SELECT package FROM ai_silent_offers WHERE phone9 = right(regexp_replace($1,'\\D','','g'),9) AND ok AND sent_at > now() - interval '26 hours'`, [phone]).catch(() => ({ rows: [] as { package: string }[] }));
       const po = PACKAGE_OFFER[got.rows[0]?.package as keyof typeof PACKAGE_OFFER];
-      if (!po || got.rows[0]?.package !== packageId) return { error: 'she did not get the package offer for this package in the last 48 hours: use the normal price' };
-      offerDiscount = po.was - po.fils; deliveryFils = 0; deliveryNote = 'free delivery (package offer)';
+      if (!po || got.rows[0]?.package !== packageId) return { error: 'she did not get the package offer for this package in the last 24 hours: use the normal price' };
+      const cur = await pool.query<{ price_fils: number }>(`SELECT price_fils FROM packages WHERE id = $1`, [packageId]);
+      offerDiscount = Math.max(0, Number(cur.rows[0]?.price_fils ?? po.was) - po.fils); deliveryFils = 0; deliveryNote = 'free delivery (package offer)';
     }
     const o = await createOffer({ celebrationType: String(input?.celebrationType || 'kids'), packageId, services, themeId,
       customItems: [], discountFils: offerDiscount, deliveryFils, customThemeFils: newTheme ? NEW_THEME_FILS : (themeId ? THEME_SURCHARGE_FILS[themeId] ?? 0 : 0), refImages: [], createdBy: `Sheikha (covering for Marsha)${newTheme ? `, new theme: ${newTheme}` : ''}` } as any);

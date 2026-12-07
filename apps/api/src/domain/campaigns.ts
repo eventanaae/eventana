@@ -26,7 +26,7 @@ async function ensure(): Promise<void> {
 const BUTTONS = { ar: ['ايه أبي أحجز', 'عندي سؤال'], en: ['Yes, book it', 'I have a question'] } as const;
 
 /** Messages that show a party that is not a kids birthday (owner, 7 Dec: no kids offers for them). */
-export const NON_KIDS_RE = '(baby ?shower|bridal|bride|wedding|graduat|gender ?reveal|corporate|company event|engagement|بيبي ?شاور|استقبال مولود|مواليد|عروس|عرس|زواج|ملكة|خطوب|حنة|تخرج|جندر|مستشفى|مدرسة)';
+export const NON_KIDS_RE = '(baby ?shower|bridal|bride|wedding|graduat|gender ?reveal|corporate|company event|engagement|بيبي ?شاور|استقبال مولود|مواليد|عروس|عرس|زواج|خطوب|حنة|تخرج|جندر|مستشفى|مدرسة)';
 
 /** Real customers who wrote to us first and didn't book, minus anyone already sent this campaign. */
 export async function campaignAudience(template: string): Promise<Array<{ phone: string; p9: string; lang: 'ar' | 'en' }>> {
