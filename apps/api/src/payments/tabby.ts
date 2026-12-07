@@ -11,12 +11,11 @@
  * architecture, the state machine, the idempotency rules and the failure
  * handling do not change when they do.
  */
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { providerAmount, type PaymentStatus } from '@eventana/shared';
 import type { ProviderConfig } from '../config.js';
 import {
-  headerValue,
   providerFetch,
-  safeEqual,
   type CreateSessionInput,
   type CreateSessionResult,
   type PaymentProvider,
@@ -49,6 +48,47 @@ export function mapTabbyStatus(providerStatus: string): PaymentStatus {
 function toFils(amount: unknown): number {
   const n = typeof amount === 'string' ? Number(amount) : typeof amount === 'number' ? amount : 0;
   return Math.round((Number.isFinite(n) ? n : 0) * 100);
+}
+
+/** The header Tabby echoes on every webhook (registered by us). */
+export const TABBY_SIGNATURE_HEADER = 'X-Eventana-Signature';
+
+/**
+ * The X-Eventana-Signature value from a header map, whatever its casing, trimmed.
+ * Node lower-cases incoming header names, but tests and proxies may not.
+ */
+export function findTabbySignatureHeader(
+  headers: Record<string, string | string[] | undefined>,
+): string | undefined {
+  const want = TABBY_SIGNATURE_HEADER.toLowerCase();
+  for (const [k, v] of Object.entries(headers ?? {})) {
+    if (k.toLowerCase() !== want) continue;
+    const raw = Array.isArray(v) ? v[0] : v;
+    if (typeof raw !== 'string') return undefined;
+    const trimmed = raw.trim();
+    return trimmed === '' ? undefined : trimmed;
+  }
+  return undefined;
+}
+
+/**
+ * Constant-time equality of a received header value and our secret. Both sides
+ * are trimmed and hashed first, so the comparison never leaks length by timing.
+ */
+export function tabbyHeaderMatches(sent: string | undefined | null, secret: string | undefined | null): boolean {
+  const a = typeof sent === 'string' ? sent.trim() : '';
+  const b = typeof secret === 'string' ? secret.trim() : '';
+  const ha = createHash('sha256').update(a, 'utf8').digest();
+  const hb = createHash('sha256').update(b, 'utf8').digest();
+  const equal = timingSafeEqual(ha, hb);
+  return equal && a !== '' && b !== '';
+}
+
+/** First 8 hex chars of sha256(value): safe to show, enough to tell two values apart. */
+export function secretFingerprint(value: string | undefined | null): string | null {
+  const v = typeof value === 'string' ? value.trim() : '';
+  if (!v) return null;
+  return createHash('sha256').update(v, 'utf8').digest('hex').slice(0, 8);
 }
 
 export class TabbyProvider implements PaymentProvider {
@@ -212,12 +252,14 @@ export class TabbyProvider implements PaymentProvider {
   }
 
   /**
-   * Tabby echoes back the exact header value Eventana registered. Compare
-   * it in constant time and reject anything that does not match (§6.1).
+   * Tabby echoes back the exact header value Eventana registered (a static
+   * secret, NOT a signature over the body). Compare it in constant time and
+   * reject anything that does not match (§6.1). The header name is matched
+   * case-insensitively and the value trimmed, so a proxy that re-cases the
+   * header or adds whitespace cannot break verification.
    */
   verifyWebhook(headers: Record<string, string | string[] | undefined>): boolean {
-    const sent = headerValue(headers, 'x-eventana-signature');
-    return safeEqual(sent, this.cfg.webhookSecret);
+    return tabbyHeaderMatches(findTabbySignatureHeader(headers), this.cfg.webhookSecret);
   }
 
   parseWebhook(body: any): WebhookParseResult | null {
@@ -239,7 +281,7 @@ export class TabbyProvider implements PaymentProvider {
       body: {
         url,
         is_test: isTest,
-        header: { title: 'X-Eventana-Signature', value: this.cfg.webhookSecret },
+        header: { title: TABBY_SIGNATURE_HEADER, value: this.cfg.webhookSecret },
       },
     });
   }
@@ -254,7 +296,7 @@ export class TabbyProvider implements PaymentProvider {
 
   /** Delete a webhook by id (to recreate it with our current secret). */
   async deleteWebhook(id: string): Promise<unknown> {
-    return providerFetch('tabby', `${this.cfg.baseUrl}/v1/webhooks/${id}`, {
+    return providerFetch('tabby', `${this.cfg.baseUrl}/v1/webhooks/${encodeURIComponent(id)}`, {
       method: 'DELETE',
       headers: { ...this.auth(), 'x-merchant-code': this.cfg.merchantCode ?? '' },
     });

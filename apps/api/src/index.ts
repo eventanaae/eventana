@@ -2421,8 +2421,10 @@ async function main() {
           return;
         }
         // 1) See what Tabby already has (its stored header = the secret it echoes).
+        const { redactTabbyWebhook } = await import('./payments/tabbyWebhookCheck.js');
         const existing = await p.listWebhooks().catch((e) => ({ error: (e as Error).message }));
-        console.log('[tabby] existing webhooks:', JSON.stringify(existing));
+        // Never log the stored header value (it IS the shared secret).
+        console.log('[tabby] existing webhooks:', JSON.stringify(redactTabbyWebhook(existing)));
         // 2) Reset: delete any webhook pointing at our URL, then register fresh
         //    with OUR current secret so Tabby echoes it and deliveries verify 200.
         const ourUrl = `${config.publicApiUrl}/api/webhooks/tabby`;
@@ -2435,7 +2437,7 @@ async function main() {
         }
         const isTest = cfg.mode !== 'live';
         const res = await p.registerWebhook(ourUrl, isTest).catch((e) => ({ error: (e as Error).message }));
-        console.log('[tabby] re-registered', JSON.stringify({ ourUrl, isTest, res }));
+        console.log('[tabby] re-registered', JSON.stringify({ ourUrl, isTest, res: redactTabbyWebhook(res) }));
       } catch (e) {
         console.error('[tabby] reset failed:', (e as Error).message);
       }

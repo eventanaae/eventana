@@ -189,6 +189,32 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     await deleteInvoice(r.rows[0].id);
     return { ok: true, deleted: number, backup: r.rows[0] };
   });
+  /**
+   * POST /api/team/tabby/webhook-check { fix?: boolean } — does the X-Eventana-Signature value
+   * Tabby stores for our webhook equal our current TABBY_WEBHOOK_SECRET? Lists the sandbox and
+   * live registrations; reports only true/false + an 8-char sha256 prefix (never a secret).
+   * fix:true deletes our stale registration(s) for /api/webhooks/tabby and registers a fresh one
+   * with the current secret (is_test by mode), then checks again.
+   */
+  app.post('/api/team/tabby/webhook-check', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const fix = ((request.body ?? {}) as { fix?: unknown }).fix === true;
+    const { config } = await import('../config.js');
+    const { getProvider } = await import('../payments/index.js');
+    const { TabbyProvider } = await import('../payments/tabby.js');
+    const { checkTabbyWebhooks } = await import('../payments/tabbyWebhookCheck.js');
+    const cfg = config.providers.tabby;
+    let provider: unknown = null;
+    try { provider = getProvider('tabby'); } catch { provider = null; }
+    if (!(provider instanceof TabbyProvider)) {
+      return reply.code(409).send({ error: 'tabby_not_connected', mode: cfg.mode });
+    }
+    const ourUrl = `${String(config.publicApiUrl).replace(/\/$/, '')}/api/webhooks/tabby`;
+    const result = await checkTabbyWebhooks(provider, { mode: cfg.mode, ourUrl, secret: cfg.webhookSecret, fix });
+    request.log.info({ fix, okBefore: result.before.ok, okAfter: result.after?.ok ?? null }, '[tabby] webhook-check');
+    return result;
+  });
   app.get('/api/team/refund-check', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

@@ -42,6 +42,32 @@ export interface WebhookResult {
   detail?: string;
 }
 
+/** The header each provider authenticates its webhooks with (for the rejection log). */
+const SIGNATURE_HEADERS: Record<string, string[]> = {
+  tabby: ['x-eventana-signature'],
+  tamara: ['tamara_token', 'tamaratoken', 'authorization'],
+  ziina: ['ziina-signature', 'x-ziina-signature'],
+  stripe: ['stripe-signature'],
+};
+
+/**
+ * `[webhook] rejected provider=tabby header_present=yes match=false` — never a
+ * header value, never a secret. Header names are matched case-insensitively.
+ */
+export function rejectionLogLine(
+  providerName: string,
+  headers: Record<string, string | string[] | undefined>,
+): string {
+  const names = SIGNATURE_HEADERS[providerName] ?? [];
+  const present = Object.entries(headers ?? {}).some(([k, v]) => {
+    if (!names.includes(k.toLowerCase())) return false;
+    const raw = Array.isArray(v) ? v[0] : v;
+    return typeof raw === 'string' && raw.trim() !== '';
+  });
+  const safeName = /^[a-z0-9_-]{1,32}$/i.test(providerName) ? providerName : 'unknown';
+  return `[webhook] rejected provider=${safeName} header_present=${present ? 'yes' : 'no'} match=false`;
+}
+
 /**
  * Step 1 and 2: verify, de-duplicate, acknowledge. The heavy work is
  * handed to `processDelivery` — the provider gets its 200 immediately.
@@ -72,6 +98,9 @@ export async function receiveWebhook(args: {
     const hasSecret = Boolean(providerCfg?.webhookSecret) || provider.mode === 'simulated';
     if (hasSecret) {
       // A shared secret IS configured but the signature didn't match — reject.
+      // One log line, no values: provider, whether the signature header was
+      // there at all, and that it did not match.
+      console.warn(rejectionLogLine(args.providerName, args.headers));
       await recordPaymentEvent(pool, {
         provider: args.providerName,
         newStatus: 'rejected_signature',

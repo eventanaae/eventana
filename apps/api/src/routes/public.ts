@@ -196,6 +196,19 @@ function describeWeather(symbol: string): { label: string; emoji: string; outdoo
 /** Small in-memory cache so repeated lookups don't hammer the weather API. */
 const weatherCache = new Map<string, { at: number; value: unknown }>();
 
+/**
+ * The Tabby promo snippet's config: the PUBLIC key, merchant code and whether Tabby
+ * is live. Never the secret key. Null when Tabby is not shown on this request.
+ */
+export function tabbyPromoConfig(qaTabby: boolean): { publicKey: string; merchantCode: string; live: boolean } | null {
+  const cfg = config.providers.tabby;
+  const shown = cfg.mode === 'live' || (cfg.mode === 'sandbox' && qaTabby);
+  const publicKey = (cfg.publicKey ?? '').trim();
+  // A public key is pk_...; anything else (e.g. a secret pasted in the wrong var) is never sent.
+  if (!shown || !/^pk_/i.test(publicKey)) return null;
+  return { publicKey, merchantCode: (cfg.merchantCode ?? '').trim() || 'EEUAE', live: cfg.mode === 'live' };
+}
+
 export async function publicRoutes(app: FastifyInstance) {
   // ---- Lightweight in-memory rate limiting (single instance) ----
   // Protects the unauthenticated, abuse-prone endpoints: checkout (inventory-
@@ -485,6 +498,10 @@ export async function publicRoutes(app: FastifyInstance) {
           tagline: p.tagline,
           mode: p.mode,
         })),
+      // Tabby on-site messaging (the promo snippet under a price). PUBLIC key +
+      // merchant code only, and only when Tabby is offered on this request (live,
+      // or the QA token): the same rule as the payment method list above.
+      tabbyPromo: tabbyPromoConfig(qaTabby),
       // Browser-side Google Maps key (client-exposed by design; restrict by
       // referrer/bundle in Google Cloud). Served from the API so it lives only
       // in the API's environment — never committed to the repo.
