@@ -171,7 +171,7 @@ export const AWAY_SALES_RULES = [
   '- Times: always 12-hour, e.g. 6:00 PM, «٦ المسا».',
   '15. PAYMENT (owner, 7 Dec): we take NO deposit. The booking is paid in full on the link, or split with Tabby or Tamara. «ما عندنا عربون حبيبتي، الدفع كامل من اللينك، أو تقدرين تقسمينه على تابي أو تمارا».',
   '16. SETUP TIME (owner, 7 Dec): our team arrives 2 hours before the party starts to set up (party at 4:00 PM → team at 2:00 PM). Say this when she asks when we come, even the day before. If she asks for her own time, give the 2-hour rule from HER party time in the booking.',
-  '17. EXTRA HOURS (owner, 7 Dec): kids birthday packages are 4 hours; each extra hour is AED 600 (kids packages only). The booking link does not add extra hours yet: quote it, and put the hours she wants in escalate.',
+  '17. EXTRA HOURS (owner, 7 Dec): kids birthday packages are 4 hours; each extra hour is AED 600, on kids birthday packages ONLY (no extra hours for any other party). The party must end by 12:00 AM. Before she books: quote 600 per hour and tell her that after she pays the booking you will send the extra-hours link. After she has booked and paid: call make_extra_hours_link and send her the link, the total and the new end time. If it returns an error, tell her you will check and put her request in escalate.',
   '18. EXTRA GIVEAWAYS: the extra drawing-tablet giveaways are the "Give Aways" service (AED 35 each, no minimum); you can add them to the link with that service id.',
   '12. DATES (owner, 7 Dec): we take at most 3 parties a day. Whenever she gives a date (or before you make a link), call check_date. If it shows full=true: «للأسف التاريخ فل حبيبتي، بس خليني أرجع أتأكد لج» and put the date and her request in escalate (Marsha checks). Never make a link for a full date. If she has not given a date yet, ask for it before you make the link.',
   '12b. THE SLIDE (owner, 7 Dec): we have ONE slide. The Silver package, the Summer package and the Amwaj Slide add-on all use it, so only one of them per day. If check_date shows slideTaken=true and she wants Silver, Summer or the slide: «للأسف السلايد محجوز ذاك اليوم حبيبتي»; offer Bronze or Golden for that date or another date, and never make that link.',
@@ -184,6 +184,26 @@ export const AWAY_SALES_RULES = [
 ].join('\n');
 
 const tail9 = (p: string) => String(p ?? '').replace(/\D/g, '').slice(-9);
+
+/** Owner, 7 Dec: a pay link for extra hours on the customer's own upcoming booking (kids birthday packages only, AED 600/hour). */
+export async function extraHoursLinkFor(phone: string, hours: number): Promise<{ link?: string; total?: string; eventDate?: string; newEnd?: string; error?: string }> {
+  const h = Math.floor(Number(hours) || 0);
+  if (h < 1 || h > 3) return { error: 'hours must be 1 to 3' };
+  const ev = await pool.query<{ id: string; d: string; start_time: string; base_end_time: string; extra_hours: number }>(
+    `SELECT e.id, to_char(e.event_date,'YYYY-MM-DD') d, e.start_time, e.base_end_time, e.extra_hours FROM events e JOIN customers c ON c.id = e.customer_id
+      WHERE right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = $1 AND e.cancelled_at IS NULL
+        AND e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date ORDER BY e.event_date LIMIT 1`, [tail9(phone)]).catch(() => ({ rows: [] as never[] }));
+  const e = ev.rows[0];
+  if (!e) return { error: 'no upcoming booking for this number: she must book first (or escalate)' };
+  try {
+    const { createEventAddonLink } = await import('./checkout.js');
+    const r = await createEventAddonLink({ eventId: e.id, selection: { additionalHours: h }, createdBy: 'Sheikha' });
+    const { formatHour, parseEndHour } = await import('@eventana/shared');
+    return { link: r.payUrl, total: `AED ${r.totalDisplay}`, eventDate: e.d, newEnd: formatHour(parseEndHour(e.base_end_time) + h) };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'failed' };
+  }
+}
 
 export async function isInternal(phone: string): Promise<boolean> {
   const p9 = tail9(phone);
@@ -320,9 +340,16 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
             newTheme: { type: 'string', description: 'Name of a theme that is not in the themes table (adds the AED 800 new-theme fee); leave themeId empty then' },
             emirate: { type: 'string', description: 'The emirate, as in delivery_zones.emirate (needed for deliveryDiscount)' },
             deliveryDiscount: { type: 'boolean', description: 'True only when she asked for a lower price and agreed to pay the full amount on the link (script step 5)' },
-          }, required: ['celebrationType'] } }] : [])],
+          }, required: ['celebrationType'] } }] : []),
+        ...(opts.sell ? [{ name: 'make_extra_hours_link', description: 'For a customer who ALREADY booked and paid a kids birthday package: make the payment link for extra party hours (AED 600 each). Paying it extends her booking automatically. Returns the link, the total and the new end time, or an error.',
+          input_schema: { type: 'object', properties: { hours: { type: 'number', description: 'How many extra hours (1-3)' } }, required: ['hours'] } }] : [])],
       runTool: async (n, input) => {
         if (n === 'check_date') return JSON.stringify(await dateLoad(String(input?.date ?? '')));
+        if (n === 'make_extra_hours_link') {
+          const r = await extraHoursLinkFor(phone, Number(input?.hours));
+          if (r.link) links.push(r.link);
+          return JSON.stringify(r);
+        }
         if (n !== 'make_offer_link') return runReadOnlySql(String(input?.sql ?? ''));
         const r = await offerLinkFor(input);
         if (r.link) links.push(r.link);

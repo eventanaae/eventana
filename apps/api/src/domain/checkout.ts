@@ -25,6 +25,8 @@ import {
   type CartInput,
   type Quote,
   type ShopItem,
+  extraHoursAllowed,
+  quoteAddons as quoteAddonsForLink,
 } from '@eventana/shared';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { config } from '../config.js';
@@ -963,6 +965,10 @@ export async function startAddonCheckout(args: {
     );
   }
 
+  if (Number(args.request.additionalHours) > 0 && !extraHoursAllowed(event)) {
+    throw new CheckoutError('Additional hours are only available on kids birthday packages.', 'not_bookable');
+  }
+
   const addonQuote = quoteAddons(args.request, {
     rules: cfg.rules,
     services: cfg.services,
@@ -1350,12 +1356,14 @@ export async function createEventAddonLink(req: {
     deliveryFils?: number | null;
     customThemeFils?: number;
     refImages?: string[];
+    /** Owner, 7 Dec: extra party hours (kids birthday packages only); paying moves the end time. */
+    additionalHours?: number;
   };
   createdBy?: string;
 }): Promise<{ orderId: string; token: string; totalFils: number; totalDisplay: string; payUrl: string }> {
   const cfg = await loadConfig(pool, { fresh: true });
   const { rows } = await pool.query(
-    `SELECT id, customer_id, celebration_type, children_count FROM events WHERE id = $1`,
+    `SELECT id, customer_id, celebration_type, children_count, package_id, start_time, extra_hours, base_end_time, phase FROM events WHERE id = $1`,
     [req.eventId],
   );
   const ev = rows[0];
@@ -1384,6 +1392,16 @@ export async function createEventAddonLink(req: {
     const qty = Number(ci.qty) > 0 ? Number(ci.qty) : 1;
     const unit = Number(ci.priceFils) || 0;
     lines.push({ kind: 'addon', refId: null, label: ci.name || 'Item', quantity: qty, unitFils: unit, amountFils: unit * qty, discountEligible: false });
+  }
+  const hours = Math.max(0, Math.floor(Number(sel.additionalHours) || 0));
+  if (hours > 0) {
+    if (isCancelled(ev.phase)) throw new CheckoutError('This booking is cancelled.', 'event_cancelled');
+    if (!extraHoursAllowed(ev)) throw new CheckoutError('Additional hours are only available on kids birthday packages.', 'not_bookable');
+    const hq = quoteAddonsForLink({ additionalHours: hours, socksPairs: 0, extraServings: {} }, {
+      rules: cfg.rules, services: cfg.services, startTime: ev.start_time, hoursAlreadyPurchased: Number(ev.extra_hours) || 0, baseEndTime: ev.base_end_time,
+    });
+    if (!hq.bookable) throw new CheckoutError('The party cannot run past 12:00 AM.', 'end_after_midnight');
+    lines.push(...hq.lines);
   }
   if (Number(sel.customThemeFils) > 0) lines.push({ kind: 'custom_theme', refId: 'custom_theme', label: 'Custom theme', quantity: 1, unitFils: sel.customThemeFils!, amountFils: sel.customThemeFils!, discountEligible: false });
   if (Number(sel.deliveryFils) > 0) lines.push({ kind: 'delivery', refId: 'delivery', label: 'Delivery', quantity: 1, unitFils: sel.deliveryFils!, amountFils: sel.deliveryFils!, discountEligible: false });

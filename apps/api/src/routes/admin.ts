@@ -4131,6 +4131,7 @@ const ITEMS_REQUIRED = {
       deliveryFils: z.number().int().min(0).max(100_000_000).nullable().optional(),
       customThemeFils: z.number().int().min(0).max(100_000_000).default(0),
       refImages: z.array(z.string().url().max(500)).max(8).default([]),
+      additionalHours: z.number().int().min(0).max(6).default(0),
     });
     const parsed = schema.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ error: 'invalid_request', details: parsed.error.flatten() });
@@ -4146,6 +4147,7 @@ const ITEMS_REQUIRED = {
           deliveryFils: parsed.data.deliveryFils ?? null,
           customThemeFils: parsed.data.customThemeFils,
           refImages: parsed.data.refImages,
+          additionalHours: parsed.data.additionalHours,
         },
         createdBy: String((request as any).staff?.name ?? 'Manager'),
       });

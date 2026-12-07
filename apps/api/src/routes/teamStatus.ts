@@ -394,7 +394,14 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
           WHERE s.id = o.id RETURNING s.name, o.old`, [id, Math.round(aed * 100)]);
       if (r.rows[0]) changed.push({ id, name: r.rows[0].name, oldAed: Number(r.rows[0].old) / 100, newAed: aed });
     }
-    const { loadConfig } = await import('../domain/settings.js');
+    const { loadConfig, savePricingRules } = await import('../domain/settings.js');
+    // Owner, 7 Dec: the extra-hour price (kids birthday packages only).
+    const hourAed = Number((request.body as { additionalHourAed?: unknown })?.additionalHourAed);
+    if (hourAed > 0 && hourAed < 10000) {
+      const before = (await loadConfig(pool, { fresh: true })).rules.additionalHourFils;
+      await savePricingRules({ additionalHourFils: Math.round(hourAed * 100) }, 'ai-team');
+      changed.push({ id: 'additionalHour', name: 'Additional hour', oldAed: before / 100, newAed: hourAed });
+    }
     await loadConfig(pool, { fresh: true }).catch(() => {});
     return { ok: true, changed };
   });
