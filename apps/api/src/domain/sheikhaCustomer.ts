@@ -504,6 +504,8 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
         const d = new Date(Date.now() + 4 * 3600 * 1000);
         if (d.getUTCHours() >= 22) d.setUTCDate(d.getUTCDate() + 1);
         await addReminder(`${d.toISOString().slice(0, 10)} 09:00`, `Customer ${(await import('./sheikha.js')).tapNumber(String(msg.phone))} (night chat): ${escalate}`.slice(0, 600)).catch(() => {});
+      } else if ((await marshaOff().catch(() => ({ off: false }))).off && await sendToSheem(`📨 زبونة تحتاج رد (مارشا إجازة)\n${(await import('./sheikha.js')).tapNumber(String(msg.phone))}\n${escalate}`)) {
+        // Owner, 7 Dec («لما مارشا اوف شيخة تطرش لشيم»): straight to Sheem on WhatsApp, not the 5:30 meeting.
       } else if ((await marshaOff().catch(() => ({ off: false }))).off) {
         const { queueOwnerDigest } = await import('./ownerTasks.js');
         await queueOwnerDigest('📨 زبونة تحتاج رد (مارشا إجازة)', `${(await import('./sheikha.js')).tapNumber(String(msg.phone))}: ${escalate}`).catch(() => {});
@@ -573,4 +575,22 @@ export async function sweepLateCustomers(): Promise<number> {
   } catch (e) { console.error('[sheikha-late] failed:', (e as Error).message); }
   finally { lateBusy = false; }
   return n;
+}
+
+/** Owner, 7 Dec: Sheikha's customer questions go straight to Sheem on Marsha's day off (not overnight). */
+export async function sendToSheem(text: string): Promise<boolean> {
+  const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
+  if (h < 9 || h >= 23) return false; // never at night; the meeting digest takes it
+  const { OWNER_PHONE } = await import('./owner.js');
+  const { sendWhatsAppText, sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
+  const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = right($1, 9) AND created_at > now() - interval '23 hours' LIMIT 1`, [OWNER_PHONE]).catch(() => ({ rows: [] }));
+  const one = (x: string) => x.replace(/\s*\n+\s*/g, ' • ').trim().slice(0, 900);
+  const r = open24.rows.length
+    ? await sendWhatsAppText({ to: OWNER_PHONE, body: text.slice(0, 1500), fromStaff: true })
+    : await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['شيم', 'شيخة 🌸', one(text)], fromStaff: true });
+  if (r.ok) {
+    const { recordOutboundMessage } = await import('./whatsappLeads.js');
+    await recordOutboundMessage({ phone: OWNER_PHONE, body: text, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+  }
+  return r.ok;
 }
