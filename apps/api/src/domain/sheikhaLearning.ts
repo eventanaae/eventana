@@ -116,18 +116,54 @@ Answer in exactly this format, nothing else:
   } finally { running = false; }
 }
 
-/** Sundays after 11 AM Dubai, once a week: learn, then tell the owner what was learned. */
+/**
+ * Owner, 7 Dec («لازم تزيد كل يوم»): the chat-to-booking rate, measured every day. A "new chat" is a
+ * customer (not team, supplier or a known non-customer) whose first 0777 message in 30 days was that day;
+ * it "booked" if a booking was made on her number within 7 days of that first message.
+ */
+export async function conversionByDay(days = 14): Promise<Array<{ day: string; chats: number; booked: number; rate: number }>> {
+  const r = await pool.query<{ day: string; chats: number; booked: number }>(`
+    WITH firsts AS (
+      SELECT right(regexp_replace(phone,'\\D','','g'),9) p9, min(created_at) first_at
+        FROM whatsapp_messages WHERE line = '0777' AND direction = 'in' AND created_at > now() - ($1 || ' days')::interval - interval '30 days'
+       GROUP BY 1),
+    fresh AS (
+      SELECT f.p9, f.first_at FROM firsts f
+       WHERE f.first_at > now() - ($1 || ' days')::interval
+         AND f.p9 NOT IN ('564500777','566069616','564534077')
+         AND f.p9 NOT IN (SELECT phone9 FROM ai_contact_kind WHERE kind NOT IN ('customer','customer_no_kpi'))
+         AND f.p9 NOT IN (SELECT right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) FROM (
+               SELECT phone FROM team_members UNION ALL SELECT phone FROM part_timers UNION ALL SELECT phone FROM drivers UNION ALL SELECT phone FROM suppliers) z WHERE phone IS NOT NULL)
+         -- not an existing customer writing about a booking she already had
+         AND NOT EXISTS (SELECT 1 FROM events e JOIN customers c ON c.id = e.customer_id
+                          WHERE right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = f.p9 AND e.created_at < f.first_at))
+    SELECT to_char(fr.first_at AT TIME ZONE 'Asia/Dubai', 'YYYY-MM-DD') AS day, count(*)::int AS chats,
+           count(*) FILTER (WHERE EXISTS (SELECT 1 FROM events e JOIN customers c ON c.id = e.customer_id
+                     WHERE (right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = fr.p9 OR right(regexp_replace(COALESCE(c.backup_phone,''),'\\D','','g'),9) = fr.p9)
+                       AND e.created_at >= fr.first_at AND e.created_at < fr.first_at + interval '7 days'))::int AS booked
+      FROM fresh fr GROUP BY 1 ORDER BY 1`, [String(days)]).catch(() => ({ rows: [] as Array<{ day: string; chats: number; booked: number }> }));
+  return r.rows.map((x) => ({ ...x, rate: x.chats ? Math.round((1000 * x.booked) / x.chats) / 10 : 0 }));
+}
+
+/** Every day after 11 AM Dubai: re-learn from the last 7 days and tell the owner the rate, yesterday vs the week. */
 export async function sweepLearning(): Promise<void> {
   const d = new Date(Date.now() + 4 * 3600 * 1000);
-  if (d.getUTCDay() !== 0 || d.getUTCHours() < 11 || d.getUTCHours() >= 20) return;
+  if (d.getUTCHours() < 11 || d.getUTCHours() >= 20) return;
   const key = `sheikha_learn_${d.toISOString().slice(0, 10)}`;
   const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [key]).catch(() => ({ rowCount: 0 }));
   if (!once.rowCount) return;
   const r = await learnFromWeek();
-  // A failed round is tried again on the next sweep (same Sunday).
-  if (!r.ok) await pool.query(`DELETE FROM app_kv WHERE k = $1`, [key]).catch(() => {});
-  if (r.ok && r.summaryAr) {
-    const { sendToSheem } = await import('./sheikhaCustomer.js');
-    await sendToSheem(`📚 شو تعلمت شيخة هالأسبوع:\n${r.summaryAr}`).catch(() => false);
-  } else if (!r.ok) console.error('[sheikha-learning] failed:', r.error);
+  // A failed round is tried again on the next sweep (same day).
+  if (!r.ok) { await pool.query(`DELETE FROM app_kv WHERE k = $1`, [key]).catch(() => {}); console.error('[sheikha-learning] failed:', r.error); return; }
+  const days = await conversionByDay(9);
+  const yday = new Date(d.getTime() - 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const y = days.find((x) => x.day === yday);
+  const week = days.filter((x) => x.day < yday).slice(-7);
+  const wc = week.reduce((a, x) => a + x.chats, 0), wb = week.reduce((a, x) => a + x.booked, 0);
+  const wr = wc ? Math.round((1000 * wb) / wc) / 10 : 0;
+  const rateLine = y
+    ? `📈 أمس: ${y.chats} محادثة يديدة، حجز منها ${y.booked} (${y.rate}%). الأسبوع اللي قبله: ${wr}%. ${y.rate > wr ? 'زادت ✅' : y.rate < wr ? 'نقصت ⚠️' : 'نفسها'}\n(اللي حجزوا بعد أيام ينضافون، فرقم أمس يزيد مع الوقت)`
+    : '';
+  const { sendToSheem } = await import('./sheikhaCustomer.js');
+  await sendToSheem([rateLine, r.summaryAr ? `📚 شو تعلمت شيخة:\n${r.summaryAr}` : ''].filter(Boolean).join('\n\n')).catch(() => false);
 }

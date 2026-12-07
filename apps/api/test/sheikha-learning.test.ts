@@ -14,3 +14,12 @@ describe('weekly learning', () => {
     expect(typeof (await currentLessons())).toBe('string');
   });
 });
+
+describe('daily conversion (owner, 7 Dec)', () => {
+  it('returns chats, booked and rate per day', async () => {
+    const { conversionByDay } = await import('../src/domain/sheikhaLearning.js');
+    const rows = await conversionByDay(14);
+    expect(Array.isArray(rows)).toBe(true);
+    for (const r of rows) expect(r.rate).toBe(r.chats ? Math.round((1000 * r.booked) / r.chats) / 10 : 0);
+  });
+});
