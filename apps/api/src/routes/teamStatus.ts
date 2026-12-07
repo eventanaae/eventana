@@ -365,10 +365,19 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/team/sheikha-customer/mode', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const mode = String(((request.body ?? {}) as { mode?: unknown }).mode ?? '');
-    if (!['off', 'shadow', 'live'].includes(mode)) return reply.code(400).send({ error: 'mode must be off|shadow|live' });
+    const b = (request.body ?? {}) as { mode?: unknown; deliveryDiscountPct?: unknown };
+    const mode = String(b.mode ?? '');
+    // Owner, 7 Dec: 'away' = Sheikha answers and sells only while Marsha is away (day off, night, 30+ min waits).
+    if (!['off', 'shadow', 'live', 'away'].includes(mode)) return reply.code(400).send({ error: 'mode must be off|shadow|live|away' });
     await pool.query(`INSERT INTO settings (key, value, updated_by) VALUES ('sheikha_customer_mode', to_jsonb($1::text), 'ai-team')
         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = 'ai-team'`, [mode]);
+    // Owner, 7 Dec: the delivery discount for paying in full on the link (100 = free delivery).
+    if (b.deliveryDiscountPct != null) {
+      const pct = Number(b.deliveryDiscountPct);
+      if (!(pct >= 0 && pct <= 100)) return reply.code(400).send({ error: 'deliveryDiscountPct 0-100' });
+      await pool.query(`INSERT INTO settings (key, value, updated_by) VALUES ('away_delivery_discount_pct', to_jsonb($1::text), 'ai-team')
+          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = 'ai-team'`, [String(pct)]);
+    }
     return { ok: true, mode };
   });
 
