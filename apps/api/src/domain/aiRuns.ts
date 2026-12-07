@@ -24,15 +24,13 @@ interface JobDef { key: string; employee: string; title: string; schedule: Sched
 
 /** The current Eventana scheduled jobs (raw/office/TASKS_FOR_MAIN_CHAT.md), Dubai times. */
 export const JOBS: JobDef[] = [
-  { key: 'mahra_stories_post', employee: 'مهرة', title: 'نشر الستوري ١٠ الصبح', schedule: { type: 'daily', times: ['10:00'] }, graceMin: 90, until: '2026-12-03' },
+  // Posting resumed 5 Dec (audit 7 Dec): the old 3 Dec end date hid every missed 10:00 post.
+  { key: 'mahra_stories_post', employee: 'مهرة', title: 'نشر الستوري ١٠ الصبح', schedule: { type: 'daily', times: ['10:00'] }, graceMin: 90, until: '2026-12-31' },
   { key: 'mahra_stories_nightly', employee: 'مهرة', title: 'تحليل الستوري الليلي', schedule: { type: 'daily', times: ['22:37'] }, graceMin: 90, until: '2026-12-03' },
   { key: 'kafu_reel', employee: 'كفو', title: 'ريل اليوم', schedule: { type: 'daily', times: ['13:23'] }, graceMin: 120, timeoutMin: 480 },
   { key: 'hamdan_daily', employee: 'حمدان', title: 'مراجعة الإعلانات اليومية', schedule: { type: 'daily', times: ['11:17'] }, graceMin: 120 },
   { key: 'hamdan_weekly', employee: 'حمدان', title: 'تقرير الإعلانات الأسبوعي', schedule: { type: 'weekly', dow: 4, time: '12:43' }, graceMin: 120 },
   { key: 'hamdan_monthly', employee: 'حمدان', title: 'خطة الإعلانات الشهرية', schedule: { type: 'monthly', dom: 1, time: '10:22' }, graceMin: 180 },
-  // Owner, 29 Nov: customer service = Sheikha; Hessa is paused (her scheduled task was disabled 29 Nov).
-  // Kept (not deleted) so her run history stays readable; no slot is expected after 28 Nov.
-  { key: 'hessa_daily', employee: 'حصة', title: 'متابعة الزباين (متوقفة)', schedule: { type: 'daily', times: ['11:52'] }, graceMin: 120, until: '2026-11-28' },
   { key: 'majid_daily', employee: 'مايد', title: 'قائمة اللقطات', schedule: { type: 'daily', times: ['12:47'] }, graceMin: 120 },
   { key: 'dhiab_daily', employee: 'ذياب', title: 'فحص الموقع', schedule: { type: 'daily', times: ['09:23'] }, graceMin: 120 },
   { key: 'maitha_weekly', employee: 'ميثا', title: 'أفكار المحتوى الأسبوعية', schedule: { type: 'weekly', dow: 6, time: '13:17' }, graceMin: 180 },
@@ -46,10 +44,18 @@ export const JOBS: JobDef[] = [
   { key: 'shamma_1725', employee: 'شمّا', title: 'اجتماع ٥:٣٠', schedule: { type: 'daily', times: ['17:25'] }, graceMin: 60 },
   { key: 'rashid_daily', employee: 'راشد', title: 'متابعة المدير العام اليومية', schedule: { type: 'daily', times: ['19:37'] }, graceMin: 120 },
   { key: 'rashid_weekly', employee: 'راشد', title: 'المراجعة الأسبوعية (الخميس)', schedule: { type: 'weekly', dow: 4, time: '16:43' }, graceMin: 120 },
-  { key: 'rashid_monthly', employee: 'راشد', title: 'المراجعة الشهرية (يوم ٤)', schedule: { type: 'monthly', dom: 4, time: '11:13' }, graceMin: 240 },
   { key: 'training_weekly', employee: 'شمّا', title: 'التدريب الأسبوعي للتيم', schedule: { type: 'weekly', dow: 5, time: '15:17' }, graceMin: 180, timeoutMin: 180 },
-  { key: 'shamma_2107', employee: 'شمّا', title: 'شغل التيم اليوم', schedule: { type: 'daily', times: ['21:07'] }, graceMin: 60 },
 ];
+
+/**
+ * Jobs that no longer run (audit 7 Dec). Their ai_jobs rows are kept so old run history stays
+ * readable, but they are disabled on boot, so the watchdog never marks a slot missed and
+ * /runs/health expects nothing from them:
+ *   - hessa_daily:    Hessa retired 29 Nov (customer service moved to Sheikha).
+ *   - rashid_monthly: folded into Rashid's Thursday weekly review (first Thursday covers the month).
+ *   - shamma_2107:    the 21:07 task was disabled.
+ */
+export const RETIRED_JOBS = ['hessa_daily', 'rashid_monthly', 'shamma_2107'] as const;
 
 let ready: Promise<void> | null = null;
 export function ensureTables(): Promise<void> {
@@ -76,6 +82,7 @@ export function ensureTables(): Promise<void> {
             grace_min = EXCLUDED.grace_min, timeout_min = EXCLUDED.timeout_min, until = EXCLUDED.until, updated_at = now()`,
         [j.key, j.employee, j.title, JSON.stringify(j.schedule), j.graceMin ?? 90, j.timeoutMin ?? 120, j.until ?? null]);
     }
+    await pool.query(`UPDATE ai_jobs SET enabled = false, updated_at = now() WHERE key = ANY($1::text[]) AND enabled`, [[...RETIRED_JOBS]]);
   })().catch((err) => { ready = null; throw err; });
   return ready;
 }
@@ -181,7 +188,8 @@ export async function jobHealth(days = 7) {
         WHERE job_key = $1 AND COALESCE(started_at, scheduled_for) >= $2 GROUP BY status`, [j.key, from]);
     const by = Object.fromEntries(runs.rows.map((r) => [r.status, r.n]));
     // A job with an end date (`until`) expects no slot after that day (same rule as the watchdog below).
-    const expected = expectedSlots(j.schedule, new Date(Math.max(from.getTime(), new Date(j.watch_from).getTime())), now)
+    // A disabled job expects nothing (the watchdog skips it too), so it can't show as "missed".
+    const expected = !j.enabled ? 0 : expectedSlots(j.schedule, new Date(Math.max(from.getTime(), new Date(j.watch_from).getTime())), now)
       .filter((slot) => !afterUntil(slot, j.until)).length;
     out.push({ key: j.key, employee: j.employee, title: j.title, enabled: j.enabled, escalate: j.escalate, expected, runs: by,
       verified: by.succeeded ?? 0 });
