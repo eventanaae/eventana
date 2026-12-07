@@ -41,3 +41,18 @@ describe('silent offer', () => {
     expect(silentOfferText('ar', 'فاطمة')).toContain('3,499');
   });
 });
+
+describe('package offer (owner, 7 Dec)', () => {
+  it('finds the package she asked about and prices it', async () => {
+    const { askedPackage, packageOfferText } = await import('../src/domain/silentOffer.js');
+    expect(askedPackage(['كم السعر', 'الباقة الذهبية شو فيها؟'])).toBe('golden');
+    expect(askedPackage(['bronze?', 'and silver?'])).toBe('silver');
+    expect(askedPackage(['ابي باقة السبا'])).toBe('other');
+    expect(askedPackage(['كم الباقات'])).toBe(null);
+    const t = packageOfferText('ar', 'مريم', 'bronze');
+    expect(t).toContain('هلا مريم');
+    expect(t).toContain('3,399');
+    expect(t).toContain('بدل 3,599');
+    expect(t).toContain('التوصيل مجاني لكل الإمارات');
+  });
+});
