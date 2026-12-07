@@ -108,6 +108,27 @@ export const THEME_LIST_EN = THEME_LIST_AR
 export const FOOD_CATALOG_URL = 'https://eventanauae.com/catalog/food-kiosks.pdf';
 export const FOOD_KIOSKS = 'FOOD KIOSKS (owner\'s catalogue, 7 Dec; each with a friendly assistant, up to 40 guests, 4 hours): Popcorn AED 780, Cotton Candy 780, Hot Dog 900, Ice Cream 900, Corn 1,200 (new), Chocolate Fountain 1,500 (new), Pancake 1,600 (new), Nachos 1,500 (new), Burger Slider 2,200 (new). The customer sees THESE prices in the catalogue, so quote these. Some differ from the services table (being fixed by the owner): for a booking that includes a food kiosk, do NOT make a link; tell her you will send the final total shortly and put the exact choice in escalate.';
 
+/** Owner, 7 Dec: the full catalogue (every service, price and duration). */
+export const FULL_CATALOG_URL = 'https://eventanauae.com/catalog/eventana-catalog.pdf';
+/** The catalogue, as text (owner, 7 Dec: «اعتمد أسعار الكاتالوج», they are the 4-hour prices). */
+export const CATALOG_TEXT = `EVENTANA CATALOGUE (owner-approved prices, AED; these are what we quote):
+PACKAGES (4 hours): Bronze 3,599 (main balloon backdrop + 2 cake stands, 2 entertainers with dance and games, instant photography 10 printed photos, 10 giveaways, speaker, tables & chairs with full theme setup for 20 kids, cotton candy and popcorn up to 40 kids, welcoming stand). Silver 4,799 (backdrop + 2 cake stands, 2 entertainers, ball pool slide 4x4m, 10 game prizes + music speaker, tables & chairs full theme for 20 kids, face painting up to 40 kids, cotton candy + popcorn up to 40 kids, welcoming stand). Golden 5,999 (main balloon backdrop, 3 entertainers, bouncy castle 4x4m, bubbles house 4x4m, 10 giveaways, tables & chairs full theme for 20 kids, face painting up to 40 kids, music speaker, cotton candy + popcorn up to 40 kids, welcoming stand, 3 cake stands). Summer Party 4,999 (tables & chairs full theme for 20 kids, 3 entertainers, backdrop + 3 cake stands, foam machine, ball pool slide 4x4m, 10 game prizes + speaker, cotton candy + ice cream up to 40 kids, welcoming stand). Spa Party 5,999 (15 pink robes with stand, braid corner, kids manicure and pedicure, tables & chairs with all essentials: napkins, plates, mask bowls, cucumber, face masks, hair ties, mirrors; welcoming stand, backdrop + 1 cake stand, cotton candy + popcorn up to 20 kids). Movie Night 2,199 (inflatable screen 3x4m + projector + speaker, hot chocolate + popcorn up to 40 kids, 10 black bean bags + tables + lights). All packages can be paid with Tabby.
+FOOD KIOSKS (4 hours, up to 40 guests, with an assistant): Popcorn 780, Cotton Candy 780, Hot Dog 900, Ice Cream 900, Corn 1,200, Chocolate Fountain 1,500, Pancake 1,600, Nachos 1,500, Burger Slider 2,200. Hot Chocolate Station 1,500 (10 litres, 40-50 guests, cups, cream, 3 toppings, attendant). Kiosk colours: brown, red, lilac, pink, grey, green, light blue, yellow.
+GAMES KIOSKS (4 hours) 1,200 each: The Smash (knock down cans), Roll & Rule (bowling), Target Master (arrows), The Hoop (basketball).
+INFLATABLES (6 hours, max 10 kids per ride): Bouncy castle 4x4m 1,100 (Lime, Cotton Candy or Snow colour), Amwaj Slide 4x4m 1,250, Bubbles House 4x4m 1,500, Slippery Football 12x6m 1,100.
+MACHINES: Foam 1,500, Bubbles 250, Snow 400.
+ENTERTAINMENT: Professional acrobat clown 1,500 (2 hours), Balloon twisting 950 (4 hours, 40 kids), Face painting 950 (4 hours, 40 kids), Mascot character 950 (2 hours).
+ACTIVITY SESSIONS (2 hours, price per child, minimum 20 kids, assistant + all materials): beaded bracelet 85, notebook decorating 95, slime 75, cupcake decorating 75, mini canvas painting 55, T-shirt painting 75, mirror decorating 75, pottery painting 55, cookie decorating 75, fresh flower bouquet 220, piggy bank painting 75, fabric doll 160, tote bag painting 75, hat painting 75.
+GIVEAWAYS: customised water bottle 35, customised surprise box 35 (each).
+CUSTOM CREATIONS: digital drawing 350 (with a free matching invitation card; free printing on plates, welcome stand and main stand with a full package), customised hat 12 each, 100 customised "100$" notes 350, 50 VIP wristbands 120, face banner (10 faces) 50, customised T-shirt 39.`;
+
+/** Catalogue prices per service id, to stop a payment link that would not match the catalogue (owner, 7 Dec). */
+export const CATALOG_FILS: Record<string, number> = {
+  popcorn: 78_000, cotton: 78_000, hotdog: 90_000, icecream: 90_000, corn: 120_000, chocfountain: 150_000, pancake: 160_000, nachos: 150_000,
+  burger: 220_000, hotchoc: 150_000, castle: 110_000, amwaj: 125_000, bubblehouse: 150_000, foam: 150_000, bubbles: 25_000, clown: 150_000,
+  facepaint: 95_000, mascot: 95_000, tshirt10: 3_900, tshirtpaint: 7_500,
+};
+
 /** New (custom) theme fee, owner 7 Dec. */
 export const NEW_THEME_FILS = 80_000;
 
@@ -120,7 +141,9 @@ export const AWAY_SALES_RULES = [
   '4. Delivery: the fee per emirate from delivery_zones (fee_fils ÷ 100). We don\'t deliver to Al Gharbia.',
   '5. She asks for a lower price («نقصي», «راعيني», «خصم»): «هذي أفضل الأسعار يا قلبي، بس لو بتدفعين المبلغ كامل من اللينك بنسوي لج خصم على التوصيل». When she accepts, the link is made with deliveryDiscount=true (the system applies it). Never any other discount, free item or deal, and never the «Eventana Exclusive» package.',
   '6. When she confirms what she wants: call make_offer_link (package + theme or newTheme + add-ons + emirate), then send her the list of the items she chose with their prices, the delivery, the total and the payment link, in short lines. Paying on the link is what reserves the date: never say a date is booked before she pays, and never promise a date is free.',
-  '8. She asks ONLY about food kiosks / food stations (popcorn, cotton candy, hot dog, ice cream, corn, chocolate fountain, pancake, nachos, burger…): set sendFoodCatalog=true (the catalogue PDF goes before your text) and answer her question in one short line. ' + FOOD_KIOSKS,
+  '8. She asks about ALL our services / what else we have: set sendFullCatalog=true and reply one line: «تفضلي الكاتالوج، فيه كل الخدمات والأسعار 💕». She asks ONLY about food kiosks: set sendFoodCatalog=true. She asks about one specific item: answer its price and duration from the CATALOGUE below in one or two lines (no file needed).',
+  '- Prices: always the CATALOGUE prices below (they are the 4-hour prices; the owner approved them). make_offer_link refuses an add-on whose system price differs from the catalogue: then tell her you will send the final total shortly and put her exact choice in escalate.',
+  CATALOG_TEXT,
   '9. For any other question: look at HOW OUR TEAM REALLY ANSWERED below (chats that ended in a booking come first) and answer the way we did.',
   '7. Anything that is not a kids\' birthday party (corporate, school, wedding, adults, baby shower questions you can\'t answer from the data, complaints, refunds): «بشيك وبرد عليج» and put the exact question in escalate.',
   '- If the team already sent the cards or the theme list in this chat, don\'t send them again; just answer.',
@@ -225,7 +248,7 @@ export async function marshaExamples(text: string, phone: string): Promise<strin
 }
 
 /** Sheikha's decision for one message: who is writing and what to answer. No side effects. */
-export async function think(phone: string, text: string, opts: { cheap?: boolean; sell?: boolean } = {}): Promise<{ who: string; reply: string; escalate: string; links: string[]; photos: boolean; themes: boolean; food: boolean }> {
+export async function think(phone: string, text: string, opts: { cheap?: boolean; sell?: boolean } = {}): Promise<{ who: string; reply: string; escalate: string; links: string[]; photos: boolean; themes: boolean; food: boolean; catalog: boolean }> {
     const { lookups, teamRules } = await import('./sheikha.js');
     const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
     const system = [
@@ -278,17 +301,18 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
             sendPackagePhotos: { type: 'boolean', description: 'Send the 3 package cards before your text (script steps 1 and 2).' },
             sendThemeList: { type: 'boolean', description: "Send the owner's theme list after the cards (script step 2)." },
             sendFoodCatalog: { type: 'boolean', description: 'Send the food-kiosk catalogue PDF (script step 8).' },
+            sendFullCatalog: { type: 'boolean', description: 'Send the full catalogue PDF (all services and prices; script step 8).' },
           } : {}),
         }, required: ['who', 'reply', 'escalate'] } },
     });
-    let reply = '', escalate = '', who = 'customer', photos = false, themes = false, food = false;
+    let reply = '', escalate = '', who = 'customer', photos = false, themes = false, food = false, catalog = false;
     if (out) {
-      try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); photos = opts.sell === true && j.sendPackagePhotos === true; themes = opts.sell === true && j.sendThemeList === true; food = opts.sell === true && j.sendFoodCatalog === true; }
+      try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); photos = opts.sell === true && j.sendPackagePhotos === true; themes = opts.sell === true && j.sendThemeList === true; food = opts.sell === true && j.sendFoodCatalog === true; catalog = opts.sell === true && j.sendFullCatalog === true; }
       catch { reply = ''; }
     }
     // Never send a booking link the system didn't make in this answer.
     if (reply && /\?offer=/.test(reply) && !links.some((l) => reply.includes(l))) { escalate = escalate || 'Sheikha wrote a booking link that was not made by the system; please check this chat.'; reply = ''; }
-    return { who, reply, escalate, links, photos, themes, food };
+    return { who, reply, escalate, links, photos, themes, food, catalog };
 }
 
 /** Owner, 7 Dec: the delivery discount (percent) for paying in full on the link. Not set = not offered. */
@@ -310,6 +334,11 @@ export async function offerLinkFor(input: any): Promise<{ link?: string; total?:
     if (packageId) {
       const ok = await pool.query(`SELECT 1 FROM packages WHERE id = $1`, [packageId]);
       if (!ok.rowCount) return { error: `no package with id ${packageId}` };
+    }
+    if (services.length) {
+      const sp = await pool.query<{ id: string; price_fils: number }>(`SELECT id, price_fils FROM services WHERE id = ANY($1)`, [services.map((x: { serviceId: string }) => x.serviceId)]);
+      const off = sp.rows.filter((r) => CATALOG_FILS[r.id] != null && Number(r.price_fils) !== CATALOG_FILS[r.id]).map((r) => r.id);
+      if (off.length) return { error: `the system price of ${off.join(', ')} differs from the catalogue: no link; tell her you will send the final total shortly and escalate her exact choice` };
     }
     const themeId = String(input?.themeId ?? '').trim() || null;
     if (themeId) {
@@ -365,13 +394,13 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     }
 
     const think0 = think(msg.phone, msg.text, { cheap: mode === 'shadow', sell: mode === 'away' });
-    const { who, reply, escalate, photos, themes, food } = await think0;
+    const { who, reply, escalate, photos, themes, food, catalog } = await think0;
     if (who !== 'customer') {
       await rememberKind(msg.phone, who);
       await pool.query(`UPDATE ai_customer_replies SET status='not_customer', error=$2 WHERE id=$1`, [id, who]);
       return;
     }
-    if (!reply && !escalate && !photos && !themes && !food) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
+    if (!reply && !escalate && !photos && !themes && !food && !catalog) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
     if (mode === 'shadow') {
       await pool.query(`UPDATE ai_customer_replies SET reply=$2, escalation=$3, status='draft' WHERE id=$1`, [id, reply, escalate || null]);
       return;
@@ -387,7 +416,13 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       if (im.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[photo]','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
         [msg.phone, im.messageId ?? `sheikha-${id}-${url.slice(-10)}`]).catch(() => {});
     }
-    if (r0.food) {
+    if (r0.catalog) {
+      const { sendDocument0777 } = await import('../integrations/d360.js');
+      const d = await sendDocument0777(msg.phone, FULL_CATALOG_URL, 'Eventana Catalogue.pdf');
+      if (d.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[file] Eventana Catalogue.pdf','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+        [msg.phone, d.messageId ?? `sheikha-${id}-catalog`]).catch(() => {});
+    }
+    if (r0.food && !r0.catalog) {
       const { sendDocument0777 } = await import('../integrations/d360.js');
       const d = await sendDocument0777(msg.phone, FOOD_CATALOG_URL, 'Eventana Food Kiosks.pdf');
       if (d.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[file] Eventana Food Kiosks.pdf','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
