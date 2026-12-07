@@ -412,8 +412,9 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     }
     for (const it of (Array.isArray(b.services) ? b.services : []).slice(0, 40)) {
       const r = await pool.query(`UPDATE services SET short_description = COALESCE($2, short_description), detail = COALESCE($3, detail),
-          pricing = CASE WHEN $4::boolean THEN '{"kind":"per_piece","minQuantity":1}'::jsonb ELSE pricing END WHERE id = $1`,
-        [String(it.id ?? ''), it.shortDescription == null ? null : String(it.shortDescription).slice(0, 160), it.detail == null ? null : String(it.detail).slice(0, 600), it.perPiece === true]);
+          pricing = CASE WHEN $4::int > 0 THEN jsonb_build_object('kind', 'per_piece', 'minQuantity', $4::int) ELSE pricing END WHERE id = $1`,
+        [String(it.id ?? ''), it.shortDescription == null ? null : String(it.shortDescription).slice(0, 160), it.detail == null ? null : String(it.detail).slice(0, 600),
+          it.perPiece === true ? 1 : Math.max(0, Math.min(500, Math.round(Number(it.perPiece) || 0)))]);
       if (r.rowCount) changed.push(`${it.id}: ${it.shortDescription}`);
     }
     const { loadConfig } = await import('../domain/settings.js');

@@ -125,7 +125,7 @@ INFLATABLES (max 10 kids per ride; 6 hours when booked on their own, 4 hours as 
 MACHINES: Foam 1,500, Bubbles 250, Snow 400.
 ENTERTAINMENT: Professional acrobat clown 1,500 (2 hours), Balloon twisting 950 (4 hours, 40 kids), Face painting 950 (4 hours, 40 kids), Mascot character 950 (2 hours; characters: Cocomelon, Stitch, Masha, Unicorn, Frozen, Mario).
 ACTIVITY SESSIONS (2 hours, price per child, minimum 20 kids, assistant + all materials): beaded bracelet 85, notebook decorating 95, slime 75, cupcake decorating 75, mini canvas painting 55, T-shirt painting 75, mirror decorating 75, pottery painting 55, cookie decorating 75, fresh flower bouquet 220, piggy bank painting 75, fabric doll 160, tote bag painting 75, hat painting 75.
-GIVEAWAYS: customised water bottle 35, customised surprise box 35 (each).
+GIVEAWAYS: customised water bottle 35, customised surprise box 35 (each; minimum order 20 pieces; the 10 giveaways inside the packages are separate).
 CUSTOM CREATIONS: digital drawing 350 (with a free matching invitation card; free printing on plates, welcome stand and main stand with a full package), customised hat 12 each, 100 customised "100$" notes 350, 50 VIP wristbands 120, face banner (10 faces) 50, customised T-shirt 39.`;
 
 /** Catalogue prices per service id, to stop a payment link that would not match the catalogue (owner, 7 Dec). */
