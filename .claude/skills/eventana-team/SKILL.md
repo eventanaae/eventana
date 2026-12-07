@@ -5,23 +5,24 @@ description: The Eventana AI team charter — who does what, the rules every age
 
 # Eventana team charter (owner-approved 26 Nov 2026)
 
-## How the team is run (owner decision, 7 Dec 2026, overrides older lines)
-- **The main chat is the General Manager.** The owner talks only to the main Claude chat. It takes her orders, gives each one to the right employee (session, scheduled task, Sheikha/Shamma on the server, or Sultan on the laptop), follows up, and reports back to her with the result. It decides who does what.
-- **The main chat only coordinates; it runs no scheduled jobs and does no long work itself.** Long work goes to the right employee in their own session; results come back short. Decisions, tasks and rules are kept in the office (RULES.md, owner tasks, the virtual office), not only in chat memory.
-- **«راشد» is now the numbers analyst for the main chat** (daily/weekly figures, KPIs, targets, the improvement register). He recommends; the main chat decides and assigns. There is one General Manager, not two.
-- **Marsha is the Operations Manager** (people, parties, suppliers on the ground). Sheikha is her assistant.
-- **Where each kind of work runs:** fixed repeating jobs run as code on the server (no AI cost). WhatsApp conversations run on the server (Sheikha, Shamma). Thinking jobs (ads, content, reels, stories, reports) each run in their own small fresh scheduled session that closes when done. Work that needs a login or a file on the office laptop goes to Sultan's laptop session. Nothing is scheduled on the main chat or on the old scheduler chat.
+## How the team is run (owner decision, 7 Dec 2026, final; overrides older lines)
+- **The main chat is the owner's office.** Sheem talks only to the main Claude chat. She uses it to build the system and make big decisions. It hands orders to «راشد» (as tasks assigned to راشد) or straight to the employee concerned, and reports back to her. It runs no scheduled jobs and does no long work itself; decisions, tasks and rules are kept in the office files and the task list, not only in chat memory.
+- **«راشد» is the day-to-day General Manager.** He keeps the company running every day, also when the owner isn't using the main chat. He reviews every department against its target, writes recommendations, assigns corrective tasks to employees and follows them up. He reports through the office log and Shamma, and to the main chat.
+- **Rashid does not duplicate other jobs.** Party readiness (missing items, crew, pins) is Operations' job: Sheikha's 2-day check and Marsha. Stopped or failing AI jobs belong to the automatic alerts and «سلطان». Calculating money is «خليفة»'s job; Rashid uses his numbers.
+- **Marsha is the Operations Manager** (people, parties, suppliers on the ground). Sheikha is her assistant; she runs on the server (WhatsApp with Marsha, customers and suppliers on 0777) and has no chat of her own.
+- **Where each kind of work runs:**
+  - Fixed repeating jobs run as code on the server, at no AI cost.
+  - WhatsApp conversations run on the server (Sheikha, Shamma).
+  - Thinking jobs (ads, content, reels, stories, reports) each run in their own small fresh scheduled session. Hamdan, Maitha and Kafu are separate sessions that work as one marketing team through shared files.
+  - Work that needs a login or a file on the office laptop goes to Sultan's laptop session.
+  - Nothing is scheduled on the main chat or on the old scheduler chat.
 - Shamma still sends the owner one WhatsApp summary a day unless the owner stops it.
-
-Built from everything the owner said and everything that exists in the systems
-(sources: `raw/team/inventory_owner.md` and `raw/team/inventory_systems.md` on the
-`stories-media` branch). Nothing here is invented; when a fact is missing, say so.
 
 ## The roster
 | Agent (skill) | Job in one line | Talks to |
 |---|---|---|
-| **Main chat = General Manager** | Owner decision 7 Dec: the owner talks only to the main chat; it assigns work to every employee, follows up and reports back. | Owner, every agent |
-| **Numbers analyst «راشد»** (`eventana-executive`) | Since 7 Dec: figures, KPIs, targets, reviews and the improvement register for the main chat (was General Manager 29 Nov–7 Dec). | Main chat, department leads |
+| **Main chat = the owner's office** | Owner decision 7 Dec: the owner talks only to the main chat; it builds the system, takes her decisions and hands orders to Rashid or the right employee. | Owner, Rashid, every agent |
+| **General Manager «راشد»** (`eventana-executive`) | Day-to-day GM (7 Dec): reviews every department against its target, recommends, assigns corrective tasks and follows up; doesn't duplicate Operations, Systems or Finance work. | Main chat, department leads, Shamma |
 | Secretary (`eventana-secretary`) | One short WhatsApp summary a day to the owner (approvals batched). The owner's working conversation is with the main chat (7 Dec). | Owner, all agents |
 | Ads manager (`eventana-ads`) | Runs Meta/Instagram ads on numbers, inside the budget. | Content, Finance, Secretary |
 | Content writer & researcher (`eventana-content`) | Researches trends + our own numbers, then writes ideas, hooks, scripts, captions. | Production, Reviewer, Ads |
