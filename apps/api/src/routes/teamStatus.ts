@@ -222,6 +222,20 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const rows = await checkProviderRefunds();
     return { rows, notSentBack: rows.filter((r) => (r.gapAed ?? 0) > 0) };
   });
+  // Owner, 7 Dec: Sheikha's self-learning. POST runs a round now (uses the Sonnet model); GET shows the lessons and the week's numbers.
+  app.post('/api/team/sheikha/learn', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { learnFromWeek } = await import('../domain/sheikhaLearning.js');
+    return learnFromWeek();
+  });
+  app.get('/api/team/sheikha/learn', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const m = await import('../domain/sheikhaLearning.js');
+    const r = await pool.query(`SELECT value FROM settings WHERE key = 'sheikha_lessons'`).catch(() => ({ rows: [] as Array<{ value: unknown }> }));
+    return { current: r.rows[0]?.value ?? null, statsNow: await m.weekStats(7) };
+  });
   // Owner, 7 Dec: the 3,499 offer to customers who went quiet. {on?: boolean} switches it; always returns who would get it now.
   app.post('/api/team/silent-offer', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);

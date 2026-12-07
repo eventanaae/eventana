@@ -1,0 +1,123 @@
+/**
+ * Owner, 7 Dec («لازم شيخة تتعلم من الردود وشو يحجزون أكثر وشو يحبون الكستمر وتسوي تعلم ذاتي»):
+ * every Sunday Sheikha reviews the week's real results — which chats booked, what they booked with
+ * the package, how customers answered our offers, what they liked and why others stopped — and
+ * rewrites her own "what works" lessons. The lessons go into every customer answer. They never
+ * change a price or an owner rule (those always win), and the owner gets a short Arabic summary.
+ */
+import { pool } from '../db/pool.js';
+import { config } from '../config.js';
+import { generateText } from '../integrations/anthropic.js';
+
+const scrub = (t: string) => t.replace(/(?:\+?971|0)?\s*5\d(?:[\s-]?\d){7}/g, '[phone]').replace(/\S+@\S+\.\S+/g, '[email]').replace(/https?:\/\/\S+/g, '[link]');
+
+async function setSetting(key: string, value: unknown): Promise<void> {
+  await pool.query(`INSERT INTO settings (key, value, updated_by) VALUES ($1, $2::jsonb, 'ai-team')
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = 'ai-team'`, [key, JSON.stringify(value)]);
+}
+
+/** The lessons Sheikha uses in her answers (empty until the first weekly run). */
+export async function currentLessons(): Promise<string> {
+  const r = await pool.query<{ v: string }>(`SELECT value->>'lessons' AS v FROM settings WHERE key = 'sheikha_lessons'`).catch(() => ({ rows: [] as { v: string }[] }));
+  return r.rows[0]?.v ?? '';
+}
+
+/** Numbers from the system, no AI: what was booked, with what, and how the offers did. */
+export async function weekStats(days = 7): Promise<Record<string, unknown>> {
+  const q = async <T>(sql: string, p: unknown[] = []) => (await pool.query(sql, p).catch(() => ({ rows: [] as T[] }))).rows as T[];
+  const receipts = await q<{ line_items: Array<{ name?: string }> | null }>(
+    `SELECT line_items FROM finance_receipts WHERE total_fils > 0 AND COALESCE(booked_on, date) > now() - ($1 || ' days')::interval`, [String(days * 4)]);
+  const pkgRe = /(bronze|silver|golden|gold|summer|spa|movie|exclusive)/i;
+  const skip = /deliver|توصيل|discount|خصم|new theme|ثيم جديد|custom theme|urgent/i;
+  const byPkg: Record<string, { bookings: number; withAddOns: number; addOns: Record<string, number> }> = {};
+  for (const r of receipts) {
+    const items = r.line_items ?? [];
+    const p = items.map((i) => String(i.name ?? '').match(pkgRe)?.[1]?.toLowerCase()).find(Boolean) ?? 'no package';
+    const key = p === 'gold' ? 'golden' : p;
+    const extras = items.map((i) => String(i.name ?? '')).filter((n) => !pkgRe.test(n) && !skip.test(n) && n);
+    byPkg[key] ??= { bookings: 0, withAddOns: 0, addOns: {} };
+    byPkg[key].bookings++;
+    if (extras.length) byPkg[key].withAddOns++;
+    for (const e of extras) byPkg[key].addOns[e] = (byPkg[key].addOns[e] ?? 0) + 1;
+  }
+  const themes = await q<{ name: string; n: number }>(
+    `SELECT t.name, count(*)::int n FROM events e JOIN themes t ON t.id = e.theme_id WHERE e.created_at > now() - ($1 || ' days')::interval AND e.cancelled_at IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 8`, [String(days * 4)]);
+  const offers = await q<{ package: string | null; sent: number; replied: number; booked: number }>(
+    `SELECT COALESCE(s.package,'party3499') package, count(*)::int sent,
+            count(*) FILTER (WHERE EXISTS (SELECT 1 FROM whatsapp_messages w WHERE right(w.phone,9) = s.phone9 AND w.direction = 'in' AND w.created_at > s.sent_at))::int replied,
+            count(*) FILTER (WHERE EXISTS (SELECT 1 FROM events e JOIN customers c ON c.id = e.customer_id
+                                            WHERE right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = s.phone9 AND e.created_at > s.sent_at))::int booked
+       FROM ai_silent_offers s WHERE s.ok AND s.sent_at > now() - ($1 || ' days')::interval GROUP BY 1`, [String(days)]);
+  return { periodDays: days * 4, byPackage: byPkg, topThemes: themes, offersThisWeek: offers };
+}
+
+/** This week's customer chats on 0777, booked ones marked, names and numbers removed. */
+async function weekChats(days = 7): Promise<string> {
+  const chats = await pool.query<{ p9: string; booked: boolean }>(
+    `SELECT x.p9, EXISTS (SELECT 1 FROM events e JOIN customers c ON c.id = e.customer_id
+              WHERE right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = x.p9 AND e.created_at > now() - ($1 || ' days')::interval) booked
+       FROM (SELECT right(regexp_replace(phone,'\\D','','g'),9) p9, count(*) n FROM whatsapp_messages
+              WHERE line = '0777' AND created_at > now() - ($1 || ' days')::interval AND COALESCE(body,'') <> ''
+              GROUP BY 1 HAVING count(*) FILTER (WHERE direction = 'in') >= 2) x
+      WHERE x.p9 NOT IN (SELECT phone9 FROM ai_contact_kind WHERE kind NOT IN ('customer','customer_no_kpi'))
+        AND x.p9 NOT IN ('564500777','566069616','564534077')
+      ORDER BY booked DESC, x.n DESC LIMIT 80`, [String(days)]).catch(() => ({ rows: [] as { p9: string; booked: boolean }[] }));
+  const parts: string[] = [];
+  let size = 0;
+  for (const c of chats.rows) {
+    const m = await pool.query<{ direction: string; body: string }>(
+      `SELECT direction, body FROM whatsapp_messages WHERE right(regexp_replace(phone,'\\D','','g'),9) = $1 AND line = '0777'
+         AND created_at > now() - ($2 || ' days')::interval AND COALESCE(body,'') <> '' ORDER BY created_at LIMIT 50`, [c.p9, String(days)]);
+    const t = `[${c.booked ? 'BOOKED' : 'NOT BOOKED'}]\n` + m.rows.map((x) => `${x.direction === 'in' ? 'Customer' : 'Eventana'}: ${scrub(x.body).slice(0, 300)}`).join('\n');
+    if (size + t.length > 70000) break;
+    parts.push(t); size += t.length;
+  }
+  return parts.join('\n\n=====\n\n');
+}
+
+let running = false;
+/** One learning round. Returns the new lessons and the owner's Arabic summary. */
+export async function learnFromWeek(): Promise<{ ok: boolean; lessons?: string; summaryAr?: string; error?: string }> {
+  if (running) return { ok: false, error: 'already running' };
+  running = true;
+  try {
+    const [stats, chats, before] = await Promise.all([weekStats(7), weekChats(7), currentLessons()]);
+    if (!chats) return { ok: false, error: 'no customer chats this week' };
+    const out = await generateText({
+      priority: 'low',
+      model: config.anthropic.shammaModel,
+      maxTokens: 3000, timeoutMs: 240000,
+      system: `You are Sheikha, the WhatsApp sales assistant of Eventana (kids parties, UAE). Every week you learn from real results to sell better.
+Rewrite your LESSONS: short, practical bullet points (max 25 bullets, under 500 words, English with the exact Arabic phrases that worked) about what customers like and book most (packages, themes, add-ons), which replies and offers got answers and bookings, what made customers stop, and how to answer better.
+Keep last week's lessons that are still true, drop the ones this week's results contradict, add new ones. Base every lesson on the chats or numbers given; no guesses.
+You may NOT change prices, discounts, delivery fees, payment rules or any owner rule: those come from the owner and the catalogue, never from lessons.
+Then write a SUMMARY for the owner in Gulf Arabic (4-6 short lines, English digits): what you learned this week and what you will do differently.
+Answer as JSON: {"lessons": "...", "summary_ar": "..."}`,
+      prompt: `LAST WEEK'S LESSONS:\n${before || '(none yet)'}\n\nNUMBERS (bookings, add-ons, themes: last ${(stats as { periodDays: number }).periodDays} days; offers: last 7 days):\n${JSON.stringify(stats)}\n\nTHIS WEEK'S CHATS:\n${chats}`,
+    });
+    if (!out) return { ok: false, error: 'no answer from the model (credit or budget)' };
+    const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)) as { lessons?: string; summary_ar?: string };
+    const lessons = String(j.lessons ?? '').trim();
+    if (!lessons) return { ok: false, error: 'empty lessons' };
+    await setSetting('sheikha_lessons', { lessons, summary_ar: j.summary_ar ?? '', at: new Date().toISOString(), stats });
+    await pool.query(`CREATE TABLE IF NOT EXISTS ai_sheikha_lessons (id SERIAL PRIMARY KEY, lessons TEXT NOT NULL, summary_ar TEXT, stats JSONB, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    await pool.query(`INSERT INTO ai_sheikha_lessons (lessons, summary_ar, stats) VALUES ($1,$2,$3)`, [lessons, j.summary_ar ?? '', JSON.stringify(stats)]);
+    return { ok: true, lessons, summaryAr: j.summary_ar ?? '' };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message.slice(0, 300) };
+  } finally { running = false; }
+}
+
+/** Sundays after 11 AM Dubai, once a week: learn, then tell the owner what was learned. */
+export async function sweepLearning(): Promise<void> {
+  const d = new Date(Date.now() + 4 * 3600 * 1000);
+  if (d.getUTCDay() !== 0 || d.getUTCHours() < 11 || d.getUTCHours() >= 20) return;
+  const key = `sheikha_learn_${d.toISOString().slice(0, 10)}`;
+  const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [key]).catch(() => ({ rowCount: 0 }));
+  if (!once.rowCount) return;
+  const r = await learnFromWeek();
+  if (r.ok && r.summaryAr) {
+    const { sendToSheem } = await import('./sheikhaCustomer.js');
+    await sendToSheem(`📚 شو تعلمت شيخة هالأسبوع:\n${r.summaryAr}`).catch(() => false);
+  } else if (!r.ok) console.error('[sheikha-learning] failed:', r.error);
+}
