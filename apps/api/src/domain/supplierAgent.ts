@@ -107,6 +107,21 @@ export async function handleSupplierMessage(phone: string, name: string): Promis
     if (!row) return;
     // Suppliers sent later from the queue share the brief of the same request.
     const brief = row.brief ?? (await pool.query<{ brief: string }>(`SELECT brief FROM ai_suppliers WHERE need = $1 AND brief IS NOT NULL LIMIT 1`, [row.need])).rows[0]?.brief ?? '';
+    // Owner, 7 Dec: «نحن أصلاً ما نستخدم رقم النوتيفيكيشن». A supplier who answered on the system number gets ONE
+    // message asking them to continue on 0777, so the owner and Marsha see the chat on the company phone.
+    if (row.line !== '0777') {
+      const moved = await pool.query(`SELECT 1 FROM ai_supplier_notes WHERE right(phone, 9) = $1 AND kind = 'moved_to_0777' LIMIT 1`, [k]);
+      if (moved.rowCount) return;
+      const text = 'Thank you! To keep everything in one place, please continue with us on our main WhatsApp number +971 56 450 0777 (Eventana Events). Please send your questions and your price there and we will answer right away.';
+      const r = await (await import('../integrations/whatsapp.js')).sendWhatsAppText({ to: digits(row.phone), body: text, fromStaff: true });
+      if (r.ok) {
+        await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by) VALUES ($1,$2,'out',$3,'agent') ON CONFLICT (wa_message_id) DO NOTHING`,
+          [row.phone, r.messageId ?? `sup-move-${k}-${Date.now()}`, text]).catch(() => {});
+        await pool.query(`INSERT INTO ai_supplier_notes (phone, name, kind, text) VALUES ($1,$2,'moved_to_0777',$3)`, [row.phone, name, text]);
+        await pool.query(`UPDATE ai_suppliers SET line = '0777' WHERE phone = $1`, [row.phone]);
+      }
+      return;
+    }
     const turn = await decideSupplierReply(name, row.need, brief, await thread(row.phone));
     if (!turn) return;
     if (turn.reply) {
