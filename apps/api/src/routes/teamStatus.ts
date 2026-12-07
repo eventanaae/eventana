@@ -256,7 +256,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const m = await import('../domain/sheikhaLearning.js');
     const r = await pool.query(`SELECT value FROM settings WHERE key = 'sheikha_lessons'`).catch(() => ({ rows: [] as Array<{ value: unknown }> }));
-    return { current: r.rows[0]?.value ?? null, statsNow: await m.weekStats(7) };
+    return { current: r.rows[0]?.value ?? null, statsNow: await m.weekStats(7), conversionByDay: await m.conversionByDay(14) };
   });
   // Owner, 7 Dec: the 3,499 offer to customers who went quiet. {on?: boolean} switches it; always returns who would get it now.
   app.post('/api/team/silent-offer', async (request, reply) => {
