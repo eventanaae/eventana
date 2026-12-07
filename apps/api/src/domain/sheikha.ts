@@ -813,6 +813,19 @@ export async function sheikhaReply(msg: InboundMessage, saved?: { url: string | 
             // Owner, 2 Dec (checked BEFORE the night schedule, review 3 Dec): WhatsApp only lets a normal message through if the customer wrote in the last
             // 24 hours. Otherwise it is silently dropped — so never "send" it; tell Marsha straight away.
             if (await d360Ready() && !(await (await import('../integrations/d360.js')).inWindow24h(String(act.phone)))) {
+              // Owner, 7 Dec: outside 24h the question goes in the approved booking-question message instead.
+              const lang: 'en' | 'ar' = /[\u0600-\u06FF]/.test(String(act.text)) ? 'ar' : 'en';
+              const { bookingQuestionLangs } = await import('../integrations/d360.js');
+              if ((await bookingQuestionLangs()).has(lang)) {
+                const ev = await pool.query<{ d: string }>(`SELECT to_char(e.event_date, 'Dy DD Mon') AS d FROM events e JOIN customers c ON c.id = e.customer_id
+                    WHERE right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = right(regexp_replace($1,'\\D','','g'),9)
+                      AND e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date ORDER BY e.event_date LIMIT 1`, [String(act.phone)]).catch(() => ({ rows: [] as { d: string }[] }));
+                const at = q.quietHours() ? q.nextMorning() : new Date();
+                const first = String(act.name ?? '').trim().split(/\s+/)[0] ?? '';
+                await q.queueCustomer(String(act.phone), String(act.name ?? ''), JSON.stringify({ kind: 'booking_q', lang, name: first, date: ev.rows[0]?.d ?? (lang === 'ar' ? 'الجاية' : 'coming up'), question: String(act.text) }), at, true);
+                sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: false, queuedAt: q.whenText(at) });
+                return;
+              }
               sendResults.push({ phone: String(act.phone), name: String(act.name ?? ''), ok: false, no24h: true });
               return;
             }
