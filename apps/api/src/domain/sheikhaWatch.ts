@@ -26,7 +26,8 @@ export async function addWatch(phone: string, task: string): Promise<void> {
 export async function runFollowUp(phone: string, task: string, customerText: string): Promise<void> {
   const { sheikhaReply } = await import('./sheikha.js');
   const text = `[SYSTEM WAKE-UP, not from Marsha] The customer +${String(phone).replace(/\D/g, '')} just wrote on 0777: «${customerText.slice(0, 800)}». `
-    + `Your pending task from Marsha: ${task}. Read that customer's chat and booking data (query_db), do the task now with your actions (for a booking: create_receipt with every field you have; anything only the customer can give, ask the CUSTOMER with message_customer plus a new watch_customer; ask Marsha only for company decisions), then tell Marsha in one or two lines what you did.`;
+    + `Your pending task from Marsha: ${task}. Read that customer's chat and booking data (query_db), do the task now with your actions (for a booking: create_receipt with every field you have; anything only the customer can give, ask the CUSTOMER with message_customer plus a new watch_customer; ask Marsha only for company decisions), then tell Marsha in one or two lines what you did. `
+    + `Owner, 7 Dec: message Marsha ONLY when the customer gave what was asked (and you saved it) or said something important (a change, a complaint, a cancellation, a question only Marsha can answer). If she only acknowledged or did not send it yet, do nothing and send Marsha nothing.`;
   await sheikhaReply({ phone: '971564500777', name: null, messageId: `wake-${Date.now()}`, text, timestamp: new Date() } as any);
 }
 
@@ -71,6 +72,9 @@ export async function checkWatches(phone: string, customerText: string, messageI
             AND created_at > COALESCE((SELECT max(created_at) FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out'), now() - interval '1 day')
           ORDER BY created_at LIMIT 10`, [key]);
       const words = burst.rows.length ? burst.rows.map((m) => m.body).join(' / ') : customerText;
+      // Owner, 7 Dec: «ما له داعي تطرش لنا أبديت إلا لما تطرش الكاستمر اللوكيشن أو شي مهم». A plain
+      // "hello ok sure" is not an answer: keep waiting, don't wake Sheikha, don't use up a wake-up.
+      if (isAckOnly(words)) return;
       // A watch stays open until the task is really done (receipt created closes it) or after 4 wake-ups,
       // so a customer who answers in several messages (age, then the pin) is not lost.
       const r = await pool.query<{ id: string; task: string }>(
@@ -87,6 +91,16 @@ export async function checkWatches(phone: string, customerText: string, messageI
       }
     } finally { running.delete(key); }
   } catch (e) { console.error('[sheikha-watch] failed:', (e as Error).message); }
+}
+
+const ACK = new Set(['hello', 'hi', 'hey', 'ok', 'okay', 'k', 'sure', 'yes', 'yeah', 'yep', 'noted', 'thanks', 'thank', 'you', 'thx', 'will', 'do', 'fine', 'alright', 'dear', 'good', 'morning', 'evening',
+  'هلا', 'هلا والله', 'مرحبا', 'اوكي', 'أوكي', 'اوك', 'تمام', 'زين', 'حاضر', 'اكيد', 'أكيد', 'ان', 'إن', 'شاء', 'الله', 'انشالله', 'إنشالله', 'شكرا', 'شكراً', 'مشكورة', 'مشكورين', 'يعطيج', 'العافية', 'ايه', 'إيه', 'اي', 'نعم', 'طيب', 'وعليكم', 'السلام']);
+/** True when the customer's words are only a greeting / acknowledgement (no pin, photo, file or real content). */
+export function isAckOnly(words: string): boolean {
+  const t = String(words ?? '').toLowerCase();
+  if (!t.trim() || /maps\.google|📍|location|\[photo\]|\[video\]|\[file|voice note|https?:\/\//i.test(t)) return false;
+  const tokens = t.replace(/[\p{P}\p{S}\p{Emoji_Presentation}]/gu, ' ').split(/\s+/).filter(Boolean);
+  return tokens.length > 0 && tokens.length <= 8 && tokens.every((w) => ACK.has(w));
 }
 
 export async function closeWatches(phone: string): Promise<void> {
