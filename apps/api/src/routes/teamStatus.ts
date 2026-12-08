@@ -1132,6 +1132,30 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   });
   // Owner, 8 Dec: send the last 7 days' WhatsApp-ad bookings to Meta (each once).
   // Owner, 8 Dec: a report page for Sheem goes into Shamma's daily WhatsApp copy.
+  // Owner, 8 Dec: every finished video goes to her WhatsApp for «موافقة». Upload straight to
+  // Cloudinary with these signed params (the API body limit is 1 MB), then POST the url below.
+  app.get('/api/team/video-upload-sign', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const { signUpload } = await import('../integrations/cloudinary.js');
+    const s = signUpload('eventana/ad-videos');
+    return s ? { ...s, uploadUrl: s.uploadUrl.replace('/auto/upload', '/video/upload') } : reply.code(503).send({ error: 'uploads not configured' });
+  });
+  app.post('/api/team/video-approval', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { title?: string; url?: string; caption?: string; by?: string };
+    if (!b.title || !/^https:\/\//.test(String(b.url ?? ''))) return reply.code(400).send({ error: 'title and https url required' });
+    const { submitVideo } = await import('../domain/videoApproval.js');
+    return { ok: true, ...(await submitVideo({ title: String(b.title), url: String(b.url), caption: b.caption, by: b.by })) };
+  });
+  app.get('/api/team/video-approvals', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const q = request.query as { status?: string };
+    const { listVideos } = await import('../domain/videoApproval.js');
+    return { videos: await listVideos(q.status && /^(pending|approved|changes)$/.test(q.status) ? q.status : undefined) };
+  });
   app.post('/api/team/report-link', async (request, reply) => {
     const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });

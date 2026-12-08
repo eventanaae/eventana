@@ -149,6 +149,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         (await (await import('./ownerUpdate.js')).openOwnerAsks()).map((a) => `${a.id}: ${a.question}`).join('\n') || 'ولا سؤال مفتوح.', '',
         /(اعلان|إعلان|ميتا|حمدان|صرف|ads?)/i.test(msg.text) ? await (await import('./adsWeekly.js')).adsWeeklyText().catch(() => '') : '', '',
         'حملات الإيميل اللي تنتظر موافقتها (رقم: العنوان). إذا قالت «موافقة على الحملة …» أو وافقت على وحدة منهم أضيفي {"type":"approve_campaign","id":<الرقم>}؛ وإذا رفضت أو طلبت تعديل {"type":"reject_campaign","id":<الرقم>,"reason":"<شو تبي يتغير>"}:', await (await import('./campaignApproval.js')).pendingCampaignsText(), '',
+        'الفيديوهات اللي تنتظر موافقتها (رقم: العنوان). إذا قالت «موافقة على الفيديو …» أو وافقت على واحد منهم أضيفي {"type":"approve_video","id":<الرقم>}؛ وإذا رفضته أو طلبت تعديل {"type":"reject_video","id":<الرقم>,"reason":"<شو تبي يتغير بكلامها>"}:', await (await import('./videoApproval.js')).pendingVideosText(), '',
         'العروض (شيم، ٥ ديسمبر): إذا طلبت تطرشين عرض أو خصم للعملاء اللي كلمونا وما حجزوا، أضيفي {"type":"offer_campaign","text":"<نص العرض بكلامها بالضبط، بدون أي تعديل>","ends":"YYYY-MM-DD HH:MM"} (وقت نهاية العرض بتوقيت دبي من كلامها). النظام يطرشه للعملاء الحقيقيين بس (مب الموظفين ولا البارت تايمرز ولا الموردين ولا اللي إحنا كلمناهم أول) بعد موافقة واتساب، والنتيجة تنضاف لردج. لا تقولين انطرش قبلها. إذا سألت عن نتيجة العرض: {"type":"offer_report"}.', '',
         'زباين ينتظرون ردج (شيخة سألتج عنهم في آخر ٢٤ ساعة). إذا رسالتها فيها جواب لوحدة منهم، حتى لو ما ردت على الرسالة نفسها، أضيفي لكل زبونة {"type":"answer_customer","phone":"<رقمها>","answer":"<جواب شيم بكلامها>","photos":["P<رقم الصورة>"] أو "latest" إذا أرسلت صور معها} وشيخة ترد على الزبونة على طول. لا تحطينه في team. ردج لشيم سطر واحد بس:', await (await import('./sheemQuestions.js')).waitingCustomersText(), '',
         'آخر المحادثة:', await chat(),
@@ -199,6 +200,12 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
                 const ok = await ca.rejectCampaignByOwner(Number(a.id), String(a.reason ?? ''));
                 reply = `${reply}\n\n${ok ? `↩️ رجعت الحملة ${a.id} للفريق بالتعديل اللي تبينه.` : 'ما لقيت الحملة.'}`.trim();
               }
+              continue;
+            }
+            if ((a?.type === 'approve_video' || a?.type === 'reject_video') && Number(a?.id) > 0) {
+              const { decideVideo } = await import('./videoApproval.js');
+              const v = await decideVideo(Number(a.id), a.type === 'approve_video', String(a.reason ?? ''));
+              reply = `${reply}\n\n${!v ? `ما لقيت فيديو ${a.id} ينتظر.` : a.type === 'approve_video' ? `✅ انعتمد الفيديو ${a.id}، الفريق بيكمل عليه.` : `↩️ رجع الفيديو ${a.id} للفريق بالتعديل اللي تبينه.`}`.trim();
               continue;
             }
             if (a?.type === 'record_salaries' && Array.isArray(a?.lines)) {
