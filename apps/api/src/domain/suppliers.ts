@@ -72,6 +72,9 @@ let tablesReady = false;
 async function ensureSupplierTables(): Promise<void> {
   if (tablesReady) return;
   await pool.query(`ALTER TABLE ai_suppliers ADD COLUMN IF NOT EXISTS pending_photos JSONB NOT NULL DEFAULT '[]'`);
+  // Owner, 8 Dec: one copy of each waiting photo.
+  await pool.query(`UPDATE ai_suppliers SET pending_photos = (SELECT COALESCE(jsonb_agg(DISTINCT x), '[]'::jsonb) FROM jsonb_array_elements(pending_photos) x)
+    WHERE jsonb_array_length(pending_photos) > 1`).catch(() => {});
   await pool.query(`ALTER TABLE ai_suppliers ADD COLUMN IF NOT EXISTS line TEXT`);
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_supplier_queue (
     id BIGSERIAL PRIMARY KEY, phone TEXT NOT NULL, name TEXT, need TEXT NOT NULL,
@@ -128,7 +131,7 @@ async function sendSupplierNow(to: string, name: string, need: string, photos: s
     `INSERT INTO ai_suppliers (phone, name, need, last_sent_at, pending_photos, line) VALUES ($1,$2,$3,now(),$4::jsonb,$5)
      ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name, need = EXCLUDED.need, last_sent_at = now(), line = EXCLUDED.line,
        pending_photos = CASE WHEN jsonb_array_length(EXCLUDED.pending_photos) > 0 THEN EXCLUDED.pending_photos ELSE ai_suppliers.pending_photos END`,
-    [to, String(name ?? '').slice(0, 120), need, JSON.stringify(photos.slice(0, 10)), on0777 ? '0777' : 'meta']);
+    [to, String(name ?? '').slice(0, 120), need, JSON.stringify([...new Set(photos)].slice(0, 10)), on0777 ? '0777' : 'meta']);
   if (on0777) {
     await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
       [to, r.messageId ?? `supplier-${to}-${Date.now()}`, BODY.replace('{{1}}', need)]).catch(() => {});
@@ -303,7 +306,8 @@ export async function sendPendingPhotos(phone: string, name: string): Promise<vo
        UPDATE ai_suppliers s SET pending_photos = '[]'::jsonb FROM old WHERE s.phone = old.phone
        RETURNING s.phone, old.pending_photos AS photos, s.line`, [digits(phone)]);
     const row = r.rows[0];
-    const photos = Array.isArray(row?.photos) ? row!.photos : [];
+    // Owner, 8 Dec («كل واحد 9 صور نفس الصورة، خطأ»): the same photo goes once.
+    const photos = [...new Set(Array.isArray(row?.photos) ? row!.photos : [])];
     if (!row || !photos.length) return;
     const left: string[] = [];
     for (const link of photos) {

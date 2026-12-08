@@ -201,7 +201,7 @@ export async function sweepSupplierFollowUps(now = new Date()): Promise<number> 
   if (!(await d360.supplier0777Ready().catch(() => false))) return 0;
   const rows = await pool.query<{ phone: string; name: string; need: string; brief: string | null; photos: string[]; out777: Date | null; lastOut: Date | null; lastIn: Date | null; in777: Date | null; fups: number; lastFup: Date | null; status: string | null }>(`
     SELECT s.phone, s.name, s.need, COALESCE(s.brief, (SELECT b.brief FROM ai_suppliers b WHERE b.need = s.need AND b.brief IS NOT NULL LIMIT 1)) AS brief,
-      COALESCE((SELECT array_agg(x) FROM ai_suppliers b, jsonb_array_elements_text(b.pending_photos) x WHERE b.need = s.need), '{}') AS photos,
+      COALESCE((SELECT array_agg(DISTINCT x) FROM ai_suppliers b, jsonb_array_elements_text(b.pending_photos) x WHERE b.need = s.need), '{}') AS photos,
       (SELECT max(created_at) FROM whatsapp_messages w WHERE right(w.phone,9) = right(s.phone,9) AND w.direction = 'out' AND w.line = '0777') AS "out777",
       (SELECT max(created_at) FROM whatsapp_messages w WHERE right(w.phone,9) = right(s.phone,9) AND w.direction = 'out') AS "lastOut",
       (SELECT max(created_at) FROM whatsapp_messages w WHERE right(w.phone,9) = right(s.phone,9) AND w.direction = 'in') AS "lastIn",
