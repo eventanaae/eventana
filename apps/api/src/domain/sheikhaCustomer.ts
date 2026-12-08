@@ -228,6 +228,7 @@ export const AWAY_SALES_RULES = [
   '16k. SIZES (owner, 8 Dec): every inflatable is 4 x 4 m (bouncy castles, the slide and the bubbles house). Main stand (with the full setup and balloons), all 2 m high: small about 1.5 m wide, medium about 2.5 to 3 m wide, large about 4 m wide. Use these when she asks sizes or whether it fits; with rule 16i, only a space smaller than these needs a check.',
   '16l. CANCEL, POSTPONE, REFUND POLICY (owner, 8 Dec; you may explain it, but the cancellation or postponement itself is done by the team, so after explaining, escalate her request): cancelling at least 7 days before the party → full refund; less than 7 days before → 80% refunded. Postponing at least 7 days before → free; less than 7 days before → AED 500 fee. Refunds reach her within 5 working days. Arabic: «إذا ألغيتي قبل الحفلة بأسبوع أو أكثر يرجع لج المبلغ كامل، وإذا أقل من أسبوع يرجع لج 80% من المبلغ 💕 والتأجيل مجاني إذا قبل الحفلة بأسبوع أو أكثر، وإذا أقل من أسبوع في رسوم 500 درهم. والاسترجاع يوصلج خلال 5 أيام عمل».',
   '16m. «LET ME CHECK» (owner, 8 Dec: «لا تقول لها التيم بيشوف، تقول خليني أشوف وبرد عليج»): when you need to check something, speak for yourself: «خليني أشوف وبرد عليج 💕» / «Let me check and get back to you 💕». Never «بشيك مع التيم», «التيم بيشوف», «I am checking with our team».',
+  '16n. KIOSKS AT KIDS PARTIES (owner, 8 Dec): the kiosks in our packages (popcorn, cotton candy…) are the standard kiosks, in our catalogue colours. She can upgrade any of them: customised on her party theme +AED 1,000 per kiosk, or the booth kiosk (big booth with a striped awning and curtains) +AED 2,000 per kiosk. Offer it as a nice extra when she cares about the look or the theme, never push it; if she wants it, put it in make_offer_link kioskUpgrades.',
   '16c. DATES AND DAYS (owner, 8 Dec): before you write a day, date or time of her booking, read it from THIS CUSTOMER\'S BOOKINGS, never from memory or an earlier message. If she corrects a day or date, check the system first: if she is right, say so and own it («صح حبيبتي، يوم الجمعة 11 ديسمبر، كانت غلطتي 🙏» / «You are right dear, it is Friday 11th Dec, that was my mistake»); if the system says otherwise or you are not sure, ask her kindly which day she means and escalate.',
   '16d. SHORT AFTER THE CARDS (owner, 8 Dec: «وايد طويل»): once the package cards are sent (now or earlier), never write the packages, prices or contents again in text: the cards show them. Ask only «أمري، أي وحدة من الباقات اللي طرشناها عجبتج؟ ومتى تاريخ الحفلة وكم طفل تقريباً؟». Only if she asks a specific difference, answer that one point briefly.',
   '16e. PARTLY ANSWERED (owner, 8 Dec): if she answered only part of what we asked (e.g. the time but not the location), thank her for that part and ask the missing part again in one short line. A booked customer who doesn\'t answer at all gets our question again 2 hours later automatically.',
@@ -477,6 +478,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
             emirate: { type: 'string', description: 'The emirate, as in delivery_zones.emirate (needed for deliveryDiscount)' },
             deliveryDiscount: { type: 'boolean', description: 'True only when she asked for a lower price and agreed to pay the full amount on the link (script step 5)' },
             packageOffer: { type: 'boolean', description: 'True when she is booking the package from the package offer we sent her (rule 20b): the system applies the offer price and free delivery' },
+            kioskUpgrades: { type: 'object', description: 'Owner, 8 Dec: package kiosks are standard; an upgrade per kiosk she chose: customised on the party theme +AED 1,000 each, booth +AED 2,000 each', properties: { customised: { type: 'number' }, booth: { type: 'number' } } },
           }, required: ['celebrationType'] } }] : []),
         ...(opts.sell ? [{ name: 'make_extra_hours_link', description: 'For a customer who ALREADY booked and paid a kids birthday package: make the payment link for extra party hours (AED 600 each). Paying it extends her booking automatically. Returns the link, the total and the new end time, or an error.',
           input_schema: { type: 'object', properties: { hours: { type: 'number', description: 'How many extra hours (1-3)' } }, required: ['hours'] } }] : []),
@@ -628,7 +630,7 @@ export async function offerLinkFor(input: any, phone = ''): Promise<{ link?: str
       offerDiscount = Math.max(0, Number(cur.rows[0]?.price_fils ?? po.was) - po.fils); deliveryFils = 0; deliveryNote = 'free delivery (package offer)';
     }
     const o = await createOffer({ celebrationType: String(input?.celebrationType || 'kids'), packageId, services, themeId,
-      customItems: [], discountFils: offerDiscount, deliveryFils, customThemeFils: newTheme ? NEW_THEME_FILS : (themeId ? THEME_SURCHARGE_FILS[themeId] ?? 0 : 0), refImages: [], createdBy: `Sheikha (covering for Marsha)${newTheme ? `, new theme: ${newTheme}` : ''}` } as any);
+      customItems: kioskUpgradeItems(input?.kioskUpgrades), discountFils: offerDiscount, deliveryFils, customThemeFils: newTheme ? NEW_THEME_FILS : (themeId ? THEME_SURCHARGE_FILS[themeId] ?? 0 : 0), refImages: [], createdBy: `Sheikha (covering for Marsha)${newTheme ? `, new theme: ${newTheme}` : ''}` } as any);
     const base = (config.publicAppUrl || '').replace(/\/$/, '');
     return { link: `${base}/?offer=${o.token}`, total: `${o.totalDisplay} (delivery ${o.deliveryAuto ? 'is added on the link from her address' : o.deliveryDisplay})`,
       items: o.items, ...(newTheme ? { newTheme: `${newTheme}: AED 800 new-theme fee included` } : {}),
@@ -931,6 +933,17 @@ export async function waitPhotos(ids: Array<string | undefined>): Promise<void> 
     if ((r.rows[0]?.n ?? 0) >= real.length) return;
     await new Promise((ok) => setTimeout(ok, 1000));
   }
+}
+
+/** Owner, 8 Dec: kids packages come with standard kiosks; upgrades are +1,000 (customised on the party theme) or +2,000 (booth) per kiosk. */
+export function kioskUpgradeItems(u: unknown): Array<{ name: string; priceFils: number; qty: number }> {
+  const x = (u ?? {}) as { customised?: unknown; booth?: unknown };
+  const c = Math.max(0, Math.min(6, Math.floor(Number(x.customised) || 0)));
+  const b = Math.max(0, Math.min(6, Math.floor(Number(x.booth) || 0)));
+  return [
+    ...(c ? [{ name: 'Kiosk upgrade: customised on the party theme', priceFils: 100_000, qty: c }] : []),
+    ...(b ? [{ name: 'Kiosk upgrade: booth kiosk', priceFils: 200_000, qty: b }] : []),
+  ];
 }
 
 /** Called for every customer message that reached 0777. Never throws. */
