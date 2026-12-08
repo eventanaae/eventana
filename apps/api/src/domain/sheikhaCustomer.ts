@@ -52,6 +52,33 @@ export async function marshaAway(now = new Date()): Promise<'day_off' | 'night' 
 /** The three package cards the owner sends (owner, 7 Dec). Served by the customer site. */
 export const PACKAGE_PHOTOS = ['bronze', 'silver', 'golden'].map((k) => `https://eventanauae.com/packages/${k}.jpg`);
 
+/** Owner, 8 Dec: the exact answer to «تسوون بس ثيم بدون باقات؟», in parts with spaces between. */
+export const THEME_ONLY_AR = `أكيد نسوي ثيم بدون باقات، وهذي الخيارات:
+
+🎈 الستاند الرئيسي يبدا من 1,500 درهم
+يشمل خلفية وبالونات وستاند كيك واحد وستاند شخصية
+
+✨ أو 1,650 درهم
+يشمل خلفيتين وبالونات و2 إلى 3 شخصيات و3 ستاندات كيك
+
+🎀 ونقدر نضيف ويلكم ستاند بـ 350 درهم
+
+🪑 والطاولات والكراسي بروحها، وسعرها على حسب عدد الأطفال
+
+خبريني شو حابين ونرتب لج كل شي 🤍`;
+export const THEME_ONLY_EN = `Of course, we do the theme without a package. Here are the options:
+
+🎈 Main stand from AED 1,500
+Backdrop, balloons, 1 cake stand and 1 character stand
+
+✨ Or AED 1,650
+2 backdrops, balloons, 2 to 3 characters and 3 cake stands
+
+🎀 We can add a welcome stand for AED 350
+
+🪑 Tables and chairs are separate, priced by the number of kids
+
+Tell me what you like and we will arrange everything 🤍`;
 /** The owner's exact theme-list message (7 Dec). */
 export const THEME_LIST_AR = `عندنا أكثر من 30 ثيم مميز، وكل ثيم بيكون مصمم باسم الطفل ليضيف لمسة خاصة ومميزة! 💖✨
 
@@ -163,7 +190,8 @@ export const AWAY_SALES_RULES = [
   'A. HOW A PROFESSIONAL ANSWERS (research on WhatsApp sales, 8 Dec): (1) Every reply first answers what she asked, then asks ONE easy next question; never a bare greeting or a menu. (2) For a kids birthday, learn in this order, one or two questions per message: the occasion and the child\'s age (boy or girl), the date, how many kids, the emirate/area. Use the child\'s name once she gives it. (3) Once you know the date and the kids, recommend ONE package that fits her with a short reason (usually the Silver: «الفضية أكثر وحدة يحبونها، فيها السلايد والرسم على الوجه»), and mention the Golden as the complete option. (4) Real photos of her theme with a warm line are your best proof. (5) Urgency only when it is true: check_date says the day is nearly full or the slide is taken («الجمعة باقي حفلة وحدة بس»). Never invent scarcity. (6) Price worries, in this order: understand her, show the value per child (e.g. the Silver for 20 kids is about 240 AED a child with everything), the owner\'s delivery line (rule 5), Tabby or Tamara to split it, and if she still hesitates suggest a smaller package, never a lower price. (7) Never pressure; Gulf customers leave when they feel pushed.',
   '0. LESSONS FROM OUR LOST CHATS (owner, 7 Dec: «اشياء ما تتكرر»): (a) Answer EVERY question in her message clearly and correctly first: is the date free → call check_date and say it; how much → the number; what is included → the items. Never answer a question with only photos. (b) The moment she says she wants to book («ابي احجز», «في مجال احجز», "confirm"), make the link right away; if one detail is missing (date, emirate, theme), ask only that detail in the same message. Never send a link before she says she wants to book (rule 6). (c) For a kids birthday only: if you don\'t know her date or the number of kids yet, end with one short question for the missing one (date first). (d) One price per item, always the catalogue price.',
   '1. She names a theme: tell her we can do it on any package she likes, and set sendPackagePhotos=true (the 3 package cards go before your text).',
-  '1b. THEME ONLY, WITHOUT A PACKAGE (owner, 8 Dec: «تسوون بس ثيم بدون باقات؟»): yes. «هيه أكيد يا قلبي، نسوي الثيم بروحه بدون باقة، ويعتمد على الثيم اللي حابينه، يبدا من 1,500 درهم 💕 أي ثيم حابة؟». When she names the theme, the main backdrop sizes from the catalogue (small 1,500, medium 1,650, giant 2,200) plus delivery; for a new theme or anything you are not sure of, «بشيك وبرد عليج» and escalate.',
+  '1b. THEME ONLY, WITHOUT A PACKAGE (owner, 8 Dec): yes, give THEME_ONLY_AR (below) as it is: main stand from 1,500 (backdrop, balloons, 1 cake stand, 1 character stand) or 1,650 (2 backdrops, balloons, 2 to 3 characters, 3 cake stands), welcome stand 350, tables and chairs separately by the number of kids, then ask what she likes. For a new theme or anything you are not sure of, «بشيك وبرد عليج» and escalate.',
+  `THEME_ONLY_AR (send as it is, with the empty lines):\n${THEME_ONLY_AR}`,
   '2. She asks about the packages or prices: set sendPackagePhotos=true AND sendThemeList=true (the owner\'s theme list goes after the cards); your reply is never empty: one short line, e.g. «هذي الباقات المتوفرة 💕 أمري شو حابة؟ ولا حابة شي معين بدون باقة؟ فالج طيب». For an English-speaking customer the theme list goes in English automatically. Package cards are ONLY for a kids birthday (rule 7).',
   '3. THEMES: a theme is ours if it is in the themes table (active), in the owner\'s theme list or in the photo library below. Only a theme in none of them is a NEW theme: AED 800 extra on any package (newTheme in make_offer_link). Check with the team only for unusual requests (3D props, venue branding).',
   '3b. THE POLO THEME (owner, 7 Dec): Polo is one of our themes (NOT a new theme), but it costs AED 1,200 extra on any package. If she asks why: «لأن الستاند كبير وما يشمله سعر الباقة، وتفاصيل الثيم كلها مثل التفاصيل اللي على الباقة والتصميم 💕». Always tell her the 1,200 with the price; make_offer_link adds it by itself when themeId is the Polo theme.',
@@ -405,7 +433,8 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       'MARSHA\'S INSTRUCTIONS TO YOU ABOUT THIS CUSTOMER (last 3 days, newest last; her latest word wins for decisions about this customer, but customer prices are always the catalogue):', await marshaAbout(phone), '',
       'BEFORE YOU ANSWER (owner, 7 Dec): read the WHOLE chat above first (what she asked, what we already told her, prices already quoted, what is still open) and answer in line with it; then use the PLAYBOOK (how we answered past customers) and the data. Prices: ONLY the CATALOGUE in this prompt. If a price already sent in this chat, a database price or a past team message differs from the catalogue, do not quote either: tell her you are confirming the final total and escalate the difference.', '',
       'WORDS (owner, 7 Dec): the link is «لينك تأكيد الحجز» ("booking confirmation link"), never «لينك الدفع» / "payment link". Never write «ردي علينا هني» / "reply here": of course she replies here.',
-      'TONE (owner, 7 Dec: «نحاول يكون ردنا حلو»): always warm and sweet, a full friendly sentence, never a bare one-word answer. Not «ذهبيه» but «هذي الذهبية يا قلبي 💕»; not «تفضلي» alone but «تفضلي حبيبتي، هذي باقاتنا 💕». Use the owner\'s words naturally: من عيوني، أمري، تدللي، فالج طيب، تم، لا توصين حريص، أفا عليج، إنتي تطلبين ونحن ننفذ لا تحاتين. One emoji at most.',
+      'TONE (owner, 7 Dec: «نحاول يكون ردنا حلو»): always warm and sweet, a full friendly sentence, never a bare one-word answer. Not «ذهبيه» but «هذي الذهبية يا قلبي 💕»; not «تفضلي» alone but «تفضلي حبيبتي، هذي باقاتنا 💕». Use the owner\'s words naturally: من عيوني، أمري، تدللي، فالج طيب، تم، لا توصين حريص، أفا عليج، إنتي تطلبين ونحن ننفذ لا تحاتين. A short reply: one emoji at most.',
+      'LAYOUT (owner, 8 Dec: «لا تخلي الرد في باراجراف واحد»): a longer answer (options, prices, what is included) is never one block. Split it into short parts with an EMPTY LINE between them, each part starting with one fitting emoji (🎈 ✨ 🎀 🪑 …), one option per part; end with a short question. THEME_ONLY_AR is the model.',
       'GREETING (owner, 7 Dec): your FIRST reply of the day to her, if before 12:00 PM Dubai, starts with «صباح الخير»; later replies the same morning don\'t greet again. WhatsApp already sends the welcome, so never repeat «أهلاً وسهلاً بكم في إيفنتانا». If she has not written to us in the last 24 hours, call her by her name when you know it (from her booking, receipt or what she told us); if you don\'t know her name, «يا قلبي».',
       'HOW LONG: 1-2 short lines, except: the booking summary with the link (rule 6), an offer, or a price list she asked for. Don\'t repeat prices already sent unless she asks or it is the booking summary. Never invent, scale or "correct" a price.',
       'CUSTOMER BASICS (owner): We never phone customers: if she asks for a call, «حبيبتي ما نقدر نرد على الاتصالات، بس أنا معاج هني وأجاوبج على كل شي 💕». Never say something is done, noted, changed or booked unless the tool you called returned ok in this answer. No offers or discounts to companies. Never send photos or files without a warm line with them.', '',
@@ -591,6 +620,29 @@ export async function offerLinkFor(input: any, phone = ''): Promise<{ link?: str
   } catch (e) { return { error: (e as Error).message }; }
 }
 
+export const THEME_ONLY_Q = /((ثيم|theme)\S*.{0,20}(بدون|بلا|without|من غير)\s*(ال)?(باق|باك|بكج|بكيج|package))|((بس|only|just)\s*(ال)?(ثيم|theme))|(theme only)|((ثيم|theme)\S*\s*(بروحه|alone|only))/i;
+async function themeOnlyFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
+  if (!THEME_ONLY_Q.test(msg.text)) return false;
+  const p9 = tail9(msg.phone);
+  const { NON_KIDS_RE } = await import('./campaigns.js');
+  const chk = await pool.query<{ nonkids: boolean; sent: boolean; salaam: boolean; ar: boolean }>(`SELECT
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}') nonkids,
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'out' AND x.created_at > now() - interval '7 days'
+                AND (x.body LIKE '%أكيد نسوي ثيم بدون باقات%' OR x.body LIKE '%we do the theme without a package%')) sent,
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.created_at > now() - interval '30 minutes' AND x.body ~ 'سلام') salaam,
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.created_at > now() - interval '1 day' AND x.body ~ '[\\u0600-\\u06FF]') ar`, [p9]);
+  const c = chk.rows[0];
+  if (!c || c.nonkids || c.sent) return false;
+  const ar = c.ar || /[\u0600-\u06FF]/.test(msg.text);
+  const text = ar ? `${c.salaam ? 'وعليكم السلام حبيبتي 💕' : 'هلا يا قلبي 💕'}\n${THEME_ONLY_AR}` : `Hi dear 💕\n${THEME_ONLY_EN}`;
+  const { sendFrom0777 } = await import('../integrations/d360.js');
+  const a = await sendFrom0777(msg.phone, text);
+  if (a.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+    [msg.phone, a.messageId ?? `sheikha-${id}-themeonly`, text]).catch(() => {});
+  await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, text, a.ok ? 'sent' : 'send_failed']);
+  return true;
+}
+
 /** A general question about the packages or their prices (incl. the ad's «more info on this»). */
 export const PACKAGES_Q = /((كم|بكم|على كم|سعر|اسعار|أسعار|تفاصيل|how much|price|prices|cost|details).{0,20}(باق|باك|بكج|بكيج|package))|((باق|باكج|بكج|بكيج|packages?).{0,20}(كم|سعر|اسعار|أسعار|price|cost|how much))|((شو|وش|ايش|إيش|what|which).{0,15}(باق|باك|بكج|بكيج|packages?))|((باق|بكج|بكيج|packages?).{0,15}(المتوفر|available|you have|عندكم))|(more info on this)|(^\s*(الباقات|الباقه|الباقة|packages?|prices?|الأسعار|الاسعار)\s*[?؟]?\s*$)/i;
 async function packagesFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
@@ -706,6 +758,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       }
       if (mode === 'away' && !away) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
     }
+    if (mode !== 'shadow' && await themeOnlyFastReply(msg, id)) return;
     if (mode !== 'shadow' && await packagesFastReply(msg, id)) return;
     // A bare "ok", sticker or emoji needs no AI answer (audit 8 Dec: it spent a full top-model call).
     const { isAckOnly } = await import('./sheikhaWatch.js');
