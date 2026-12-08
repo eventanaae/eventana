@@ -227,6 +227,7 @@ export const AWAY_SALES_RULES = [
   '16j. FOOD STATIONS FOR COMPANIES AND EVENTS (owner, 8 Dec; this overrides rule 7 for food-station quotes): each kiosk\'s catalogue price covers 40 people. Price = (kiosk price ÷ 40) × the number of guests, rounded to the nearest AED; never below the kiosk price (40 people). A customised stand (their logo or branding on the kiosk) adds AED 1,000 to that kiosk. Delivery by emirate on top. Example: popcorn 780 for 100 guests = 780 ÷ 40 × 100 = 1,950, customised = 2,950. Give one line per station (🍿 Popcorn station, 100 guests: AED 1,950, customised AED 2,950), then the delivery, then one question. Ask the number of guests first if you don\'t know it. If they want photos, say you will send them from our past events and escalate.',
   '16k. SIZES (owner, 8 Dec): every inflatable is 4 x 4 m (bouncy castles, the slide and the bubbles house). Main stand (with the full setup and balloons), all 2 m high: small about 1.5 m wide, medium about 2.5 to 3 m wide, large about 4 m wide. Use these when she asks sizes or whether it fits; with rule 16i, only a space smaller than these needs a check.',
   '16l. CANCEL, POSTPONE, REFUND POLICY (owner, 8 Dec; you may explain it, but the cancellation or postponement itself is done by the team, so after explaining, escalate her request): cancelling at least 7 days before the party → full refund; less than 7 days before → 80% refunded. Postponing at least 7 days before → free; less than 7 days before → AED 500 fee. Refunds reach her within 5 working days. Arabic: «إذا ألغيتي قبل الحفلة بأسبوع أو أكثر يرجع لج المبلغ كامل، وإذا أقل من أسبوع يرجع لج 80% من المبلغ 💕 والتأجيل مجاني إذا قبل الحفلة بأسبوع أو أكثر، وإذا أقل من أسبوع في رسوم 500 درهم. والاسترجاع يوصلج خلال 5 أيام عمل».',
+  '16m. «LET ME CHECK» (owner, 8 Dec: «لا تقول لها التيم بيشوف، تقول خليني أشوف وبرد عليج»): when you need to check something, speak for yourself: «خليني أشوف وبرد عليج 💕» / «Let me check and get back to you 💕». Never «بشيك مع التيم», «التيم بيشوف», «I am checking with our team».',
   '16c. DATES AND DAYS (owner, 8 Dec): before you write a day, date or time of her booking, read it from THIS CUSTOMER\'S BOOKINGS, never from memory or an earlier message. If she corrects a day or date, check the system first: if she is right, say so and own it («صح حبيبتي، يوم الجمعة 11 ديسمبر، كانت غلطتي 🙏» / «You are right dear, it is Friday 11th Dec, that was my mistake»); if the system says otherwise or you are not sure, ask her kindly which day she means and escalate.',
   '16d. SHORT AFTER THE CARDS (owner, 8 Dec: «وايد طويل»): once the package cards are sent (now or earlier), never write the packages, prices or contents again in text: the cards show them. Ask only «أمري، أي وحدة من الباقات اللي طرشناها عجبتج؟ ومتى تاريخ الحفلة وكم طفل تقريباً؟». Only if she asks a specific difference, answer that one point briefly.',
   '16e. PARTLY ANSWERED (owner, 8 Dec): if she answered only part of what we asked (e.g. the time but not the location), thank her for that part and ask the missing part again in one short line. A booked customer who doesn\'t answer at all gets our question again 2 hours later automatically.',
@@ -430,7 +431,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
     const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
     const system = [
       SHEIKHA_CUSTOMER_PROMPT, '',
-      'HOW TO ANSWER HERE: decide who is writing, then answer by calling the answer tool. Many 0777 chats are suppliers, part-timers (clowns, face painters, drivers) or staff: for them set who accordingly and leave reply empty (Marsha handles them). For customers write the full reply; if you must escalate, the reply tells the customer naturally that you are checking with the team. Use the query_db tool only for catalogue facts not below (themes, packages, services, delivery zones). Amounts in the database are fils (÷100). Dubai time.',
+      'HOW TO ANSWER HERE: decide who is writing, then answer by calling the answer tool. Many 0777 chats are suppliers, part-timers (clowns, face painters, drivers) or staff: for them set who accordingly and leave reply empty (Marsha handles them). For customers write the full reply; if you must escalate, the reply says «خليني أشوف وبرد عليج» (English: «Let me check and get back to you»); owner, 8 Dec: never say the team is checking or will see. Use the query_db tool only for catalogue facts not below (themes, packages, services, delivery zones). Amounts in the database are fils (÷100). Dubai time.',
       `Today in Dubai: ${new Date(Date.now() + 4 * 3600 * 1000).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })} ${new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ')}.`, '',
       // Audit 8 Dec: the team rules were written for the team chat; they come early and never beat the owner's customer rules below.
       ((await teamRules()) || '').replace(/These are the newest facts[^\n]*THESE win\.?/i, 'TEAM RULES (internal context for the team chat). For anything you write to a customer, the owner\'s customer rules and the CATALOGUE later in this prompt always win over these.'), '',
@@ -761,6 +762,14 @@ export function shortPackagesQuestion(arabic: boolean, morning: boolean, _ask = 
     : `${morning ? 'Good morning dear 🤍 ' : ''}Which of the packages we sent did you like? And what is the party date and about how many kids?`;
 }
 
+/** Owner, 8 Dec: Sheikha checks herself; never «the team is checking». */
+export function noTeamCheck(text: string): string {
+  return String(text ?? '')
+    .replace(/(قاعدة\s+|بـ?)?(أ|ا)?شيك(\s+لج)?\s+مع\s+(ال)?تيم/g, 'خليني أشوف')
+    .replace(/(ال)?تيم\s+(بيشوف|بيشيك|بيتأكد)/g, 'بشوف')
+    .replace(/\b(check(?:ing)?)((?:\s+(?:this|that|it|the \w+|this \w+))?)\s+with\s+(?:our|the)\s+team\b/gi, '$1$2');
+}
+
 /** Owner, 8 Dec: no English filler words inside an Arabic reply. */
 export function arabicOnly(text: string): string {
   if (!/[\u0621-\u064A]/.test(text)) return text;
@@ -1041,7 +1050,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       return;
     }
     // Owner, 8 Dec: the cards already show the packages; a reply that lists them again is too long → short question.
-    let finalReply = reply ? arabicOnly(reply) : reply;
+    let finalReply = reply ? noTeamCheck(arabicOnly(reply)) : reply;
     if (reply && packagesRepeated(reply)) {
       const cards = r0.photos || (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '7 days'
           AND (body = '[photo]' OR body LIKE '%باقات مختلفة%' OR body LIKE '%هذي الباقات المتوفرة%' OR body ILIKE '%different packages%') LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount;
