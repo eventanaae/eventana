@@ -334,7 +334,7 @@ export async function isInternal(phone: string): Promise<boolean> {
     ) x WHERE right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) = $1 LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
   if (other.rowCount) return true;
   // A contact Sheikha already classified as not-a-customer.
-  const k = await pool.query(`SELECT 1 FROM ai_contact_kind WHERE phone9 = $1 AND kind NOT IN ('customer','customer_no_kpi') LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
+  const k = await pool.query(`SELECT 1 FROM ai_contact_kind WHERE phone9 = $1 AND kind NOT IN ('customer','customer_no_kpi','customer_no_offer') LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
   return Boolean(k.rowCount);
 }
 
@@ -423,7 +423,7 @@ export async function marshaExamples(text: string, phone: string): Promise<strin
       SELECT i.phone, i.created_at, i.body FROM whatsapp_messages i
        WHERE i.direction = 'in' AND i.created_at > now() - interval '150 days' AND length(COALESCE(i.body,'')) BETWEEN 3 AND 300
          AND i.body ~* $1 AND right(i.phone,9) NOT IN ('564500777','566069616','564534077', right($2,9))
-         AND NOT EXISTS (SELECT 1 FROM ai_contact_kind k WHERE k.phone9 = right(i.phone,9) AND k.kind NOT IN ('customer','customer_no_kpi'))
+         AND NOT EXISTS (SELECT 1 FROM ai_contact_kind k WHERE k.phone9 = right(i.phone,9) AND k.kind NOT IN ('customer','customer_no_kpi','customer_no_offer'))
        -- Owner, 7 Dec («خاصه اللي حجزو»): chats that ended in a booking teach best, so they come first.
        ORDER BY EXISTS (SELECT 1 FROM whatsapp_leads l WHERE right(l.phone,9) = right(i.phone,9) AND l.status = 'booked') DESC, i.created_at DESC LIMIT 60)
     SELECT q.body AS qb,

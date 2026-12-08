@@ -128,7 +128,7 @@ export async function marshaKpis(): Promise<unknown> {
   // as not a customer (spam, workers asking about pay) are left out.
   const TEAM = `SELECT right(regexp_replace(coalesce(phone,''),'\\D','','g'),9) FROM (
       SELECT phone FROM team_members UNION ALL SELECT phone FROM part_timers UNION ALL SELECT phone FROM drivers
-      UNION ALL SELECT phone FROM suppliers UNION ALL SELECT phone9 FROM ai_contact_kind WHERE kind <> 'customer'
+      UNION ALL SELECT phone FROM suppliers UNION ALL SELECT phone9 FROM ai_contact_kind WHERE kind NOT IN ('customer','customer_no_offer')
       UNION ALL SELECT unnest(ARRAY['971566069616','971564500777','971564534077'])) x WHERE phone IS NOT NULL`;
   const conv = (await pool.query<{ s: Date; h: Date | null; b: string | null }>(`
     WITH m AS (SELECT phone, direction, created_at, body, lag(created_at) OVER (PARTITION BY phone ORDER BY created_at) prev
