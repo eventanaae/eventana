@@ -12,3 +12,13 @@ describe('theme names as customers write them (owner, 8 Dec)', () => {
     for (const k of themesNamedIn('باربي')) expect(themePhotoUrls(k).length).toBeGreaterThan(0);
   });
 });
+
+import { asksForPhotos } from '../src/domain/sheikhaCustomer.js';
+describe('a photo they send is not a photo request (owner, 8 Dec)', () => {
+  it('ignores the [photo] placeholder', () => {
+    expect(asksForPhotos('[photo]')).toBe(false);
+    expect(asksForPhotos('[photo] We have this machine')).toBe(false);
+    expect(asksForPhotos('can you send photos?')).toBe(true);
+    expect(asksForPhotos('طرشيلي صور')).toBe(true);
+  });
+});

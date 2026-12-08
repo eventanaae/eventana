@@ -333,6 +333,10 @@ export async function isInternal(phone: string): Promise<boolean> {
       SELECT phone FROM part_timers UNION ALL SELECT phone FROM drivers UNION ALL SELECT phone FROM suppliers
     ) x WHERE right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) = $1 LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
   if (other.rowCount) return true;
+  // Owner, 8 Dec (Mariot's second number): anyone we sent the supplier inquiry to is a supplier.
+  const asked = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out'
+      AND body LIKE 'Hello, this is Eventana Events, a kids party company in the UAE. We are looking for%' LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
+  if (asked.rowCount) return true;
   // A contact Sheikha already classified as not-a-customer.
   const k = await pool.query(`SELECT 1 FROM ai_contact_kind WHERE phone9 = $1 AND kind NOT IN ('customer','customer_no_kpi','customer_no_offer') LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
   return Boolean(k.rowCount);
@@ -839,6 +843,10 @@ export function themesNamedIn(text: string): string[] {
   const t = String(text ?? '');
   return [...new Set(THEME_ALIASES.filter(([re]) => re.test(t)).map(([, k]) => k))].slice(0, 2);
 }
+/** Owner, 8 Dec (Mariot): a photo they SENT («[photo]») is not a request for photos. */
+export function asksForPhotos(text: string): boolean {
+  return PHOTO_Q.test(String(text ?? '').replace(/\[(photo|image|video|sticker|document)[^\]]*\]/gi, ' '));
+}
 const PHOTO_Q = /(^|[\s،,])(ال)?(صور|صوره|صورة|صورهم|صورها)(?=$|[\s،,.!?؟])|\b(photos?|pictures?|pics)\b/i;
 export const ASK_WHICH_THEME_AR = 'أكيد يا قلبي 💕 أي ثيم حابة تشوفين صوره؟ قولي لي وأطرش لج صوره على طول';
 const ASK_WHICH_THEME_EN = 'Of course dear 💕 Which theme would you like to see? Tell me and I will send you its photos right away';
@@ -846,7 +854,7 @@ async function themePhotosFastReply(msg: InboundMessage, id: string | number): P
   const text = msg.text ?? '';
   if (/باق|بكج|package/i.test(text)) return false;
   const named = themesNamedIn(text);
-  const asked = PHOTO_Q.test(text);
+  const asked = asksForPhotos(text);
   const p9 = tail9(msg.phone);
   const ctx = await pool.query<{ askedwhich: boolean; ar: boolean }>(`SELECT
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'out' AND x.created_at > now() - interval '24 hours'
