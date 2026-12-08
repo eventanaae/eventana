@@ -26,6 +26,10 @@ import {
   type WebhookParseResult,
 } from './provider.js';
 
+/** Max age (either direction) of a Stripe-Signature timestamp — Stripe's SDK default. */
+export const STRIPE_WEBHOOK_TOLERANCE_SEC = 300;
+const nowMs = () => Date.now();
+
 /** Flatten a nested object into Stripe's bracketed form-encoding. */
 function formEncode(obj: Record<string, unknown>, prefix = ''): string[] {
   const parts: string[] = [];
@@ -50,6 +54,12 @@ export function mapStripeSessionStatus(status: string, paymentStatus?: string): 
   if (s === 'open') return 'processing';
   if (s === 'expired') return 'cancelled';
   return 'needs_review';
+}
+
+/** A captured session with refunds on its charge → refunded / partially_refunded. */
+export function stripeStatusWithRefunds(sessionStatus: PaymentStatus, amountFils: number, refundedFils: number): PaymentStatus {
+  if (sessionStatus !== 'captured' || !(refundedFils > 0)) return sessionStatus;
+  return amountFils > 0 && refundedFils >= amountFils ? 'refunded' : 'partially_refunded';
 }
 
 /** Refunded total (fils) from a session expanded with payment_intent.latest_charge. */
@@ -161,15 +171,19 @@ export class StripeProvider implements PaymentProvider {
   async retrievePayment(sessionId: string): Promise<RetrieveResult> {
     const session = await this.getSession(sessionId);
     const providerStatus = String(session?.status ?? 'unknown');
-    const status = mapStripeSessionStatus(providerStatus, session?.payment_status);
+    const sessionStatus = mapStripeSessionStatus(providerStatus, session?.payment_status);
     const amountFils = Number(session?.amount_total ?? 0);
     const refundedFils = chargeRefundedFils(session);
+    // A paid session whose charge was refunded (in the app OR straight from the
+    // Stripe dashboard) is refunded / partially refunded. The collected amount
+    // stays what was paid.
+    const status = stripeStatusWithRefunds(sessionStatus, amountFils, refundedFils);
     return {
       providerPaymentId: sessionId,
-      providerStatus: `${providerStatus}/${session?.payment_status ?? ''}`,
+      providerStatus: `${providerStatus}/${session?.payment_status ?? ''}${refundedFils > 0 ? `/refunded:${refundedFils}` : ''}`,
       status,
       amountFils,
-      capturedFils: status === 'captured' ? amountFils : 0,
+      capturedFils: sessionStatus === 'captured' ? amountFils : 0,
       refundedFils,
       raw: session,
     };
@@ -232,6 +246,10 @@ export class StripeProvider implements PaymentProvider {
       else if (k === 'v1') sigs.push(v);
     }
     if (!timestamp || sigs.length === 0) return false;
+    // Replay protection (Stripe's own default): reject a signature whose timestamp
+    // is more than STRIPE_WEBHOOK_TOLERANCE_SEC away from now.
+    const ts = Number(timestamp);
+    if (!Number.isFinite(ts) || Math.abs(nowMs() / 1000 - ts) > STRIPE_WEBHOOK_TOLERANCE_SEC) return false;
     const expected = createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex');
     return sigs.some((s) => safeEqual(s, expected));
   }
@@ -250,6 +268,27 @@ export class StripeProvider implements PaymentProvider {
         status: mapStripeSessionStatus(String(obj.status ?? ''), obj.payment_status),
       };
     }
+    // A refund — issued in the app OR straight from the Stripe dashboard. The
+    // charge names its PaymentIntent, not our session: receiveWebhook resolves it.
+    // The refunded total is part of the status key, so a SECOND partial refund is
+    // a new delivery rather than a duplicate of the first.
+    if (type === 'charge.refunded' && typeof obj.payment_intent === 'string' && obj.payment_intent) {
+      const refunded = Number(obj.amount_refunded ?? 0);
+      return {
+        providerPaymentId: obj.payment_intent,
+        providerStatus: `charge.refunded/${refunded}`,
+        status: refunded >= Number(obj.amount ?? Infinity) ? 'refunded' : 'partially_refunded',
+        refKind: 'stripe_payment_intent',
+      };
+    }
     return null;
+  }
+
+  /** The Checkout Session that created a PaymentIntent (charge.* events name the intent). */
+  async resolvePaymentRef(ref: string, kind: 'stripe_payment_intent'): Promise<string | null> {
+    if (kind !== 'stripe_payment_intent') return null;
+    const list = await this.api(`checkout/sessions?payment_intent=${encodeURIComponent(ref)}&limit=1`, { method: 'GET' });
+    const id = list?.data?.[0]?.id;
+    return typeof id === 'string' && id ? id : null;
   }
 }

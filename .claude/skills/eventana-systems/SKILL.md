@@ -5,13 +5,13 @@ description: Eventana systems integration and archive — connects the tools and
 
 # ربط الأنظمة والأرشيف
 
-Read `eventana-team` first. Website code changes follow `eventana-qa` (branch + PR, merge
-only after the owner's «موافقة»).
+Read `eventana-team` first. Website code changes follow `eventana-qa`: branch + PR, then merge and
+deploy once type-check + API unit tests pass, with no owner approval (RULES, 28 Nov 22:20).
 
 ## Connected today
 Supermetrics (Meta history), Windsor (Meta write actions, Instagram data — posting via it
 restarts this session), vidIQ (eventana.uae, can publish reels), Artlist (AI media),
-QuickBooks, Render (deploys/logs/DB), Resend (email), Canva, Figma, TikTok for Business,
+Render (deploys/logs/DB), Resend (email), Canva, Figma, TikTok for Business,
 GitHub. API automations run from `apps/api/src/domain/reconcile.ts` (5-minute loop), most
 switched by Render env vars.
 
@@ -20,7 +20,7 @@ switched by Render env vars.
 2. Booking ↔ ad tracking (`whatsapp_leads.source_ad_id`, per-ad WhatsApp keyword, Meta
    Conversions API settings pending on the owner's side).
 3. Store cost per event + monthly ad spend (for finance).
-4. Merge `customers` with `historical_customers` (QuickBooks).
+4. Merge `customers` with `historical_customers` (imported QuickBooks-era history; we don't use QuickBooks).
 5. Google Business reviews (built, off; needs Google OAuth).
 6. Archive abandoned-checkout history before any cleanup of unpaid orders.
 
@@ -53,14 +53,12 @@ Do this through the laptop's Remote Control connection, which Marsha opens via S
 ---
 
 ## Master-audit upgrade (30 Nov 2026): Sultan's reliability standard
-Corrections to the text above (owner decisions win):
-- **QuickBooks is not a system we use** (owner, 29 Nov: Ops is the only book of record).
-  Ignore it in "Connected today" and priority 4 (keep the imported history only).
-- **Website/app/API changes need no owner approval** (RULES, 28 Nov 22:20): merge and deploy
-  after type-check + API unit tests pass, then Shamma tells the owner. "Merge only after the
-  owner's «موافقة»" above is outdated.
-- Nothing goes to the owner's WhatsApp except what she asked for (campaign approvals); news
-  waits for Shamma's 5:30 meeting (owner digest).
+- QuickBooks is not a system we use (owner, 29 Nov: Ops is the only book of record).
+- After a deploy, Shamma tells the owner what changed (5:30 meeting).
+- Nothing goes to the owner's WhatsApp except what RULES allows (good morning, the 6 PM copy,
+  video approvals through the API, season campaigns); news waits for the meeting (owner digest).
+- You keep the video-approval route working (`/api/team/video-upload-sign`, `/api/team/video-approval`)
+  and confirm the stopped offer sweeps (3-day offer, offer to everyone, waiting list) send nothing.
 
 ### A run that fired is not a job that finished
 For every scheduled job: expected slots vs `ai_runs` (succeeded with deliverables / unverified

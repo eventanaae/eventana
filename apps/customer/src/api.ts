@@ -227,10 +227,14 @@ export const api = {
       emoji?: string; label?: string; outdoorNote?: string;
     }>(`/api/weather?lat=${lat}&lng=${lng}&date=${date}`),
 
-  quote: (cart: CartInput, offerToken?: string | null, provider?: string | null) =>
+  quote: (cart: CartInput, offerToken?: string | null, provider?: string | null, opts: { probe?: boolean } = {}) => {
     // `vid` (the anonymous analytics id) lets the server log the price this
-    // visitor was shown; it never changes the price.
-    request<QuoteResult>('/api/quote', { method: 'POST', body: JSON.stringify({ ...cart, ...(offerToken ? { offerToken } : {}), ...(provider ? { provider } : {}), ...(visitorId() ? { vid: visitorId() } : {}) }) }),
+    // visitor was shown; it never changes the price. A `probe` (checkout
+    // looking for the first free date) is not shown to anyone, so it is sent
+    // without one and never lands in the price log.
+    const vid = opts.probe ? null : visitorId();
+    return request<QuoteResult>('/api/quote', { method: 'POST', body: JSON.stringify({ ...cart, ...(offerToken ? { offerToken } : {}), ...(provider ? { provider } : {}), ...(vid ? { vid } : {}) }) });
+  },
 
   /** A manual-order offer link — the products the team pre-selected. */
   getOffer: (token: string) =>

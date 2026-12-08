@@ -62,6 +62,27 @@ function money(fils: number) {
   return { amount: providerAmount(fils), currency: 'AED' };
 }
 
+/** Clock-skew allowance when checking a Tamara token's exp / nbf. */
+export const TAMARA_JWT_LEEWAY_SEC = 300;
+
+function b64urlJson(part: string): any {
+  try { return JSON.parse(Buffer.from(part.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')); } catch { return null; }
+}
+
+/**
+ * After the signature matched: the header must declare HS256 (no `none`, no other
+ * algorithm), and an `exp` / `nbf` claim, when present, must hold (with leeway).
+ */
+export function tamaraJwtClaimsOk(headerPart: string, payloadPart: string, nowSec = Date.now() / 1000): boolean {
+  const h = b64urlJson(headerPart);
+  if (!h || typeof h !== 'object' || h.alg !== 'HS256') return false;
+  const p = b64urlJson(payloadPart);
+  if (!p || typeof p !== 'object') return false;
+  if (p.exp !== undefined && !(Number(p.exp) + TAMARA_JWT_LEEWAY_SEC >= nowSec)) return false;
+  if (p.nbf !== undefined && !(Number(p.nbf) - TAMARA_JWT_LEEWAY_SEC <= nowSec)) return false;
+  return true;
+}
+
 export class TamaraProvider implements PaymentProvider {
   readonly name = 'tamara' as const;
   readonly label = 'tamara';
@@ -236,7 +257,8 @@ export class TamaraProvider implements PaymentProvider {
       .replace(/\//g, '_')
       .replace(/=+$/, '');
 
-    return safeEqual(signature, expected);
+    if (!safeEqual(signature, expected)) return false;
+    return tamaraJwtClaimsOk(header, payload);
   }
 
   parseWebhook(body: any): WebhookParseResult | null {

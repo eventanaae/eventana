@@ -14,6 +14,7 @@ import { pool } from '../db/pool.js';
 import { staffWhatsApp } from '../integrations/push.js';
 import { sendWhatsAppText, type InboundMessage } from '../integrations/whatsapp.js';
 import { recordOutboundMessage } from './whatsappLeads.js';
+import { last9 } from '../util/phone.js';
 
 let ready = false;
 async function ensureTable(): Promise<void> {
@@ -33,7 +34,6 @@ async function ensureTable(): Promise<void> {
   ready = true;
 }
 
-const last9 = (p: string | null | undefined) => String(p ?? '').replace(/\D/g, '').slice(-9);
 
 /** Parse a reply against a list of n items. Returns the 1-based numbers bought, [] for none, null if unclear. */
 export function parseBought(text: string, n: number): number[] | null {

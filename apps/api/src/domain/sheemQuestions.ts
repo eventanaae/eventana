@@ -6,11 +6,16 @@ import { pool } from '../db/pool.js';
  * paragraph). Sheem answers by replying to that message (or starting with its number); Sheikha then
  * answers the customer with it, and keeps the answer for every future customer.
  */
+let questionsReady = false;
 export async function ensureQuestions(): Promise<void> {
+  if (questionsReady) return;
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_sheem_questions (
     id BIGSERIAL PRIMARY KEY, phone TEXT NOT NULL, name TEXT, question TEXT NOT NULL, customer_text TEXT,
     wa_message_id TEXT, sent_at TIMESTAMPTZ, answer TEXT, answered_at TIMESTAMPTZ, reply_sent TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  // A question folded into an earlier alert (see askSheem) counts as open again from this moment.
+  await pool.query(`ALTER TABLE ai_sheem_questions ADD COLUMN IF NOT EXISTS reopened_at TIMESTAMPTZ`);
+  questionsReady = true;
 }
 
 export function questionText(n: number | string, phoneTap: string, name: string | null, customerText: string, need: string): string {
@@ -42,18 +47,65 @@ export async function arabicForSheem(need: string, translate?: (t: string) => Pr
   return /[ء-ي]/.test(out) && !out.startsWith('{') ? out : t;
 }
 
-/** Queue the question; it goes now (9 AM to 11 PM) or at 9 AM. */
+/**
+ * Night review 9 Dec: on 8 Dec Sheem got the same customer's «needs a reply» alert three times within three
+ * minutes (05:23–05:26 and 09:45–09:49 UTC), and later the same pattern came back through the questions: each
+ * alert was worded differently by the AI, and an alert closed as «answered in the chat» by Sheikha's own next
+ * line let the next one through. So the alert is keyed by the customer's phone and time, not by its text:
+ * ONE alert per customer per 6 hours. A new question in that window is folded into the alert Sheem already
+ * has (which counts as open again). A second alert goes only when Sheem answered the first one and the
+ * customer wrote again after her answer.
+ */
+export const SHEEM_ALERT_WINDOW_HOURS = 6;
+type Db = Pick<typeof pool, 'query'>;
+export async function alertToFoldInto(phone: string, db: Db = pool): Promise<string | null> {
+  const r = await db.query<{ id: string; answered: boolean; wrote_after: boolean }>(`SELECT q.id, q.answer IS NOT NULL AS answered,
+      EXISTS (SELECT 1 FROM whatsapp_messages w WHERE right(w.phone,9) = right(q.phone,9) AND w.direction = 'in' AND w.created_at > q.answered_at) AS wrote_after
+    FROM ai_sheem_questions q
+    WHERE right(q.phone,9) = right($1,9) AND q.question <> '(asked via Shamma)'
+      AND q.created_at > now() - make_interval(hours => $2)
+    ORDER BY q.id DESC LIMIT 1`, [phone, SHEEM_ALERT_WINDOW_HOURS]);
+  const last = r.rows[0];
+  if (!last) return null;
+  return last.answered && last.wrote_after ? null : String(last.id);
+}
+
+async function foldInto(db: Db, id: string, customerText: string, need: string): Promise<void> {
+  // Sheem reads Arabic only: an English need stays out of her question (the customer's own words are kept).
+  const extra = /[ء-ي]/.test(need) ? need.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+  await db.query(`UPDATE ai_sheem_questions SET customer_text = left(concat_ws(' / ', customer_text, $2::text), 600),
+      question = CASE WHEN $3::text = '' OR position($3::text IN question) > 0 THEN question ELSE left(question || ' / ' || $3::text, 600) END,
+      answered_at = CASE WHEN answer IS NULL THEN NULL ELSE answered_at END,
+      reply_sent = CASE WHEN answer IS NULL THEN NULL ELSE reply_sent END,
+      reopened_at = CASE WHEN answer IS NULL THEN now() ELSE reopened_at END
+    WHERE id = $1`, [id, customerText.slice(0, 600), extra]);
+}
+
+/** Queue the question; it goes now (9 AM to 11 PM) or at 9 AM. At most one alert per customer per 6 hours. */
 export async function askSheem(phone: string, customerText: string, need: string): Promise<void> {
   await ensureQuestions();
-  // The same customer, still waiting on an earlier question in the last 6 hours: no second message.
-  const open = await pool.query(`SELECT 1 FROM ai_sheem_questions WHERE right(phone,9) = right($1,9) AND answered_at IS NULL AND created_at > now() - interval '6 hours' LIMIT 1`, [phone]);
-  if (open.rowCount) {
-    await pool.query(`UPDATE ai_sheem_questions SET customer_text = left(concat_ws(' / ', customer_text, $2::text), 600) WHERE id = (SELECT id FROM ai_sheem_questions WHERE right(phone,9) = right($1,9) AND answered_at IS NULL ORDER BY id DESC LIMIT 1)`, [phone, customerText]);
-    return;
-  }
+  const early = await alertToFoldInto(phone);
+  if (early) { await foldInto(pool, early, customerText, need); return; }
   const nm = await pool.query<{ name: string | null }>(`SELECT c.name FROM customers c WHERE right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = right($1,9) ORDER BY c.created_at DESC LIMIT 1`, [phone]).catch(() => ({ rows: [] as { name: string | null }[] }));
-  await pool.query(`INSERT INTO ai_sheem_questions (phone, name, question, customer_text) VALUES ($1,$2,$3,$4)`, [phone, nm.rows[0]?.name ?? null, (await arabicForSheem(need)).slice(0, 600), customerText.slice(0, 600)]);
-  await sweepSheemQuestions();
+  const question = (await arabicForSheem(need)).slice(0, 600);
+  // Two of her messages can escalate at the same moment: one at a time per customer, checked again under the lock.
+  const client = await pool.connect();
+  let inserted = false;
+  try {
+    await client.query('BEGIN');
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`sheem_question:${String(phone).replace(/\D/g, '').slice(-9)}`]);
+    const fold = await alertToFoldInto(phone, client);
+    if (fold) await foldInto(client, fold, customerText, need);
+    else {
+      await client.query(`INSERT INTO ai_sheem_questions (phone, name, question, customer_text) VALUES ($1,$2,$3,$4)`, [phone, nm.rows[0]?.name ?? null, question, customerText.slice(0, 600)]);
+      inserted = true;
+    }
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally { client.release(); }
+  if (inserted) await sweepSheemQuestions();
 }
 
 /** Owner, 8 Dec: what this customer is still waiting for from Sheem, so Sheikha doesn't keep promising or asking. */
@@ -77,7 +129,7 @@ export async function closeAnsweredInChat(): Promise<number> {
   await ensureQuestions();
   const r = await pool.query(`UPDATE ai_sheem_questions q SET answered_at = now(), reply_sent = '(answered in the chat)'
     WHERE q.answered_at IS NULL AND EXISTS (SELECT 1 FROM whatsapp_messages w WHERE right(w.phone,9) = right(q.phone,9) AND w.direction = 'out'
-      AND w.created_at > q.created_at + interval '1 minute' AND (w.body = '[photo]' OR COALESCE(w.body,'') !~* '${HOLDING_SQL}'))`);
+      AND w.created_at > GREATEST(q.created_at, q.reopened_at) + interval '1 minute' AND (w.body = '[photo]' OR COALESCE(w.body,'') !~* '${HOLDING_SQL}'))`);
   return r.rowCount ?? 0;
 }
 

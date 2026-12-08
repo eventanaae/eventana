@@ -121,7 +121,11 @@ else {
     ['/', null],
     ['/book', null],
     ['/pay/return', null],
-    ['/hatta-festival', null],
+    // Short links to standalone pages (Render ignores _redirects).
+    ['/hatta-festival', '/hatta-festival.html'],
+    ['/rec', '/rec.html'],
+    ['/REC/', '/rec.html'],
+    ['/ar/rec', null],
   ];
   for (const [from, want] of cases) {
     const got = run(from);

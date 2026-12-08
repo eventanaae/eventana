@@ -164,21 +164,91 @@ services:
         sync: false
       - key: VITE_GOOGLE_ADS_PURCHASE_LABEL
         sync: false
+    # NOTE: the live eventana-customer service is NOT managed by a Render
+    # Blueprint (it was created by hand), so Render never reads the routes and
+    # headers below: production only has the dashboard's own rules. Until the
+    # service is linked to this blueprint, copy every rule below, in this
+    # order, into Render Dashboard -> eventana-customer -> Redirects/Rewrites
+    # and -> Headers. `public/_redirects` is Netlify format and Render ignores
+    # it too.
+    #
+    # Render applies a rule only when no file exists at the path, first match
+    # wins, and a path that matches no file and no rule returns 404. There is
+    # deliberately NO catch-all `/*` rewrite: that rule is what turned every
+    # unknown address (/contact-us, /corporate-events/, typos) into the home
+    # page with HTTP 200, a soft 404. The SPA itself only needs `/` (a real
+    # file), the prerendered landing folders (real files) and the deep paths
+    # rewritten at the end. (The app also shows its own noindex "page not
+    # found" screen when the catch-all is still in place.)
     routes:
-      # Clean URL for the hosted Hatta proposal — serve the static file without
-      # the .html extension (must come BEFORE the SPA catch-all below).
-      - type: rewrite
+      # Short links to standalone pages in public/ (were in _redirects).
+      - type: redirect
+        source: /rec
+        destination: /rec.html
+      - type: redirect
         source: /hatta-festival
         destination: /hatta-festival.html
-      # The payment return lands on /pay/return?order=… — serve the app
-      # for any path so a refresh there does not 404.
+      # Slashless landing URLs -> their canonical /<slug>/ form (301).
+      - { type: redirect, source: /ar, destination: /ar/ }
+      - { type: redirect, source: /kids-birthday, destination: /kids-birthday/ }
+      - { type: redirect, source: /ar/kids-birthday, destination: /ar/kids-birthday/ }
+      - { type: redirect, source: /balloon-decoration, destination: /balloon-decoration/ }
+      - { type: redirect, source: /ar/balloon-decoration, destination: /ar/balloon-decoration/ }
+      - { type: redirect, source: /baby-shower, destination: /baby-shower/ }
+      - { type: redirect, source: /ar/baby-shower, destination: /ar/baby-shower/ }
+      - { type: redirect, source: /graduation, destination: /graduation/ }
+      - { type: redirect, source: /ar/graduation, destination: /ar/graduation/ }
+      - { type: redirect, source: /bride-to-be, destination: /bride-to-be/ }
+      - { type: redirect, source: /ar/bride-to-be, destination: /ar/bride-to-be/ }
+      - { type: redirect, source: /rentals, destination: /rentals/ }
+      - { type: redirect, source: /ar/rentals, destination: /ar/rentals/ }
+      - { type: redirect, source: /adult-birthday, destination: /adult-birthday/ }
+      - { type: redirect, source: /ar/adult-birthday, destination: /ar/adult-birthday/ }
+      - { type: redirect, source: /party-organizer-dubai, destination: /party-organizer-dubai/ }
+      - { type: redirect, source: /ar/party-organizer-dubai, destination: /ar/party-organizer-dubai/ }
+      - { type: redirect, source: /party-organizer-sharjah, destination: /party-organizer-sharjah/ }
+      - { type: redirect, source: /ar/party-organizer-sharjah, destination: /ar/party-organizer-sharjah/ }
+      - { type: redirect, source: /party-organizer-abu-dhabi, destination: /party-organizer-abu-dhabi/ }
+      - { type: redirect, source: /ar/party-organizer-abu-dhabi, destination: /ar/party-organizer-abu-dhabi/ }
+      - { type: redirect, source: /party-organizer-ajman, destination: /party-organizer-ajman/ }
+      - { type: redirect, source: /ar/party-organizer-ajman, destination: /ar/party-organizer-ajman/ }
+      - { type: redirect, source: /kids-party-cost-dubai, destination: /kids-party-cost-dubai/ }
+      - { type: redirect, source: /ar/kids-party-cost-dubai, destination: /ar/kids-party-cost-dubai/ }
+      - { type: redirect, source: /compare-packages, destination: /compare-packages/ }
+      - { type: redirect, source: /ar/compare-packages, destination: /ar/compare-packages/ }
+      - { type: redirect, source: /party-organizer-al-barsha, destination: /party-organizer-al-barsha/ }
+      - { type: redirect, source: /ar/party-organizer-al-barsha, destination: /ar/party-organizer-al-barsha/ }
+      - { type: redirect, source: /party-themes-dubai, destination: /party-themes-dubai/ }
+      - { type: redirect, source: /ar/party-themes-dubai, destination: /ar/party-themes-dubai/ }
+      - { type: redirect, source: /party-organizer-jvc-dubai, destination: /party-organizer-jvc-dubai/ }
+      - { type: redirect, source: /ar/party-organizer-jvc-dubai, destination: /ar/party-organizer-jvc-dubai/ }
+      - { type: redirect, source: /party-organizer-dubai-marina, destination: /party-organizer-dubai-marina/ }
+      - { type: redirect, source: /ar/party-organizer-dubai-marina, destination: /ar/party-organizer-dubai-marina/ }
+      - { type: redirect, source: /party-organizer-mirdif-dubai, destination: /party-organizer-mirdif-dubai/ }
+      - { type: redirect, source: /ar/party-organizer-mirdif-dubai, destination: /ar/party-organizer-mirdif-dubai/ }
+      - { type: redirect, source: /party-organizer-business-bay, destination: /party-organizer-business-bay/ }
+      - { type: redirect, source: /ar/party-organizer-business-bay, destination: /ar/party-organizer-business-bay/ }
+      # App deep paths: the payment return (/pay/return?order=...) and the
+      # office TV short link (/tv/1234) are handled by the app.
       - type: rewrite
-        source: /*
+        source: /pay/*
+        destination: /index.html
+      - type: rewrite
+        source: /tv/*
         destination: /index.html
     headers:
       - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000
+      - path: /*
         name: X-Frame-Options
         value: SAMEORIGIN
+      # Framing only. A full script/style CSP is not set: the site loads the
+      # Meta pixel, Google tag, Stripe, Tabby/Tamara and Maps, and a policy
+      # that misses one of them silently breaks checkout.
+      - path: /*
+        name: Content-Security-Policy
+        value: frame-ancestors 'self'
       - path: /*
         name: X-Content-Type-Options
         value: nosniff
