@@ -181,7 +181,9 @@ export async function sweepSupplierUpdate(now = new Date()): Promise<boolean> {
   for (const s of sup.rows) {
     const key = s.need.slice(0, 70);
     const quote = by(s.phone, 'quote'), q = by(s.phone, 'question');
-    const line = `• ${s.name}: ${quote ? `💰 ${quote}` : s.replied ? 'talking, no price yet' : 'no reply yet'}${q ? `\n   ❓ ${q}` : ''}`;
+    // Owner, 8 Dec: say plainly when a number isn't on WhatsApp, so nobody waits for a reply that can't come.
+    const noWa = (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = right($1,9) AND direction = 'out' AND delivery_error LIKE '131026%' LIMIT 1`, [s.phone]).catch(() => ({ rowCount: 0 }))).rowCount;
+    const line = `• ${s.name}: ${quote ? `💰 ${quote}` : s.replied ? 'talking, no price yet' : noWa ? '📵 this number isn\'t on WhatsApp, we need another number' : 'no reply yet'}${q ? `\n   ❓ ${q}` : ''}`;
     groups.set(key, [...(groups.get(key) ?? []), line]);
   }
   const body = [`🛒 Supplier update (4 PM)`, ...[...groups.entries()].map(([k, v]) => `*${k}*\n${v.join('\n')}`),

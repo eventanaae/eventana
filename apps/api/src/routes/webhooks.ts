@@ -251,7 +251,7 @@ export async function webhookRoutes(app: FastifyInstance) {
                 const { tapNumber, COMPANY } = await import('../domain/sheikha.js');
                 const nm = (await pool.query<{ name: string | null }>(`SELECT name FROM whatsapp_leads WHERE right(phone,9) = right($1,9) ORDER BY updated_at DESC NULLS LAST LIMIT 1`, [r0.phone]).catch(() => ({ rows: [] as { name: string | null }[] }))).rows[0]?.name;
                 const why = st.errorCode === 131047 ? "she hasn't written to us in 24 hours, so WhatsApp held it"
-                  : st.errorCode === 131026 ? "her number can't receive WhatsApp messages from us"
+                  : st.errorCode === 131026 ? "this number isn't on WhatsApp"
                   : st.errorCode === 130472 ? 'WhatsApp is testing her number and blocked business messages'
                   : (st.errorTitle ?? 'WhatsApp refused it');
                 const what = String(r0.body ?? '').replace(/\s+/g, ' ').trim().slice(0, 90);
