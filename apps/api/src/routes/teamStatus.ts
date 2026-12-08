@@ -8,6 +8,7 @@
  * approved days off overlapping the next 7 days. Staff first names only — no
  * customer names, phones, emails or addresses ever leave this route. SELECTs only.
  */
+import { config } from '../config.js';
 import type { FastifyInstance } from 'fastify';
 import { createHash } from 'node:crypto';
 import { pool } from '../db/pool.js';
@@ -1047,6 +1048,50 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   });
   // The ONE live instructions text for each assistant (owner, 29 Nov). GET → current text
   // (live copy, else the code's first version); POST {who, text} → replace it; effective at once.
+  // Owner, 8 Dec («اسحب تابي بنفسك… واسحب تمارا… واسحب زينة»): read-only history of payments from the
+  // providers we hold keys for, for the accountant's verified-sales report. No keys are returned.
+  app.get('/api/team/provider-history', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const q = (request.query ?? {}) as { provider?: string; offset?: string; after?: string; from?: string };
+    const prov = String(q.provider ?? '');
+    const cfg = (config.providers as any)[prov];
+    if (!cfg?.secretKey) return { provider: prov, error: 'no key for this provider', mode: cfg?.mode ?? null };
+    const get = async (url: string, headers: Record<string, string>) => {
+      const res = await fetch(url, { headers, signal: AbortSignal.timeout(25000) });
+      const text = await res.text();
+      let json: any = null; try { json = JSON.parse(text); } catch { /* not json */ }
+      return { status: res.status, json, text: json ? '' : text.slice(0, 300) };
+    };
+    if (prov === 'tabby') {
+      const off = Number(q.offset ?? 0) || 0;
+      const from = String(q.from ?? '2022-01-01T00:00:00Z');
+      const r = await get(`${cfg.baseUrl}/v2/payments?limit=20&offset=${off}&created_at__gte=${encodeURIComponent(from)}`, { authorization: `Bearer ${cfg.secretKey}` });
+      const list = (r.json?.payments ?? []).map((p: any) => ({ id: p.id, created_at: p.created_at, status: p.status, amount: p.amount, currency: p.currency,
+        name: p.buyer?.name ?? null, phone: p.buyer?.phone ?? null, email: p.buyer?.email ?? null, reference: p.order?.reference_id ?? null,
+        captured: (p.captures ?? []).reduce((t: number, c: any) => t + Number(c.amount ?? 0), 0), refunded: (p.refunds ?? []).reduce((t: number, c: any) => t + Number(c.amount ?? 0), 0) }));
+      return { provider: prov, mode: cfg.mode, httpStatus: r.status, total: r.json?.pagination?.total_count ?? null, offset: off, count: list.length, payments: list, note: r.text || undefined };
+    }
+    if (prov === 'stripe') {
+      const after = q.after ? `&starting_after=${encodeURIComponent(String(q.after))}` : '';
+      const r = await get(`https://api.stripe.com/v1/charges?limit=100${after}`, { authorization: `Bearer ${cfg.secretKey}` });
+      const list = (r.json?.data ?? []).map((c: any) => ({ id: c.id, created_at: new Date(Number(c.created) * 1000).toISOString(), status: c.status, paid: c.paid,
+        amount: Number(c.amount ?? 0) / 100, currency: c.currency, name: c.billing_details?.name ?? null, email: c.billing_details?.email ?? c.receipt_email ?? null,
+        refunded: Number(c.amount_refunded ?? 0) / 100, description: c.description ?? null }));
+      return { provider: prov, mode: cfg.mode, httpStatus: r.status, hasMore: Boolean(r.json?.has_more), count: list.length, payments: list, note: r.text || undefined };
+    }
+    if (prov === 'tamara') {
+      // Tamara has no list endpoint we know of; try the merchant orders search, report what came back.
+      const r = await get(`${cfg.baseUrl}/merchants/orders?limit=50&offset=${Number(q.offset ?? 0) || 0}`, { authorization: `Bearer ${cfg.secretKey}` });
+      return { provider: prov, mode: cfg.mode, httpStatus: r.status, sample: r.json ? JSON.stringify(r.json).slice(0, 4000) : r.text };
+    }
+    if (prov === 'ziina') {
+      const r = await get(`${cfg.baseUrl}/payment_intent?limit=50`, { authorization: `Bearer ${cfg.secretKey}` });
+      return { provider: prov, mode: cfg.mode, httpStatus: r.status, sample: r.json ? JSON.stringify(r.json).slice(0, 4000) : r.text };
+    }
+    return { error: 'provider must be tabby, stripe, tamara or ziina' };
+  });
+
   app.get('/api/team/prompt', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
