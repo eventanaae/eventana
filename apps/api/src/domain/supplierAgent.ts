@@ -20,6 +20,8 @@ async function ensure(): Promise<void> {
   await pool.query(`ALTER TABLE ai_suppliers ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ`).catch(() => {});
   // Owner, 8 Dec («ما ابغى ال 3D… خلا تنسى هذا الموضوع»): the 3D printer request is closed.
   await pool.query(`UPDATE ai_suppliers SET closed_at = now() WHERE closed_at IS NULL AND need ILIKE '%Bambu Lab%' AND created_at < '2026-12-09'`).catch(() => {});
+  // Owner, 8 Dec: WAF has no parts, only a new machine, which we don't want: thanked and closed.
+  await pool.query(`UPDATE ai_suppliers SET closed_at = now() WHERE closed_at IS NULL AND right(phone, 9) = '527070036' AND created_at < '2026-12-09'`).catch(() => {});
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_supplier_notes (
     id BIGSERIAL PRIMARY KEY, phone TEXT NOT NULL, name TEXT, kind TEXT NOT NULL, text TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
@@ -65,6 +67,7 @@ export async function decideSupplierReply(name: string, need: string, brief: str
     '- If they ask for our location: say we are in the UAE and ask whether they deliver or where their shop is; do not give an address unless the brief has one.',
     '- Your goal: price (incl. VAT), availability/stock, how soon (lead time), warranty if relevant. Ask for whatever is still missing, one short message.',
     '- Never confirm an order, never agree to pay, never send money details. If they push to order, say Marsha will confirm.',
+    '- ONLY what the request asks for (owner, 8 Dec: «ما أبغي نيو ماشين»). For spare parts: never ask about, or for the price of, a new, compatible or replacement machine. If they say the parts are not available or offer a new machine instead, thank them warmly in one line, say we only need the spare parts, and set status not_available.',
     '- Do not reply to automatic greetings/bot messages with more than one short line; if their message needs no answer (just "ok", "thanks", a bot welcome that already got an answer), leave reply empty.',
     '- English unless they write Arabic. Short, polite, WhatsApp style, signed nothing. Never mention other suppliers or their prices.',
     '',
@@ -108,6 +111,9 @@ export async function handleSupplierMessage(phone: string, name: string): Promis
       `SELECT phone, need, brief, line FROM ai_suppliers WHERE right(phone, 9) = $1 AND closed_at IS NULL LIMIT 1`, [k]);
     const row = s.rows[0];
     if (!row) return;
+    // Owner, 8 Dec: Sheem or Marsha typing in this chat themselves → Sheikha stays out for 30 minutes.
+    const staff = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone, 9) = $1 AND direction = 'out' AND sent_by = 'staff' AND created_at > now() - interval '30 minutes' LIMIT 1`, [k]);
+    if (staff.rowCount) return;
     // Suppliers sent later from the queue share the brief of the same request.
     const brief = row.brief ?? (await pool.query<{ brief: string }>(`SELECT brief FROM ai_suppliers WHERE need = $1 AND brief IS NOT NULL LIMIT 1`, [row.need])).rows[0]?.brief ?? '';
     // Owner, 7 Dec: «نحن أصلاً ما نستخدم رقم النوتيفيكيشن». A supplier who answered on the system number gets ONE
