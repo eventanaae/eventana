@@ -1158,6 +1158,9 @@ CREATE INDEX IF NOT EXISTS whatsapp_messages_phone_idx ON whatsapp_messages (pho
 -- Night sweep 8 Dec: declared here so the webhooks no longer ALTER the table at runtime.
 ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS delivery_status TEXT;
 ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS delivery_error TEXT;
+-- Night sweep 8 Dec: nearly every lookup matches a number by its last 9 digits (right(phone, 9)),
+-- which the (phone, created_at) index can't serve: ~30k sequential scans had read 1.6 billion rows.
+CREATE INDEX IF NOT EXISTS whatsapp_messages_p9_idx ON whatsapp_messages (right(phone, 9), created_at);
 
 -- ── Historical financials from QuickBooks (#3) ───────────────────────────────
 -- QuickBooks is the single source of truth for the business's real financial

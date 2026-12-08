@@ -538,6 +538,32 @@ let timer: NodeJS.Timeout | null = null;
 // while the first is mid-send, both SELECT the same un-stamped rows, and a
 // customer gets the SAME email/WhatsApp twice. Skip a tick if one is in flight.
 let sweeping = false;
+
+/**
+ * Night sweep, 8 Dec: the flag above only guards ONE process. Render runs a zero-downtime deploy
+ * (old and new instance side by side) ~100 times a day right now, and each new instance runs a boot
+ * sweep 15 s after start, so two sweeps regularly overlapped across instances. Every sweep that
+ * selects un-stamped rows and then sends (notifications, campaigns, reminders) could send twice.
+ * A Postgres session advisory lock makes the sweep one-at-a-time across ALL instances; it is freed
+ * the moment the holder unlocks or its connection drops (a killed instance never keeps it).
+ * Returns false (and runs nothing) when another sweep holds it.
+ */
+export const SWEEP_LOCK_KEY = 74_200_501;
+export async function withSweepLock(fn: () => Promise<unknown>): Promise<boolean> {
+  const client = await pool.connect();
+  let locked = false;
+  try {
+    const got = await client.query<{ ok: boolean }>(`SELECT pg_try_advisory_lock($1) AS ok`, [SWEEP_LOCK_KEY]);
+    locked = got.rows[0]?.ok === true;
+    if (!locked) return false;
+    await fn();
+    return true;
+  } finally {
+    if (locked) await client.query(`SELECT pg_advisory_unlock($1)`, [SWEEP_LOCK_KEY]).catch(() => {});
+    client.release();
+  }
+}
+
 async function runSweepGuarded(label: string): Promise<void> {
   if (sweeping) {
     console.log(`[reconcile] ${label} skipped — previous sweep still running`);
@@ -545,7 +571,8 @@ async function runSweepGuarded(label: string): Promise<void> {
   }
   sweeping = true;
   try {
-    await reconcileOnce();
+    const ran = await withSweepLock(() => reconcileOnce());
+    if (!ran) console.log(`[reconcile] ${label} skipped — another instance is sweeping`);
   } catch (err) {
     console.error(`[reconcile] ${label} failed:`, err);
   } finally {
