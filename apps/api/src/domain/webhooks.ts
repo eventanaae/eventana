@@ -46,7 +46,7 @@ export interface WebhookResult {
 const SIGNATURE_HEADERS: Record<string, string[]> = {
   tabby: ['x-eventana-signature'],
   tamara: ['tamara_token', 'tamaratoken', 'authorization'],
-  ziina: ['ziina-signature', 'x-ziina-signature'],
+  ziina: ['x-hmac-signature', 'ziina-signature', 'x-ziina-signature', 'ziina-webhook-signature', 'webhook-signature'],
   stripe: ['stripe-signature'],
 };
 

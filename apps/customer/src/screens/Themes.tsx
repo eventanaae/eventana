@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { api, type Catalogue } from '../api';
 import { C, fredoka, money, PrimaryButton, Sheet, cld } from '../ui';
-import { thName } from '../pkgAr';
+import { thName, themeTagName } from '../pkgAr';
 
 type Th = Catalogue['themes'][number];
 
@@ -235,7 +235,7 @@ export function Themes({
                   borderRadius: 16, cursor: 'pointer', whiteSpace: 'nowrap',
                 }}
               >
-                {t}
+                {themeTagName(t, lang === 'ar')}
               </button>
             );
           })}

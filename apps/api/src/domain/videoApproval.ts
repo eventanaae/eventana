@@ -44,6 +44,7 @@ export async function sendPendingVideos(): Promise<number> {
   if (!r.rows.length) return 0;
   const { OWNER_PHONE } = await import('./owner.js');
   const { sendWhatsAppVideo, sendWhatsAppText, sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
+  const { mainLineWindowOpen } = await import('./ownerWindow.js');
   let n = 0;
   for (const v of r.rows) {
     const caption = [
@@ -54,9 +55,12 @@ export async function sendPendingVideos(): Promise<number> {
       '',
       `ردي «موافقة على الفيديو ${v.id}» أو قولي شو يتغير.`,
     ].filter((l, i, arr) => l !== '' || arr[i - 1] !== '').join('\n');
-    let ok = (await sendWhatsAppVideo({ to: OWNER_PHONE, link: whatsappVideoUrl(v.url), caption, fromStaff: true }).catch(() => ({ ok: false }))).ok;
-    // Video refused (24 h window closed, file too big…): the link as text, then the staff template.
-    if (!ok) ok = (await sendWhatsAppText({ to: OWNER_PHONE, body: `${caption}\n\n▶️ ${v.url}`, fromStaff: true }).catch(() => ({ ok: false }))).ok;
+    // Night sweep 8 Dec: outside the 4077 24-hour window a video/text is ACCEPTED then dropped (131047),
+    // so `ok` was true and the template never went. With the window closed go straight to the template.
+    const open = await mainLineWindowOpen(OWNER_PHONE);
+    let ok = open && (await sendWhatsAppVideo({ to: OWNER_PHONE, link: whatsappVideoUrl(v.url), caption, fromStaff: true }).catch(() => ({ ok: false }))).ok;
+    // Video refused (file too big…): the link as text, then the staff template.
+    if (!ok && open) ok = (await sendWhatsAppText({ to: OWNER_PHONE, body: `${caption}\n\n▶️ ${v.url}`, fromStaff: true }).catch(() => ({ ok: false }))).ok;
     if (!ok) ok = !!(await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', fromStaff: true,
       params: ['Sheem', `Video ${v.id} ready 🎬`, `"${v.title.replace(/\s+/g, ' ')}" is waiting for your approval: ${v.url}`] }).catch(() => null))?.ok;
     if (ok) { await pool.query(`UPDATE ai_video_approvals SET sent_at = now() WHERE id = $1`, [v.id]); n++; }

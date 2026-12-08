@@ -296,6 +296,11 @@ export async function applyPaymentStatus(
   if (!payment) throw new Error(`Unknown payment ${args.paymentId}`);
 
   const current = payment.status as PaymentStatus;
+  // The SAME status again is a no-op, not an anomaly worth an audit row: the
+  // status poll (every ~2 s while a customer waits) and the reconcile sweep
+  // re-verify open payments over and over. Logging each repeat wrote ~50,000
+  // "Ignored processing" rows for two abandoned checkouts (94% of payment_events).
+  if (current === args.nextStatus) return { applied: false, payment };
   if (!canTransition(current, args.nextStatus)) {
     await recordPaymentEvent(db, {
       paymentId: payment.id,
