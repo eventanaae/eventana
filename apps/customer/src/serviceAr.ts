@@ -137,3 +137,18 @@ export const catName = (id: string, en: string, ar: boolean): string => (ar ? (C
 export const catNote = (id: string, en: string, ar: boolean): string => (ar ? (CATEGORY_AR[id]?.note ?? en) : en);
 export const svcName = (id: string, en: string, ar: boolean): string => (ar ? (SERVICE_AR[id]?.name ?? en) : en);
 export const svcDesc = (id: string, en: string, ar: boolean): string => (ar ? (SERVICE_AR[id]?.desc ?? en) : en);
+
+/** Arabic emirate / delivery-zone names, keyed by the catalogue's English
+ *  emirate value (which stays the stored value; only the label changes). */
+export const EMIRATE_AR: Record<string, string> = {
+  'Abu Dhabi': 'أبوظبي',
+  Ajman: 'عجمان',
+  'Al Ain': 'العين',
+  'Al Gharbia': 'المنطقة الغربية',
+  Dubai: 'دبي',
+  Fujairah: 'الفجيرة',
+  'Ras Al Khaimah': 'رأس الخيمة',
+  Sharjah: 'الشارقة',
+  'Umm Al Quwain': 'أم القيوين',
+};
+export const emirateName = (en: string, ar: boolean): string => (ar ? (EMIRATE_AR[en] ?? en) : en);
