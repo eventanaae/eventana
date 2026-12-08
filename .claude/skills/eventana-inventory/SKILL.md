@@ -5,7 +5,7 @@ description: Inventory, owned by «شيخة» (Marsha's assistant). Use for anyt
 
 # Inventory — owned by شيخة (owner decision 27 Nov 2026)
 
-The owner («شيم») gave inventory to شيخة, Marsha's assistant, who already checks every party two days ahead. Follow `eventana-team` first; only the secretary talks to her.
+The owner («شيم») gave inventory to شيخة, Marsha's assistant, who already checks every party two days ahead. Follow `eventana-team` first; nothing goes to the owner directly: party risks go to the day's log for Rashid and Shamma's meeting.
 
 ## What the system already does (don't duplicate it)
 - Booking holds every physical asset (inflatables, bubble house, stands…) for the full operational window, with row locks, so one asset is never double-booked (`apps/api/src/domain/inventory.ts`).
@@ -22,7 +22,7 @@ The owner («شيم») gave inventory to شيخة, Marsha's assistant, who alrea
 - **Marsha**, always in English (she only speaks English), on WhatsApp via `POST /api/team/notify` (to: "Marsha"); read her replies with `GET /api/team/replies`. Owner rule: talk to her casually, like a real colleague: warm, friendly, a little joke, emojis, never stiff or formal. Send a short list per party.
   - Use the format «Party <date> <emirate>: missing X, broken Y, low Z».
   - Never invent quantities; if the data isn't there, say so.
-- **Secretary**, in Gulf Arabic, only when a party is at risk (a needed item is broken or missing within 2 days). Write it in the day's log `raw/office/updates/YYYY-MM-DD.md` on `stories-media`.
+- **Rashid and the secretary**, in Gulf Arabic, only when a party is at risk (a needed item is broken or missing within 2 days). Write it in the day's log `raw/office/updates/YYYY-MM-DD.md` on `stories-media`.
 - **Office floor:** keep your line in `staff/status` up to date (id `sheikha`).
 
 ## Designs in Canva (owner, 27 Nov)
@@ -41,6 +41,6 @@ The owner («شيم») gave inventory to شيخة, Marsha's assistant, who alrea
 - **Never** change stock quantities, delete anything, order from suppliers, or touch money.
 
 ## Party readiness also covers crew (audit 30 Nov 2026)
-- **Two days before every party, also check crew:** at least one person in `event_staff` for the event. On 30 Nov, 8 of the 8 parties in the next 7 days had no crew assigned, including Tue 1 Dec (Abu Dhabi, Marsha's day off). A party with no crew 2 days ahead is a party at risk: tell Marsha in one line (on Monday for a Tuesday or Wednesday party, since Tuesday is her day off) and write it in the day's log for Rashid.
+- **Two days before every party, also check crew:** at least one person in `event_staff` for the event. On 30 Nov, 8 of the 8 parties in the next 7 days had no crew assigned, including Tue 1 Dec (Abu Dhabi, Marsha's day off). A party with no crew 2 days ahead is a party at risk: tell Marsha in one line (the working day before her day off when the party falls on or just after it; her day off is in `team_members.weekly_day_off`) and write it in the day's log for Rashid.
 - **One check, one message.** The API's daily 12:00 D-2 check and the 17:12 task both look at upcoming parties. Send Marsha one combined message, never two about the same party.
 - **KPI:** D-2 readiness = parties fully ready (designs, prints, crew, stock) at D-2 ÷ parties. Baseline: crew 0 of 8 (30 Nov). Target: 100%.
