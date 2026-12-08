@@ -1694,9 +1694,9 @@ export function renderInvoiceReminder(doc: {
  * WhatsApp business-initiated messages need an approved Meta template, so that
  * channel is skipped until one exists — email goes out now.
  */
-export async function sendInvoiceBalanceReminders(): Promise<{ sent: number }> {
+export async function sendInvoiceBalanceReminders(now: Date = new Date()): Promise<{ sent: number }> {
   // Customer messages only 10:00–20:00 Dubai.
-  const dubaiHour = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
+  const dubaiHour = new Date(now.getTime() + 4 * 3600 * 1000).getUTCHours();
   if (dubaiHour < 10 || dubaiHour >= 20) return { sent: 0 };
   const { rows } = await pool.query(`
     SELECT i.id, i.number, i.customer_name, i.total_fils, i.amount_paid_fils, i.issue_date,
@@ -1705,6 +1705,9 @@ export async function sendInvoiceBalanceReminders(): Promise<{ sent: number }> {
       LEFT JOIN historical_customers hc ON hc.id = i.customer_id
      WHERE i.remind_daily = TRUE
        AND i.total_fils > i.amount_paid_fils
+       -- No email on file: nothing to send, so it is neither picked nor stamped as
+       -- reminded (it would also crowd real reminders out of the batch of 50).
+       AND NULLIF(btrim(hc.email), '') IS NOT NULL
        AND (i.last_reminded_at IS NULL
             OR (i.last_reminded_at AT TIME ZONE 'Asia/Dubai')::date < (now() AT TIME ZONE 'Asia/Dubai')::date)
      LIMIT 50`);
@@ -1722,10 +1725,10 @@ export async function sendInvoiceBalanceReminders(): Promise<{ sent: number }> {
         const res = await sendEmail({ to: inv.email, subject: msg.subject, html: msg.html });
         if (res.ok) { sent += 1; didSend = true; }
       }
-      // Stamp (throttle to once/day) only when we actually sent, or when there's
-      // no email to send to — so a TRANSIENT send failure retries next tick
-      // instead of silently burning the invoice's daily dunning slot.
-      if (didSend || !inv.email) {
+      // Stamp (throttle to once/day) only when we actually sent, so a TRANSIENT
+      // send failure retries next tick, and an invoice with no email address is
+      // never recorded as reminded.
+      if (didSend) {
         await pool.query(`UPDATE finance_invoices SET last_reminded_at = now() WHERE id = $1`, [inv.id]);
       }
     } catch (e) {

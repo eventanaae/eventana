@@ -23,6 +23,8 @@ export const LEAD_WINDOW_DAYS = 28;
 const DAY_MS = 86_400_000;
 /** A failed send is retried by the next path that reaches the booking, a few times at most. */
 const MAX_ATTEMPTS = 5;
+/** A claim still at 'sending' after this long was abandoned (process crashed mid-send). */
+export const STALE_SENDING_MINUTES = 10;
 
 /** Right nine digits of a phone (0501234567, +971 50 123 4567 and 971501234567 are one number). */
 export function phoneTail(phone: string | null | undefined): string | null {
@@ -147,7 +149,8 @@ export async function reportBookingPurchase(args: {
   if (args.orderId && (await alreadyReportedByOrder(args.orderId))) return { status: 'duplicate', leadId };
 
   // 2. Claim the booking. A row already 'sent' (or being sent) means another path
-  //    reported it: never twice. A 'failed' row is retried a few times.
+  //    reported it: never twice. A 'failed' row is retried a few times, and so is a
+  //    'sending' row abandoned by a crash (see STALE_SENDING_MINUTES).
   const claim = await pool.query(
     `INSERT INTO meta_purchase_reports
        (booking_key, order_id, receipt_id, lead_id, ctwa_clid, source_ad_id, waba_id, value_fils, currency, status)
@@ -156,7 +159,14 @@ export async function reportBookingPurchase(args: {
         SET status = 'sending', attempts = meta_purchase_reports.attempts + 1, updated_at = now(),
             lead_id = EXCLUDED.lead_id, ctwa_clid = EXCLUDED.ctwa_clid, source_ad_id = EXCLUDED.source_ad_id,
             waba_id = EXCLUDED.waba_id, value_fils = EXCLUDED.value_fils
-      WHERE meta_purchase_reports.status = 'failed' AND meta_purchase_reports.attempts < $9
+      WHERE meta_purchase_reports.attempts < $9
+        AND (meta_purchase_reports.status = 'failed'
+             -- A row left at 'sending' by a crash mid-send. Retried only once it is
+             -- clearly abandoned, and only while Meta still de-duplicates the same
+             -- event_id (48 h), in case the first send did reach Meta.
+             OR (meta_purchase_reports.status = 'sending'
+                 AND meta_purchase_reports.updated_at < now() - make_interval(mins => ${STALE_SENDING_MINUTES})
+                 AND meta_purchase_reports.created_at > now() - interval '47 hours'))
      RETURNING booking_key`,
     [args.bookingKey, args.orderId ?? null, args.receiptId ?? null, leadId, ctwaClid, lead?.sourceAdId ?? null, wabaId, args.valueFils, MAX_ATTEMPTS],
   );

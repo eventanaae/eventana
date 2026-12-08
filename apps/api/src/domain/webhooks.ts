@@ -69,6 +69,30 @@ export function rejectionLogLine(
 }
 
 /**
+ * Our stored provider_payment_id for an event that names the payment by another id.
+ * Stripe: the PaymentIntent is on the stored session (payments.raw), else ask Stripe.
+ */
+async function resolvePaymentRef(
+  provider: ReturnType<typeof getProvider>,
+  ref: string,
+  kind: 'stripe_payment_intent',
+): Promise<string | null> {
+  const { rows } = await pool.query<{ provider_payment_id: string }>(
+    `SELECT provider_payment_id FROM payments
+      WHERE provider = $1 AND provider_payment_id IS NOT NULL
+        AND (raw->'payment_intent'->>'id' = $2 OR raw->>'payment_intent' = $2)
+      ORDER BY created_at DESC LIMIT 1`,
+    [provider.name, ref],
+  );
+  if (rows[0]) return rows[0].provider_payment_id;
+  if (!provider.resolvePaymentRef) return null;
+  const id = await provider.resolvePaymentRef(ref, kind).catch(() => null);
+  if (!id) return null;
+  const known = await pool.query(`SELECT 1 FROM payments WHERE provider = $1 AND provider_payment_id = $2`, [provider.name, id]);
+  return known.rows.length ? id : null;
+}
+
+/**
  * Step 1 and 2: verify, de-duplicate, acknowledge. The heavy work is
  * handed to `processDelivery` — the provider gets its 200 immediately.
  */
@@ -135,6 +159,15 @@ export async function receiveWebhook(args: {
   // A signed event we don't act on (e.g. Stripe payment_intent.* / charge.*):
   // acknowledge it, or the provider retries it and may disable the endpoint.
   if (!parsed) return { httpStatus: 200, outcome: 'ignored' };
+
+  // An event naming the payment by another id (a Stripe charge.refunded carries the
+  // PaymentIntent, we store the Checkout Session): map it to our id first. Not one
+  // of ours (e.g. a charge from a Stripe payment link) → acknowledge and ignore.
+  if (parsed.refKind) {
+    const ours = await resolvePaymentRef(provider, parsed.providerPaymentId, parsed.refKind);
+    if (!ours) return { httpStatus: 200, outcome: 'ignored', detail: 'payment not ours' };
+    parsed.providerPaymentId = ours;
+  }
 
   // (3) Idempotency at the door: the unique index means a replayed
   // delivery inserts nothing and is acknowledged without reprocessing.
@@ -401,7 +434,21 @@ export async function processDelivery(
       const cap = await provider.capture(payment.provider_payment_id, Number(payment.amount_fils));
       // Record what the provider says was collected, so finance (and the daily
       // audit) can see the money was actually captured, not just authorised.
-      if (cap && Number(cap.capturedFils) > 0) {
+      // When the provider now reports the payment captured, move it paid → captured
+      // through the state machine (audited; the order stays paid). Otherwise just
+      // note the collected amount.
+      if (cap && cap.status === 'captured') {
+        await withTransaction((db) => applyPaymentStatus(db, {
+          paymentId: payment.id,
+          nextStatus: 'captured',
+          source: 'system',
+          providerStatus: cap.providerStatus,
+          payload: cap.raw,
+          capturedFils: Number(cap.capturedFils) > 0 ? Number(cap.capturedFils) : undefined,
+          refundedFils: cap.refundedFils,
+          note: 'Captured after booking confirmation',
+        })).catch((err) => console.error(`[webhook] ${provider.name} capture status update failed for order ${payment.order_id}:`, (err as Error).message));
+      } else if (cap && Number(cap.capturedFils) > 0) {
         await pool.query(`UPDATE payments SET captured_fils = $2, updated_at = now() WHERE id = $1`,
           [payment.id, Number(cap.capturedFils)]).catch(() => {});
       }

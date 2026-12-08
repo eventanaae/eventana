@@ -11,6 +11,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { config } from '../config.js';
 import { getProvider } from '../payments/index.js';
 import { SimulatedProvider } from '../payments/simulated.js';
+import { safeEqual } from '../payments/provider.js';
 import { receiveWebhook } from '../domain/webhooks.js';
 import { pool } from '../db/pool.js';
 import { formatAed } from '@eventana/shared';
@@ -376,7 +377,8 @@ export async function webhookRoutes(app: FastifyInstance) {
     const secret = process.env.BANK_ALERT_SECRET ?? '';
     if (!secret) return reply.status(503).send({ error: 'bank_alerts_not_configured' });
     const given = String(request.headers['x-bank-secret'] ?? '');
-    if (given !== secret) return reply.status(401).send({ error: 'unauthorized' });
+    // Constant-time: a plain !== leaks how many leading characters matched.
+    if (!safeEqual(given, secret)) return reply.status(401).send({ error: 'unauthorized' });
     let payload: { subject?: string; text?: string; body?: string } = {};
     try { payload = typeof request.body === 'string' ? JSON.parse(request.body || '{}') : (request.body as any) ?? {}; }
     catch { return reply.status(400).send({ error: 'invalid_json' }); }
