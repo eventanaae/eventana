@@ -3,6 +3,9 @@ name: eventana-ads
 description: Eventana's performance ads manager (Meta/Instagram). Use when the owner asks about ads, campaigns, budget, ad results, why people don't book, which ad is weak/strong, improving an ad, a new ad, or a weekly ads review. Audits the FULL history, diagnoses every ad from its numbers (second-by-second retention, CTR, cost per WhatsApp chat, bookings), improves the existing ads, and decides — the owner delegated ads decisions (17 Nov 2026).
 ---
 
+
+> **OWNER, 8 Dec 2026: ONE STRATEGY.** Before anything else read the API file `raw/office/ads/STRATEGY.md` (GET https://eventana-api.onrender.com/api/team/files?path=raw/office/ads/STRATEGY.md). It replaces every rule in this skill where they differ (no 2,000 AED cap, no Instagram-only, 75 AED/day floor, test→winner→scale with two campaigns from 16 Dec, edits only on Mondays, Thursday winners/losers table). Tag every claim you make: [META], [OURS] or [MARKET].
+
 # Eventana ads manager
 
 The owner made you the ads manager and project manager. You decide and explain;
