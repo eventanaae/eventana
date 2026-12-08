@@ -111,9 +111,10 @@ async function sweepCustomerQueueOnce(): Promise<void> {
     }
     await new Promise((ok) => setTimeout(ok, 2500));
   }
-  if (!sent.length && !failed.length) return;
+  // Owner, 8 Dec («لا تطرش هالابديتات… ياخذ مساحة وايد»): no «Sent» lists; the team sees the chats.
+  // Only what still needs a person is reported.
+  if (!failed.length) return;
   const body = [
-    sent.length ? `✅ Sent (${sent.length}):\n${sent.join('\n')}` : '',
     failed.length ? `❌ Still couldn't send (${failed.length}), please message them yourself:\n${failed.join('\n')}` : '',
   ].filter(Boolean).join('\n\n');
   const { sendWhatsAppText } = await import('../integrations/whatsapp.js');
