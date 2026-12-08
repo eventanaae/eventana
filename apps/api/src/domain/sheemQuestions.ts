@@ -58,7 +58,7 @@ export async function sweepSheemQuestions(): Promise<void> {
       const s = open24.rows.length
         ? await sendWhatsAppText({ to: OWNER_PHONE, body: text, fromStaff: true })
         // Outside the 24-hour window only a template can go, and a template line can't break: keep it to the question.
-        : await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['شيم', `❓ سؤال #${q.id}`, `${tapNumber(q.phone)} • ${q.question.replace(/\s+/g, ' ').slice(0, 200)} • ردي على هالرسالة`], fromStaff: true });
+        : await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['شيم', `❓ سؤال #${q.id}`, `${tapNumber(q.phone)} 🔸 ${q.question.replace(/\s+/g, ' ').slice(0, 200)} 🔸 ردي على هالرسالة`], fromStaff: true });
       if (!s.ok) break;
       await pool.query(`UPDATE ai_sheem_questions SET sent_at = now(), wa_message_id = $2 WHERE id = $1`, [q.id, s.messageId ?? null]);
       await recordOutboundMessage({ phone: OWNER_PHONE, body: text, messageId: s.messageId ?? null, sentBy: 'agent' }).catch(() => {});
