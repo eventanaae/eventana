@@ -1275,6 +1275,23 @@ export async function replyOnRequest(phone: string, hint = ''): Promise<{ ok: bo
 }
 
 /**
+ * Night review 9 Dec: on 8 Dec between 09:40 and 13:26 the AI failed 18 times and each of those customers was
+ * left without an answer (the row said 'ai_failed', so this sweep counted it as handled). A failed answer is
+ * tried again 10 minutes later, at most 3 times, still only while it is her latest message and nobody replied.
+ */
+export const AI_RETRY_MAX = 3;
+export async function failedAnswerToRetry(inboundId: string): Promise<boolean> {
+  const f = await pool.query(`SELECT 1 FROM ai_customer_replies WHERE inbound_id = $1 AND status = 'ai_failed' AND created_at < now() - interval '10 minutes'`, [inboundId]).catch(() => ({ rowCount: 0 }));
+  if (!f.rowCount) return false;
+  await pool.query(`CREATE TABLE IF NOT EXISTS app_kv (k TEXT PRIMARY KEY)`).catch(() => {});
+  const tries = await pool.query<{ n: number }>(`SELECT count(*)::int n FROM app_kv WHERE k LIKE $1`, [`sheikha_ai_retry:${inboundId}:%`]).catch(() => ({ rows: [{ n: AI_RETRY_MAX }] }));
+  const n = Number(tries.rows[0]?.n ?? AI_RETRY_MAX);
+  if (n >= AI_RETRY_MAX) return false;
+  await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING`, [`sheikha_ai_retry:${inboundId}:${n + 1}`]).catch(() => {});
+  return true;
+}
+
+/**
  * Owner, 7 Dec («إجازة + الليل + التأخير»): in the day, a customer who has waited 30+ minutes with no
  * reply from the team gets Sheikha's answer. Only real customers, only their latest message, once.
  */
@@ -1304,11 +1321,12 @@ export async function sweepLateCustomers(): Promise<number> {
       const { isAckOnly } = await import('./sheikhaWatch.js');
       if (isAckOnly(m.body)) continue;
       if (await isInternal(m.phone)) continue;
+      const retry = await failedAnswerToRetry(m.wa_message_id);
       const seen = await pool.query(`SELECT 1 FROM ai_customer_replies WHERE inbound_id = $1 AND NOT (status = 'thinking' AND created_at < now() - interval '15 minutes')`, [m.wa_message_id]);
-      if (seen.rowCount) continue;
+      if (seen.rowCount && !retry) continue;
       n++;
-      // Stale 'thinking' rows (a restart mid-answer) are retried.
-      await pool.query(`DELETE FROM ai_customer_replies WHERE inbound_id = $1 AND status = 'thinking' AND created_at < now() - interval '15 minutes'`, [m.wa_message_id]).catch(() => {});
+      // Stale 'thinking' rows (a restart mid-answer) are retried, and so is an answer the AI failed (see failedAnswerToRetry).
+      await pool.query(`DELETE FROM ai_customer_replies WHERE inbound_id = $1 AND ((status = 'thinking' AND created_at < now() - interval '15 minutes') OR ($2 AND status = 'ai_failed'))`, [m.wa_message_id, retry]).catch(() => {});
       await sheikhaCustomerInbound({ phone: m.phone, name: null, messageId: m.wa_message_id, text: m.body, timestamp: new Date() } as any, { late: true });
     }
   } catch (e) { console.error('[sheikha-late] failed:', (e as Error).message); }
