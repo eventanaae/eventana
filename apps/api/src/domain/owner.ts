@@ -9,6 +9,7 @@ import { generateText, anthropicEnabled } from '../integrations/anthropic.js';
 import { sendWhatsAppText, type InboundMessage } from '../integrations/whatsapp.js';
 import { recordOutboundMessage } from './whatsappLeads.js';
 import { OPS_GUIDE } from './prompts/opsGuide.js';
+import { themesNamedIn } from './sheikhaCustomer.js';
 
 export const OWNER_PHONE = '971566069616';
 const tail = (p: string) => String(p ?? '').replace(/\D/g, '').slice(-9);
@@ -34,6 +35,46 @@ async function openTasksText(): Promise<string> {
 }
 
 /**
+ * Night review 9 Dec: Shamma looked up bookings for EVERY 3-letter word in Sheem's message («ابا», «الحين»,
+ * «خلاص»…, up to 8 extra queries per message, each a substring match that pulled in unrelated bookings).
+ * Only what looks like a customer or booking reference is looked up now:
+ * - booking ids (EV-2026-0200) and UAE mobile numbers, as before;
+ * - a name: the word right after «حفلة / حجز / زبونة / كستمر / عميلة / اسمها / أم …» (or «customer / booking /
+ *   party / for …»), or a capitalised Latin word that is not an everyday English word;
+ * - a theme she names (Arabic or English), from the same theme list Sheikha uses.
+ */
+const NAME_CUE = /(?:^|[\s،,(«"])[وفبل]?(?:حفلة|حفله|حفلت|حجز|حجوزات|زبونة|زبونه|الزبونة|الزبونه|زبون|الزبون|كستمر|الكستمر|كاستمر|عميلة|العميلة|عميل|العميل|اسمها|اسمه|ام|أم|بو|ابو|أبو|customer|client|booking|party|for|of|mrs|ms|mr)\s+((?:ال)?[A-Za-zء-ي]{2,})/giu;
+const NOT_A_NAME = new Set([
+  'اليوم', 'باجر', 'بكرة', 'بكره', 'الحين', 'امس', 'أمس', 'البارحة', 'هذي', 'هذا', 'هاي', 'ذيك', 'اللي', 'الي', 'يديدة', 'يديد', 'جديدة', 'جديد',
+  'الأحد', 'الاحد', 'الاثنين', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الاربعاء', 'الخميس', 'الجمعة', 'الجمعه', 'السبت', 'الساعة', 'الساعه', 'الصبح', 'العصر', 'الليل',
+  'الأسبوع', 'الاسبوع', 'الشهر', 'الفلوس', 'الدفع', 'الباقة', 'الباقه', 'الثيم', 'الحفلة', 'الحفله', 'الحجز', 'كم', 'شو', 'وين', 'متى', 'ليش', 'شنو', 'مال', 'حق', 'تبع',
+  'the', 'this', 'that', 'today', 'tomorrow', 'yesterday', 'next', 'last', 'week', 'month', 'party', 'booking', 'order', 'all', 'any', 'one', 'two', 'her', 'his', 'our', 'your', 'my',
+]);
+const COMMON_EN = new Set([
+  'the', 'this', 'that', 'what', 'when', 'where', 'who', 'why', 'how', 'can', 'could', 'please', 'hi', 'hello', 'hey', 'is', 'are', 'did', 'does', 'do', 'send', 'tell', 'check',
+  'also', 'but', 'then', 'she', 'he', 'they', 'we', 'it', 'if', 'not', 'just', 'still', 'new', 'old', 'our', 'your', 'her', 'his', 'there', 'here', 'now', 'pls', 'dear', 'good', 'morning',
+  'ok', 'okay', 'yes', 'no', 'thanks', 'thank', 'and', 'for', 'with', 'from', 'about', 'any', 'all', 'today', 'tomorrow', 'yesterday', 'sheem', 'shamma', 'sheikha', 'marsha', 'eventana',
+  'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september',
+  'october', 'november', 'december', 'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec', 'aed', 'dubai', 'sharjah', 'ajman', 'abu', 'dhabi', 'ain',
+  'bronze', 'silver', 'gold', 'golden', 'package', 'packages', 'whatsapp', 'instagram', 'meta', 'ads', 'ad', 'reel', 'story', 'stories', 'report', 'invoice', 'receipt',
+]);
+export function lookupTerms(text: string): { ids: string[]; phones: string[]; names: string[]; themes: string[] } {
+  const t = String(text ?? '');
+  const phones = [...new Set([...t.matchAll(/(?:\+?971|0)?\s*5\d(?:[\s-]?\d){7}/g)].map((m) => m[0].replace(/\D/g, '').slice(-9)).filter((x) => x.length === 9))].slice(0, 3);
+  const ids = [...new Set([...t.matchAll(/EV-\d{4}-\d+/gi)].map((m) => m[0].toUpperCase()))].slice(0, 3);
+  const names = new Set<string>();
+  for (const m of t.matchAll(NAME_CUE)) {
+    const w = m[1]!;
+    if (!NOT_A_NAME.has(w.toLowerCase()) && !COMMON_EN.has(w.toLowerCase())) names.add(w);
+  }
+  for (const m of t.matchAll(/(?<![A-Za-z])[A-Z][a-z]{2,}(?![A-Za-z])/g)) if (!COMMON_EN.has(m[0].toLowerCase())) names.add(m[0]);
+  const themes = themesNamedIn(t).map((k) => k.toLowerCase().replace(/[^a-z]/g, '')).filter((k) => k.length >= 3);
+  // A theme word is not a customer's name.
+  const themeWords = new Set(themes);
+  return { ids, phones, names: [...names].filter((n) => !themeWords.has(n.toLowerCase())).slice(0, 4), themes };
+}
+
+/**
  * Owner, 29 Nov: «شمّا ما عندها معلومات واكسس على كل شيء… ابغيها ترد علي في نفس الدقيقة».
  * The owner sees everything, so Shamma gets the full picture (names, phones, money):
  * bookings from 30 days back to 120 days ahead with payment state, every booking of any
@@ -53,14 +94,16 @@ async function ownerLookups(text: string): Promise<string> {
   const line = (b: any) => `- ${b.id} | ${b.day} ${String(b.time ?? '').slice(0, 5)} | ${b.emirate ?? ''} | ${b.customer ?? ''} ${b.phone ?? ''} | ${b.package ?? ''} | ثيم ${b.theme ?? '؟'} | ${b.kids ?? 0} طفل | المجموع ${aed(b.total_fils)} · المدفوع ${aed(b.paid_fils)} · ${b.pay_status} | ${b.phase}${b.extras ? ' | إضافات: ' + b.extras : ''}${b.crew ? ' | الفريق: ' + b.crew : ''}`;
   const window = await q(`${BK} WHERE e.event_date BETWEEN (now() AT TIME ZONE 'Asia/Dubai')::date - 30 AND (now() AT TIME ZONE 'Asia/Dubai')::date + 120
      ORDER BY e.event_date, e.start_time LIMIT 120`);
-  const phones = [...text.matchAll(/(?:\+?971|0)?\s*5\d(?:[\s-]?\d){7}/g)].map((m) => m[0].replace(/\D/g, '').slice(-9)).filter((x) => x.length === 9);
-  const ids = [...text.matchAll(/EV-\d{4}-\d+/gi)].map((m) => m[0].toUpperCase());
-  const stop = new Set(['حفلة','الحفلة','طلب','حجز','الحجز','عميل','الزبون','زبون','شمّا','شما','شيم','اليوم','باجر','بكرة','مال','حق','تبع','وين','شنو','شو','كم','متى','ليش','هذي','هذا','the','and','for','party','booking','order']);
-  const words = [...text.matchAll(/[A-Za-z\u0600-\u06FF]{3,}/g)].map((m) => m[0]).filter((w) => !stop.has(w.toLowerCase())).slice(0, 8);
+  const { ids, phones, names, themes } = lookupTerms(text);
   const hits = new Map<string, any>();
-  for (const id of ids.slice(0, 3)) for (const b of await q(`${BK} WHERE e.id = $1`, [id])) hits.set(b.id, b);
-  for (const ph of phones.slice(0, 3)) for (const b of await q(`${BK} WHERE right(regexp_replace(c.phone,'\\D','','g'),9) = $1 ORDER BY e.event_date DESC LIMIT 10`, [ph])) hits.set(b.id, b);
-  for (const w of words) for (const b of await q(`${BK} WHERE c.name ILIKE $1 OR th.name ILIKE $1 ORDER BY e.event_date DESC LIMIT 6`, [`%${w}%`])) hits.set(b.id, b);
+  for (const id of ids) for (const b of await q(`${BK} WHERE e.id = $1`, [id])) hits.set(b.id, b);
+  for (const ph of phones) for (const b of await q(`${BK} WHERE right(regexp_replace(c.phone,'\\D','','g'),9) = $1 ORDER BY e.event_date DESC LIMIT 10`, [ph])) hits.set(b.id, b);
+  // Names and themes: ONE query, whole words only (the name «نوف» matches «نوف الشامسي», never «نوفمبر»).
+  if (names.length || themes.length) {
+    for (const b of await q(`${BK} WHERE c.name ~* ANY($1::text[])
+        OR lower(regexp_replace(COALESCE(th.name,''), '[^A-Za-z]', '', 'g')) LIKE ANY($2::text[])
+        ORDER BY e.event_date DESC LIMIT 15`, [names.map((n) => `(^|\\s)${n}(\\s|$)`), themes.map((t) => `%${t}%`)])) hits.set(b.id, b);
+  }
   let money = '';
   try {
     const { buildBusinessSummary } = await import('./businessSummary.js');

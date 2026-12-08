@@ -195,6 +195,28 @@ describe('linking a booking to its WhatsApp lead', () => {
     expect((await pool.query(`SELECT status, attempts FROM meta_purchase_reports WHERE booking_key = $1`, [order])).rows[0]).toMatchObject({ status: 'sent', attempts: 2 });
   });
 
+  it('a claim stuck at sending after a crash is retried once stale, but not while fresh or past 47 h', async () => {
+    const phone = newPhone();
+    await addLead(phone, 1);
+    const fresh = await addPaidOrder(phone);
+    const stale = await addPaidOrder(phone);
+    const old = await addPaidOrder(phone);
+    const ins = `INSERT INTO meta_purchase_reports (booking_key, order_id, value_fils, status, updated_at, created_at)
+                 VALUES ($1,$1,150000,'sending', now() - make_interval(mins => $2::int), now() - make_interval(hours => $3::int))`;
+    await pool.query(ins, [fresh, 1, 0]);
+    await pool.query(ins, [stale, 30, 1]);
+    await pool.query(ins, [old, 30, 50]);
+
+    await reportPurchaseToMeta(fresh);
+    await reportPurchaseToMeta(old);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await reportPurchaseToMeta(stale);
+    await reportPurchaseToMeta(stale);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((await pool.query(`SELECT status, attempts FROM meta_purchase_reports WHERE booking_key = $1`, [stale])).rows[0]).toMatchObject({ status: 'sent', attempts: 2 });
+  });
+
   it('an Ops receipt with no order: linked by phone and reported once; no chat, no report', async () => {
     async function receipt(phone: string) {
       const hc = await pool.query(

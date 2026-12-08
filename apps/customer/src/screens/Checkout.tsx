@@ -14,6 +14,7 @@ import { navBack, navState, syncHistory } from '../nav';
 import { stepFor, trackPage } from '../pageTrack';
 import { TermsSheet } from './Terms';
 import { uaeMobile } from './ShopCheckout';
+import { WhatsAppAsk } from '../WhatsAppAsk';
 
 /* ---- Payment-method brand marks (small, recognisable, self-contained) ---- */
 const brandBox: React.CSSProperties = {
@@ -282,6 +283,63 @@ export function Checkout({
       setAuthBusy(false);
     }
   };
+
+  /**
+   * First free slot. The app opens on a plausible default (next Saturday,
+   * 5 PM); when the server's quote says something in this cart is already
+   * booked then, and the customer has not picked a date or time yet, look
+   * ahead with the same quote endpoint for the first day and start time where
+   * nothing is booked, no rule blocks the booking and no urgent surcharge
+   * applies, and pre-select it. Availability itself is untouched: every probe
+   * is an ordinary server quote, and the customer can still pick any date.
+   */
+  const reviewPkg = draft.packageId ? catalogue.packages.find((p) => p.id === draft.packageId) : null;
+  const reviewPkgName = reviewPkg ? pkgName(reviewPkg.id, reviewPkg.name, lang === 'ar') : null;
+  const [slotSearch, setSlotSearch] = useState<'searching' | 'moved' | null>(null);
+  const slotTriedRef = useRef(false);
+  useEffect(() => {
+    if (step !== 3 || draft.eventDateChosen || slotTriedRef.current) return;
+    if (!quote?.unavailable?.length) return;
+    slotTriedRef.current = true;
+    let alive = true;
+    setSlotSearch('searching');
+    const allowed = times.length ? times.filter((x) => x.allowed).map((x) => x.value) : catalogue.startTimes;
+    const order = [
+      ...(draft.startTime && allowed.includes(draft.startTime) ? [draft.startTime] : []),
+      ...allowed.filter((x) => x !== draft.startTime),
+    ];
+    const base = toCart(draft);
+    // Only the date/time problems count here: a missing pin or address is the
+    // same on every date and is dealt with on its own step.
+    const TIME_PROBLEMS = new Set(['too_soon', 'item_needs_lead', 'end_after_midnight', 'unavailable', 'missing_date', 'missing_time']);
+    const free = (q: { unavailable?: string[]; problems: Array<{ code: string }>; lines: Array<{ kind: string }> }) =>
+      !q.unavailable?.length && !q.problems.some((p) => TIME_PROBLEMS.has(p.code)) && !q.lines.some((l) => l.kind === 'surcharge');
+    (async () => {
+      for (let day = 1; day <= 21 && alive; day++) {
+        const date = dubaiToday(day);
+        // All start times of one day at once; the first free one in order wins.
+        const results = await Promise.all(
+          order.map((time) =>
+            api
+              .quote({ ...base, eventDate: date, startTime: time }, draft.offerToken, draft.provider, { probe: true })
+              .then((q) => (free(q) ? time : null))
+              .catch(() => null),
+          ),
+        );
+        const time = results.find((x): x is string => Boolean(x));
+        if (time && alive) {
+          update({ eventDate: date, startTime: time });
+          setSlotSearch('moved');
+          return;
+        }
+      }
+      if (alive) setSlotSearch(null);
+    })();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, quote, draft.eventDateChosen]);
+  // Once the customer picks a date or time themselves, the note goes.
+  useEffect(() => { if (draft.eventDateChosen) setSlotSearch(null); }, [draft.eventDateChosen]);
 
   useEffect(() => {
     // Ask only for start times that finish before midnight for THIS cart's real
@@ -893,7 +951,7 @@ export function Checkout({
           type="date"
           value={draft.eventDate}
           min={dubaiToday(1)}
-          onChange={(e) => update({ eventDate: e.target.value })}
+          onChange={(e) => update({ eventDate: e.target.value, eventDateChosen: true })}
           style={{
             width: '100%', border: `1px solid ${C.pinkLine}`, borderRadius: 14, padding: '12px 14px',
             fontWeight: 700, fontSize: 13.5, background: '#fff', color: C.ink, outline: 'none', marginBottom: 10,
@@ -927,7 +985,7 @@ export function Checkout({
               label={timeLabel(t.value)}
               active={draft.startTime === t.value}
               disabled={!t.allowed}
-              onClick={() => update({ startTime: t.value })}
+              onClick={() => update({ startTime: t.value, eventDateChosen: true })}
             />
           ))}
         </div>
@@ -971,11 +1029,23 @@ export function Checkout({
 
       {/* Live availability: the server's quote flags any booked asset that is
           already taken for the chosen date/time. */}
-      {quote && quote.unavailable && quote.unavailable.length > 0 && (
+      {slotSearch === 'searching' ? (
+        <div style={{ marginBottom: 14 }}>
+          <Notice tone="info">{lang === 'ar' ? 'نبحث لج عن أقرب موعد متاح…' : 'Finding the first available date…'}</Notice>
+        </div>
+      ) : quote && quote.unavailable && quote.unavailable.length > 0 ? (
         <div style={{ marginBottom: 14 }}>
           <Notice tone="error">{t('checkout.unavailable')}</Notice>
         </div>
-      )}
+      ) : slotSearch === 'moved' ? (
+        <div style={{ marginBottom: 14 }}>
+          <Notice tone="info">
+            {lang === 'ar'
+              ? 'اخترنا لج أقرب موعد متاح لكل الأغراض. تقدرين تغيّرينه.'
+              : 'We picked the first date and time when everything in your party is free. You can change it.'}
+          </Notice>
+        </div>
+      ) : null}
 
       {/* Weather forecast for the chosen day + location (free, keyless). */}
       <WeatherCard pin={draft.mapPin} date={draft.eventDate} t={t} />
@@ -1144,6 +1214,11 @@ export function Checkout({
             {t('checkout.saved', { aed: `${t('common.aed')} ${money(quote.discountFils)}` })}
           </div>
         )}
+      </div>
+      {/* A question before paying goes straight to the team, with the package
+          already named (most parties are closed on WhatsApp). */}
+      <div style={{ margin: '-4px 0 14px' }}>
+        <WhatsAppAsk lang={lang} packageName={reviewPkgName} />
       </div>
         </>
       )}
