@@ -11,6 +11,7 @@ import { pool } from '../db/pool.js';
 import { staffWhatsApp } from '../integrations/push.js';
 import { sendWhatsAppText, type InboundMessage } from '../integrations/whatsapp.js';
 import { recordOutboundMessage } from './whatsappLeads.js';
+import { last9 } from '../util/phone.js';
 
 let ready = false;
 async function ensure(): Promise<void> {
@@ -20,7 +21,6 @@ async function ensure(): Promise<void> {
     ref TEXT, item_ids BIGINT[], sent_at TIMESTAMPTZ NOT NULL DEFAULT now(), answered_at TIMESTAMPTZ, answer TEXT)`);
   ready = true;
 }
-const last9 = (p: string | null | undefined) => String(p ?? '').replace(/\D/g, '').slice(-9);
 
 async function member(id: string): Promise<{ id: string; name: string; phone: string } | null> {
   const r = await pool.query<{ id: string; name: string; phone: string }>(`SELECT id, name, COALESCE(phone,'') phone FROM team_members WHERE id = $1`, [id]);
