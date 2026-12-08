@@ -247,9 +247,19 @@ export async function webhookRoutes(app: FastifyInstance) {
               const sc = await import('../domain/sheikhaCustomer.js');
               const internal = await sc.isInternal(r0.phone).catch(() => true);
               const away = await sc.marshaAway().catch(() => 'day_off');
-              if (!internal && away !== 'day_off') {
+              const nm = internal ? null : (await pool.query<{ name: string | null }>(`SELECT name FROM whatsapp_leads WHERE right(phone,9) = right($1,9) ORDER BY updated_at DESC NULLS LAST LIMIT 1`, [r0.phone]).catch(() => ({ rows: [] as { name: string | null }[] }))).rows[0]?.name;
+              // Owner, 8 Dec («ليش نعقد المواضيع؟»): past the 24 hours the same words go again as the approved
+              // follow-up template, by itself. Only a real technical failure reaches the team (the queue reports it).
+              const words = String(r0.body ?? '').trim();
+              if (!internal && st.errorCode === 131047 && words && !words.startsWith('[')) {
+                const cq = await import('../domain/customerQueue.js');
+                const lang = /[\u0600-\u06FF]/.test(words) ? 'ar' : 'en';
+                const first = String(nm ?? '').trim().split(/\s+/)[0] ?? '';
+                const firstOk = /^[\p{L}]{2,20}$/u.test(first) ? first : '';
+                await cq.queueCustomer(r0.phone, nm ?? '', JSON.stringify({ kind: 'follow_up', lang, name: firstOk, message: words.replace(/\s+/g, ' ').slice(0, 900) }),
+                  cq.quietHours() ? cq.nextMorning() : new Date(), true).catch(() => {});
+              } else if (!internal && away !== 'day_off') {
                 const { tapNumber, COMPANY } = await import('../domain/sheikha.js');
-                const nm = (await pool.query<{ name: string | null }>(`SELECT name FROM whatsapp_leads WHERE right(phone,9) = right($1,9) ORDER BY updated_at DESC NULLS LAST LIMIT 1`, [r0.phone]).catch(() => ({ rows: [] as { name: string | null }[] }))).rows[0]?.name;
                 const why = st.errorCode === 131047 ? "she hasn't written to us in 24 hours, so WhatsApp held it"
                   : st.errorCode === 131026 ? "this number isn't on WhatsApp"
                   : st.errorCode === 130472 ? 'WhatsApp is testing her number and blocked business messages'

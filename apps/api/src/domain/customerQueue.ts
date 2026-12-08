@@ -69,6 +69,14 @@ async function sweepCustomerQueueOnce(): Promise<void> {
     // whole batch and never count a try, so the same row blocked the queue every sweep, forever.
     // Now it counts as a failed try like any other WhatsApp refusal.
     // Owner, 2 Dec: outside the 24-hour window WhatsApp drops normal messages/photos. Don't pretend — fail now, say why.
+    // Owner, 8 Dec («لازم يطرش بالتمبلت»): a plain text past the 24 hours goes as the approved follow-up template instead.
+    if (!m.template && !m.text.startsWith('{"photos"') && m.text.trim() && !(await (await import('../integrations/d360.js')).inWindow24h(m.phone))) {
+      const lang = /[\u0600-\u06FF]/.test(m.text) ? 'ar' : 'en';
+      const first = String(m.name ?? '').trim().split(/\s+/)[0] ?? '';
+      m.text = JSON.stringify({ kind: 'follow_up', lang, name: /^[\p{L}]{2,20}$/u.test(first) ? first : '', message: m.text.replace(/\s+/g, ' ').trim().slice(0, 900) });
+      m.template = true;
+      await pool.query(`UPDATE ai_customer_queue SET text = $2, template = true WHERE id = $1`, [m.id, m.text]).catch(() => {});
+    }
     if (!m.template && !(await (await import('../integrations/d360.js')).inWindow24h(m.phone))) {
       failed.push(`• ${m.name ? m.name + ' ' : ''}${(await import('./sheikha.js')).tapNumber(m.phone)} (no message from them in 24h, so WhatsApp blocks it)`);
       await pool.query(`UPDATE ai_customer_queue SET status = 'failed', tries = tries + 1, last_error = 'no_24h_window' WHERE id = $1`, [m.id]);
