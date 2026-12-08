@@ -18,9 +18,8 @@ export async function sweepStoryWatch(): Promise<void> {
   try {
     const { sendWhatsAppText, sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
     const { OWNER_PHONE } = await import('./owner.js');
-    const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = right($1, 9)
-        AND created_at > now() - interval '23 hours' LIMIT 1`, [OWNER_PHONE]).catch(() => ({ rows: [] }));
-    const r = open24.rows.length
+    const { mainLineWindowOpen } = await import('./ownerWindow.js');
+    const r = (await mainLineWindowOpen(OWNER_PHONE))
       ? await sendWhatsAppText({ to: OWNER_PHONE, body, fromStaff: true })
       : await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['شيم', 'شمّا 🌸', 'ستوريات اليوم ما نزلت للحين ❗ قاعدين نشيك عليها ونرجعها.'], fromStaff: true });
     if (!r.ok) await pool.query(`DELETE FROM app_kv WHERE k = $1`, [`story_watch_${day}`]);
