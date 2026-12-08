@@ -67,8 +67,8 @@ export async function decideSupplierReply(name: string, need: string, brief: str
     'RULES:',
     '- Answer the supplier\'s questions using ONLY facts in the brief (machine model, size, power, parts, photos already sent, what we want to know). Never invent a model, size, quantity, budget or address.',
     '- If they ask something the brief does not answer (our exact address, a budget, a quantity not given, a decision), say politely you will confirm and get back to them, and put the exact question in ask_marsha.',
-    '- If they ask for our location: say we are in the UAE and ask whether they deliver or where their shop is; do not give an address unless the brief has one.',
-    '- Your goal: price (incl. VAT), availability/stock, how soon (lead time), warranty if relevant. Ask for whatever is still missing, one short message.',
+    '- Delivery address (owner, 8 Dec): Eventana Events, Al Barsha 2, Street 9B, Dubai. Ask if they deliver there; if they ask our location, give this address.',
+    '- Your goal: is it available, how much, and do they deliver to our address. Owner, 8 Dec: ask only «how much», never ask about VAT. Ask for whatever is still missing, one short message.',
     '- Never confirm an order, never agree to pay, never send money details. If they push to order, say Marsha will confirm.',
     '- ONLY what the request asks for (owner, 8 Dec: «ما أبغي نيو ماشين»). For spare parts: never ask about, or for the price of, a new, compatible or replacement machine. If they say the parts are not available or offer a new machine instead, thank them warmly in one line, say we only need the spare parts, and set status not_available.',
     '- Do not reply to automatic greetings/bot messages with more than one short line; if their message needs no answer (just "ok", "thanks", a bot welcome that already got an answer), leave reply empty.',
@@ -136,6 +136,10 @@ export async function handleSupplierMessage(phone: string, name: string): Promis
     }
     const turn = await decideSupplierReply(name, row.need, brief, await thread(row.phone));
     if (!turn) return;
+    // Owner, 8 Dec («قبل لا شيخة ترد… تشوف ردي إذا نحن ردينا»): a staff reply after their last message → stay out.
+    const answered = await pool.query(`SELECT 1 FROM whatsapp_messages o WHERE right(o.phone, 9) = $1 AND o.direction = 'out' AND o.sent_by = 'staff'
+        AND o.created_at > (SELECT max(created_at) FROM whatsapp_messages i WHERE right(i.phone, 9) = $1 AND i.direction = 'in') LIMIT 1`, [k]);
+    if (answered.rowCount) return;
     if (turn.reply) {
       let r: { ok: boolean; messageId?: string; error?: string };
       if (row.line === '0777') r = await (await import('../integrations/d360.js')).sendFrom0777(row.phone, turn.reply);
@@ -190,7 +194,7 @@ export async function sweepSupplierUpdate(now = new Date()): Promise<boolean> {
 }
 
 /** Owner, 8 Dec: «ترجع تكلمهم من رقم 777… وتسوي فولو أب معاهم لو ما ردوا». */
-export const SUPPLIER_FOLLOWUP_ASK = 'They have not answered our last message for more than 12 hours. Write ONE short, polite follow-up that reminds them what we need and asks only for what is still missing (is it available, the price incl. VAT, how soon). Never repeat a question they already answered. Never write internal notes such as "no order, no payment".';
+export const SUPPLIER_FOLLOWUP_ASK = 'They have not answered our last message for more than 12 hours. Write ONE short, polite follow-up that reminds them what we need and asks only for what is still missing (did they find it, how much, do they deliver to our address). Never ask about VAT. Never repeat a question they already answered. Never write internal notes such as "no order, no payment".';
 const FOLLOWUP_MAX = 2;
 /** The request as the supplier may read it: Marsha's internal notes stay out. */
 export const outwardNeed = (need: string) => String(need ?? '').replace(/\s*No order,? no payment\.?/gi, '').trim();
@@ -239,6 +243,9 @@ export async function sweepSupplierFollowUps(now = new Date()): Promise<number> 
     }
     const last = s.lastOut ? new Date(s.lastOut).getTime() : 0;
     if (s.lastIn && new Date(s.lastIn).getTime() > last) continue; // they wrote last: the agent answers them
+    // A message to them is already waiting in the queue (e.g. the owner's 10 AM follow-up).
+    const queued = await pool.query(`SELECT 1 FROM ai_customer_queue WHERE status = 'pending' AND right(phone, 9) = right($1, 9) LIMIT 1`, [s.phone]).catch(() => ({ rowCount: 0 }));
+    if (queued.rowCount) continue;
     if (now.getTime() - last < WAIT || s.fups >= FOLLOWUP_MAX) continue;
     if (s.lastFup && now.getTime() - new Date(s.lastFup).getTime() < WAIT) continue;
     const open = s.in777 && now.getTime() - new Date(s.in777).getTime() < 23 * 3600 * 1000;
