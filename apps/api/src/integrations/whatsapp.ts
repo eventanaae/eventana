@@ -138,6 +138,8 @@ export interface InboundMessage {
   sourceHeadline: string | null;
   /** A photo / file / voice note attached to the message (owner, 29 Nov: Sheikha sees photos). */
   media?: { id: string; kind: string; mime: string | null; caption: string | null } | null;
+  /** The message this one replies to (swipe-reply), when WhatsApp says so. */
+  replyToId?: string | null;
 }
 
 /**
@@ -196,6 +198,7 @@ export function parseInbound(body: unknown): InboundMessage[] {
           text: String(text),
           timestamp: m.timestamp ? new Date(Number(m.timestamp) * 1000) : new Date(),
           ctwaClid: referral?.ctwa_clid ?? null,
+          replyToId: m.context?.id ? String(m.context.id) : null,
           toPhoneNumberId: (value as any)?.metadata?.phone_number_id ? String((value as any).metadata.phone_number_id) : null,
           sourceAdId: referral?.source_id ? String(referral.source_id) : null,
           sourceHeadline: referral?.headline ? String(referral.headline) : null,

@@ -15,8 +15,8 @@ describe('Sheikha covering for Marsha', () => {
     expect(await marshaAway(new Date('2026-12-07T19:30:00Z'))).toBe('night'); // Mon 23:30 Dubai
     expect(await marshaAway(new Date('2026-12-07T03:00:00Z'))).toBe('night'); // Mon 07:00 Dubai
     expect(await marshaAway(new Date('2026-12-07T05:30:00Z'))).toBe('night'); // Mon 09:30 Dubai (owner: 10 to 10)
-    expect(await marshaAway(new Date('2026-12-07T06:05:00Z'))).toBe(null); // Mon 10:05 Dubai
-    expect(await marshaAway(new Date('2026-12-07T10:00:00Z'))).toBe(null); // Mon 14:00 Dubai
+    expect(await marshaAway(new Date('2026-12-07T06:05:00Z'))).toBe('always'); // Mon 10:05 Dubai
+    expect(await marshaAway(new Date('2026-12-07T10:00:00Z'))).toBe('always'); // Mon 14:00 Dubai
   });
 
   it('never makes a link for an unknown package or theme, and never with a discount', async () => {

@@ -103,6 +103,18 @@ export type DryResult = { reply: string; team: string; actions: unknown[] };
 export async function ownerInbound(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: DryResult): Promise<void> {
   try {
     if (!msg.text.trim()) return;
+    // Owner, 8 Dec: her answer to a question Sheikha asked (a reply to it, or «#12: …») goes to that customer.
+    if (!dry) {
+      const sq = await import('./sheemQuestions.js');
+      const q = await sq.questionFor(msg.text, msg.replyToId ?? null).catch(() => null);
+      if (q) {
+        const line = await sq.handleOwnerAnswer(q);
+        const { sendWhatsAppText } = await import('../integrations/whatsapp.js');
+        const s = await sendWhatsAppText({ to: OWNER_PHONE, body: line, fromStaff: true });
+        if (s.ok) await (await import('./whatsappLeads.js')).recordOutboundMessage({ phone: OWNER_PHONE, body: line, messageId: s.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+        return;
+      }
+    }
     // Review 3 Dec: the owner often sends a few messages in a row (or a voice note + text) and got one
     // answer per message. Wait a few seconds; only the LAST message of a burst is answered, with all of it.
     const live = !dry && !String(msg.messageId).endsWith('-retry');

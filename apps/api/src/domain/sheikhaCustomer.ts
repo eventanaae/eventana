@@ -41,12 +41,13 @@ export const AUTO_GREETING_SQL = `COALESCE(o.body,'') NOT ILIKE 'أهلاً وس
  * answers customers herself. 'day_off' = Marsha's day off (from the schedule), 'night' = 22:00–10:00 Dubai.
  * Daytime chats that waited 30+ minutes are picked up by sweepLateCustomers().
  */
-export async function marshaAway(now = new Date()): Promise<'day_off' | 'night' | null> {
+export async function marshaAway(now = new Date()): Promise<'day_off' | 'night' | 'always'> {
   const { marshaOff, dubaiYmd } = await import('./staffDays.js');
   if ((await marshaOff(dubaiYmd(now)).catch(() => ({ off: false }))).off) return 'day_off';
   const h = new Date(now.getTime() + 4 * 3600 * 1000).getUTCHours();
   // Owner, 7 Dec: «شغله من 10 لين عشر» = 22:00 to 10:00.
-  return h >= 22 || h < 10 ? 'night' : null;
+  // Owner, 8 Dec: «ابغيها تكون شغالة طول الوقت… ترد على كل الكاستمر»: in the day too ('always').
+  return h >= 22 || h < 10 ? 'night' : 'always';
 }
 
 /** The three package cards the owner sends (owner, 7 Dec). Served by the customer site. */
@@ -442,7 +443,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       'LAYOUT (owner, 8 Dec: «لا تخلي الرد في باراجراف واحد»): a longer answer (options, prices, what is included) is never one block. Split it into short parts with an EMPTY LINE between them, each part starting with one fitting emoji (🎈 ✨ 🎀 🪑 …), one option per part; end with a short question. THEME_ONLY_AR is the model.',
       'GREETING (owner, 7 Dec): your FIRST reply of the day to her, if before 12:00 PM Dubai, starts with «صباح الخير»; later replies the same morning don\'t greet again. WhatsApp already sends the welcome, so never repeat «أهلاً وسهلاً بكم في إيفنتانا». If she has not written to us in the last 24 hours, call her by her name when you know it (from her booking, receipt or what she told us); if you don\'t know her name, «يا قلبي».',
       'HOW LONG: 1-2 short lines, except: the booking summary with the link (rule 6), an offer, or a price list she asked for. Don\'t repeat prices already sent unless she asks or it is the booking summary. Never invent, scale or "correct" a price.',
-      calendarLine(), '',
+      calendarLine(), '', await (await import('./sheemQuestions.js')).ownerAnswersText().catch(() => ''), '',
       'CUSTOMER BASICS (owner): We never phone customers: if she asks for a call, «حبيبتي ما نقدر نرد على الاتصالات، بس أنا معاج هني وأجاوبج على كل شي 💕». Never say something is done, noted, changed or booked unless the tool you called returned ok in this answer. No offers or discounts to companies. Never send photos or files without a warm line with them.', '',
       // Audit 8 Dec: the owner\'s sales rules apply to every customer answer, not only when Marsha is away.
       AWAY_SALES_RULES,
@@ -1010,39 +1011,9 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       } else { status = 'send_failed'; error = r.error ?? 'failed'; }
     }
     if (escalate) {
-      // Owner, 7 Dec: on Marsha's day off her questions go to Sheem (owner digest via Shamma), not to Marsha.
-      const { marshaOff } = await import('./staffDays.js');
-      const awayNow = mode === 'away' ? await marshaAway() : null;
-      // Night (or 'live' mode at night): hold it for the morning. Audit 8 Dec: between 09:00 and 10:00 the
-      // 09:00 reminder was already in the past and was dropped; and a morning that is Marsha's day off goes to Sheem.
-      const dh = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
-      const nightNow = awayNow === 'night' || (mode !== 'away' && (dh >= 22 || dh < 9));
-      if (nightNow) {
-        const { addReminder } = await import('./sheikha.js');
-        const d = new Date(Date.now() + 4 * 3600 * 1000);
-        if (d.getUTCHours() >= 22) d.setUTCDate(d.getUTCDate() + 1);
-        const morning = `${d.toISOString().slice(0, 10)} 09:00`;
-        const soon = new Date(Date.now() + 4 * 3600 * 1000 + 60_000).toISOString().slice(0, 16).replace('T', ' ');
-        const when = d.getUTCHours() >= 9 && d.getUTCHours() < 22 ? soon : morning;
-        const { marshaOff } = await import('./staffDays.js');
-        const offTomorrow = (await marshaOff(d.toISOString().slice(0, 10)).catch(() => ({ off: false }))).off;
-        const text = `Customer ${(await import('./sheikha.js')).tapNumber(String(msg.phone))} (night chat): ${escalate}`.slice(0, 600);
-        if (offTomorrow) {
-          const { queueOwnerDigest } = await import('./ownerTasks.js');
-          await queueOwnerDigest('📨 زبونة تحتاج رد (مارشا إجازة)', text).catch(() => {});
-        } else {
-          const ok = await addReminder(when, text).catch(() => false);
-          if (!ok) { const { sendBrief } = await import('./sheikha.js'); await sendBrief(text, 'Customer needs you').catch(() => {}); }
-        }
-      } else if ((await marshaOff().catch(() => ({ off: false }))).off && await sendToSheem(`📨 زبونة تحتاج رد (مارشا إجازة)\n${(await import('./sheikha.js')).tapNumber(String(msg.phone))}\n${escalate}`)) {
-        // Owner, 7 Dec («لما مارشا اوف شيخة تطرش لشيم»): straight to Sheem on WhatsApp, not the 5:30 meeting.
-      } else if ((await marshaOff().catch(() => ({ off: false }))).off) {
-        const { queueOwnerDigest } = await import('./ownerTasks.js');
-        await queueOwnerDigest('📨 زبونة تحتاج رد (مارشا إجازة)', `${(await import('./sheikha.js')).tapNumber(String(msg.phone))}: ${escalate}`).catch(() => {});
-      } else {
-        const { sendBrief } = await import('./sheikha.js');
-        await sendBrief(`Customer question for you (from 0777, ${(await import('./sheikha.js')).tapNumber(String(msg.phone))}):\n${escalate}`, 'Customer needs you').catch(() => {});
-      }
+      // Owner, 8 Dec: «أي شيء ما عرفت ترد عليه تكتب لي أنا… تقول إن الكاستمر سألتني كذا… شو أرد»: to Sheem,
+      // in short lines; at night it waits for 9 AM. Her answer comes back to the customer and is learned.
+      await (await import('./sheemQuestions.js')).askSheem(String(msg.phone), msg.text, escalate).catch((e) => console.error('[sheikha-customer] ask Sheem failed:', (e as Error).message));
     }
     await pool.query(`UPDATE ai_customer_replies SET reply=$2, escalation=$3, status=$4, error=$5 WHERE id=$1`, [id, finalReply, escalate || null, status, error]);
   } catch (err) {
