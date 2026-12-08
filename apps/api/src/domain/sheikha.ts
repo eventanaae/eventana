@@ -187,6 +187,22 @@ export async function designsBrief(): Promise<{ count: number; text: string }> {
   return { count: r.rows.length, text };
 }
 
+/**
+ * Owner, 9 Dec («شيخة تطرش لمارشا التصاميم والإكسبنس بشكل يومي وتسكرها أول بأول، مندتري من شيم»):
+ * the bank-inbox expenses waiting for approval go in the same 11:00 message, oldest first.
+ */
+export async function expensesBrief(): Promise<{ count: number; text: string }> {
+  const r = await pool.query<{ d: string; merchant: string | null; aed: string }>(`
+    SELECT to_char(posted_on,'DD Mon') AS d, merchant, to_char(amount_fils / 100.0, 'FM999,999,990.00') AS aed
+      FROM bank_transactions WHERE status = 'pending' AND COALESCE(direction,'debit') NOT IN ('in','credit')
+     ORDER BY posted_on, created_at`).catch(() => ({ rows: [] as { d: string; merchant: string | null; aed: string }[] }));
+  if (!r.rows.length) return { count: 0, text: '' };
+  const lines = r.rows.slice(0, 5).map((x) => `🔸 ${x.d} · ${x.merchant ?? 'unknown'} · AED ${x.aed}`);
+  if (r.rows.length > 5) lines.push(`🔸 +${r.rows.length - 5} more`);
+  return { count: r.rows.length, text: [`🧾 Expenses waiting for approval: ${r.rows.length} (oldest first, please close them today):`, lines.join('\n'),
+    'Finance > Expenses > Expenses needing approval. Add the invoice number and every item on the invoice (VAT).'].join('\n') };
+}
+
 /** Mark every open design task of an event done (Marsha said its designs are finished). */
 export async function markDesignsDone(eventId: string): Promise<number> {
   const { completePrepTask } = await import('./prep.js');
@@ -224,13 +240,15 @@ export async function sweepDesignsBrief(): Promise<void> {
     const now = new Date(Date.now() + 4 * 3600 * 1000);
     if (now.getUTCHours() !== 11 || (await (await import('./staffDays.js')).marshaOff()).off) return;
     const sent = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'out' AND right(phone, 9) = '564500777'
-        AND (body LIKE 'Hi Marsha ☀️ These parties%' OR body LIKE '✏️ Designs not done yet%') AND created_at > now() - interval '20 hours' LIMIT 1`);
+        AND (body LIKE 'Hi Marsha ☀️ These parties%' OR body LIKE '✏️ Designs not done yet%' OR body LIKE '🧾 Expenses waiting for approval%') AND created_at > now() - interval '20 hours' LIMIT 1`);
     if (sent.rows.length) return;
     // Review 3 Dec: claim the day first so overlapping sweeps can never send it twice.
     const claim = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`designs_brief_${now.toISOString().slice(0, 10)}`]).catch(() => ({ rowCount: 0 }));
     if (!claim.rowCount) return;
     const b = await designsBrief();
-    if (b.count) await sendBrief(b.text, 'Designs not done yet ✏️');
+    const x = await expensesBrief();
+    const text = [b.count ? b.text : '', x.count ? x.text : ''].filter(Boolean).join('\n\n');
+    if (text) await sendBrief(`${text}\n\n(Sheem: mandatory, every day)`, b.count ? 'Designs and expenses ✏️🧾' : 'Expenses to approve 🧾');
   } catch (err) {
     console.error('[sheikha] designs brief failed:', (err as Error).message);
   }
