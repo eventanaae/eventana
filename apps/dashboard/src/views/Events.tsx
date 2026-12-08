@@ -18,7 +18,7 @@ const PHASES = [
  * Event Details page opens from Today, Schedule or here — always by id.
  * Mobile shows compact cards; wide screens keep the scannable table.
  */
-export function Events({ onOpenEvent }: { onOpenEvent: (id: string) => void }) {
+export function Events({ onOpenEvent, role }: { onOpenEvent: (id: string) => void; role?: string }) {
   const [events, setEvents] = useState<any[] | null>(null);
   const [needsReview, setNeedsReview] = useState<any[]>([]);
   const [q, setQ] = useState('');
@@ -28,8 +28,9 @@ export function Events({ onOpenEvent }: { onOpenEvent: (id: string) => void }) {
     // Fall back to an empty list on failure (a toast already shows the error) so
     // a transient load failure doesn't leave the whole Events tab spinning forever.
     api.events().then(setEvents).catch(() => setEvents([]));
-    api.needsReview().then(setNeedsReview).catch(() => setNeedsReview([]));
-  }, []);
+    // Orders in review are Manager + Owner on the server — employees got a 403 here.
+    if (role === 'owner' || role === 'manager') api.needsReview().then(setNeedsReview).catch(() => setNeedsReview([]));
+  }, [role]);
 
   if (!events) return <Spinner />;
 
@@ -223,11 +224,19 @@ export function EventDrawer({ eventId, onClose, role }: { eventId: string; onClo
   const [replyBusy, setReplyBusy] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
 
+  // A failed load (event deleted/cancelled since the notification, no signal and
+  // no saved copy) used to leave an endless spinner with no way to tell why.
+  const [loadError, setLoadError] = useState<string | null>(null);
   const load = async () => {
-    const d = await api.event(eventId);
-    setData(d);
+    try {
+      const d = await api.event(eventId);
+      setData(d);
+      setLoadError(null);
+    } catch (e: any) {
+      setLoadError(e?.message || 'Could not open this event.');
+    }
   };
-  useEffect(() => { load(); }, [eventId]);
+  useEffect(() => { void load(); }, [eventId]);
 
   // Upload one or more design reference images → append them to the booking's
   // reference set. Accepts a multi-select so the whole set goes up in one go.
@@ -277,7 +286,16 @@ export function EventDrawer({ eventId, onClose, role }: { eventId: string; onClo
         onClick={(e) => e.stopPropagation()}
         style={{ width: 'min(680px, 100vw)', maxWidth: '100vw', background: C.bg, height: '100dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', padding: 18, paddingBottom: 'calc(120px + env(safe-area-inset-bottom))' }}
       >
-        {!data ? (
+        {!data && loadError ? (
+          <div style={{ padding: '40px 10px', textAlign: 'center' }}>
+            <div style={{ ...fredoka(17), marginBottom: 8 }}>Couldn’t open this event</div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: C.muted, lineHeight: 1.6, marginBottom: 16 }}>{loadError}</div>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+              <Button onClick={() => { setLoadError(null); void load(); }}>Try again</Button>
+              <Button tone="ghost" onClick={onClose}>Close</Button>
+            </div>
+          </div>
+        ) : !data ? (
           <Spinner />
         ) : (
           <>
@@ -675,7 +693,7 @@ export function EventDrawer({ eventId, onClose, role }: { eventId: string; onClo
                         borderRadius: 12, maxWidth: '80%',
                       }}
                     >
-                      {m.body}
+                      <div dir="auto" style={{ whiteSpace: 'pre-wrap' }}>{m.body}</div>
                       <div style={{ fontSize: 9.5, color: C.muted, marginTop: 3, display: 'flex', gap: 8, justifyContent: 'space-between' }}>
                         <span>{m.author ?? 'Customer'}</span>
                         {m.sender === 'team' && canManage && (

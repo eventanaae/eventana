@@ -16,10 +16,12 @@ export function Today({ onOpenEvent, onOpenShop, onGoto, staffName, role }: { on
   const [data, setData] = useState<any>(null);
   const [brief, setBrief] = useState<any>(null);
 
-  const load = () => api.today().then(setData).catch(() => setData({ events: [], shopOrders: [] }));
+  // A failed refresh keeps what is on screen — it used to wipe the list and
+  // claim "No parties today" whenever one 30s refresh failed.
+  const load = () => api.today().then(setData).catch(() => setData((d: any) => d ?? { events: [], shopOrders: [], loadFailed: true }));
   useEffect(() => {
     load();
-    const timer = setInterval(load, 30_000);
+    const timer = setInterval(() => { if (!document.hidden) load(); }, 30_000);
     return () => clearInterval(timer);
   }, []);
   // Morning brief (owner/manager only) — birthdays, who's off, what needs attention.
@@ -54,7 +56,9 @@ export function Today({ onOpenEvent, onOpenShop, onGoto, staffName, role }: { on
   const partOfDay = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const first = (staffName || '').trim().split(/\s+/)[0] || 'there';
   const dateLine = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-  const line = todays.length > 0
+  const line = data.loadFailed
+    ? 'Couldn’t load the events right now — check the connection, it retries on its own.'
+    : todays.length > 0
     ? `${todays.length} ${todays.length === 1 ? 'celebration' : 'celebrations'} on today — let's make them magical ✨`
     : next
       ? "No parties today — a good day to get ahead 💐"
@@ -298,7 +302,7 @@ function RatingsOnYourEvents({ onOpenEvent }: { onOpenEvent: (id: string) => voi
   useEffect(() => {
     const load = () => api.alerts().then((d) => setRatings(d.recentRatings ?? [])).catch(() => setRatings([]));
     load();
-    const t = setInterval(load, 60_000);
+    const t = setInterval(() => { if (!document.hidden) load(); }, 60_000);
     return () => clearInterval(t);
   }, []);
   if (!ratings || ratings.length === 0) return null;
@@ -316,7 +320,7 @@ function RatingsOnYourEvents({ onOpenEvent }: { onOpenEvent: (id: string) => voi
             <div style={{ fontSize: 13, fontWeight: 800, color: C.ink, marginTop: 4 }}>{evType}</div>
             {r.customer && <div style={{ fontSize: 11.5, fontWeight: 600, color: C.muted }}>by {r.customer}</div>}
             {r.theme_name && <div style={{ fontSize: 11.5, fontWeight: 700, color: C.pinkDeep, marginTop: 3 }}>🎨 {r.theme_name}</div>}
-            {r.feedback && <div style={{ fontSize: 12, fontWeight: 600, color: C.ink, lineHeight: 1.4, marginTop: 3 }}>“{r.feedback}”</div>}
+            {r.feedback && <div dir="auto" style={{ fontSize: 12, fontWeight: 600, color: C.ink, lineHeight: 1.4, marginTop: 3 }}>“{r.feedback}”</div>}
           </div>
         );
       })}
@@ -331,10 +335,11 @@ function RatingsOnYourEvents({ onOpenEvent }: { onOpenEvent: (id: string) => voi
  */
 function CustomerVoices({ onGoto, onOpenEvent, role }: { onGoto: (v: View) => void; onOpenEvent: (id: string) => void; role?: string }) {
   const [rows, setRows] = useState<any[] | null>(null);
-  useEffect(() => { api.customerFeedback(5).then((r) => setRows(r.rows)).catch(() => setRows([])); }, []);
-  if (!rows || rows.length === 0) return null;
-  // The full Review Report page is owner/manager only — hide the link for the team.
+  // Customer names + written feedback are owner/manager only on the server
+  // (/api/admin/customer-feedback 403s everyone else), so don't ask for the team.
   const canOpenReport = role === 'owner' || role === 'manager';
+  useEffect(() => { if (canOpenReport) api.customerFeedback(5).then((r) => setRows(r.rows)).catch(() => setRows([])); }, [canOpenReport]);
+  if (!canOpenReport || !rows || rows.length === 0) return null;
   return (
     <Panel title="💬 What customers say about our events">
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -361,7 +366,7 @@ export function FeedbackCard({ r, onOpen }: { r: any; onOpen?: () => void }) {
         <span style={{ flex: 1 }} />
         <span style={{ fontSize: 10.5, fontWeight: 700, color: C.muted }}>{r.date}</span>
       </div>
-      <div style={{ fontSize: 13, fontWeight: 600, color: C.ink, lineHeight: 1.5 }}>“{r.feedback}”</div>
+      <div dir="auto" style={{ fontSize: 13, fontWeight: 600, color: C.ink, lineHeight: 1.5 }}>“{r.feedback}”</div>
       <div style={{ fontSize: 11, fontWeight: 700, color: C.pinkDeep, marginTop: 6 }}>
         — {r.event_for ? `${r.event_for}'s party` : r.customer}{r.customer && r.event_for ? ` · ${r.customer}` : ''}
       </div>
@@ -519,7 +524,7 @@ function StaffUpdates({ onOpenEvent }: { onOpenEvent: (id: string) => void }) {
   useEffect(() => {
     const load = () => api.alerts().then(setData).catch(() => setData({ prepAtRisk: [], lowStock: [], recentRatings: [] }));
     load();
-    const t = setInterval(load, 30_000);
+    const t = setInterval(() => { if (!document.hidden) load(); }, 30_000);
     return () => clearInterval(t);
   }, []);
   if (!data) return <Spinner />;
@@ -607,7 +612,7 @@ function ManagerHomeAlerts({ onOpenEvent }: { onOpenEvent: (id: string) => void 
     // ones with open slots), so the owner sees the full to-staff list. (#12)
     api.needsStaffing().then(setStaffing).catch(() => setStaffing([]));
   };
-  useEffect(() => { load(); const t = setInterval(load, 30_000); return () => clearInterval(t); }, []);
+  useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden) load(); }, 30_000); return () => clearInterval(t); }, []);
   if (!data || data.scoped) return null;
   const leave = data.pendingLeave ?? [];
   const rowS: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', borderTop: `1px solid ${C.lineSoft}` };

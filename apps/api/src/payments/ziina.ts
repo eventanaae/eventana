@@ -129,7 +129,11 @@ export class ZiinaProvider implements PaymentProvider {
   ): boolean {
     const secret = this.cfg.webhookSecret;
     if (!secret) return false;
+    // Production deliveries carry the HMAC in `X-Hmac-Signature` (194 Ziina
+    // webhooks Aug–Dec 2026 were all rejected because only the names below were
+    // read). The older names stay accepted; every one still needs the secret.
     const sent =
+      headerValue(headers, 'x-hmac-signature') ??
       headerValue(headers, 'ziina-signature') ??
       headerValue(headers, 'x-ziina-signature') ??
       headerValue(headers, 'ziina-webhook-signature') ??

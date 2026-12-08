@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Badge, Button, C, money, Panel, Spinner } from '../ui';
+import { toAsciiDigits } from '../locale';
 
 /**
  * Every rule Eventana operates by, editable here. The customer app reads
@@ -100,7 +101,7 @@ export function Settings({ role }: { role?: string }) {
                 inputMode="decimal"
                 value={moneyText[r.key] ?? ''}
                 onChange={(e) =>
-                  setMoneyText({ ...moneyText, [r.key]: e.target.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1') })
+                  setMoneyText({ ...moneyText, [r.key]: toAsciiDigits(e.target.value).replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1') })
                 }
                 style={inputStyle}
               />
@@ -115,7 +116,7 @@ export function Settings({ role }: { role?: string }) {
               </label>
               <input
                 value={draft[r.key] ?? ''}
-                onChange={(e) => setDraft({ ...draft, [r.key]: e.target.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1') })}
+                onChange={(e) => setDraft({ ...draft, [r.key]: toAsciiDigits(e.target.value).replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1') })}
                 style={inputStyle}
               />
               <div style={helpStyle}>{r.help}</div>
@@ -144,19 +145,21 @@ export function Settings({ role }: { role?: string }) {
                 <input
                   value={zoneDraft[z.emirate] ?? ''}
                   placeholder="Fee (AED)"
-                  onChange={(e) => setZoneDraft({ ...zoneDraft, [z.emirate]: e.target.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1') })}
+                  onChange={(e) => setZoneDraft({ ...zoneDraft, [z.emirate]: toAsciiDigits(e.target.value).replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1') })}
                   style={{ ...inputStyle, flex: 1, minWidth: 0, marginTop: 0 }}
                 />
                 <Button
                   tone="ghost"
                   style={{ padding: '9px 14px', fontSize: 11.5 }}
                   onClick={async () => {
-                    const raw = zoneDraft[z.emirate];
-                    // '' = clear the fee (intended). Any other non-numeric value
-                    // (e.g. a lone ".") must NOT silently blank the fee.
-                    if (raw !== '' && !Number.isFinite(Number(raw))) { setSaved('Enter a valid fee amount.'); return; }
+                    const raw = zoneDraft[z.emirate] ?? '';
+                    // The API keeps the current fee when it gets null (COALESCE), so
+                    // an empty box never cleared anything — it just said "updated".
+                    if (raw === '') { setSaved('Type the new fee first — an empty box leaves the fee as it is.'); setTimeout(() => setSaved(null), 4000); return; }
+                    // Any non-numeric value (e.g. a lone ".") must NOT be sent.
+                    if (!Number.isFinite(Number(raw))) { setSaved('Enter a valid fee amount.'); return; }
                     try {
-                      await api.saveZone(z.emirate, { feeFils: raw === '' ? null : Math.round(Number(raw) * 100) });
+                      await api.saveZone(z.emirate, { feeFils: Math.round(Number(raw) * 100) });
                       setSaved(`${z.zoneName} delivery fee updated.`);
                       load();
                     } catch {

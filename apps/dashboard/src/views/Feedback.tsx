@@ -84,7 +84,7 @@ export function Feedback({ onBack, onOpenEvent }: { onBack: () => void; onOpenEv
                       </div>
                       <div style={{ fontSize: 11.5, fontWeight: 700, color: C.muted }}>👥 Team: {r.team || '—'}</div>
                       {r.feedback && (
-                        <div style={{ marginTop: 2, fontSize: 13, color: C.ink, background: C.pinkSoft, borderRadius: 10, padding: '8px 11px', lineHeight: 1.55 }}>
+                        <div dir="auto" style={{ marginTop: 2, fontSize: 13, color: C.ink, background: C.pinkSoft, borderRadius: 10, padding: '8px 11px', lineHeight: 1.55 }}>
                           “{r.feedback}”
                         </div>
                       )}

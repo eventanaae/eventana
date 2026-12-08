@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { C, fredoka, Panel, Spinner, Badge, Button } from '../ui';
 import { Empty } from './Today';
-import { dubaiToday } from '../locale';
+import { dubaiToday, parseNumber, toAsciiDigits } from '../locale';
 
 /**
  * Part-timer & driver tracker (owner/manager). This month's clown/face-paint
@@ -26,7 +26,7 @@ function PayButton({ kind, name, balanceFils, month, paid, paidDisplay, onPaid }
   if (paid) return <span style={{ fontSize: 11.5, fontWeight: 800, color: C.green }}>✓ Paid {paidDisplay}</span>;
   if (!open) return <Button onClick={() => { setErr(null); setAmt(balanceFils > 0 ? String(balanceFils / 100) : ''); setOpen(true); }} style={{ padding: '5px 12px', fontSize: 11.5 }}>💵 Pay</Button>;
   const submit = async () => {
-    const fils = Math.round(Number(String(amt).replace(/,/g, '')) * 100);
+    const fils = Math.round(parseNumber(amt) * 100);
     if (!Number.isFinite(fils) || fils <= 0) { setErr('Enter a valid amount'); return; }
     setBusy(true); setErr(null);
     try {
@@ -304,8 +304,8 @@ function DeliveryRow({ d, onChange }: { d: any; onChange: () => void }) {
     onChange();
   };
   const savePrice = async () => {
-    const t = String(p).replace(/,/g, '').trim();
-    const fils = t === '' ? null : Math.round(Number(t) * 100);
+    const t = String(p).trim();
+    const fils = t === '' ? null : Math.round(parseNumber(t) * 100);
     if (t !== '' && !Number.isFinite(fils as number)) return;
     if (isEvent) await api.setEventDelivery(realId, { priceFils: fils }); else await api.updateDelivery(realId, { priceFils: fils });
     setPOpen(false); onChange();
@@ -354,7 +354,7 @@ function DeliveryForm({ onAdded }: { onAdded: () => void }) {
     try {
       await api.addManualDelivery({
         date: f.date, driverName: f.driverName.trim() || undefined, driverType: f.driverType, emirate: f.emirate || undefined,
-        truck: f.truck || undefined, priceFils: f.price.trim() ? Math.round(Number(f.price) * 100) : undefined,
+        truck: f.truck || undefined, priceFils: f.price.trim() && Number.isFinite(parseNumber(f.price)) ? Math.round(parseNumber(f.price) * 100) : undefined,
       });
       setF({ date: dubaiToday(), driverName: '', driverType: 'external', emirate: '', truck: '', price: '' });
       setOpen(false); onAdded();
@@ -376,7 +376,7 @@ function DeliveryForm({ onAdded }: { onAdded: () => void }) {
         {(['small', 'big'] as const).map((t) => (
           <button key={t} onClick={() => setF({ ...f, truck: f.truck === t ? '' : t })} style={{ border: `1px solid ${f.truck === t ? C.pink : C.line}`, background: f.truck === t ? C.pink : '#fff', color: f.truck === t ? '#fff' : C.muted2, borderRadius: 9, padding: '7px 11px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>{t}</button>
         ))}
-        <input placeholder="Price AED (optional)" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value.replace(/[^\d.]/g, '') })} style={{ ...inp, width: 130 }} />
+        <input placeholder="Price AED (optional)" value={f.price} onChange={(e) => setF({ ...f, price: toAsciiDigits(e.target.value).replace(/[^\d.]/g, '') })} style={{ ...inp, width: 130 }} />
       </div>
       <div style={{ display: 'flex', gap: 8 }}>
         <Button onClick={submit} disabled={busy}>{busy ? 'Adding…' : '✓ Add delivery'}</Button>

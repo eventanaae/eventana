@@ -68,6 +68,29 @@ export async function findLeadForBooking(phone: string | null | undefined, at: D
   };
 }
 
+/**
+ * The receipt's customer for phone/email. By id; by name only when exactly ONE
+ * historical customer has that name — a name shared by two people must never send
+ * one person's phone and email to Meta for another's purchase.
+ */
+const RECEIPT_CUSTOMER_JOIN = `LEFT JOIN LATERAL (
+         SELECT x.phone, x.email FROM historical_customers x WHERE x.id = r.customer_id
+         UNION ALL
+         SELECT max(x.phone), max(x.email) FROM historical_customers x
+          WHERE r.customer_id IS NULL AND lower(x.full_name) = lower(r.customer_name)
+         HAVING count(*) = 1
+         LIMIT 1
+       ) hc ON TRUE`;
+
+/** True when the order was already reported to Meta (old path: a 'reported' audit row). */
+async function alreadyReportedByOrder(orderId: string): Promise<boolean> {
+  const { rows } = await pool.query(
+    `SELECT 1 FROM payment_events WHERE order_id = $1 AND provider = 'meta_capi' AND new_status = 'reported' LIMIT 1`,
+    [orderId],
+  );
+  return rows.length > 0;
+}
+
 export type PurchaseOutcome =
   | { status: 'sent'; leadId: number | null; actionSource: string }
   | { status: 'failed'; leadId: number | null; error: string }
@@ -116,6 +139,12 @@ export async function reportBookingPurchase(args: {
   // order's stored attribution is dropped.
   const ctwaClid = lead?.ctwaClid ?? null;
   const wabaId = ctwaClid ? await wabaId0777() : null;
+
+  // Orders reported by the earlier Meta path (before meta_purchase_reports existed)
+  // carry a 'reported' audit row. Meta only de-duplicates the same event_id for
+  // 48 hours, so a later send (a backfill, a paid->captured transition, a manual
+  // re-attribution) would count the booking twice.
+  if (args.orderId && (await alreadyReportedByOrder(args.orderId))) return { status: 'duplicate', leadId };
 
   // 2. Claim the booking. A row already 'sent' (or being sent) means another path
   //    reported it: never twice. A 'failed' row is retried a few times.
@@ -173,8 +202,7 @@ export async function reportReceiptPurchase(receiptId: number): Promise<Purchase
     `SELECT r.id, r.order_id, r.event_id, r.source, r.total_fils, r.refunded_fils, r.customer_name, r.created_at,
             hc.phone, hc.email
        FROM finance_receipts r
-       LEFT JOIN historical_customers hc
-         ON hc.id = r.customer_id OR (r.customer_id IS NULL AND lower(hc.full_name) = lower(r.customer_name))
+       ${RECEIPT_CUSTOMER_JOIN}
       WHERE r.id = $1
       LIMIT 1`,
     [receiptId],
@@ -204,10 +232,13 @@ export async function reportReceiptPurchase(receiptId: number): Promise<Purchase
 export async function backfillRecentPurchases(days = 7): Promise<Array<{ key: string; outcome: PurchaseOutcome }>> {
   const d = Math.min(Math.max(1, Math.floor(days)), 7);
   const { rows } = await pool.query(
-    `SELECT r.id, r.order_id, r.event_id, r.total_fils, r.refunded_fils, r.customer_name, r.created_at, hc.phone, hc.email
+    `SELECT r.id, COALESCE(r.order_id, e.order_id) AS order_id, r.event_id, r.total_fils, r.refunded_fils, r.customer_name, r.created_at, hc.phone, hc.email
        FROM finance_receipts r
-       LEFT JOIN historical_customers hc
-         ON hc.id = r.customer_id OR (r.customer_id IS NULL AND lower(hc.full_name) = lower(r.customer_name))
+       -- An Ops receipt's booking order hangs off its EVENT (receipt.order_id stays
+       -- NULL); that order is what the payment / manual-attribution paths report,
+       -- so the backfill must use the same key or Meta counts the booking twice.
+       LEFT JOIN events e ON e.id = r.event_id
+       ${RECEIPT_CUSTOMER_JOIN}
       WHERE r.created_at > now() - ($1 || ' days')::interval + interval '1 hour'
         AND COALESCE(r.source,'') <> 'quickbooks'
         AND r.total_fils - COALESCE(r.refunded_fils,0) > 0

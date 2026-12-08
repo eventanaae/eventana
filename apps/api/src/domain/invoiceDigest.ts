@@ -14,14 +14,20 @@ export function invoiceDigestDue(now: Date, marshaOffToday: boolean, lastSentDay
   if (lastSentDay === day) return false;
   if (d.getUTCHours() < 10 || (d.getUTCHours() === 10 && d.getUTCMinutes() < 30) || d.getUTCHours() >= 18) return false;
   if (marshaOffToday) return false;
-  const dow = d.getUTCDay();
-  if (DAYS.includes(dow)) return true;
-  // The planned day was Marsha's day off: send on the next working day instead.
-  const prev = (dow + 6) % 7;
-  if (!DAYS.includes(prev)) return false;
-  if (!lastSentDay) return true;
-  const yesterday = new Date(d.getTime() - 86400000).toISOString().slice(0, 10);
-  return lastSentDay < yesterday;
+  // The latest planned day (Mon or Thu) up to today. It is owed until a digest
+  // goes out on or after it, so a missed one (Marsha off two days running, a
+  // failed send) goes on her next working day instead of being dropped until the
+  // next planned day. The old rule only tried "the day after", so e.g. a Thursday
+  // missed because Marsha was off Thursday AND Friday was never sent. A catch-up
+  // waits when tomorrow is a planned day anyway (twice a week, never back to back).
+  if (!DAYS.includes(d.getUTCDay()) && DAYS.includes((d.getUTCDay() + 1) % 7)) return false;
+  for (let back = 0; back < 7; back++) {
+    const cand = new Date(d.getTime() - back * 86_400_000);
+    if (!DAYS.includes(cand.getUTCDay())) continue;
+    const planned = cand.toISOString().slice(0, 10);
+    return !lastSentDay || lastSentDay < planned;
+  }
+  return false;
 }
 
 export function invoiceDigestText(rows: Array<{ number: string; customer: string; balance: number; due: string | null; daysLate: number | null }>): string {
@@ -49,11 +55,14 @@ export async function sweepInvoiceDigest(now = new Date()): Promise<boolean> {
        FROM finance_invoices WHERE total_fils > amount_paid_fils AND COALESCE(status, '') NOT IN ('void', 'cancelled')
       ORDER BY due_date NULLS LAST, number`);
   const day = new Date(now.getTime() + 4 * 3600 * 1000).toISOString().slice(0, 10);
-  await pool.query(`INSERT INTO settings (key, value) VALUES ('invoice_digest_day', to_jsonb($1::text)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [day]);
-  if (!r.rowCount) return false;
+  const stamp = () => pool.query(`INSERT INTO settings (key, value) VALUES ('invoice_digest_day', to_jsonb($1::text)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [day]);
+  if (!r.rowCount) { await stamp(); return false; }
   const body = invoiceDigestText(r.rows.map((x) => ({ number: x.number, customer: x.customer, balance: Number(x.balance), due: x.due, daysLate: x.days_late })));
   const { sendWhatsAppText } = await import('../integrations/whatsapp.js');
   const { COMPANY } = await import('./sheikha.js');
   const s = await sendWhatsAppText({ to: COMPANY, body: body.slice(0, 3800), fromStaff: true, allowCompanyPhone: true }).catch(() => ({ ok: false }));
+  // Stamp only a digest that went out: a failed send is tried again on the next
+  // sweep (the day used to be stamped first, so one WhatsApp error lost it).
+  if (s.ok) await stamp();
   return s.ok;
 }

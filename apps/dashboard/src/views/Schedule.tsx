@@ -50,7 +50,7 @@ export function Schedule({
       </div>
 
       {mode === 'mine' && <MyEvents onOpenEvent={onOpenEvent} />}
-      {mode === 'all' && canSeeAll && <Events onOpenEvent={onOpenEvent} />}
+      {mode === 'all' && canSeeAll && <Events onOpenEvent={onOpenEvent} role={role} />}
       {mode === 'tasks' && <Tasks role={role} />}
     </div>
   );

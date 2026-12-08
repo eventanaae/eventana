@@ -52,7 +52,11 @@ export async function notifyOwnerCampaign(id: number | string): Promise<void> {
     await queueOwnerDigest(`📣 حملة تنتظر موافقتج (رقم ${c.id})`, body).catch(() => {});
     return;
   }
-  const t = await sendWhatsAppText({ to: OWNER_PHONE, body, fromStaff: true }).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
+  // Night sweep 8 Dec: a text outside the 4077 24-hour window is accepted then dropped (131047): use the template.
+  const { mainLineWindowOpen } = await import('./ownerWindow.js');
+  const t = (await mainLineWindowOpen(OWNER_PHONE))
+    ? await sendWhatsAppText({ to: OWNER_PHONE, body, fromStaff: true }).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }))
+    : ({ ok: false } as { ok: boolean; messageId?: string });
   if (t.ok) {
     const { recordOutboundMessage } = await import('./whatsappLeads.js');
     await recordOutboundMessage({ phone: OWNER_PHONE, body, messageId: (t as any).messageId ?? null, sentBy: 'agent' }).catch(() => {});
