@@ -647,9 +647,15 @@ async function themeOnlyFastReply(msg: InboundMessage, id: string | number): Pro
   const ar = c.ar || /[\u0621-\u064A]/.test(msg.text);
   const text = ar ? `${c.salaam ? 'وعليكم السلام حبيبتي 💕' : 'هلا يا قلبي 💕'}\n${THEME_ONLY_AR}` : `Hi dear 💕\n${THEME_ONLY_EN}`;
   const { sendFrom0777 } = await import('../integrations/d360.js');
-  const a = await sendFrom0777(msg.phone, text);
-  if (a.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
-    [msg.phone, a.messageId ?? `sheikha-${id}-themeonly`, text]).catch(() => {});
+  let a: { ok: boolean; messageId?: string } = { ok: false };
+  const parts = splitForWhatsApp(text);
+  for (let i = 0; i < parts.length; i++) {
+    if (i) await new Promise((ok) => setTimeout(ok, 1500));
+    a = await sendFrom0777(msg.phone, parts[i]!);
+    if (!a.ok) break;
+    await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+      [msg.phone, a.messageId ?? `sheikha-${id}-themeonly-${i}`, parts[i]]).catch(() => {});
+  }
   await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, text, a.ok ? 'sent' : 'send_failed']);
   return true;
 }
@@ -863,6 +869,23 @@ async function locationFastReply(msg: InboundMessage, id: string | number): Prom
   return true;
 }
 
+/** Owner, 8 Dec («لا تطرش فقرة وايد طويل… تطرش مسج بعدين مسج ثاني»): split at blank lines into short messages. */
+export function splitForWhatsApp(text: string, max = 280): string[] {
+  const t = String(text ?? '').trim();
+  if (t.length <= max + 60) return [t];
+  let paras = t.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+  if (paras.length < 2) paras = t.split(/\n/).map((x) => x.trim()).filter(Boolean);
+  if (paras.length < 2) return [t];
+  const out: string[] = [];
+  for (const p of paras) {
+    const last = out[out.length - 1];
+    if (last !== undefined && last.length + p.length + 2 <= max) out[out.length - 1] = `${last}\n\n${p}`;
+    else out.push(p);
+  }
+  // At most 4 messages: the rest joins the last one.
+  return out.length > 4 ? [...out.slice(0, 3), out.slice(3).join('\n\n')] : out;
+}
+
 /** Called for every customer message that reached 0777. Never throws. */
 export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?: boolean; force?: boolean } = {}): Promise<void> {
   try {
@@ -1013,11 +1036,16 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       if (cards) finalReply = shortPackagesQuestion(arabic, /صباح الخير|good morning/i.test(reply));
     }
     if (finalReply) {
-      const r = await sendFrom0777(msg.phone, finalReply);
-      if (r.ok) {
-        await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
-          [msg.phone, r.messageId ?? `sheikha-${id}`, finalReply]).catch(() => {});
-      } else { status = 'send_failed'; error = r.error ?? 'failed'; }
+      // Owner, 8 Dec: a long message goes as two or three short ones.
+      const parts = splitForWhatsApp(finalReply);
+      for (let i = 0; i < parts.length; i++) {
+        if (i) await new Promise((ok) => setTimeout(ok, 1500));
+        const r = await sendFrom0777(msg.phone, parts[i]!);
+        if (r.ok) {
+          await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+            [msg.phone, r.messageId ?? `sheikha-${id}-${i}`, parts[i]]).catch(() => {});
+        } else { status = 'send_failed'; error = r.error ?? 'failed'; break; }
+      }
     }
     if (escalate) {
       // Owner, 8 Dec: «أي شيء ما عرفت ترد عليه تكتب لي أنا… تقول إن الكاستمر سألتني كذا… شو أرد»: to Sheem,
@@ -1102,7 +1130,7 @@ export async function sendToSheem(text: string): Promise<boolean> {
   const { sendWhatsAppText, sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
   // Audit 8 Dec: the window that matters is the one on the line this goes out from (not 0777).
   const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = right($1, 9) AND COALESCE(line,'') <> '0777' AND created_at > now() - interval '23 hours' LIMIT 1`, [OWNER_PHONE]).catch(() => ({ rows: [] }));
-  const one = (x: string) => x.replace(/\s*\n+\s*/g, ' • ').trim().slice(0, 900);
+  const one = (x: string) => x.replace(/\s*\n+\s*/g, ' 🔸 ').trim().slice(0, 900);
   const r = open24.rows.length
     ? await sendWhatsAppText({ to: OWNER_PHONE, body: text.slice(0, 1500), fromStaff: true })
     : await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['شيم', 'شيخة 🌸', one(text)], fromStaff: true });
