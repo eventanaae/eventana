@@ -87,6 +87,7 @@ By topic. Newest wins; replaced lines stay as «superseded» notes.
   9. Ad budget: the owner allows raising it per the ads expert's (Hamdan's) evidence-based recommendation. Hamdan decides within his documented criteria (measured cost per booking, operations capacity confirmed by Marsha/Sheikha) and Shamma informs the owner in one line before the change takes effect.
 
 ### Marketing / Instagram
+- ADS STRATEGY (owner, 8 Dec, «نعتمد استراتيجية واحدة»): the ONE ads strategy is the API file raw/office/ads/STRATEGY.md (GET /api/team/files?path=raw/office/ads/STRATEGY.md). Read it before any ads work; it wins over every older ads rule below and over any skill text. Hamdan runs it, Rashid follows it up, nobody waits for Sheem to chase.
 - META ADS (owner, 8 Dec, replaces the 2,000 AED monthly cap, «Instagram only» and any rule below that differs):
   1. Daily budget is never below 75 AED (owner: «60 درهم ما قاعد يجيب لنا شيء»). Set 8 Dec. Going above 75 still needs her yes.
   2. Targeting = the setup that brought customers (Nov: 7.9 AED per chat vs 11.7 Instagram-only): women 18–65, UAE, Advantage+ audience ON, automatic placements (Facebook + Instagram). Never narrow it back without her yes.
