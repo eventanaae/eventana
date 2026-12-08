@@ -77,12 +77,24 @@ async function sweepCustomerQueueOnce(): Promise<void> {
     try {
       const photos = !m.template && m.text.startsWith('{"photos"') ? (JSON.parse(m.text) as { photos: string[]; text: string }) : null;
       if (photos) {
-        // Owner, 30 Nov: Marsha's photos forwarded at the time she chose, her message first.
+        // Owner, 8 Dec («يوم تطرش أول شي الصور وبعدين تقول»): the photos first, then the message
+        // once WhatsApp has them. A retry after the photos went sends only the message.
         const { sendImage0777 } = await import('../integrations/d360.js');
-        r = photos.text ? await sendFrom0777(m.phone, photos.text) : { ok: true };
-        // Review 3 Dec: once the text went, a retry sends only the photos (no second copy of the text).
-        if (r.ok && photos.text) await pool.query(`UPDATE ai_customer_queue SET text = $2 WHERE id = $1`, [m.id, JSON.stringify({ photos: photos.photos, text: '' })]).catch(() => {});
-        for (const u of photos.photos) { if (!r.ok) break; await new Promise((ok) => setTimeout(ok, 1500)); r = await sendImage0777(m.phone, u); }
+        r = { ok: true };
+        const shot: Array<string | undefined> = [];
+        for (const u of photos.photos) {
+          if (shot.length) await new Promise((ok) => setTimeout(ok, 1500));
+          r = await sendImage0777(m.phone, u);
+          if (!r.ok) break;
+          shot.push(r.messageId);
+          await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[photo]','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+            [m.phone, r.messageId ?? `queue-${m.id}-${shot.length}`]).catch(() => {});
+        }
+        if (r.ok && photos.photos.length) {
+          await pool.query(`UPDATE ai_customer_queue SET text = $2 WHERE id = $1`, [m.id, JSON.stringify({ photos: [], text: photos.text })]).catch(() => {});
+          await (await import('./sheikhaCustomer.js')).waitPhotos(shot);
+        }
+        if (r.ok && photos.text) r = await sendFrom0777(m.phone, photos.text);
         body = `${photos.text}\n[${photos.photos.length} photo(s)]`;
       } else if (m.template) {
         const t = JSON.parse(m.text) as { kind?: string; lang: 'en' | 'ar'; name: string; offer: string; date?: string; question?: string; message?: string };
