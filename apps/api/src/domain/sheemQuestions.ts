@@ -19,7 +19,7 @@ export function questionText(n: number | string, phoneTap: string, name: string 
     `❓ سؤال #${n} من كستمر`,
     `${phoneTap}${name ? ` (${name})` : ''}`,
     `كتبت: «${said}»`,
-    `ما عرفت: ${need.replace(/\s+/g, ' ').trim().slice(0, 300)}`,
+    `سؤالي: ${need.replace(/\s+/g, ' ').trim().slice(0, 300)}`,
     'شو أرد عليها؟ ردي على هالرسالة 🤍',
   ].join('\n');
 }
@@ -57,7 +57,8 @@ export async function sweepSheemQuestions(): Promise<void> {
       const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = right($1, 9) AND COALESCE(line,'') <> '0777' AND created_at > now() - interval '23 hours' LIMIT 1`, [OWNER_PHONE]).catch(() => ({ rows: [] }));
       const s = open24.rows.length
         ? await sendWhatsAppText({ to: OWNER_PHONE, body: text, fromStaff: true })
-        : await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['شيم', `شيخة: سؤال #${q.id}`, text.replace(/\s*\n+\s*/g, ' • ').slice(0, 900)], fromStaff: true });
+        // Outside the 24-hour window only a template can go, and a template line can't break: keep it to the question.
+        : await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['شيم', `❓ سؤال #${q.id}`, `${tapNumber(q.phone)} • ${q.question.replace(/\s+/g, ' ').slice(0, 200)} • ردي على هالرسالة`], fromStaff: true });
       if (!s.ok) break;
       await pool.query(`UPDATE ai_sheem_questions SET sent_at = now(), wa_message_id = $2 WHERE id = $1`, [q.id, s.messageId ?? null]);
       await recordOutboundMessage({ phone: OWNER_PHONE, body: text, messageId: s.messageId ?? null, sentBy: 'agent' }).catch(() => {});

@@ -498,7 +498,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
         input_schema: { type: 'object', properties: {
           who: { type: 'string', enum: ['customer', 'supplier', 'part_timer', 'staff', 'other'], description: 'Who is writing: a customer (or someone asking about a party), a supplier/vendor, a part-timer/freelancer (clown, face painter, driver), Eventana staff, or other (spam, personal).' },
           reply: { type: 'string', description: 'The WhatsApp message to send if who=customer: ONLY the answer to their new question, 1-2 short lines; empty if no reply is needed (ok/thanks).' },
-          escalate: { type: 'string', description: 'Exact question for Marsha if needed, else empty.' },
+          escalate: { type: 'string', description: 'If you need Sheem (the owner), ONE short question in Gulf Arabic, at most 20 words, only what you need from her (e.g. «كم سعر 15 كرسي للكبار مع ثيم بدون باقة؟»). No background story, no English. Else empty.' },
           ...(opts.sell ? {
             sendPackagePhotos: { type: 'boolean', description: 'Send the 3 package cards before your text (script steps 1 and 2).' },
             sendThemeList: { type: 'boolean', description: "Send the owner's theme list after the cards (script step 2)." },
