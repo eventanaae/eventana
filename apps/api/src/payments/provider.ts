@@ -95,6 +95,13 @@ export interface WebhookParseResult {
   providerPaymentId: string;
   providerStatus: string;
   status: PaymentStatus;
+  /**
+   * Set when the event names the payment by a DIFFERENT id than the one we store
+   * (Stripe charge.* events carry the PaymentIntent id, we store the Checkout
+   * Session id): providerPaymentId then holds that other id, to be resolved to
+   * ours before processing.
+   */
+  refKind?: 'stripe_payment_intent';
 }
 
 export interface PaymentProvider {
@@ -115,6 +122,8 @@ export interface PaymentProvider {
   /** Constant-time verification of an inbound webhook. */
   verifyWebhook(headers: Record<string, string | string[] | undefined>, rawBody: string): boolean;
   parseWebhook(body: unknown): WebhookParseResult | null;
+  /** Resolve a WebhookParseResult.refKind reference to our stored payment id (API lookup). */
+  resolvePaymentRef?(ref: string, kind: NonNullable<WebhookParseResult['refKind']>): Promise<string | null>;
 }
 
 /* ------------------------------------------------------------------ */

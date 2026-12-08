@@ -9,10 +9,10 @@
  */
 import { pool } from '../db/pool.js';
 import { generateStructured } from '../integrations/anthropic.js';
+import { dubaiToday } from '../util/dubai.js';
 
 export type Meeting = { date: string; status: 'done'; done: string[]; doing: string[]; ask: string[]; newsIds: number[]; taskIds: number[]; ai: string };
 
-const dubaiDate = () => new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 10);
 
 export async function buildMeeting(): Promise<Meeting> {
   const { ownerDigest, listTasks } = await import('./ownerTasks.js');
@@ -67,7 +67,7 @@ export async function buildMeeting(): Promise<Meeting> {
     [JSON.stringify({ done, doing, ask })]).catch(() => {});
   // Every question for the owner is kept until she answers, so Shamma's update always shows it.
   { const { addOwnerAsk } = await import('./ownerUpdate.js'); for (const q of ask) await addOwnerAsk(q, 'meeting').catch(() => {}); }
-  return { date: dubaiDate(), status: 'done', done, doing, ask, newsIds, taskIds, ai };
+  return { date: dubaiToday(), status: 'done', done, doing, ask, newsIds, taskIds, ai };
 }
 
 /** The owner's replies typed on the office floor (inbox docs) become tracked tasks, once each. */

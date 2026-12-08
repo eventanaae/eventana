@@ -30,7 +30,8 @@ const LeadForm = lazy(() => import('./screens/LeadForm').then((m) => ({ default:
 const PayLink = lazy(() => import('./screens/PayLink').then((m) => ({ default: m.PayLink })));
 const TermsSheet = lazy(() => import('./screens/Terms').then((m) => ({ default: m.TermsSheet })));
 const PrivacySheet = lazy(() => import('./screens/Privacy').then((m) => ({ default: m.PrivacySheet })));
-import { landingFromPath, LANDING_ROUTES, type LandingRoute } from './landing';
+import { isUnknownPath, landingFromPath, LANDING_ROUTES, type LandingRoute } from './landing';
+import { NotFound } from './screens/NotFound';
 import { navBack, syncHistory } from './nav';
 import { stepFor, trackPage } from './pageTrack';
 
@@ -324,6 +325,9 @@ export default function App() {
    * back on the sales page.
    */
   const [landing, setLanding] = useState<LandingRoute | null>(() => landingFromPath());
+  // A path the site does not have (old links like /contact-us, typos): shown
+  // as "page not found" rather than the home page under a stray address.
+  const [notFound] = useState<boolean>(() => isUnknownPath());
   // Once the visitor taps "Book" (or on a phone), we're past the desktop sales
   // page and into the app — so the desktop landing doesn't re-appear on re-render.
   // A refresh mid-booking (restored step / order being confirmed) is already in
@@ -767,6 +771,8 @@ export default function App() {
       </Suspense>
     );
   }
+
+  if (notFound) return <NotFound lang={lang} />;
 
   // A search-ad arrival is answered before anything else — ahead of the
   // onboarding questions especially. Someone who clicked "balloon decoration

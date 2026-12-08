@@ -209,6 +209,23 @@ export function tabbyPromoConfig(qaTabby: boolean): { publicKey: string; merchan
   return { publicKey, merchantCode: (cfg.merchantCode ?? '').trim() || 'EEUAE', live: cfg.mode === 'live' };
 }
 
+/** How long a status poll's provider re-verify of one order is reused. */
+export const ORDER_REVERIFY_TTL_MS = 10_000;
+const lastReverify = new Map<string, number>();
+/**
+ * True when this order may be re-verified with the provider now (and records it);
+ * false within ORDER_REVERIFY_TTL_MS of the last one. In-memory per instance.
+ */
+export function claimOrderReverify(orderId: string, now = Date.now()): boolean {
+  const last = lastReverify.get(orderId);
+  if (last !== undefined && now - last < ORDER_REVERIFY_TTL_MS) return false;
+  lastReverify.set(orderId, now);
+  if (lastReverify.size > 5000) {
+    for (const [k, t] of lastReverify) if (now - t >= ORDER_REVERIFY_TTL_MS) lastReverify.delete(k);
+  }
+  return true;
+}
+
 export async function publicRoutes(app: FastifyInstance) {
   // ---- Lightweight in-memory rate limiting (single instance) ----
   // Protects the unauthenticated, abuse-prone endpoints: checkout (inventory-
@@ -748,7 +765,10 @@ export async function publicRoutes(app: FastifyInstance) {
     // 'awaiting_payment' with a provider payment id is included so a card whose
     // success webhook was lost (Stripe jumps awaiting_payment→paid, no
     // 'processing' step) is still confirmed the moment the customer lands here.
-    if ((order.status === 'processing' || order.status === 'awaiting_payment') && order.provider && order.provider_payment_id) {
+    // At most once per ~10 s per order: the screen polls every ~2 s per waiting
+    // customer, and each re-verify is a provider API call.
+    if ((order.status === 'processing' || order.status === 'awaiting_payment') && order.provider && order.provider_payment_id
+        && claimOrderReverify(order.id)) {
       try {
         await processDelivery(null, order.provider, order.provider_payment_id);
         const refreshed = await pool.query(selectOrder, [orderId]);
