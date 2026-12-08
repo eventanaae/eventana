@@ -48,8 +48,23 @@ function qaQs(): string {
  * (kept in localStorage, hashed server-side) once per session. Never throws —
  * analytics must not affect the page. No personal data, no cookies.
  */
-/** The random per-browser analytics id (hashed server-side); null when storage is blocked. */
+/**
+ * True in a browser driven by automation (Playwright, Puppeteer, Selenium all
+ * set `navigator.webdriver`). Our own CI E2E suite walks the whole booking
+ * flow against the live site on every push; its mobile user agent looks like a
+ * real phone, so the server's user-agent bot filter cannot see it. On 7-9 Dec
+ * those runs were ~95% of all recorded page views and quotes, which made the
+ * booking funnel unreadable. Analytics skips them here instead.
+ */
+export function isAutomatedBrowser(): boolean {
+  try { return typeof navigator !== 'undefined' && navigator.webdriver === true; } catch { return false; }
+}
+
+/** The random per-browser analytics id (hashed server-side); null when storage
+ *  is blocked or the browser is automated (so no visit, page view or quote is
+ *  attributed to a test run). */
 export function visitorId(): string | null {
+  if (isAutomatedBrowser()) return null;
   try {
     let vid = localStorage.getItem('ev_vid');
     if (!vid) {

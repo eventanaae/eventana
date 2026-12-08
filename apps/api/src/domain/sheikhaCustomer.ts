@@ -404,6 +404,22 @@ async function playbook(): Promise<string> {
 }
 
 /**
+ * Arabic words inside other words (night review 9 Dec): «كم» is also the end of «عندكم», «لكم», «حفلتكم»,
+ * and «سن» the start of «سنو وايت», «السنة», «سناك». A question word must stand alone.
+ */
+const NO_LETTER_BEFORE = '(?<![\\p{L}\\p{M}])';
+const NO_LETTER_AFTER = '(?![\\p{L}\\p{M}])';
+/** «كم» / «بكم» / «بجم» / «على كم» as a word of its own. */
+export const KAM_WORD = `${NO_LETTER_BEFORE}(?:و|ب|على\\s+)?(?:كم|جم)${NO_LETTER_AFTER}`;
+/**
+ * Arabic LETTERS only, for "does she write Arabic?" (night review 9 Dec): the U+0600–06FF block also holds the
+ * Arabic comma «،», which the voice-note transcript puts into English speech, so an English caterer was
+ * answered in Arabic (8 Dec). In Postgres regexes; in JS use /[ء-ي]/.
+ */
+export const ARABIC_LETTER_SQL = '[\\u0621-\\u064A]';
+const WHAT_WORD = `${NO_LETTER_BEFORE}(?:شو|وش|ايش|إيش)${NO_LETTER_AFTER}|\\b(?:what|which)\\b`;
+
+/**
  * Owner, 7 Dec («ليش ما ترد مثل طريقة مارشا… ما تعلمت؟»): the playbook is only a summary. For every
  * customer message Sheikha now also sees how the team REALLY answered the same kind of question
  * (the customer's words and the team's next replies, photos marked), most recent first.
@@ -416,15 +432,17 @@ const INTENTS: Array<[string, RegExp]> = [
   ['payment', /(تابي|tabby|تمارا|tamara|عربون|deposit|ادفع|أدفع|دفع|pay)/i],
   ['availability', /(متوفر|available|فاضي|تاريخ|موعد)/i],
   ['photos', /(صور|photo|picture|تنسيق)/i],
-  ['price', /(كم|سعر|اسعار|أسعار|بكم|price|how much|cost)/i],
+  ['price', new RegExp(`${KAM_WORD}|سعر|اسعار|أسعار|price|how much|cost`, 'iu')],
 ];
+/** The same intents for Postgres (no \p{L} there): «كم» only as a word of its own. */
+const INTENTS_SQL: Record<string, string> = { price: '(^|[^ء-ي])(و|ب)?(كم|جم)([^ء-ي]|$)|سعر|اسعار|أسعار|price|how much|cost' };
 export function intentsOf(text: string): string[] {
   return INTENTS.filter(([, re]) => re.test(text)).map(([k]) => k).slice(0, 2);
 }
 export async function marshaExamples(text: string, phone: string): Promise<string> {
   const keys = intentsOf(text);
   if (!keys.length) return '(no similar past questions found)';
-  const re = INTENTS.filter(([k]) => keys.includes(k)).map(([, r]) => r.source).join('|');
+  const re = INTENTS.filter(([k]) => keys.includes(k)).map(([k, r]) => INTENTS_SQL[k] ?? r.source).join('|');
   const r = await pool.query<{ qb: string; a: string | null }>(`
     WITH q AS (
       SELECT i.phone, i.created_at, i.body FROM whatsapp_messages i
@@ -674,7 +692,7 @@ async function themeOnlyFastReply(msg: InboundMessage, id: string | number): Pro
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'out' AND x.created_at > now() - interval '7 days'
                 AND (x.body LIKE '%أكيد نسوي ثيم بدون باقات%' OR x.body LIKE '%we do the theme without a package%')) sent,
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.created_at > now() - interval '30 minutes' AND x.body ~ 'سلام') salaam,
-      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.created_at > now() - interval '1 day' AND x.body ~ '[\\u0600-\\u06FF]') ar`, [p9]);
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.created_at > now() - interval '1 day' AND x.body ~ '${ARABIC_LETTER_SQL}') ar`, [p9]);
   const c = chk.rows[0];
   if (!c || c.nonkids || c.sent) return false;
   const ar = c.ar || /[\u0621-\u064A]/.test(msg.text);
@@ -718,7 +736,17 @@ export function askedThemeName(text: string): { ar: string; en: string } | null 
 }
 
 /** A general question about the packages or their prices (incl. the ad's «more info on this»). */
-export const PACKAGES_Q = /((كم|بكم|على كم|سعر|اسعار|أسعار|تفاصيل|how much|price|prices|cost|details).{0,20}(باق|باك|بكج|بكيج|package))|((باق|باكج|بكج|بكيج|packages?).{0,20}(كم|سعر|اسعار|أسعار|price|cost|how much))|((شو|وش|ايش|إيش|what|which).{0,15}(باق|باك|بكج|بكيج|packages?))|((باق|بكج|بكيج|packages?).{0,15}(المتوفر|available|you have|عندكم))|(more info on this)|(^\s*(الباقات|الباقه|الباقة|packages?|prices?|الأسعار|الاسعار)\s*[?؟]?\s*$)/i;
+// Night review 9 Dec: «كم» / «شو» only as words of their own («عندكم الباقة الفضية يوم 12؟» is not a price list ask).
+export const PACKAGES_Q = new RegExp(`((${KAM_WORD}|سعر|اسعار|أسعار|تفاصيل|how much|price|prices|cost|details).{0,20}(باق|باك|بكج|بكيج|package))`
+  + `|((باق|باكج|بكج|بكيج|packages?).{0,20}(${KAM_WORD}|سعر|اسعار|أسعار|price|cost|how much))`
+  + `|((${WHAT_WORD}).{0,15}(باق|باك|بكج|بكيج|packages?))`
+  + '|((باق|بكج|بكيج|packages?).{0,15}(المتوفر|available|you have|عندكم))|(more info on this)'
+  + '|(^\\s*(الباقات|الباقه|الباقة|packages?|prices?|الأسعار|الاسعار)\\s*[?؟]?\\s*$)', 'iu');
+/**
+ * Night review 9 Dec (a customer, 8 Dec 20:08: «شو الاوفر للباقه الذهبيه ومع شوه نطلب» got the 3 cards and all
+ * 30 themes): a question about ONE package, an offer or a booking is not «send me your packages»; the full answer takes it.
+ */
+export const ONE_PACKAGE_Q = /برونز|فضي|ذهبي|\bbronze\b|\bsilver\b|\bgold(en)?\b|اوفر|أوفر|عرض|خصم|\boffers?\b|discount|احجز|أحجز|نحجز|بحجز|\bbook(ing)?\b/iu;
 async function packagesFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
   const p9 = tail9(msg.phone);
   // Messages come in bursts («شو الثيمات المتوفرة» then «و شو البكجات المتوفرة»): look at the last few minutes.
@@ -726,6 +754,7 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
       AND created_at > now() - interval '10 minutes' ORDER BY created_at DESC LIMIT 4`, [p9]).catch(() => ({ rows: [] as { b: string }[] }));
   const asked = askedThemeName(msg.text);
   if (!asked && !PACKAGES_Q.test(msg.text) && !burst.rows.some((r) => PACKAGES_Q.test(r.b ?? ''))) return false;
+  if ([msg.text, ...burst.rows.map((r) => r.b ?? '')].some((t) => ONE_PACKAGE_Q.test(t))) return false;
   // Owner, 8 Dec («عندج موانا» after the ad's «more info»): her newest message asks something else (a theme,
   // a question): the full answer handles it, not the fixed package reply.
   if (!asked && !PACKAGES_Q.test(msg.text) && (themesNamedIn(msg.text).length || OTHER_THEME_RE.test(msg.text) || /[?؟]|عندج|عندكم|تسوون|do you have/i.test(msg.text))) return false;
@@ -734,7 +763,7 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}') nonkids,
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'out' AND x.created_at > now() - interval '7 days'
                 AND (x.body LIKE 'عندنا أكثر من 30 ثيم%' OR x.body ILIKE 'We have 30+%' OR x.body LIKE '%هذي الباقات المتوفرة عندنا%' OR x.body LIKE '%نقدم لكم 3 باقات مختلفة%')) sent,
-      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.created_at > now() - interval '1 day' AND x.body ~ '[\\u0600-\\u06FF]') ar`, [p9]);
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.created_at > now() - interval '1 day' AND x.body ~ '${ARABIC_LETTER_SQL}') ar`, [p9]);
   const c = chk.rows[0];
   // Another kind of party, or she already has the cards and the list: the normal answer handles it.
   if (!c || c.nonkids || c.sent) return false;
@@ -875,10 +904,20 @@ export function dropConfirmAsk(text: string): string {
   return out || text;
 }
 
-/** Owner, 8 Dec: never ask the number of kids (packages are the same for any number). Drops that question from a reply. */
+const AGE_WORD = `(?:عمر\\S*|سن(?:ة|ه|ين|وات)?${NO_LETTER_AFTER})`;
+const KIDS_ASK = new RegExp(`[^.!?؟\\n💕🤍✨🎈🌸]*(?:`
+  + `${KAM_WORD}\\s+(?:عدد\\s+)?(?:ال)?(?:أطفال|اطفال|طفل|يهال|ياهل|بزارين|عيال)`
+  + `|${NO_LETTER_BEFORE}عدد\\s+(?:ال)?(?:أطفال|اطفال|يهال)\\s+(?:تقريب|${KAM_WORD})`
+  + `|${KAM_WORD}\\s+(?:\\S+\\s+){0,2}(?:ال)?${AGE_WORD}`
+  + `|${NO_LETTER_BEFORE}(?:شو|ايش|إيش|وش)\\s+(?:ال)?${AGE_WORD}`
+  + '|(?:بنت|ولد)\\s+(?:ولا|أو|او)\\s+(?:ولد|بنت)|how\\s+old|boy\\s+or\\s+(?:a\\s+)?girl|girl\\s+or\\s+(?:a\\s+)?boy'
+  + '|how\\s+many\\s+(?:kids|children|little\\s+ones)|(?:number|no\\.?)\\s+of\\s+(?:kids|children)'
+  + ')[^.!?؟\\n]*[.!?؟]?', 'giu');
+const ASKING = new RegExp(`[؟?]|${KAM_WORD}|how many|how old`, 'iu');
+
+/** Owner, 8 Dec: never ask the number of kids, the age or boy/girl (packages are the same for any number). Drops that question from a reply. */
 export function noKidsCount(text: string): string {
-  const ask = /[^.!?؟\n💕🤍✨🎈🌸]*(?:كم\s+(?:عدد\s+)?(?:ال)?(?:أطفال|اطفال|طفل|يهال|ياهل|بزارين|عيال)|عدد\s+(?:ال)?(?:أطفال|اطفال|يهال)\s+(?:تقريب|كم)|كم\s+(?:عمره|عمرها|عمر\s+\S+)|كم\s+(?:\S+\s+){0,2}(?:ال)?(?:عمر|سن)\S*|(?:شو|ايش|إيش|وش)\s+(?:ال)?(?:عمر|سن)\S*|(?:بنت|ولد)\s+(?:ولا|أو|او)\s+(?:ولد|بنت)|how\s+old|boy\s+or\s+(?:a\s+)?girl|girl\s+or\s+(?:a\s+)?boy|how\s+many\s+(?:kids|children|little\s+ones)|(?:number|no\.?)\s+of\s+(?:kids|children))[^.!?؟\n]*[.!?؟]?/giu;
-  const out = String(text ?? '').replace(ask, (m) => (/[؟?]/.test(m) || /كم|how many|how old/i.test(m) ? '' : m))
+  const out = String(text ?? '').replace(KIDS_ASK, (m) => (ASKING.test(m) ? '' : m))
     .replace(/\s+و\s*$/u, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   return out || String(text ?? '');
 }
@@ -943,7 +982,7 @@ async function themePhotosFastReply(msg: InboundMessage, id: string | number): P
     .catch(() => ({ rows: [] as { askedwhich: boolean; ar: boolean }[] }));
   const c = ctx.rows[0];
   if (!c) return false;
-  // Owner, 8 Dec (+971 50 888 9796): an event / company chat about food stations is not a theme question.
+  // Owner, 8 Dec (a caterer, 8 Dec): an event / company chat about food stations is not a theme question.
   const { NON_KIDS_RE } = await import('./campaigns.js');
   const biz = await pool.query(`SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.created_at > now() - interval '14 days'
       AND ((x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}') OR x.body ~* '(station|quotation|catering|branding|كوتيشن|عرض سعر|ستيشن)') LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
@@ -1275,6 +1314,23 @@ export async function replyOnRequest(phone: string, hint = ''): Promise<{ ok: bo
 }
 
 /**
+ * Night review 9 Dec: on 8 Dec between 09:40 and 13:26 the AI failed 18 times and each of those customers was
+ * left without an answer (the row said 'ai_failed', so this sweep counted it as handled). A failed answer is
+ * tried again 10 minutes later, at most 3 times, still only while it is her latest message and nobody replied.
+ */
+export const AI_RETRY_MAX = 3;
+export async function failedAnswerToRetry(inboundId: string): Promise<boolean> {
+  const f = await pool.query(`SELECT 1 FROM ai_customer_replies WHERE inbound_id = $1 AND status = 'ai_failed' AND created_at < now() - interval '10 minutes'`, [inboundId]).catch(() => ({ rowCount: 0 }));
+  if (!f.rowCount) return false;
+  await pool.query(`CREATE TABLE IF NOT EXISTS app_kv (k TEXT PRIMARY KEY)`).catch(() => {});
+  const tries = await pool.query<{ n: number }>(`SELECT count(*)::int n FROM app_kv WHERE k LIKE $1`, [`sheikha_ai_retry:${inboundId}:%`]).catch(() => ({ rows: [{ n: AI_RETRY_MAX }] }));
+  const n = Number(tries.rows[0]?.n ?? AI_RETRY_MAX);
+  if (n >= AI_RETRY_MAX) return false;
+  await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING`, [`sheikha_ai_retry:${inboundId}:${n + 1}`]).catch(() => {});
+  return true;
+}
+
+/**
  * Owner, 7 Dec («إجازة + الليل + التأخير»): in the day, a customer who has waited 30+ minutes with no
  * reply from the team gets Sheikha's answer. Only real customers, only their latest message, once.
  */
@@ -1304,11 +1360,12 @@ export async function sweepLateCustomers(): Promise<number> {
       const { isAckOnly } = await import('./sheikhaWatch.js');
       if (isAckOnly(m.body)) continue;
       if (await isInternal(m.phone)) continue;
+      const retry = await failedAnswerToRetry(m.wa_message_id);
       const seen = await pool.query(`SELECT 1 FROM ai_customer_replies WHERE inbound_id = $1 AND NOT (status = 'thinking' AND created_at < now() - interval '15 minutes')`, [m.wa_message_id]);
-      if (seen.rowCount) continue;
+      if (seen.rowCount && !retry) continue;
       n++;
-      // Stale 'thinking' rows (a restart mid-answer) are retried.
-      await pool.query(`DELETE FROM ai_customer_replies WHERE inbound_id = $1 AND status = 'thinking' AND created_at < now() - interval '15 minutes'`, [m.wa_message_id]).catch(() => {});
+      // Stale 'thinking' rows (a restart mid-answer) are retried, and so is an answer the AI failed (see failedAnswerToRetry).
+      await pool.query(`DELETE FROM ai_customer_replies WHERE inbound_id = $1 AND ((status = 'thinking' AND created_at < now() - interval '15 minutes') OR ($2 AND status = 'ai_failed'))`, [m.wa_message_id, retry]).catch(() => {});
       await sheikhaCustomerInbound({ phone: m.phone, name: null, messageId: m.wa_message_id, text: m.body, timestamp: new Date() } as any, { late: true });
     }
   } catch (e) { console.error('[sheikha-late] failed:', (e as Error).message); }
