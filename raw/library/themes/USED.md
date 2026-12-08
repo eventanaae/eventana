@@ -109,3 +109,25 @@
 - cocomelon/WhatsApp Image 2026-08-19 at 6.56.23 PM (2).jpeg (stories 2026-12-16)
 - lilo/WhatsApp Image 2026-08-19 at 2.31.00 PM.jpeg (stories 2026-12-16)
 - lilo/WhatsApp Image 2026-08-19 at 2.31.01 PM.jpeg (stories 2026-12-16)
+- 2026-11-30 picked: raw/library/themes/themes/bow/WhatsApp Image 2026-07-30 at 11.43.06 PM.jpeg
+- 2026-11-30 picked: raw/library/themes/themes/bow/WhatsApp Image 2026-07-30 at 11.43.04 PM.jpeg
+- 2026-11-30 picked: raw/library/themes/themes/bow/WhatsApp Image 2026-07-30 at 11.43.03 PM (1).jpeg
+- 2026-11-30 picked: raw/library/themes/themes/bow/WhatsApp Image 2026-07-30 at 11.43.04 PM (2).jpeg
+- 2026-11-30 picked: raw/library/themes/themes/bow/WhatsApp Image 2026-07-30 at 11.43.05 PM (1).jpeg
+- 2026-11-30 picked: raw/library/themes/themes/kpop demon hunter/WhatsApp Image 2026-08-03 at 12.42.55 AM (1).jpeg
+- 2026-11-30 picked: raw/library/themes/themes/kpop demon hunter/WhatsApp Image 2026-08-03 at 12.42.55 AM (2).jpeg
+- 2026-11-30 picked: raw/library/themes/themes/disney princess/WhatsApp Image 2026-07-31 at 12.12.58 AM (1).jpeg
+- 2026-11-30 picked: raw/library/themes/themes/hello kitty/WhatsApp Image 2026-08-19 at 6.54.27 PM (1).jpeg
+- 2026-11-30 picked: raw/library/themes/themes/hello kitty/WhatsApp Image 2026-08-19 at 2.24.33 PM.jpeg
+- 2026-12-01 picked: raw/library/themes/themes/bow/WhatsApp Image 2026-07-30 at 11.43.05 PM.jpeg
+- 2026-12-01 picked: raw/library/themes/themes/kpop demon hunter/WhatsApp Image 2026-08-03 at 12.42.55 AM.jpeg
+- raw/library/themes/themes/unicorn/WhatsApp Image 2026-07-31 at 12.31.08 AM (1).jpeg | picked 2026-12-06 | unicorn 13 Dec | stand + table, child from behind
+- raw/library/themes/themes/unicorn/WhatsApp Image 2026-07-31 at 12.31.07 AM (2).jpeg | picked 2026-12-06 | unicorn 13 Dec | table detail, child from behind (weaker)
+- raw/library/themes/themes/snow white/WhatsApp Image 2026-07-31 at 12.00.15 AM (1).jpeg | picked 2026-12-06 | disney princess 12 Dec | Snow White + Queen stand with bow
+- raw/library/themes/themes/snow white/WhatsApp Image 2026-07-31 at 12.00.16 AM.jpeg | picked 2026-12-06 | disney princess 12 Dec / bow 11 Dec | white bouncy castle with red bow, table
+- raw/library/themes/themes/bow/WhatsApp Image 2026-07-30 at 11.43.03 PM (2).jpeg | picked 2026-12-08 | bow 11 Dec | main stand with big bow, vertical, no people
+- raw/library/themes/themes/bow/WhatsApp Image 2026-07-30 at 11.43.03 PM.jpeg | picked 2026-12-08 | bow 11 Dec | finished table with big pink bow
+- raw/library/themes/themes/disney princess/WhatsApp Image 2026-07-31 at 12.13.00 AM (1).jpeg | picked 2026-12-08 | disney princess 12 Dec | castle stand + balloon centrepiece, table, no people
+- raw/library/themes/themes/disney princess/WhatsApp Image 2026-07-31 at 12.13.01 AM.jpeg | picked 2026-12-08 | disney princess 12 Dec | castle + princess cutouts, table detail, no faces
+- raw/library/themes/themes/unicorn/WhatsApp Image 2026-07-31 at 12.31.07 AM (1).jpeg | picked 2026-12-08 | unicorn 13 Dec | stand with arch and unicorn cutouts, no people
+- raw/library/themes/themes/unicorn/WhatsApp Image 2026-07-31 at 12.31.08 AM.jpeg | picked 2026-12-08 | unicorn 13 Dec | full setup table + stand + balloons, no people
