@@ -26,6 +26,9 @@ export async function sweepSalesFollowUps(now = new Date()): Promise<number> {
   if (!isFollowUpHours(now) || busy || Date.now() - lastRun < 10 * 60 * 1000) return 0;
   busy = true; lastRun = Date.now();
   try {
+    // Owner, 8 Dec («ماحبيت الرد ابدا»): paused until the owner approves the new wording; on only with app_kv 'sales_followup_on'.
+    const on = await pool.query(`SELECT 1 FROM app_kv WHERE k = 'sales_followup_on'`).catch(() => ({ rowCount: 0 }));
+    if (!on.rowCount) return 0;
     const off = await pool.query(`SELECT 1 FROM app_kv WHERE k = $1`, [SALES_FOLLOWUP_OFF]).catch(() => ({ rowCount: 0 }));
     if (off.rowCount) return 0;
     await pool.query(`CREATE TABLE IF NOT EXISTS ai_sales_followups (phone9 TEXT NOT NULL, after_in TIMESTAMPTZ NOT NULL, phone TEXT, ok BOOLEAN, text TEXT,
