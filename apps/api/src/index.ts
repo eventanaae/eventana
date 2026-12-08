@@ -1103,6 +1103,20 @@ async function main() {
     })();
   }
 
+  // One-shot (reusable, idempotent): reserve equipment for upcoming parties that hold
+  // none (e.g. manual receipts for the Eventana Exclusive Package, which reserved
+  // nothing before). RESERVE_BACKFILL=true; same as POST /api/team/reserve-backfill.
+  if (process.env.RESERVE_BACKFILL === 'true') {
+    (async () => {
+      try {
+        const { backfillUpcomingReservations } = await import('./domain/manualReserve.js');
+        const r = await backfillUpcomingReservations();
+        console.log(`[reserve-backfill] checked ${r.checked} upcoming event(s) with no equipment held`);
+        for (const x of r.results) console.log(`[reserve-backfill] ${x.event}: reserved ${x.reserved.length}${x.clashes.length ? `, clashes: ${x.clashes.join(', ')}` : ''}${x.error ? `, error: ${x.error}` : ''}`);
+      } catch (e) { console.error('[reserve-backfill] failed:', (e as Error).message); }
+    })();
+  }
+
   // One-shot (reusable): rename exact label(s) to "Eventana Exclusive Package"
   // everywhere — finance_receipts line_items (key 'name'), event_services.label,
   // services.name, historical_orders.product. UNIFY_EXCL="label1;label2;…".
