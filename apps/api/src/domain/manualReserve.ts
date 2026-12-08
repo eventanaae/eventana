@@ -7,9 +7,38 @@
  */
 import { pool, withTransaction } from '../db/pool.js';
 import { eventWindow, type AssetRow } from './inventory.js';
-import { loadConfig } from './settings.js';
+import { loadConfig, type LoadedConfig } from './settings.js';
+import { SERVICE_PACKAGE_ITEMS } from '@eventana/shared';
 
 const norm = (s: string) => String(s ?? '').toLowerCase().replace(/[^a-z0-9؀-ۿ]+/g, ' ').trim();
+
+/** Strip a serving count so "Popcorn (40 kids)" matches "Popcorn (20 kids)". */
+const itemKey = (s: string) => norm(String(s ?? '').replace(/\([^)]*\)/g, ' '));
+
+/**
+ * Assets needed by the ad-hoc service packages (SERVICE_PACKAGE_ITEMS) named on the
+ * receipt lines. Each listed item resolves to the assets the SAME item carries in a
+ * catalogue package (e.g. "Bouncy Castle 4x4m" → a castle, "Popcorn (40 kids)" →
+ * popcorn-cart), or to the assets of the service with that name. Items with no asset
+ * (clowns, giveaways, stands) need nothing.
+ */
+export function servicePackageAssets(labels: string[], cfg: Pick<LoadedConfig, 'packages' | 'services'>): Set<string> {
+  const out = new Set<string>();
+  const hits = Object.entries(SERVICE_PACKAGE_ITEMS).filter(([name]) => { const n = norm(name); return n && labels.some((l) => l.includes(n)); });
+  if (!hits.length) return out;
+  const byItem = new Map<string, Set<string>>();
+  const add = (name: string, assets: string[]) => {
+    if (!assets.length) return;
+    const k = itemKey(name);
+    const set = byItem.get(k) ?? new Set<string>();
+    for (const a of assets) set.add(a);
+    byItem.set(k, set);
+  };
+  for (const p of cfg.packages.values()) for (const it of p.items) add(it.name, it.assets);
+  for (const svc of cfg.services.values()) add(svc.name, svc.requiresAssets);
+  for (const [, items] of hits) for (const it of items) for (const a of byItem.get(itemKey(it)) ?? []) out.add(a);
+  return out;
+}
 
 export async function reserveForManualEvent(eventId: string): Promise<{ reserved: string[]; clashes: string[] }> {
   const ev = await pool.query<{ order_id: string; date: string; start_time: string | null; base_end_time: string | null; package_id: string | null; date_tbd: boolean }>(
@@ -30,6 +59,9 @@ export async function reserveForManualEvent(eventId: string): Promise<{ reserved
   }
   // A package line on the receipt (no package_id on the event): match by name too.
   if (!pkg) for (const p of cfg.packages.values()) { const n = norm(p.name); if (n && labels.some((l) => l.includes(n))) for (const it of p.items) for (const a of it.assets) need.add(a); }
+  // An ad-hoc service "package" (e.g. Eventana Exclusive Package) has no package row
+  // and its service carries no assets: reserve what its listed items need.
+  for (const a of servicePackageAssets(labels, cfg)) need.add(a);
   if (!need.size) return { reserved: [], clashes: [] };
 
   const startTime = e.start_time ?? '17:00';
@@ -74,4 +106,21 @@ export async function reserveForManualEvent(eventId: string): Promise<{ reserved
   }
   if (reserved.length || clashes.length) console.log(`[manual-reserve] ${eventId}: reserved ${reserved.length}, clashes ${clashes.length}`);
   return { reserved, clashes };
+}
+
+/**
+ * Back-fill: reserve equipment for every upcoming, not-cancelled event that has none.
+ * Idempotent — reserveForManualEvent skips an event that already holds anything, and
+ * an event that needs nothing stays as it is. Used by POST /api/team/reserve-backfill
+ * and the RESERVE_BACKFILL boot one-shot.
+ */
+export async function backfillUpcomingReservations(): Promise<{ checked: number; results: Array<{ event: string; reserved: string[]; clashes: string[]; error?: string }> }> {
+  const ev = await pool.query<{ id: string }>(
+    `SELECT e.id FROM events e WHERE e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date AND NOT COALESCE(e.date_tbd,false)
+        AND e.phase <> 'Cancelled' AND e.cancelled_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM inventory_holds h WHERE h.event_id = e.id AND h.status IN ('held','reserved'))
+      ORDER BY e.event_date, e.start_time`);
+  const out: Array<{ event: string; reserved: string[]; clashes: string[]; error?: string }> = [];
+  for (const r of ev.rows) out.push({ event: r.id, ...(await reserveForManualEvent(r.id).catch((e) => ({ reserved: [] as string[], clashes: [] as string[], error: (e as Error).message }))) });
+  return { checked: ev.rows.length, results: out.filter((x) => x.reserved.length || x.clashes.length || x.error) };
 }

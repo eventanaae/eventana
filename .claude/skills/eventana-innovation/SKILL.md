@@ -16,7 +16,8 @@ Read `eventana-team` first.
 ## Monthly (to the log)
 Max 3 ideas. Each: what it is, who it's for, what we already own vs must buy, staff
 needed, price idea, estimated margin, risk, and a 1-line test plan (e.g. one story poll or
-one small ad). Never publish a new price or service without the owner's yes.
+one small ad). Never publish a new price or service without the owner's yes (and never
+create one yourself: see below).
 
 ---
 
