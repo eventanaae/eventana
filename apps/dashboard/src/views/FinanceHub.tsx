@@ -383,7 +383,10 @@ function ReceiptsList({ isOwner }: { isOwner?: boolean }) {
   if (!data) return <Spinner />;
   return (
     <Panel title="Sales receipts">
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginBottom: 12 }}>
+      {/* auto-fit: three equal 1fr columns of nowrap buttons were wider than a
+          phone (the page scrolled sideways and "New manual receipt" / "Refund"
+          were cut off). */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, marginBottom: 12 }}>
         <Button onClick={() => setNewOrder(true)}>+ New order</Button>
         <Button tone="ghost" onClick={() => setAddon(true)}>+ Add-on</Button>
         <Button tone="ghost" onClick={() => setCreating(true)}>+ New manual receipt</Button>

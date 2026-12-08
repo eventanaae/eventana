@@ -18,7 +18,7 @@ export function Alerts({ onOpenEvent }: { onOpenEvent: (id: string) => void }) {
   const load = () => api.alerts().then(setData).catch(() => setData(null));
   useEffect(() => {
     load();
-    const t = setInterval(load, 30_000);
+    const t = setInterval(() => { if (!document.hidden) load(); }, 30_000);
     return () => clearInterval(t);
   }, []);
 

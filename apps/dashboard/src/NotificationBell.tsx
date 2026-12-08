@@ -30,7 +30,7 @@ export function NotificationBell({ onOpenEvent }: { onOpenEvent?: (id: string) =
   const load = () => api.notificationFeed().then((r) => setItems(r.items || [])).catch(() => { /* keep last */ });
   useEffect(() => {
     load();
-    const t = setInterval(load, 60000);
+    const t = setInterval(() => { if (!document.hidden) load(); }, 60000);
     return () => clearInterval(t);
   }, []);
 
@@ -43,7 +43,18 @@ export function NotificationBell({ onOpenEvent }: { onOpenEvent?: (id: string) =
 
   const unread = items.filter((i) => new Date(i.at).getTime() > seen).length;
   const markAllRead = () => { const now = Date.now(); setSeen(now); setSeenState(now); };
-  const openBell = () => { setOpen((o) => !o); if (!open) load(); };
+  // On a phone the bell sits left of the ☰ button, so a panel right-aligned to
+  // the bell ran off the LEFT edge of the screen. Narrow screens get a panel
+  // pinned to the viewport (12px gutters) just under the bell instead.
+  const [phoneTop, setPhoneTop] = useState<number | null>(null);
+  const openBell = () => {
+    if (!open) {
+      const narrow = typeof window !== 'undefined' && window.innerWidth < 820;
+      setPhoneTop(narrow && ref.current ? Math.round(ref.current.getBoundingClientRect().bottom + 8) : null);
+      load();
+    }
+    setOpen((o) => !o);
+  };
 
   return (
     <div ref={ref} style={{ position: 'relative', flex: 'none' }}>
@@ -61,7 +72,7 @@ export function NotificationBell({ onOpenEvent }: { onOpenEvent?: (id: string) =
       </button>
 
       {open && (
-        <div style={{ position: 'absolute', top: 48, right: 0, width: 'min(380px, calc(100vw - 24px))', maxHeight: 'min(560px, 80vh)', background: '#fff', border: `1px solid ${C.line}`, borderRadius: 16, boxShadow: '0 16px 44px rgba(40,20,35,.22)', zIndex: 80, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ ...(phoneTop != null ? { position: 'fixed', top: phoneTop, left: 12, right: 12, maxHeight: `calc(100dvh - ${phoneTop + 90}px)` } as const : { position: 'absolute', top: 48, right: 0, width: 'min(380px, calc(100vw - 24px))', maxHeight: 'min(560px, 80vh)' } as const), background: '#fff', border: `1px solid ${C.line}`, borderRadius: 16, boxShadow: '0 16px 44px rgba(40,20,35,.22)', zIndex: 80, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px', borderBottom: `1px solid ${C.lineSoft}` }}>
             <div style={{ ...fredoka(15), color: C.ink }}>Notifications</div>
             {unread > 0 && (

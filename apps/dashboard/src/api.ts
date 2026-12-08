@@ -422,6 +422,8 @@ export interface FocusTask {
   doneOn?: string | null;
 }
 
+let todayShared: { at: number; p: Promise<any> } | null = null;
+
 export const api = {
   // ── Staff email/password auth (public endpoints) ──
   staffLogin: (email: string, password: string) => request<{ token: string; name: string; role: string }>('/api/staff/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
@@ -439,7 +441,16 @@ export const api = {
   teamSetActive: (id: string, active: boolean) => request<any>(`/api/admin/team/${id}/active`, { method: 'PATCH', body: JSON.stringify({ active }) }),
   impersonate: (id: string) => request<{ token: string; name: string; role: string }>(`/api/admin/team/${id}/impersonate`, { method: 'POST' }),
 
-  today: () => request<any>('/api/admin/today'),
+  // The App shell (tab badge) and the Home screen both refresh /today every 30s;
+  // share one request between callers that ask within a few seconds of each other.
+  today: (): Promise<any> => {
+    const now = Date.now();
+    if (todayShared && now - todayShared.at < 5_000) return todayShared.p;
+    const p = request<any>('/api/admin/today');
+    todayShared = { at: now, p };
+    p.catch(() => { if (todayShared?.p === p) todayShared = null; });
+    return p;
+  },
   assignStaff: (eventId: string) => request<any>(`/api/admin/staffing/assign/${eventId}`, { method: 'POST' }),
   staffingPlan: (eventId: string) => request<any[]>(`/api/admin/staffing/${eventId}`),
   assignAllStaff: () => request<any>('/api/admin/staffing/assign-all', { method: 'POST' }),

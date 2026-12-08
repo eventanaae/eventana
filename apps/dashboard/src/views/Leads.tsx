@@ -414,10 +414,11 @@ export function Leads({ role }: { role?: string }) {
         })
         .catch(() => live && setLeads([]));
       api.whatsappFunnel().then((f) => live && setFunnel(f)).catch(() => {});
-      api.adPerformance().then((a) => live && setAdPerf(a)).catch(() => {});
+      // Ad spend ÷ booking revenue is owner-only on the server (403 for managers).
+      if (role === 'owner') api.adPerformance().then((a) => live && setAdPerf(a)).catch(() => {});
     };
     load();
-    const t = setInterval(load, 60_000);
+    const t = setInterval(() => { if (!document.hidden) load(); }, 60_000);
     return () => {
       live = false;
       clearInterval(t);
@@ -430,8 +431,9 @@ export function Leads({ role }: { role?: string }) {
           month's ad spend ÷ real bookings is the true cost per booking + ROAS. */}
       {adPerf && (
         <div style={{ background: 'linear-gradient(135deg,#FDE0EE,#E0ECFF)', border: `1px solid ${C.line}`, borderRadius: 16, padding: '14px 16px' }}>
-          <div style={{ fontSize: 12.5, fontWeight: 800, color: C.pinkDeep, marginBottom: 10 }}>📣 إعلانات إنستغرام هذا الشهر <span style={{ color: C.muted2, fontWeight: 600 }}>— كل حجوزاتنا منها</span></div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <div dir="rtl" style={{ fontSize: 12.5, fontWeight: 800, color: C.pinkDeep, marginBottom: 10 }}>📣 إعلانات إنستغرام هذا الشهر <span style={{ color: C.muted2, fontWeight: 600 }}>— كل حجوزاتنا منها</span></div>
+          {/* Two per row on a phone — four in a row squeezed "AED 0" onto two lines. */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
             <Stat label="صرف الإعلانات" value={`AED ${adPerf.adSpendDisplay}`} />
             <Stat label="حجوزات" value={adPerf.bookings} />
             <Stat label="تكلفة الحجز" value={adPerf.costPerBookingDisplay ? `AED ${adPerf.costPerBookingDisplay}` : '—'} />
