@@ -26,6 +26,10 @@ import {
   type WebhookParseResult,
 } from './provider.js';
 
+/** Max age (either direction) of a Stripe-Signature timestamp — Stripe's SDK default. */
+export const STRIPE_WEBHOOK_TOLERANCE_SEC = 300;
+const nowMs = () => Date.now();
+
 /** Flatten a nested object into Stripe's bracketed form-encoding. */
 function formEncode(obj: Record<string, unknown>, prefix = ''): string[] {
   const parts: string[] = [];
@@ -232,6 +236,10 @@ export class StripeProvider implements PaymentProvider {
       else if (k === 'v1') sigs.push(v);
     }
     if (!timestamp || sigs.length === 0) return false;
+    // Replay protection (Stripe's own default): reject a signature whose timestamp
+    // is more than STRIPE_WEBHOOK_TOLERANCE_SEC away from now.
+    const ts = Number(timestamp);
+    if (!Number.isFinite(ts) || Math.abs(nowMs() / 1000 - ts) > STRIPE_WEBHOOK_TOLERANCE_SEC) return false;
     const expected = createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex');
     return sigs.some((s) => safeEqual(s, expected));
   }
