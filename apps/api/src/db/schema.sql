@@ -2240,3 +2240,8 @@ CREATE TABLE IF NOT EXISTS hr_events (
   at            TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ALTER TABLE hr_candidates ALTER COLUMN owner SET DEFAULT 'مريم';
+
+-- Contact kinds (supplier / staff / customer…) for WhatsApp numbers. Code created
+-- it lazily on first use, so a fresh database (tests, a restore) had no table and
+-- /api/admin/marsha-kpis answered 500. Same definition as the lazy CREATEs.
+CREATE TABLE IF NOT EXISTS ai_contact_kind (phone9 TEXT PRIMARY KEY, kind TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());

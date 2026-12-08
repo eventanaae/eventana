@@ -832,18 +832,26 @@ export async function adminRoutes(app: FastifyInstance) {
       ),
       // Paid shop orders (printed / digital goods) — they have no party date, so
       // they surface on Home as their own light-purple items with a delivery date.
+      // Only the ones still to do: once the design has been SENT the order is
+      // finished (it used to stay on everyone's Home "Upcoming" forever, sorted
+      // first by its old ready-by date).
       pool.query(
         `SELECT o.id, o.total_fils, o.cart, o.created_at, c.name AS customer
            FROM orders o JOIN customers c ON c.id = o.customer_id
+           LEFT JOIN shop_designs d ON d.order_id = o.id
           WHERE o.kind = 'shop' AND o.status = 'paid'
+            AND COALESCE(d.status, 'awaiting_design') <> 'sent'
           ORDER BY o.created_at DESC LIMIT 20`,
       ),
     ]);
 
     const staffCtx = (request as any).staff as { id?: string; role?: string };
     const canSeeShopMoney = staffCtx?.role === 'owner' || staffCtx?.role === 'manager';
+    // Shop orders are designed + sent by the office (the shop-order drawer is
+    // Manager + Owner only), so the crew's Home doesn't list rows they can't open.
+    const shopRows = canSeeShopMoney ? shopOrders.rows : [];
     // Resolve shop item names from the catalogue (cart stores serviceId only).
-    const shopCfg = shopOrders.rows.length ? await loadConfig() : null;
+    const shopCfg = shopRows.length ? await loadConfig() : null;
     const k = kpis.rows[0];
     // "Open tasks" means different things by role: an employee/driver sees THEIR
     // own unfinished prep tasks, not the business-wide department-task count.
@@ -881,7 +889,7 @@ export async function adminRoutes(app: FastifyInstance) {
       tasks: tasks.rows,
       criticalInventory: inventory.rows,
       pendingDesignApprovals: approvals.rows,
-      shopOrders: shopOrders.rows.map((o) => {
+      shopOrders: shopRows.map((o) => {
         const cart = (o.cart ?? {}) as { items?: Array<{ serviceId?: string; name?: string; title?: string; quantity?: number }>; readyBy?: string; emirate?: string };
         const items = Array.isArray(cart.items)
           ? cart.items.map((i) => (i.serviceId ? shopCfg?.services.get(i.serviceId)?.name : null) || i.name || i.title || i.serviceId).filter(Boolean)
@@ -3291,7 +3299,8 @@ const ITEMS_REQUIRED = {
     const adSpendFils = Number(spendR.rows[0].v);
     const bookings = Number(bookR.rows[0].n);
     const revenueFils = Number(bookR.rows[0].v);
-    const costPerBookingFils = bookings > 0 ? Math.round(adSpendFils / bookings) : null;
+    // No ad spend recorded yet this month → no cost per booking ("—"), not AED 0.
+    const costPerBookingFils = bookings > 0 && adSpendFils > 0 ? Math.round(adSpendFils / bookings) : null;
     const roas = adSpendFils > 0 ? Math.round((revenueFils / adSpendFils) * 10) / 10 : null;
     return {
       month,
@@ -5994,11 +6003,14 @@ const ITEMS_REQUIRED = {
   app.delete('/api/admin/days-off/:id', async (request, reply) => {
     const staff = (request as any).staff as { id?: string; role: string };
     const id = Number((request.params as { id: string }).id);
-    // Managers delete any; a member may withdraw their own request.
+    if (!Number.isInteger(id)) return reply.status(400).send({ error: 'invalid_id' });
+    // Managers delete any; a member may withdraw their own REQUEST — not a day
+    // off that a manager has already approved (or denied).
     if (staff.role === 'owner' || staff.role === 'manager') {
       await pool.query(`DELETE FROM staff_days_off WHERE id = $1`, [id]);
     } else {
-      await pool.query(`DELETE FROM staff_days_off WHERE id = $1 AND member_id = $2`, [id, staff.id]);
+      const del = await pool.query(`DELETE FROM staff_days_off WHERE id = $1 AND member_id = $2 AND status = 'requested'`, [id, staff.id]);
+      if (!del.rowCount) return reply.status(403).send({ error: 'forbidden', message: 'Only a request that is still waiting can be withdrawn.' });
     }
     return { deleted: true };
   });

@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
+import { STATUS_CODES } from 'node:http';
 import { config, readinessSummary } from './config.js';
 import { pool } from './db/pool.js';
 import { publicRoutes } from './routes/public.js';
@@ -31,6 +32,29 @@ export async function buildServer(): Promise<FastifyInstance> {
     },
     // Providers sign the raw bytes; never reserialize before verifying.
     bodyLimit: 1_048_576,
+  });
+
+  /**
+   * Postgres errors must not reach the screen. Fastify's default handler sent the
+   * raw driver message ("relation \"x\" does not exist", constraint and column
+   * names) to every caller, and the Ops dashboard shows API messages as a toast.
+   * A bad id/date the database can't read (22P02 / 22007 / 22008) is the
+   * caller's mistake → 400; any other database error → a plain 500. Everything
+   * else keeps Fastify's normal reply, so handlers' own messages are unchanged.
+   */
+  app.setErrorHandler((err, request, reply) => {
+    const e = err as Error & { code?: unknown; statusCode?: number; severity?: unknown; routine?: unknown };
+    const isPg = typeof e.code === 'string' && /^[0-9A-Z]{5}$/.test(e.code) && (e.severity !== undefined || e.routine !== undefined);
+    if (isPg) {
+      if (e.code === '22P02' || e.code === '22007' || e.code === '22008') {
+        return reply.status(400).send({ error: 'invalid_input', message: 'Something in the request is not a valid value.' });
+      }
+      request.log.error({ err: e, pgCode: e.code }, 'database error');
+      return reply.status(500).send({ error: 'internal_error', message: 'Something went wrong on our side — please try again.' });
+    }
+    const status = e.statusCode && e.statusCode >= 400 ? e.statusCode : 500;
+    if (status >= 500) request.log.error(e);
+    return reply.status(status).send({ statusCode: status, code: e.code, error: STATUS_CODES[status] ?? 'Error', message: e.message });
   });
 
   await app.register(cors, {
