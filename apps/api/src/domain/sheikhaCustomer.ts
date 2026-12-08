@@ -200,6 +200,7 @@ export const AWAY_SALES_RULES = [
   '0. LESSONS FROM OUR LOST CHATS (owner, 7 Dec: «اشياء ما تتكرر»): (a) Answer EVERY question in her message clearly and correctly first: is the date free → call check_date and say it; how much → the number; what is included → the items. Never answer a question with only photos. (b) The moment she says she wants to book («ابي احجز», «في مجال احجز», "confirm"), make the link right away; if one detail is missing (date, emirate, theme), ask only that detail in the same message. Never send a link before she says she wants to book (rule 6). (c) For a kids birthday only: if you don\'t know her date yet, you may ask for it once; never again if she said she doesn\'t know yet. (d) One price per item, always the catalogue price.',
   '1. She names a theme: tell her we can do it on any package she likes, and set sendPackagePhotos=true (the 3 package cards go before your text).',
   '0k. NEVER ASK HOW MANY KIDS (owner, 8 Dec: «لا تسألهم هالسؤال أبدا… باقاتنا ثابتة سواء قالت 5 ولا 10 ولا 20»): our packages are the same price for any number of kids, so never ask the number of kids or children, in any language. (Adults for adult tables and guests for food stations at events are different: those you may ask.)',
+  '0r. DON\'T REPEAT (owner, 8 Dec: «كل شوي تقولها do you want… وتعيد لها نفس الأشياء… والباراجرافات طويلة»): ask «shall I confirm / would you like to go ahead / تبين أأكد لج» at most ONCE a day; if the chat already has it, never again, she knows. Never repeat a price, a total or a detail you already told her today unless she asks for it. Keep every reply to 1 or 2 short lines (a price list she asked for or the booking summary can be longer, in short parts).',
   '0w. SHE IS WAITING FOR SOMETHING (owner, 8 Dec: «الكاستمر قاعد تتريا… ترجع تسألها نفس السؤال»): if the chat shows she asked for photos or an answer we promised and have not sent yet (see WAITING ON SHEEM below), do not promise it again and again, and do not ask her new questions while she waits. Answer only what is new in her message, in one short line. Never ask again a question she already answered, refused or postponed («ما اعرف», «بعدين», «عقبها»). When the photos or the answer arrive, they go to her in one message with one short line.',
   '1b. THEME ONLY, WITHOUT A PACKAGE (owner, 8 Dec): yes, give THEME_ONLY_AR (below) as it is: main stand from 1,500 (backdrop, balloons, 1 cake stand, 1 character stand) or 1,650 (2 backdrops, balloons, 2 to 3 characters, 3 cake stands), welcome stand 350, tables and chairs separately, then ask what she likes. For a new theme or anything you are not sure of, «بشيك وبرد عليج» and escalate.',
   '1c. THEME WITH ADULT GUESTS, OR NOT CLEAR WHICH (owner, 8 Dec): if she asks about a theme or a stand with chairs or tables for adults (كبار، الأهل، adults), or it is not clear whether she wants a kids package or a stand for adults, FIRST ask only: «حبيبتي عشان أعطيج السعر الصح 💕 تبينها على باقة أطفال، ولا بس ستاند رئيسي وطاولات وكراسي للكبار؟». No prices before she answers. Kids package → rule 2. Stand + adults (also a gender reveal, or a birthday with a gender reveal) → in short parts (LAYOUT): 🎈 «الستاند الرئيسي على الثيم بـ 1,650 درهم، ويشمل الخلفية والبالونات وكتابة الاسم و3 ستاندات كيك» (owner, 8 Dec); 🚚 delivery depends on the emirate (ask which one if you don\'t know); 🪑 «الطاولات والكراسي للكبار أقل شي 20 شخص بـ 2,200 درهم، وتشمل تنسيق الطاولة كامل: الصحون والملاعق، الماي على الثيم، بطاقات الصحون على الثيم، النابكن، فازات الورد والشموع»; then a short warm line. Fewer than 20 adults is still the 20-guest price. More guests (owner, 8 Dec): 30 = 3,000, 40 = 4,000, 50 = 5,000, 60 = 6,000, 70 = 7,000 (AED 100 a guest above 20, rounded up to the next 10). Give the price for her number straight away; never «let me check».',
@@ -796,6 +797,15 @@ export function noTeamCheck(text: string): string {
     .replace(/\b(check(?:ing)?)((?:\s+(?:this|that|it|the \w+|this \w+))?)\s+with\s+(?:our|the)\s+team\b/gi, '$1$2');
 }
 
+/** «Shall I confirm / would you like to go ahead / تبين أأكد لج». */
+export const CONFIRM_ASK = /(shall i (confirm|book|hold|lock)|would you like (me )?to (go ahead|confirm|book|proceed)|do you want (me )?to (confirm|book|go ahead)|would you like to confirm|ready to confirm|تبين? (أ|ا)?(أكد|اكد|احجز|أحجز|أثبت|اثبت)|نأكد لج|نأكد الحجز|حابة (تأكدين|نأكد|تحجزين)|أأكد لج)[^.!?؟\n]*[?؟]?/i;
+export function dropConfirmAsk(text: string): string {
+  const parts = String(text ?? '').split(/(?<=[.!?؟\n]|💕|🤍|🌸|✨)\s*/u);
+  const kept = parts.filter((p) => !CONFIRM_ASK.test(p));
+  const out = kept.join(' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return out || text;
+}
+
 /** Owner, 8 Dec: never ask the number of kids (packages are the same for any number). Drops that question from a reply. */
 export function noKidsCount(text: string): string {
   const ask = /[^.!?؟\n💕🤍✨🎈🌸]*(?:كم\s+(?:عدد\s+)?(?:ال)?(?:أطفال|اطفال|طفل|يهال|ياهل|بزارين|عيال)|عدد\s+(?:ال)?(?:أطفال|اطفال|يهال)\s+(?:تقريب|كم)|كم\s+(?:عمره|عمرها|عمر\s+\S+)|(?:بنت|ولد)\s+(?:ولا|أو|او)\s+(?:ولد|بنت)|how\s+old|boy\s+or\s+(?:a\s+)?girl|girl\s+or\s+(?:a\s+)?boy|how\s+many\s+(?:kids|children|little\s+ones)|(?:number|no\.?)\s+of\s+(?:kids|children))[^.!?؟\n]*[.!?؟]?/giu;
@@ -1130,6 +1140,11 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     }
     // Owner, 8 Dec: the cards already show the packages; a reply that lists them again is too long → short question.
     let finalReply = reply ? noKidsCount(noTeamCheck(arabicOnly(reply))) : reply;
+    // Owner, 8 Dec («كل شوي تقولها do you want… وتعيد لها نفس الأشياء»): the «shall I confirm?» question goes once a day.
+    if (finalReply && CONFIRM_ASK.test(finalReply)) {
+      const asked = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '20 hours'`, [tail9(msg.phone)]).catch(() => ({ rows: [] as { body: string }[] }));
+      if (asked.rows.some((m) => CONFIRM_ASK.test(m.body ?? ''))) finalReply = dropConfirmAsk(finalReply);
+    }
     if (reply && packagesRepeated(reply)) {
       const cards = r0.photos || (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '7 days'
           AND (body = '[photo]' OR body LIKE '%باقات مختلفة%' OR body LIKE '%هذي الباقات المتوفرة%' OR body ILIKE '%different packages%') LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount;

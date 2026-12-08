@@ -23,3 +23,11 @@ test('drops age and boy-or-girl questions (owner, 8 Dec)', () => {
   assert.equal(noKidsCount('Lovely 💕 Is it a boy or a girl?'), 'Lovely 💕');
   assert.equal(noKidsCount('تمام حبيبتي 💕 بنت ولا ولد؟'), 'تمام حبيبتي 💕');
 });
+
+import { dropConfirmAsk, CONFIRM_ASK } from '../src/domain/sheikhaCustomer.js';
+test('the «shall I confirm?» question is dropped when already asked (owner, 8 Dec)', () => {
+  const r = 'Of course dear, you can sort out the seating yourself 🤍 You save the AED 380 delivery. Shall I confirm the backdrop for you for Sunday 13 Dec?';
+  assert.ok(CONFIRM_ASK.test(r));
+  assert.equal(dropConfirmAsk(r), 'Of course dear, you can sort out the seating yourself 🤍 You save the AED 380 delivery.');
+  assert.equal(dropConfirmAsk('تمام حبيبتي 💕 تبين أأكد لج الحجز؟'), 'تمام حبيبتي 💕');
+});
