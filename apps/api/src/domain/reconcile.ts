@@ -468,6 +468,14 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
     .then(({ backfillMissingSales }) => backfillMissingSales())
     .catch((err) => console.error('[sale-backfill] failed:', err));
 
+  // Customers still waiting for an answer get Sheikha's (away mode). LAST on purpose (night review 9 Dec):
+  // each one is a full AI call, and up to 5 used to run in the middle of the Sheikha steps, ahead of the
+  // invoice digest, web leads, supplier queue, offers, reports and the sales backfill. It is also capped
+  // in time (LATE_SWEEP_BUDGET_MS) so the next sweep is not held back.
+  await import('./sheikhaCustomer.js')
+    .then(({ sweepLateCustomers }) => sweepLateCustomers())
+    .catch((err) => console.error('[late-customers] sweep failed:', err));
+
   return report;
 }
 
@@ -491,8 +499,7 @@ export async function runSheikhaSweeps(
     ['meeting-copy', async () => (await import('./meeting.js')).sweepMeetingCopy()],
     ['video-approvals', async () => (await import('./videoApproval.js')).sendPendingVideos()],
     ['customer-queue', async () => (await import('./customerQueue.js')).sweepCustomerQueue()],
-    // Owner, 7 Dec: in the day, customers waiting 30+ min with no reply get Sheikha's answer (away mode only).
-    ['late-customers', async () => (await import('./sheikhaCustomer.js')).sweepLateCustomers()],
+    // (Customers still waiting for an answer: 'late-customers' runs at the very end of reconcileOnce, see there.)
     // Owner, 7 Dec: unpaid invoices to Marsha twice a week (Mon, Thu 10:30), she says which were paid.
     ['invoice-digest', async () => (await import('./invoiceDigest.js')).sweepInvoiceDigest()],
     // Owner, 7 Dec: every website lead gets a WhatsApp from Sheikha straight away (with prices when they picked items).
@@ -506,12 +513,12 @@ export async function runSheikhaSweeps(
     ['sales-followups', async () => { await (await import('./salesFollowUp.js')).sweepSalesFollowUps(); }],
     // Owner, 8 Dec: customer notifications move to 0777; submit their templates there once.
     ['notify-0777-templates', async () => { await (await import('../integrations/customerNotify0777.js')).ensureCustomerTemplates0777(); }],
-    // Owner, 7 Dec («محد حجز منها خلاص نشيلها»): the 3-day follow-up offer is stopped.
-    // Owner, 7 Dec: the 3,499 full-party offer, 20 hours after a customer went quiet (off until the owner switches it on).
-    // Owner, 8 Dec: a booked customer who didn't answer our question gets it again 2 hours later (once).
     // Owner, 8 Dec: Sheikha's questions to Sheem (the ones from the night go at 9 AM).
     ['sheem-questions', async () => (await import('./sheemQuestions.js')).sweepSheemQuestions()],
+    // Owner, 8 Dec: a booked customer who didn't answer our question gets it again 2 hours later (once).
     ['question-nudge', async () => (await import('./questionNudge.js')).sweepQuestionNudges()],
+    // Owner, 7 Dec: the 3,499 full-party offer, 20 hours after a customer went quiet (off until the owner switches it on).
+    // (Owner, 7 Dec, «محد حجز منها خلاص نشيلها»: the old 3-day follow-up offer is stopped and has no step.)
     ['silent-offer', async () => (await import('./silentOffer.js')).sweepSilentOffer()],
     // Owner, 7 Dec: Sheikha's weekly self-learning (Sundays) from what customers booked, liked and answered.
     ['sheikha-learning', async () => (await import('./sheikhaLearning.js')).sweepLearning()],
