@@ -144,11 +144,14 @@ export async function answerCustomer(phone: string, answer: string, photoUrls: s
   // Owner, 8 Dec («لازم شيخة تحط نوت حق التيم»): a booked customer's answer also goes in the team note.
   await addAnswerNote(p, answer, photoUrls.length).catch(() => {});
   const { sendImage0777 } = await import('../integrations/d360.js');
+  const shot: Array<string | undefined> = [];
   for (const u of photoUrls.slice(0, 6)) {
     const im = await sendImage0777(p, u).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
     if (im.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[photo]','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
       [p, im.messageId ?? `sheem-answer-${Date.now()}`]).catch(() => {});
+    if (im.ok) shot.push(im.messageId);
   }
+  await (await import('./sheikhaCustomer.js')).waitPhotos(shot);
   const { replyOnRequest } = await import('./sheikhaCustomer.js');
   const r = await replyOnRequest(p, `Sheem (the owner) answered${photoUrls.length ? ` and ${photoUrls.length} photo(s) were just sent to the customer` : ''}. Her answer: «${answer}». Reply to the customer from it, warmly and correctly, in the customer's language; don't copy it word for word if it doesn't read well; never add facts she didn't give.`)
     .catch((e) => ({ ok: false, error: (e as Error).message } as { ok: boolean; sent?: string; error?: string }));
