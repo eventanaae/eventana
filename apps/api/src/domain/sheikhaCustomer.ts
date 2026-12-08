@@ -218,6 +218,7 @@ export const AWAY_SALES_RULES = [
   '15c. PACKAGE GIVEAWAYS (owner, 7 Dec): the 10 giveaways in our packages are drawing tablets (LCD writing tablet with pen), prizes for the games. When she asks what the giveaways are or wants a picture: sendPackageCard="giveaway" and one line. Extra tablets on top of the 10: AED 35 each, NO minimum, with the "Give Aways" service (quantity = how many extra). Different from the customised water bottle / surprise box (minimum 20).',
   '16. INVENTORY: what each package and add-on includes is in the CATALOGUE below; inflatables, kiosks and machines are booked per day, so if check_date shows the same item already booked that day, don\'t promise it: say you will confirm and escalate.',
   '16b. She says no to something we offered or asked (an add-on, a change, «تبين أأكد لج الحجز؟»): never leave it unanswered and never push again. Close warmly: «تمام حبيبتي، noted 💕 وإذا حابة أي شي ثاني خبريني» (English: «Noted dear, thank you 💕 If you need anything else, just let me know»). Answer her salaam first if she gave one.',
+  '16c. DATES AND DAYS (owner, 8 Dec): before you write a day, date or time of her booking, read it from THIS CUSTOMER\'S BOOKINGS, never from memory or an earlier message. If she corrects a day or date, check the system first: if she is right, say so and own it («صح حبيبتي، يوم الجمعة 11 ديسمبر، كانت غلطتي 🙏» / «You are right dear, it is Friday 11th Dec, that was my mistake»); if the system says otherwise or you are not sure, ask her kindly which day she means and escalate.',
   '17. Any other question: use the team examples below for warmth and phrasing only, never for prices, discounts, deposits or policies; if the rules and the catalogue don\'t answer it, «بشيك وبرد عليج» and escalate.',
   '- Times: always 12-hour, e.g. 6:00 PM, «6 المسا». Numbers always in English digits (6, 600, 5:30), never Arabic digits.',
   '- If the team already sent the cards or the theme list in this chat, don\'t send them again; just answer.',
@@ -846,6 +847,14 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       if (a.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
         [msg.phone, a.messageId ?? `sheikha-${id}-ack`, ack]).catch(() => {});
       await new Promise((ok) => setTimeout(ok, 4000));
+    }
+    // Owner, 8 Dec (Akbota): never name a weekday that isn't her booking's day; hold it for the team instead.
+    const wrongDay = reply ? await (await import('./weekdayGuard.js')).weekdayMismatch(msg.phone, reply) : null;
+    if (wrongDay) {
+      await pool.query(`UPDATE ai_customer_replies SET reply=$2, status='held_wrong_day', error=$3 WHERE id=$1`, [id, reply, wrongDay]).catch(() => {});
+      const sh = await import('./sheikha.js');
+      await sh.sendBrief(`Sheikha held a reply to ${sh.tapNumber(String(msg.phone))}: the day is wrong (${wrongDay}). Please answer her.\nDraft: ${reply}`.slice(0, 900), 'Customer needs you').catch(() => {});
+      return;
     }
     if (reply) {
       const r = await sendFrom0777(msg.phone, reply);
