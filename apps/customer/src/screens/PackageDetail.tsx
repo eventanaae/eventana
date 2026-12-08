@@ -4,6 +4,7 @@ import { C, fredoka, money, Notice, PrimaryButton, Sheet, itemIcon, wasPriceFils
 import { pkgName, itemNameAr } from '../pkgAr';
 import { packageRating } from '../rating';
 import { TabbyPromoSnippet } from '../TabbyPromo';
+import { WhatsAppAsk } from '../WhatsAppAsk';
 
 export function PackageDetail({ catalogue, draft, update, go, t, social, lang }: ScreenProps) {
   const pkg = catalogue.packages.find((p) => p.id === draft.packageId);
@@ -175,6 +176,10 @@ export function PackageDetail({ catalogue, draft, update, go, t, social, lang }:
                   : t('pkg.continueTheme')}
             {!(pkg.hasCastleChoice && !draft.castleVariant) && ` · ${t('common.aed')} ${money(pkg.priceFils)}`}
           </PrimaryButton>
+        </div>
+
+        <div style={{ marginTop: 4 }}>
+          <WhatsAppAsk lang={lang} packageName={pkgName(pkg.id, pkg.name, lang === 'ar')} />
         </div>
 
         {/* How the day runs + honest notes + fixed-items disclaimer — all at the bottom. */}

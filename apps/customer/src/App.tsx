@@ -95,6 +95,9 @@ export interface Draft {
   /** The customer will pin the exact delivery location later — lets them book
    *  now without a map pin (the team follows up before the event). */
   locationTbd?: boolean;
+  /** True once the customer has picked the date or start time themselves.
+   *  Until then checkout may move the default to the first free slot. */
+  eventDateChosen?: boolean;
   /** Inspiration / reference photos the customer uploaded, shown to the team on
    *  the booking. */
   referenceImages: string[];
@@ -685,6 +688,7 @@ export default function App() {
         buildAnswered: true,
         eventDate: defaultDate(),
         startTime: '17:00',
+        eventDateChosen: false,
         provider: 'tabby',
         // Fresh booking: force a re-pin instead of silently carrying the old
         // event's location/address through.

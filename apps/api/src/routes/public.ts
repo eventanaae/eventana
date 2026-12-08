@@ -868,9 +868,13 @@ export async function publicRoutes(app: FastifyInstance) {
       email: z.string().email().optional(),
       phone: z.string().min(3).max(40).optional(),
       address: z.object({ area: z.string().optional(), street: z.string().optional(), villa: z.string().optional(), details: z.string().optional() }).optional(),
-      mapPin: z.object({ lat: z.number(), lng: z.number() }),
+      // A pin, or "I'll pin the exact location later" (locationTbd) when the
+      // map cannot load: the same path as the main checkout, so a pay link
+      // never falls back to an invented Downtown Dubai pin.
+      mapPin: z.object({ lat: z.number(), lng: z.number() }).nullable().optional(),
+      locationTbd: z.boolean().optional(),
       termsAccepted: z.literal(true),
-    });
+    }).refine((b) => Boolean(b.mapPin) || b.locationTbd === true, { message: 'map pin required', path: ['mapPin'] });
     const parsed = schema.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ error: 'invalid_request', details: parsed.error.flatten() });
     const d = parsed.data;
@@ -888,7 +892,13 @@ export async function publicRoutes(app: FastifyInstance) {
     const o = rows[0];
     if (!o || o.source !== 'manual') return reply.status(404).send({ error: 'not_found' });
     if (o.status !== 'awaiting_payment') return reply.status(409).send({ error: 'not_editable' });
-    const cart = { ...(o.cart ?? {}), eventFor: d.eventFor, address: d.address ?? (o.cart ?? {}).address ?? null, mapPin: d.mapPin };
+    const cart = {
+      ...(o.cart ?? {}),
+      eventFor: d.eventFor,
+      address: d.address ?? (o.cart ?? {}).address ?? null,
+      mapPin: d.mapPin ?? null,
+      locationTbd: !d.mapPin,
+    };
     await pool.query(`UPDATE orders SET cart = $2, updated_at = now() WHERE id = $1`, [orderId, JSON.stringify(cart)]);
     // The pay link is a bearer link (forwardable). It may fill in a GUEST's
     // contact details for a booking, but must never rewrite the login email /
@@ -918,7 +928,8 @@ export async function publicRoutes(app: FastifyInstance) {
     // An add-on attaches to an existing event, so it needs no customer details —
     // only a full manual BOOKING must have its guest/location completed first.
     // An invoice balance (kind invoice_pay) is the same: no guest/location to fill.
-    if (o.kind !== 'addon' && o.kind !== 'invoice_pay' && (!cart.eventFor || !cart.mapPin || typeof cart.mapPin.lat !== 'number')) {
+    const pinned = Boolean(cart.mapPin && typeof cart.mapPin.lat === 'number');
+    if (o.kind !== 'addon' && o.kind !== 'invoice_pay' && (!cart.eventFor || (!pinned && cart.locationTbd !== true))) {
       return reply.status(422).send({ error: 'incomplete', message: 'Please complete your details before paying.' });
     }
     try {
