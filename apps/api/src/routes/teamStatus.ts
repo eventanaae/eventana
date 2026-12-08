@@ -873,6 +873,9 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     }
     const payload = Array.isArray(b.photos) ? JSON.stringify({ photos: b.photos.map(String).slice(0, 10), text: String(b.text ?? '') }) : String(b.text ?? '');
     if (!payload) return reply.code(400).send({ error: 'text or photos required' });
+    // Owner, 8 Dec: a weekday that doesn't match her booking in the system never goes out.
+    const wrongDay = await (await import('../domain/weekdayGuard.js')).weekdayMismatch(String(b.phone), String(b.text ?? ''));
+    if (wrongDay && !(request.query as { confirmDay?: string })?.confirmDay) return reply.code(409).send({ error: 'weekday_mismatch', detail: wrongDay });
     await q.queueCustomer(String(b.phone), String(b.name ?? ''), payload, at);
     return { ok: true, at: at.toISOString() };
   });
