@@ -256,7 +256,7 @@ export async function webhookRoutes(app: FastifyInstance) {
               const words = String(r0.body ?? '').trim();
               if (!internal && st.errorCode === 131047 && words && !words.startsWith('[')) {
                 const cq = await import('../domain/customerQueue.js');
-                const lang = /[\u0600-\u06FF]/.test(words) ? 'ar' : 'en';
+                const lang = /[\u0621-\u064A]/.test(words) ? 'ar' : 'en';
                 const first = String(nm ?? '').trim().split(/\s+/)[0] ?? '';
                 const firstOk = /^[\p{L}]{2,20}$/u.test(first) ? first : '';
                 await cq.queueCustomer(r0.phone, nm ?? '', JSON.stringify({ kind: 'follow_up', lang, name: firstOk, message: words.replace(/\s+/g, ' ').slice(0, 900) }),

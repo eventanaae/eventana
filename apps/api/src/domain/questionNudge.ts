@@ -39,7 +39,7 @@ export async function sweepQuestionNudges(): Promise<void> {
             AND COALESCE(body,'') NOT IN ('', '[photo]')
           ORDER BY right(regexp_replace(phone,'\\D','','g'),9), created_at DESC, id DESC)
       SELECT o.id, o.phone, o.body,
-             EXISTS (SELECT 1 FROM whatsapp_messages a WHERE right(regexp_replace(a.phone,'\\D','','g'),9) = o.p9 AND a.direction = 'in' AND a.created_at > now() - interval '3 days' AND a.body ~ '[\\u0600-\\u06FF]') ar
+             EXISTS (SELECT 1 FROM whatsapp_messages a WHERE right(regexp_replace(a.phone,'\\D','','g'),9) = o.p9 AND a.direction = 'in' AND a.created_at > now() - interval '3 days' AND a.body ~ '[\\u0621-\\u064A]') ar
         FROM last_out o
        WHERE o.created_at < now() - interval '2 hours' AND o.body ~ '[?؟]'
          AND COALESCE(o.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(o.body,'') NOT ILIKE '%welcome to eventana%'
@@ -60,7 +60,7 @@ export async function sweepQuestionNudges(): Promise<void> {
       const qs = questionsOf(m.body);
       const claim = await pool.query(`INSERT INTO ai_question_nudges (out_id, phone) VALUES ($1,$2) ON CONFLICT (out_id) DO NOTHING`, [m.id, m.phone]);
       if (!claim.rowCount || !qs.length) continue;
-      const text = nudgeText(qs, m.ar || /[\u0600-\u06FF]/.test(m.body));
+      const text = nudgeText(qs, m.ar || /[\u0621-\u064A]/.test(m.body));
       const wrong = await (await import('./weekdayGuard.js')).weekdayMismatch(m.phone, text);
       if (wrong) continue;
       const s = await sendFrom0777(m.phone, text).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));

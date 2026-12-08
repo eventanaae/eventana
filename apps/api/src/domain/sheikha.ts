@@ -829,7 +829,7 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
             // 24 hours. Otherwise it is silently dropped — so never "send" it; tell Marsha straight away.
             if (await d360Ready() && !(await (await import('../integrations/d360.js')).inWindow24h(String(act.phone)))) {
               // Owner, 7 Dec: outside 24h the question goes in the approved booking-question message instead.
-              const lang: 'en' | 'ar' = /[\u0600-\u06FF]/.test(String(act.text)) ? 'ar' : 'en';
+              const lang: 'en' | 'ar' = /[\u0621-\u064A]/.test(String(act.text)) ? 'ar' : 'en';
               const { bookingQuestionLangs } = await import('../integrations/d360.js');
               if ((await bookingQuestionLangs()).has(lang)) {
                 const ev = await pool.query<{ d: string }>(`SELECT to_char(e.event_date, 'Dy DD Mon') AS d FROM events e JOIN customers c ON c.id = e.customer_id
