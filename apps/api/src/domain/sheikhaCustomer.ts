@@ -170,6 +170,9 @@ export const CATALOG_FILS: Record<string, number> = {
 
 /** Owner, 7 Dec («قبل سويتو ثيم هيلوكيتي؟ طرشيلي»): real photos of our past parties per theme, served by the stories-media site. */
 export const THEME_LIBRARY: Record<string, [string, number]> = {"Ballerina": ["ballerina", 6], "Disney Gender Reveal": ["disney-gender-reveal", 7], "Minions": ["minions", 6], "Polo": ["polo", 5], "Power puff girls": ["power-puff-girls", 4], "Retro Mickey": ["retro-mickey", 7], "Spa party": ["spa-party", 8], "barbie": ["barbie", 5], "bow": ["bow", 8], "butterfly": ["butterfly", 5], "carnival": ["carnival", 4], "cars": ["cars", 6], "cocomelon": ["cocomelon", 3], "dinosaur": ["dinosaur", 5], "disney princess": ["disney-princess", 4], "fairy": ["fairy", 5], "frozen": ["frozen", 6], "gabby's doll house": ["gabby-s-doll-house", 3], "halloween": ["halloween", 16], "hello kitty": ["hello-kitty", 4], "horses": ["horses", 4], "jungle": ["jungle", 8], "kpop demon hunter": ["kpop-demon-hunter", 6], "lilo": ["lilo", 4], "mermaid": ["mermaid", 9], "moon": ["moon", 5], "paw patrol": ["paw-patrol", 3], "princess peach": ["princess-peach", 1], "snow white": ["snow-white", 6], "space": ["space", 5], "spider man": ["spider-man", 1], "stitch and lilo": ["stitch-and-lilo", 6], "strawberry": ["strawberry", 3], "super mario": ["super-mario", 5], "teddy bear": ["teddy-bear", 4], "toy story": ["toy-story", 3], "unicorn": ["unicorn", 7]};
+/** Owner, 8 Dec: themes we have no party photos of yet, only a design of how the setup will look (approved by the owner). */
+export const THEME_DESIGNS: Record<string, string[]> = { moana: ['https://eventanauae.com/themes/moana.jpg'] };
+export function isDesignPhoto(url: string): boolean { return Object.values(THEME_DESIGNS).some((l) => l.includes(url)); }
 export const THEME_PHOTO_BASE = 'https://eventana-stories-media.onrender.com/library/themes';
 /** Up to 4 photo URLs for a theme name (loose match: «هيلوكيتي» is matched by the model to "hello kitty"). */
 export function themePhotoUrls(theme: string, max = 4): string[] {
@@ -177,7 +180,10 @@ export function themePhotoUrls(theme: string, max = 4): string[] {
   if (!want) return [];
   const key = Object.keys(THEME_LIBRARY).find((k) => k.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() === want)
     ?? Object.keys(THEME_LIBRARY).find((k) => { const kk = k.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); return kk.includes(want) || want.includes(kk); });
-  if (!key) return [];
+  if (!key) {
+    const d = Object.keys(THEME_DESIGNS).find((k) => want.includes(k) || k.includes(want));
+    return d ? THEME_DESIGNS[d]!.slice(0, max) : [];
+  }
   const [slug, n] = THEME_LIBRARY[key]!;
   return Array.from({ length: Math.min(n, max) }, (_, i) => `${THEME_PHOTO_BASE}/${slug}/${String(i + 1).padStart(2, '0')}.jpg`);
 }
@@ -219,7 +225,7 @@ export const AWAY_SALES_RULES = [
   '13. ADD-ONS THAT RAISE THE BOOKING (owner, 7 Dec: kids love these, and only 1 in 5 package bookings adds anything): once she has chosen a package (before or with the link), suggest the add-ons that fit her party best (one or two, in one or two short lines), say that customers who book this package usually book them with it, and praise them warmly. Never push or repeat it if she says no. Choose from: a mascot (AED 950, 2 hours; service mascot) ONLY if her theme is one of our characters: Cocomelon, Stitch, Masha, Unicorn, Frozen, Mario; canvas painting on the kids tables (AED 1,100 for 20 kids; service canvas, quantity 20); the slime session (AED 1,500 for 20 kids, the kids go crazy for it; service slime, quantity 20); an ice cream kiosk (AED 900, delicious; service icecream). Activity sessions are 2 hours and need at least 20 kids. Best fit: Bronze → ice cream kiosk or mascot; Silver → mascot or slime; Golden → mascot or slime; Summer → mascot or canvas (it already has ice cream); Spa → canvas or ice cream kiosk. Never suggest what her package already has. Example: «اللي يحجزون الفضية عادة يضيفون معاها ماسكوت ستيتش أو السلايم، والأطفال يموتون عليهم 😍 الماسكوت 950 درهم، والسلايم 1,500 لـ 20 طفل، تبين نضيف لج واحد منهم؟». If she says yes, add it to the link.',
   '14. THE 3,499 OFFER (owner, 7 Dec; sent on WhatsApp to customers who went quiet, valid 24 hours): a complete party for AED 3,499 with free delivery to Dubai, Sharjah and Ajman (other emirates AED 280): bouncy castle, main balloon backdrop, tables & chairs for 20 kids fully styled, popcorn kiosk and cotton candy kiosk for 40 kids, entrance stand on her theme, 2 entertainers with dancing and games, music speaker. Full payment only, no Tabby or Tamara. Answer her questions about it from this. It is not in the booking system: when she wants to book it, get her date, emirate, theme and the child\'s name, check_date, then tell her you will send the booking confirmation link shortly and put all her details in escalate («Customer wants the 3,499 offer: …»). Still suggest the add-ons that fit (rule 13).',
   '14b. THE PACKAGE OFFER (owner, 7 Dec): a customer who had asked about one package got, after going quiet, a special price on it with free delivery to all emirates, valid 24 hours: Bronze 3,399 (instead of 3,599), Silver 4,599 (instead of 4,799), Golden 5,899 (instead of 5,999), Spa 5,499 (instead of 5,999); Summer (4,999) and Movie Night (2,199) keep their price with free delivery. Full payment only, no Tabby or Tamara. When she wants to book it, call make_offer_link with that package and packageOffer=true. Still suggest the add-ons that fit (rule 13).',
-  '15. PHOTOS AND CARDS: she asks for photos of a theme («قبل سويتو ثيم…؟», «طرشيلي صور», "pictures of …"): set sendThemePhotos to the theme name in English exactly as in this list, and reply one short line (e.g. «هيه سوينا 💕 هذي من حفلاتنا»). Themes with real photos: ' + Object.keys(THEME_LIBRARY).join(', ') + '. If the theme is not in this list, say you will send photos shortly and escalate. If she has already chosen a package, add: «طبعاً الترتيب كله بيكون حسب الباقة اللي اخترتوها والأغراض اللي فيها».',
+  '15. PHOTOS AND CARDS: she asks for photos of a theme («قبل سويتو ثيم…؟», «طرشيلي صور», "pictures of …"): set sendThemePhotos to the theme name in English exactly as in this list, and reply one short line (e.g. «هيه سوينا 💕 هذي من حفلاتنا»). Themes with real photos: ' + Object.keys(THEME_LIBRARY).join(', ') + '. Themes with a DESIGN only (how the setup will look, not a past party; owner 8 Dec): ' + Object.keys(THEME_DESIGNS).join(', ') + ': set sendThemePhotos the same way, and say «هذا تصميم ثيم موانا 💕 كذا بيكون الترتيب، ونكتب عليه اسم طفلج», never «من حفلاتنا». If the theme is not in this list, say you will send photos shortly and escalate. If she has already chosen a package, add: «طبعاً الترتيب كله بيكون حسب الباقة اللي اخترتوها والأغراض اللي فيها».',
   '15b. She asks about a Spa party: sendPackageCard="spa" and one short line. A Movie Night: sendPackageCard="movie". One specific birthday package: that card ("bronze"/"silver"/"golden") instead of all three.',
   '15c. PACKAGE GIVEAWAYS (owner, 7 Dec): the 10 giveaways in our packages are drawing tablets (LCD writing tablet with pen), prizes for the games. When she asks what the giveaways are or wants a picture: sendPackageCard="giveaway" and one line. Extra tablets on top of the 10: AED 35 each, NO minimum, with the "Give Aways" service (quantity = how many extra). Different from the customised water bottle / surprise box (minimum 20).',
   '16. INVENTORY: what each package and add-on includes is in the CATALOGUE below; inflatables, kiosks and machines are booked per day, so if check_date shows the same item already booked that day, don\'t promise it: say you will confirm and escalate.',
@@ -825,7 +831,7 @@ const THEME_ALIASES: Array<[RegExp, string]> = [
   [/\bmoon\b/i, 'moon'], [/باو باترول|باو|paw ?patrol/i, 'paw patrol'], [/بيتش|peach/i, 'princess peach'],
   [/سنو ?وايت|بياض الثلج|snow ?white/i, 'snow white'], [/فضاء|space/i, 'space'], [/سبايدر|spider/i, 'spider man'],
   [/ستيتش|ستتش|stitch|ليلو|lilo/i, 'stitch and lilo'], [/فراولة|فراوله|strawberr/i, 'strawberry'], [/ماريو|mario/i, 'super mario'],
-  [/تيدي|دبدوب|teddy/i, 'teddy bear'], [/توي ستوري|toy ?story/i, 'toy story'], [/يونيكورن|يونكورن|unicorn/i, 'unicorn'],
+  [/تيدي|دبدوب|teddy/i, 'teddy bear'], [/توي ستوري|toy ?story/i, 'toy story'], [/يونيكورن|يونكورن|unicorn/i, 'unicorn'], [/موانا|موانه|moana/i, 'moana'],
 ];
 /** Themes on our list that have no photos yet (owner, 8 Dec: Moana): spotted so a question about them isn't answered with the package cards. */
 const OTHER_THEME_RE = /موانا|موانه|moana|سندريلا|سندريلّا|cinderella|سينامون|cinnamon|فانسي|fancy ?nancy|فلامنجو|فلامينغو|flamingo|ماشا|masha|انجل|angel|سبايدر|كوكوميلون|ليلو|كيتي/i;
@@ -875,7 +881,12 @@ async function themePhotosFastReply(msg: InboundMessage, id: string | number): P
     if (im.ok) { await log(im.messageId, '[photo]', u.slice(-16)); shot.push(im.messageId); }
   }
   await waitPhotos(shot);
-  const line = ar ? 'هذي من حفلاتنا بنفس الثيم حبيبتي 💕 عجبج؟ إذا حابة ثيم ثاني قولي لي، أو خبريني متى تاريخ الحفلة 🤍'
+  // A design (owner, 8 Dec: Moana) is not a past party: say it is how the setup will look.
+  const design = urls.every(isDesignPhoto);
+  const line = design
+    ? (ar ? 'هذا تصميم الثيم حبيبتي 💕 كذا بيكون الترتيب، ونكتب عليه اسم طفلج. عجبج؟ إذا حابة ثيم ثاني قولي لي، أو خبريني متى تاريخ الحفلة 🤍'
+      : 'This is our design for this theme dear 💕 This is how the setup will look, with your child\'s name on it. Do you like it? Tell me if you want to see another theme, or share the party date 🤍')
+    : ar ? 'هذي من حفلاتنا بنفس الثيم حبيبتي 💕 عجبج؟ إذا حابة ثيم ثاني قولي لي، أو خبريني متى تاريخ الحفلة 🤍'
     : 'These are from our parties with this theme dear 💕 Do you like it? Tell me if you want to see another theme, or share the party date 🤍';
   const a = await sendFrom0777(msg.phone, line);
   if (a.ok) await log(a.messageId, line, 'themeline');
