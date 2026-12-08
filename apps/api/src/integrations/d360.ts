@@ -213,9 +213,9 @@ export async function sendBookingQuestion0777(to: string, lang: 'en' | 'ar', nam
 export const FOLLOW_UP_TEMPLATE = 'eventana_follow_up_v2';
 export const FOLLOW_UP_BODIES: Record<'en' | 'ar', { text: string; example: string[] }> = {
   en: { text: 'Hi {{1}} 🌸 This is Eventana, following up on your message to us. {{2}} With love, the Eventana team 💕',
-        example: ['Sara', 'Sorry for the late reply! Yes, we take bookings for February too. What date is your event and how many kids?'] },
+        example: ['Sara', 'Sorry for the late reply! Yes, we take bookings for February too. What date is your event?'] },
   ar: { text: 'هلا {{1}} 🌸 معاكم إيفنتانا بخصوص رسالتج لنا. {{2}} مع حبنا، فريق إيفنتانا 💕',
-        example: ['فاطمة', 'نعتذر على تأخر الرد! أكيد نستقبل حجوزات شهر فبراير، متى تاريخ الحفلة وكم عدد الأطفال؟'] },
+        example: ['فاطمة', 'نعتذر على تأخر الرد! أكيد نستقبل حجوزات شهر فبراير، متى تاريخ الحفلة؟'] },
 };
 export async function createFollowUpTemplates(): Promise<Array<{ lang: string; ok: boolean; status?: number; body: string }>> {
   const k = await key();

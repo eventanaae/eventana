@@ -14,5 +14,6 @@ test('keeps statements about tables by number of kids', () => {
 });
 test('fixed replies and prompt never ask the kids count', () => {
   assert.ok(!/كم طفل|how many kids/i.test(shortPackagesQuestion(true, false) + shortPackagesQuestion(false, false)));
+  assert.ok(!/كم طفل|عدد الأطفال|how many kids|number of kids/i.test(AWAY_SALES_RULES.replace(/0k\. NEVER ASK HOW MANY KIDS[^']*/, '').replace('Never ask how many kids (rule 0k)', '')));
   assert.match(AWAY_SALES_RULES, /NEVER ASK HOW MANY KIDS/);
 });

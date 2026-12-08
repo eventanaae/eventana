@@ -34,16 +34,14 @@ const GREETING_AR =
   'وصلتنا رسالتك وفريقنا بيرد عليك قريب.\n\n' +
   'عشان نجهّز لك عرض مناسب، عطينا:\n' +
   '• تاريخ الحفلة\n' +
-  '• الإمارة\n' +
-  '• عدد الأطفال تقريباً';
+  '• الإمارة';
 
 const GREETING_EN =
   'Welcome to Eventana 🎈\n' +
   'We’ve got your message and our team will reply shortly.\n\n' +
   'To prepare the right offer, could you send us:\n' +
   '• the party date\n' +
-  '• the emirate\n' +
-  '• roughly how many children';
+  '• the emirate';
 
 const DATE_SAVED_AR = (date: string) =>
   `تمام، سجّلنا التاريخ ${date} ✅\nفريقنا بيتواصل معك لتأكيد التفاصيل والتوفر.`;

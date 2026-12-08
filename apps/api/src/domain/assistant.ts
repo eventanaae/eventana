@@ -144,8 +144,8 @@ export async function answerAssistant(
     const cheapest = packages.slice().sort((a, b) => a.priceFils - b.priceFils)[0];
     return {
       reply: cheapest
-        ? `Our packages start at ${money(cheapest.priceFils)} for ${cheapest.name}. Tell me your budget and number of children and I’ll match one.`
-        : 'Tell me your budget and number of children and I’ll match a package.',
+        ? `Our packages start at ${money(cheapest.priceFils)} for ${cheapest.name}. Tell me your budget and I’ll match one.`
+        : 'Tell me your budget and I’ll match a package.',
       escalated: false,
       references,
     };
