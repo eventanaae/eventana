@@ -693,10 +693,12 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
   const intro = ar ? 'هلا يا قلبي 💕 أكيد، نقدم لكم 3 باقات مختلفة' : 'Hi dear 💕 Of course, we have 3 different packages';
   const i0 = await sendFrom0777(msg.phone, intro);
   if (i0.ok) await log(i0.messageId, intro, 'intro');
+  const shot: Array<string | undefined> = [];
   for (const url of PACKAGE_PHOTOS) {
     const im = await sendImage0777(msg.phone, url).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
-    if (im.ok) await log(im.messageId, '[photo]', url.slice(-10));
+    if (im.ok) { await log(im.messageId, '[photo]', url.slice(-10)); shot.push(im.messageId); }
   }
+  await waitPhotos(shot);
   const line = ar ? 'ونسوي لكم أي ثيم تحبونه على الباقة اللي تختارونها، وهذي لستة الثيمات:'
     : 'And we can do any theme you like on the package you choose. Here is the list of themes:';
   const a = await sendFrom0777(msg.phone, line);
@@ -844,16 +846,16 @@ async function themePhotosFastReply(msg: InboundMessage, id: string | number): P
     await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, q, a.ok ? 'sent' : 'send_failed']);
     return true;
   }
-  const line = ar ? 'تفضلي حبيبتي، هذي من حفلاتنا بنفس الثيم 💕' : 'Here you go dear, these are from our parties with this theme 💕';
-  const a = await sendFrom0777(msg.phone, line);
-  if (a.ok) await log(a.messageId, line, 'themeline');
+  const shot: Array<string | undefined> = [];
   for (const u of urls) {
     const im = await sendImage0777(msg.phone, u).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
-    if (im.ok) await log(im.messageId, '[photo]', u.slice(-16));
+    if (im.ok) { await log(im.messageId, '[photo]', u.slice(-16)); shot.push(im.messageId); }
   }
-  const after = ar ? 'عجبج؟ إذا حابة ثيم ثاني قولي لي، أو خبريني متى تاريخ الحفلة وكم طفل تقريباً 🤍' : 'Do you like it? Tell me if you want to see another theme, or share the party date and about how many kids 🤍';
-  const b = await sendFrom0777(msg.phone, after);
-  if (b.ok) await log(b.messageId, after, 'themeafter');
+  await waitPhotos(shot);
+  const line = ar ? 'هذي من حفلاتنا بنفس الثيم حبيبتي 💕 عجبج؟ إذا حابة ثيم ثاني قولي لي، أو خبريني متى تاريخ الحفلة وكم طفل تقريباً 🤍'
+    : 'These are from our parties with this theme dear 💕 Do you like it? Tell me if you want to see another theme, or share the party date and about how many kids 🤍';
+  const a = await sendFrom0777(msg.phone, line);
+  if (a.ok) await log(a.messageId, line, 'themeline');
   await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, line, a.ok ? 'sent' : 'send_failed']);
   return true;
 }
@@ -905,6 +907,21 @@ export function splitForWhatsApp(text: string, max = 280): string[] {
 export function stationPriceAed(kioskAed: number, guests: number, customised = false): number {
   const base = Math.max(kioskAed, Math.round((kioskAed / 40) * Math.max(0, guests)));
   return base + (customised ? 1000 : 0);
+}
+
+/**
+ * Owner, 8 Dec («يوم تطرش أول شي الصور وبعدين تقول لها»): a photo can land after a text sent right
+ * behind it. Wait until WhatsApp reports every photo sent (at most 15 s) before the next text.
+ */
+export async function waitPhotos(ids: Array<string | undefined>): Promise<void> {
+  const real = ids.filter((x): x is string => Boolean(x));
+  if (!real.length) return;
+  await new Promise((ok) => setTimeout(ok, 2500));
+  for (let i = 0; i < 12; i++) {
+    const r = await pool.query<{ n: number }>(`SELECT count(*)::int n FROM whatsapp_messages WHERE wa_message_id = ANY($1::text[]) AND delivery_status IS NOT NULL`, [real]).catch(() => ({ rows: [{ n: real.length }] }));
+    if ((r.rows[0]?.n ?? 0) >= real.length) return;
+    await new Promise((ok) => setTimeout(ok, 1000));
+  }
 }
 
 /** Called for every customer message that reached 0777. Never throws. */
@@ -999,18 +1016,22 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     let status = 'sent', error: string | null = null;
     // Owner's script (7 Dec): the 3 package cards first, then her theme list, then the reply.
     const r0 = await think0;
+    const shot: Array<string | undefined> = [];
     if (r0.photos) for (const url of PACKAGE_PHOTOS) {
       const { sendImage0777 } = await import('../integrations/d360.js');
       const im = await sendImage0777(msg.phone, url).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
       if (im.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[photo]','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
         [msg.phone, im.messageId ?? `sheikha-${id}-${url.slice(-10)}`]).catch(() => {});
+      if (im.ok) shot.push(im.messageId);
     }
     for (const url of [...(r0.card && !r0.photos ? [r0.card] : []), ...r0.themePhotos]) {
       const { sendImage0777 } = await import('../integrations/d360.js');
       const im = await sendImage0777(msg.phone, url).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
       if (im.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[photo]','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
         [msg.phone, im.messageId ?? `sheikha-${id}-${url.slice(-12)}`]).catch(() => {});
+      if (im.ok) shot.push(im.messageId);
     }
+    await waitPhotos(shot);
     if (r0.catalog) {
       const { sendDocument0777 } = await import('../integrations/d360.js');
       const d = await sendDocument0777(msg.phone, FULL_CATALOG_URL, 'Eventana Catalogue.pdf');
