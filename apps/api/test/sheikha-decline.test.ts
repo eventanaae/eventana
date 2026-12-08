@@ -5,11 +5,18 @@ describe('decline close (owner, 8 Dec)', () => {
   it('closes a plain no', () => {
     const s = ['سلام عليكم', 'لا حبيبتي لان مافي بنات', 'بس ثلاث يمكن'];
     expect(isDeclineBurst(s)).toBe(true);
-    expect(declineCloseText(s)).toBe('وعليكم السلام حبيبتي، تمام noted 💕 وإذا حابة أي شي ثاني خبريني');
+    expect(declineCloseText(s)).toBe('وعليكم السلام حبيبتي، تمام، ولا يهمج 💕 وإذا حابة أي شي ثاني خبريني');
     expect(isDeclineBurst(['ما نبي شكرا'])).toBe(true);
     expect(isDeclineBurst(['No thanks'])).toBe(true);
     expect(declineCloseText(['No thanks'])).toMatch(/^Noted dear/);
-    expect(declineCloseText(['لا'])).toBe('تمام حبيبتي، noted 💕 وإذا حابة أي شي ثاني خبريني');
+    expect(declineCloseText(['لا'])).toBe('تمام حبيبتي، ولا يهمج 💕 وإذا حابة أي شي ثاني خبريني');
+  });
+  it('Arabic replies stay Arabic', async () => {
+    const { arabicOnly } = await import('../src/domain/sheikhaCustomer.js');
+    expect(arabicOnly('تمام حبيبتي، noted 💕')).toBe('تمام حبيبتي، تمام 💕');
+    expect(arabicOnly('وعليكم السلام، تمام noted')).toBe('وعليكم السلام، تمام');
+    expect(arabicOnly('Noted dear, thank you')).toBe('Noted dear, thank you');
+    expect(arabicOnly('ثيم Barbie حلو')).toBe('ثيم Barbie حلو');
   });
   it('leaves real questions and wants to the normal answer', () => {
     expect(isDeclineBurst(['لا بس كم سعر الباقة؟'])).toBe(false);
