@@ -105,3 +105,49 @@ export async function handleOwnerAnswer(q: { id: string; phone: string; answer: 
   }
   return `⚠️ حفظت المعلومة، بس ما قدرت أرد عليها: ${String(r.error ?? '').slice(0, 120)}`;
 }
+
+/**
+ * Owner, 8 Dec («أنا طرشت ردود لشمة، بس شمة ما عطت الردود حق شيخة»): customers waiting on Sheem, for
+ * Shamma's prompt, so an answer written without quoting still reaches the right customer.
+ */
+export async function waitingCustomersText(): Promise<string> {
+  await ensureQuestions().catch(() => {});
+  const { OWNER_PHONE } = await import('./owner.js');
+  const r = await pool.query<{ body: string; at: string }>(`SELECT body, to_char(created_at AT TIME ZONE 'Asia/Dubai','HH12:MI AM') at FROM whatsapp_messages
+      WHERE right(phone,9) = right($1,9) AND direction = 'out' AND created_at > now() - interval '24 hours'
+        AND (body LIKE '%زبونة تحتاج رد%' OR body LIKE '❓ سؤال #%') ORDER BY created_at DESC LIMIT 15`, [OWNER_PHONE]).catch(() => ({ rows: [] as { body: string; at: string }[] }));
+  const seen = new Set<string>();
+  const lines: string[] = [];
+  for (const m of r.rows) {
+    const ph = (m.body.match(/\+?971[\s\d]{9,13}/)?.[0] ?? '').replace(/\D/g, '');
+    if (!ph || seen.has(ph.slice(-9))) continue;
+    seen.add(ph.slice(-9));
+    const answered = await pool.query(`SELECT 1 FROM ai_sheem_questions WHERE right(phone,9) = $1 AND answered_at > now() - interval '24 hours' LIMIT 1`, [ph.slice(-9)]).catch(() => ({ rowCount: 0 }));
+    if (answered.rowCount) continue;
+    lines.push(`+${ph} (${m.at}): ${m.body.replace(/\s+/g, ' ').slice(0, 220)}`);
+  }
+  return lines.length ? lines.join('\n') : 'ولا زبونة تنتظر.';
+}
+
+/** Shamma's answer_customer: photos first, then Sheikha writes the reply from Sheem's words; the answer is learned. */
+export async function answerCustomer(phone: string, answer: string, photoUrls: string[]): Promise<{ ok: boolean; line: string }> {
+  await ensureQuestions();
+  const p = String(phone).replace(/\D/g, '');
+  if (p.length < 9 || !answer.trim()) return { ok: false, line: 'ما قدرت أعرف رقم الزبونة' };
+  const open = await pool.query<{ id: string }>(`SELECT id FROM ai_sheem_questions WHERE right(phone,9) = $1 AND answered_at IS NULL ORDER BY id DESC LIMIT 1`, [p.slice(-9)]);
+  if (open.rows[0]) await pool.query(`UPDATE ai_sheem_questions SET answer = $2, answered_at = now() WHERE id = $1`, [open.rows[0].id, answer.slice(0, 1500)]);
+  else {
+    const last = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' ORDER BY created_at DESC LIMIT 1`, [p.slice(-9)]).catch(() => ({ rows: [] as { body: string }[] }));
+    await pool.query(`INSERT INTO ai_sheem_questions (phone, question, customer_text, answer, answered_at, sent_at) VALUES ($1,'(asked via Shamma)',$2,$3,now(),now())`, [p, (last.rows[0]?.body ?? '').slice(0, 600), answer.slice(0, 1500)]);
+  }
+  const { sendImage0777 } = await import('../integrations/d360.js');
+  for (const u of photoUrls.slice(0, 6)) {
+    const im = await sendImage0777(p, u).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
+    if (im.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[photo]','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+      [p, im.messageId ?? `sheem-answer-${Date.now()}`]).catch(() => {});
+  }
+  const { replyOnRequest } = await import('./sheikhaCustomer.js');
+  const r = await replyOnRequest(p, `Sheem (the owner) answered${photoUrls.length ? ` and ${photoUrls.length} photo(s) were just sent to the customer` : ''}. Her answer: «${answer}». Reply to the customer from it, warmly and correctly, in the customer's language; don't copy it word for word if it doesn't read well; never add facts she didn't give.`)
+    .catch((e) => ({ ok: false, error: (e as Error).message } as { ok: boolean; sent?: string; error?: string }));
+  return r.ok ? { ok: true, line: `✅ رديت على …${p.slice(-4)} وحفظت المعلومة` } : { ok: false, line: `⚠️ ما قدرت أرد على …${p.slice(-4)}: ${String(r.error ?? '').slice(0, 100)}` };
+}
