@@ -1154,6 +1154,10 @@ ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS line TEXT;
 
 
 CREATE INDEX IF NOT EXISTS whatsapp_messages_phone_idx ON whatsapp_messages (phone, created_at);
+-- WhatsApp's receipt for messages we sent (sent/delivered/read/failed) and the failure reason.
+-- Night sweep 8 Dec: declared here so the webhooks no longer ALTER the table at runtime.
+ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS delivery_status TEXT;
+ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS delivery_error TEXT;
 
 -- ── Historical financials from QuickBooks (#3) ───────────────────────────────
 -- QuickBooks is the single source of truth for the business's real financial

@@ -140,7 +140,22 @@ export function PackageDetail({ catalogue, draft, update, go, t, social, lang }:
           </div>
         )}
 
-        <div style={{ marginTop: 24 }}>
+        {/* The next step stays in reach while the customer reads the item list.
+            On a phone this button used to sit below ten item rows, out of view;
+            in early December most real visitors who opened a package left
+            before reaching the theme step. `sticky` pins it to the bottom of
+            the scroll area until its own place in the page scrolls into view,
+            so there is still only one button. */}
+        <div
+          style={{
+            marginTop: 24,
+            position: 'sticky',
+            bottom: 0,
+            zIndex: 3,
+            padding: '10px 0 12px',
+            background: `linear-gradient(to top, ${C.cream} 78%, rgba(255,253,250,0))`,
+          }}
+        >
           <PrimaryButton
             onClick={() => go(
               isMovie ? 'movieselect'
@@ -158,6 +173,7 @@ export function PackageDetail({ catalogue, draft, update, go, t, social, lang }:
                 : isSpa
                   ? t('pkg.continueBooking')
                   : t('pkg.continueTheme')}
+            {!(pkg.hasCastleChoice && !draft.castleVariant) && ` · ${t('common.aed')} ${money(pkg.priceFils)}`}
           </PrimaryButton>
         </div>
 

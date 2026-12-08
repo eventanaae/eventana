@@ -17,6 +17,8 @@ import { formatAed } from '@eventana/shared';
 import { parseInbound, parseStatuses, verifyWebhookSignature, sendWhatsAppText } from '../integrations/whatsapp.js';
 import { recordInboundMessage, normalizePhone } from '../domain/whatsappLeads.js';
 import { recordOutboundMessage } from '../domain/whatsappLeads.js';
+import { recordDeliveryStatuses, ensureDeliveryColumns } from '../domain/deliveryStatus.js';
+import { maskPhones } from '../maskLogs.js';
 
 /**
  * A booking customer replied to our automated WhatsApp (a confirmation/reminder
@@ -130,16 +132,22 @@ export async function webhookRoutes(app: FastifyInstance) {
     // undeliverable) — the only place it's visible, since the send call returns
     // ok before delivery. Log every failure so a "sent but never arrived" is
     // no longer silent.
-    for (const st of parseStatuses(body)) {
+    // Night sweep 8 Dec: the Fastify logger bypasses maskLogs (console only), so these lines put
+    // full customer and staff numbers in the Render logs. Mask them like every console line.
+    const statuses = parseStatuses(body);
+    for (const st of statuses) {
+      const to = maskPhones(st.recipient);
       if (st.status === 'failed') {
         request.log.error(
-          { messageId: st.messageId, recipient: st.recipient, code: st.errorCode, title: st.errorTitle, detail: st.errorDetail },
-          `[wa-delivery] FAILED to ${st.recipient}: (#${st.errorCode ?? '?'}) ${st.errorTitle ?? ''} — ${st.errorDetail ?? ''}`,
+          { messageId: st.messageId, recipient: to, code: st.errorCode, title: st.errorTitle, detail: st.errorDetail },
+          `[wa-delivery] FAILED to ${to}: (#${st.errorCode ?? '?'}) ${st.errorTitle ?? ''} — ${st.errorDetail ?? ''}`,
         );
       } else if (st.status === 'delivered' || st.status === 'read') {
-        request.log.info({ messageId: st.messageId, recipient: st.recipient }, `[wa-delivery] ${st.status} to ${st.recipient}`);
+        request.log.info({ messageId: st.messageId, recipient: to }, `[wa-delivery] ${st.status} to ${to}`);
       }
     }
+    // …and keep the receipt on the message (the 0777 webhook already does), so a dropped alert is visible.
+    if (statuses.length) void recordDeliveryStatuses(statuses);
 
     // Coexistence (main number): record app echoes + history; never replies.
     void import('../domain/whatsappSync.js').then(({ syncCoexistence }) => syncCoexistence(body)).catch(() => {});
@@ -229,14 +237,14 @@ export async function webhookRoutes(app: FastifyInstance) {
           // tell Marsha once, so nobody thinks a customer got a message they never saw.
           const { parseStatuses } = await import('../integrations/whatsapp.js');
           // Every receipt (sent / delivered / read / failed) is kept, so nobody says "the customer has it" unless WhatsApp confirmed it.
-          await pool.query(`ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS delivery_status TEXT`).catch(() => {});
+          // Night sweep 8 Dec: once per process (an ALTER TABLE on every webhook takes an exclusive lock).
+          await ensureDeliveryColumns().catch(() => {});
           for (const st of parseStatuses(body).filter((x) => x.messageId && x.status)) {
             await pool.query(`UPDATE whatsapp_messages SET delivery_status = $2 WHERE wa_message_id = $1
                 AND COALESCE(delivery_status, '') NOT IN ('read', 'failed') AND NOT (delivery_status = 'delivered' AND $2 = 'sent')`,
               [st.messageId, st.status]).catch(() => {});
           }
           for (const st of parseStatuses(body).filter((x) => x.status === 'failed' && x.messageId)) {
-            await pool.query(`ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS delivery_error TEXT`).catch(() => {});
             const row = await pool.query<{ phone: string; sent_by: string | null; body: string | null }>(
               `UPDATE whatsapp_messages SET delivery_error = $2 WHERE wa_message_id = $1 AND delivery_error IS NULL RETURNING phone, sent_by, body`,
               [st.messageId, `${st.errorCode ?? ''} ${st.errorTitle ?? ''}`.trim() || 'failed']).catch(() => ({ rows: [] as Array<{ phone: string; sent_by: string | null; body: string | null }> }));
@@ -280,7 +288,6 @@ export async function webhookRoutes(app: FastifyInstance) {
           for (const msg of messages) {
             const result = await recordInboundMessage(msg);
             // Owner, 29 Nov: keep the two numbers apart. Everything that came through 360dialog is the 0777 line.
-            await pool.query(`ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS line TEXT`).catch(() => {});
             await pool.query(`UPDATE whatsapp_messages SET line = '0777' WHERE wa_message_id = $1`, [msg.messageId]).catch(() => {});
             if (result && msg.media) { const { saveInboundMedia } = await import('../integrations/waMedia.js'); await saveInboundMedia(msg, '0777'); }
             if (result) request.log.info({ lead: result.lead.phone, ad: result.lead.sourceAdId }, '[360dialog] 0777 inbound recorded');

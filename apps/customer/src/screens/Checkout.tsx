@@ -8,8 +8,8 @@ import { C, Chip, Field, fredoka, money, Notice, PrimaryButton, timeLabel, isPre
 import { loadAccount, saveAccount, clearAccount, type Account } from '../account';
 import { loadProfile } from '../profile';
 import { MapPicker } from '../MapPicker';
-import { svcName } from '../serviceAr';
-import { thName } from '../pkgAr';
+import { svcName, emirateName } from '../serviceAr';
+import { thName, pkgName } from '../pkgAr';
 import { navBack, navState, syncHistory } from '../nav';
 import { stepFor, trackPage } from '../pageTrack';
 import { TermsSheet } from './Terms';
@@ -470,6 +470,16 @@ export function Checkout({
   }, [subtotalFils, promo?.code, guestEmail, draft.provider]);
 
   const zone = catalogue.deliveryZones.find((z) => z.emirate === draft.emirate);
+  // Quote lines come from the server in English. In Arabic, name the package,
+  // the items and the delivery zone from the Arabic dictionaries (labels only;
+  // amounts are untouched). Anything unmapped keeps the server's wording.
+  const lineLabel = (line: { kind: string; refId?: string | null; label: string }): string => {
+    if (lang !== 'ar') return line.label;
+    if (line.kind === 'package' && line.refId) return pkgName(line.refId, line.label, true);
+    if ((line.kind === 'service' || line.kind === 'addon') && line.refId) return svcName(line.refId, line.label, true);
+    if (line.kind === 'delivery' && zone) return `التوصيل — ${emirateName(zone.zoneName, true)}`;
+    return line.label;
+  };
   const blocked = zone && (!zone.available || zone.feeFils === null);
 
   // Made-to-order keepsakes need ~2 weeks; warn if the event is sooner.
@@ -784,7 +794,7 @@ export function Checkout({
           {catalogue.deliveryZones.map((z) => (
             <Chip
               key={z.emirate}
-              label={z.emirate}
+              label={emirateName(z.emirate, lang === 'ar')}
               active={draft.emirate === z.emirate}
               onClick={() => update({ emirate: z.emirate })}
             />
@@ -798,7 +808,7 @@ export function Checkout({
         ) : (
           zone?.feeFils != null && (
             <div style={{ marginTop: 10, fontSize: 12, fontWeight: 700, color: C.green }}>
-              {t('checkout.deliveryTo', { zone: zone.zoneName, aed: `${t('common.aed')} ${money(zone.feeFils)}` })}
+              {t('checkout.deliveryTo', { zone: emirateName(zone.zoneName, lang === 'ar'), aed: `${t('common.aed')} ${money(zone.feeFils)}` })}
             </div>
           )
         )}
@@ -838,6 +848,7 @@ export function Checkout({
             mapsKey={catalogue.mapsKey}
             value={draft.mapPin}
             lang={lang}
+            onUnavailable={() => update({ locationTbd: true })}
             onChange={(pin, addr) =>
               update({
                 mapPin: pin,
@@ -1081,7 +1092,7 @@ export function Checkout({
               fontWeight: line.kind === 'discount' ? 700 : 600,
             }}
           >
-            <span>{line.label}</span>
+            <span>{lineLabel(line)}</span>
             <span style={{ whiteSpace: 'nowrap' }}>
               {line.amountFils < 0 ? '−' : ''}{t('common.aed')} {money(Math.abs(line.amountFils))}
             </span>

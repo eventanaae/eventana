@@ -1403,16 +1403,16 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
       const { sendWhatsAppText, sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
       const { OWNER_PHONE } = await import('../domain/owner.js');
       const one = (x: string) => x.replace(/\s*\n+\s*/g, ' • ').trim();
-      const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = '566069616'
-          AND created_at > now() - interval '23 hours' LIMIT 1`).catch(() => ({ rows: [] }));
-      const r = open24.rows.length
+      const { mainLineWindowOpen } = await import('../domain/ownerWindow.js');
+      const open = await mainLineWindowOpen(OWNER_PHONE);
+      const r = open
         ? await sendWhatsAppText({ to: OWNER_PHONE, body: `${headline}\n\n${details}`, fromStaff: true })
         : await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['شيم', one(headline), one(details)], fromStaff: true });
       if (r.ok) {
         const { recordOutboundMessage } = await import('../domain/whatsappLeads.js');
         await recordOutboundMessage({ phone: OWNER_PHONE, body: `${headline}\n\n${details}`, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
       }
-      return { ok: r.ok, to: 'Sheem', via: open24.rows.length ? 'text' : 'template', error: r.error };
+      return { ok: r.ok, to: 'Sheem', via: open ? 'text' : 'template', error: r.error };
     }
     // Marsha reads the company phone (+971 56 450 0777), owner 27 Nov: send hers there.
     if (to.toLowerCase() === 'marsha') {

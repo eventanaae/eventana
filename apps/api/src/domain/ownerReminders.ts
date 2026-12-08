@@ -39,8 +39,12 @@ export async function sweepOwnerReminders(): Promise<void> {
       const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [key]);
       if (!once.rowCount) continue;
       const body = r.before === 0 ? `تذكير: اليوم ${r.text} 🎂` : `تذكير: بعد ${r.before} أيام ${r.text} 🎂`;
-      const { sendWhatsAppText } = await import('../integrations/whatsapp.js');
-      const res = await sendWhatsAppText({ to: '971566069616', body, fromStaff: true });
+      const { sendWhatsAppText, sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
+      // Night sweep 8 Dec: outside the 4077 24-hour window a text is dropped (131047); the staff template gets through.
+      const { mainLineWindowOpen } = await import('./ownerWindow.js');
+      const res = (await mainLineWindowOpen('971566069616'))
+        ? await sendWhatsAppText({ to: '971566069616', body, fromStaff: true })
+        : await sendWhatsAppTemplate({ to: '971566069616', name: 'staff_notify', language: 'en', params: ['شيم', 'تذكير 🎂', body], fromStaff: true });
       if (res.ok) { const { recordOutboundMessage } = await import('./whatsappLeads.js'); await recordOutboundMessage({ phone: '971566069616', body, messageId: res.messageId ?? null, sentBy: 'agent' }).catch(() => {}); }
       else { const { queueOwnerDigest } = await import('./ownerTasks.js'); await queueOwnerDigest('تذكير', body).catch(() => {}); }
     }
