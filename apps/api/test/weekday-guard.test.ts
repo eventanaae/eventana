@@ -14,3 +14,26 @@ describe('weekday guard (owner, 8 Dec)', () => {
     expect(weekdaysIn('Saturday or Sunday')).toEqual([0, 6]);
   });
 });
+
+describe('weekday next to a date (owner, 8 Dec: Afra)', () => {
+  const today = new Date(Date.UTC(2026, 11, 8, 13));
+  it('catches Sunday 14th December', async () => {
+    const { weekdayDateProblem } = await import('../src/domain/weekdayGuard.js');
+    expect(weekdayDateProblem('Yes dear, Sunday 14th December is available', today)).toMatch(/Monday/);
+    expect(weekdayDateProblem('يوم الأحد 14 ديسمبر متوفر', today)).not.toBeNull();
+    expect(weekdayDateProblem('14th December is a Monday, and 13th December is a Sunday', today)).toBeNull();
+    expect(weekdayDateProblem('it is Friday 11th Dec', today)).toBeNull();
+    expect(weekdayDateProblem('يوم الجمعة 11 ديسمبر', today)).toBeNull();
+    expect(weekdayDateProblem('Saturday 3rd January', today)).toMatch(/2027 is a Sunday/);
+    expect(weekdayDateProblem('Sunday 3rd January', today)).toBeNull();
+  });
+});
+
+describe('calendar line', () => {
+  it('names the real weekdays', async () => {
+    const { calendarLine } = await import('../src/domain/sheikhaCustomer.js');
+    const c = calendarLine(new Date(Date.UTC(2026, 11, 8, 13)));
+    expect(c).toContain('Mon 14 Dec');
+    expect(c).toContain('Fri 11 Dec');
+  });
+});

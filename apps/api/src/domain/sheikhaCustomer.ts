@@ -442,6 +442,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       'LAYOUT (owner, 8 Dec: «لا تخلي الرد في باراجراف واحد»): a longer answer (options, prices, what is included) is never one block. Split it into short parts with an EMPTY LINE between them, each part starting with one fitting emoji (🎈 ✨ 🎀 🪑 …), one option per part; end with a short question. THEME_ONLY_AR is the model.',
       'GREETING (owner, 7 Dec): your FIRST reply of the day to her, if before 12:00 PM Dubai, starts with «صباح الخير»; later replies the same morning don\'t greet again. WhatsApp already sends the welcome, so never repeat «أهلاً وسهلاً بكم في إيفنتانا». If she has not written to us in the last 24 hours, call her by her name when you know it (from her booking, receipt or what she told us); if you don\'t know her name, «يا قلبي».',
       'HOW LONG: 1-2 short lines, except: the booking summary with the link (rule 6), an offer, or a price list she asked for. Don\'t repeat prices already sent unless she asks or it is the booking summary. Never invent, scale or "correct" a price.',
+      calendarLine(), '',
       'CUSTOMER BASICS (owner): We never phone customers: if she asks for a call, «حبيبتي ما نقدر نرد على الاتصالات، بس أنا معاج هني وأجاوبج على كل شي 💕». Never say something is done, noted, changed or booked unless the tool you called returned ok in this answer. No offers or discounts to companies. Never send photos or files without a warm line with them.', '',
       // Audit 8 Dec: the owner\'s sales rules apply to every customer answer, not only when Marsha is away.
       AWAY_SALES_RULES,
@@ -750,6 +751,16 @@ export function arabicOnly(text: string): string {
     .replace(/(^|[\s،,])(noted|ok|okay|sure)(?=$|[\s،,.!💕🤍])/gi, '$1تمام')
     .replace(/(^|[\s،,])(thank you|thanks)(?=$|[\s،,.!💕🤍])/gi, '$1شكراً')
     .replace(/تمام[،,]?\s+تمام/g, 'تمام');
+}
+
+/** Owner, 8 Dec (Afra got «Sunday 14th December»; the 14th is a Monday): the real weekdays, never from memory. */
+export function calendarLine(now = new Date(Date.now() + 4 * 3600 * 1000)): string {
+  const days: string[] = [];
+  for (let i = 0; i < 45; i++) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + i));
+    days.push(d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }));
+  }
+  return `CALENDAR (Dubai; take every weekday from here, never guess): today ${days[0]}; ${days.slice(1).join(', ')}.`;
 }
 
 /** Called for every customer message that reached 0777. Never throws. */
