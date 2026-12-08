@@ -24,6 +24,24 @@ export function questionText(n: number | string, phoneTap: string, name: string 
   ].join('\n');
 }
 
+/**
+ * Owner's main rule: Sheem reads Gulf Arabic only. Sheikha is told to write her question in Arabic, but on
+ * 8 Dec 13:53 one went out as «ما عرفت: Customer (no name yet, chat on 0777…». An English question is turned
+ * into one short Gulf Arabic line first (the cheap model); if that fails it goes as it is, never lost.
+ */
+export async function arabicForSheem(need: string, translate?: (t: string) => Promise<string | null>): Promise<string> {
+  const t = String(need ?? '').trim();
+  if (!t || /[ء-ي]/.test(t)) return t;
+  const run = translate ?? (async (x: string) => {
+    const { generateText } = await import('../integrations/anthropic.js');
+    const { config } = await import('../config.js');
+    return generateText({ model: config.anthropic.assistantModel, priority: 'essential', maxTokens: 1500,
+      system: 'ترجم سؤال الفريق هذا لصاحبة الشركة باللهجة الخليجية، سطر أو سطرين قصار، بدون أي كلمة إنجليزية إلا أسماء الثيمات والباقات. لا تضيف شي. رد بالترجمة بس.', prompt: x.slice(0, 1200) });
+  });
+  const out = String((await run(t).catch(() => null)) ?? '').trim();
+  return /[ء-ي]/.test(out) && !out.startsWith('{') ? out : t;
+}
+
 /** Queue the question; it goes now (9 AM to 11 PM) or at 9 AM. */
 export async function askSheem(phone: string, customerText: string, need: string): Promise<void> {
   await ensureQuestions();
@@ -34,7 +52,7 @@ export async function askSheem(phone: string, customerText: string, need: string
     return;
   }
   const nm = await pool.query<{ name: string | null }>(`SELECT c.name FROM customers c WHERE right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = right($1,9) ORDER BY c.created_at DESC LIMIT 1`, [phone]).catch(() => ({ rows: [] as { name: string | null }[] }));
-  await pool.query(`INSERT INTO ai_sheem_questions (phone, name, question, customer_text) VALUES ($1,$2,$3,$4)`, [phone, nm.rows[0]?.name ?? null, need.slice(0, 600), customerText.slice(0, 600)]);
+  await pool.query(`INSERT INTO ai_sheem_questions (phone, name, question, customer_text) VALUES ($1,$2,$3,$4)`, [phone, nm.rows[0]?.name ?? null, (await arabicForSheem(need)).slice(0, 600), customerText.slice(0, 600)]);
   await sweepSheemQuestions();
 }
 
@@ -130,7 +148,34 @@ export async function handleOwnerAnswer(q: { id: string; phone: string; answer: 
     await pool.query(`UPDATE ai_sheem_questions SET reply_sent = $2 WHERE id = $1`, [q.id, String(r.sent ?? '').slice(0, 1500)]);
     return `✅ رديت عليها وحفظت المعلومة للمرات الياية`;
   }
-  return `⚠️ حفظت المعلومة، بس ما قدرت أرد عليها: ${String(r.error ?? '').slice(0, 120)}`;
+  return `⚠️ حفظت المعلومة، بس ما قدرت أرد عليها: ${whyNotArabic(r.error)}`;
+}
+
+/**
+ * Owner's main rule: everything she reads is Gulf Arabic (night review 9 Dec: 8 Dec 21:02 she got
+ * «⚠️ ما قدرت أرد على …9509: nothing to reply right now»). Sheikha's reasons, in her words.
+ */
+export function whyNotArabic(error: unknown): string {
+  const e = String(error ?? '');
+  if (/nothing to reply/i.test(e)) return 'ما عندها شي جديد أرد عليه، آخر رسالة لها انردت';
+  if (/no customer message found/i.test(e)) return 'ما لقيت رسالة منها';
+  if (/looks like a/i.test(e)) return 'الرقم مب زبونة (مورد أو موظف أو غيره)';
+  if (/sending failed|d360|\b4\d\d\b/i.test(e)) return 'الواتساب ما طرش الرسالة، طرشيها من التلفون';
+  const need = /I need you first:\s*(.*)$/i.exec(e)?.[1];
+  if (need) return /[ء-ي]/.test(need) ? `أحتاج منج أول: ${need.slice(0, 120)}` : 'أحتاج منج معلومة ثانية أول';
+  return 'صار خلل، طرشي لها الرد من التلفون';
+}
+
+/**
+ * Night review 9 Dec (8 Dec 21:01–21:02): two voice notes from Sheem were answered in two runs, so the same
+ * customer got her answer and then a second try that failed («✅ رديت…» then «⚠️ ما قدرت…»). An answer
+ * that already reached the customer in the last 5 minutes, with nothing new from her since, is not sent again.
+ */
+export async function answeredJustNow(phone9: string): Promise<boolean> {
+  const r = await pool.query(`SELECT 1 FROM ai_sheem_questions q WHERE right(q.phone,9) = $1 AND q.answer IS NOT NULL AND q.answered_at > now() - interval '5 minutes'
+      AND EXISTS (SELECT 1 FROM whatsapp_messages o WHERE right(o.phone,9) = $1 AND o.direction = 'out' AND o.sent_by = 'agent' AND o.created_at > q.answered_at)
+      AND NOT EXISTS (SELECT 1 FROM whatsapp_messages i WHERE right(i.phone,9) = $1 AND i.direction = 'in' AND i.created_at > q.answered_at) LIMIT 1`, [phone9]).catch(() => ({ rowCount: 0 }));
+  return Boolean(r.rowCount);
 }
 
 /**
@@ -165,7 +210,8 @@ export async function answerCustomer(phone: string, answer: string, photoUrls: s
   await ensureQuestions();
   const p = String(phone).replace(/\D/g, '');
   if (p.length < 9 || !answer.trim()) return { ok: false, line: 'ما قدرت أعرف رقم الزبونة' };
-  const open = await pool.query<{ id: string }>(`SELECT id FROM ai_sheem_questions WHERE right(phone,9) = $1 AND answered_at IS NULL ORDER BY id DESC LIMIT 1`, [p.slice(-9)]);
+  if (!photoUrls.length && await answeredJustNow(p.slice(-9))) return { ok: true, line: `✅ …${p.slice(-4)} وصلها ردج من شوي` };
+  const open =await pool.query<{ id: string }>(`SELECT id FROM ai_sheem_questions WHERE right(phone,9) = $1 AND answered_at IS NULL ORDER BY id DESC LIMIT 1`, [p.slice(-9)]);
   if (open.rows[0]) await pool.query(`UPDATE ai_sheem_questions SET answer = $2, answered_at = now() WHERE id = $1`, [open.rows[0].id, answer.slice(0, 1500)]);
   else {
     const last = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' ORDER BY created_at DESC LIMIT 1`, [p.slice(-9)]).catch(() => ({ rows: [] as { body: string }[] }));
@@ -185,7 +231,7 @@ export async function answerCustomer(phone: string, answer: string, photoUrls: s
   const { replyOnRequest } = await import('./sheikhaCustomer.js');
   const r = await replyOnRequest(p, `Sheem (the owner) answered${photoUrls.length ? ` and ${photoUrls.length} photo(s) were just sent to the customer` : ''}. Her answer: «${answer}». Reply to the customer from it, warmly and correctly, in the customer's language; don't copy it word for word if it doesn't read well; never add facts she didn't give.`)
     .catch((e) => ({ ok: false, error: (e as Error).message } as { ok: boolean; sent?: string; error?: string }));
-  return r.ok ? { ok: true, line: `✅ رديت على …${p.slice(-4)} وحفظت المعلومة` } : { ok: false, line: `⚠️ ما قدرت أرد على …${p.slice(-4)}: ${String(r.error ?? '').slice(0, 100)}` };
+  return r.ok ? { ok: true, line: `✅ رديت على …${p.slice(-4)} وحفظت المعلومة` } : { ok: false, line: `⚠️ ما قدرت أرد على …${p.slice(-4)}: ${whyNotArabic(r.error)}` };
 }
 
 /** The upcoming booking on this number (only one) gets Sheem's answer in its team note. */

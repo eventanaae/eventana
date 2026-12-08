@@ -26,7 +26,7 @@ export async function sendPaidThanks(orderId: string, addon = false): Promise<vo
         EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'out'
                   AND x.created_at > now() - interval '1 hour' AND (x.body LIKE 'شكراً حبيبتي على ثقتج فينا%' OR x.body LIKE 'Thank you so much for trusting us%')) done,
         EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in'
-                  AND x.created_at > now() - interval '7 days' AND x.body ~ '[\\u0600-\\u06FF]') ar`, [p9]);
+                  AND x.created_at > now() - interval '7 days' AND x.body ~ '[\\u0621-\\u064A]') ar`, [p9]);
     const k = r.rows[0];
     // Only someone we sent the link to on WhatsApp, still inside the 24-hour window, not thanked already.
     if (!k?.link || !k.open || k.done) return;
