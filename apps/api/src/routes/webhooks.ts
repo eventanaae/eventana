@@ -242,11 +242,23 @@ export async function webhookRoutes(app: FastifyInstance) {
             // 131049) sent Marsha one alert each. Only messages she asked for are worth an alert.
             const autoOffer = st.errorCode === 131049 || /^(هلا فيكم 💕|Hi there 💕)/.test(String(r0?.body ?? ''));
             if (r0 && r0.sent_by === 'agent' && !autoOffer) {
-              const { tapNumber, COMPANY } = await import('../domain/sheikha.js');
-              const why = st.errorCode === 131047 ? "they haven't written to us in 24 hours" : (st.errorTitle ?? 'WhatsApp refused it');
-              const { sendWhatsAppText } = await import('../integrations/whatsapp.js');
-              await sendWhatsAppText({ to: COMPANY, fromStaff: true, allowCompanyPhone: true,
-                body: `❌ My message to ${tapNumber(r0.phone)} did NOT arrive (${why}). Please message them yourself from the phone.` }).catch(() => {});
+              // Owner, 8 Dec («مسجات سخيفة… ما فهمنا شيء»): only customers (never suppliers or the team), never on
+              // Marsha's day off, and in plain words: who, which message, why, what to do.
+              const sc = await import('../domain/sheikhaCustomer.js');
+              const internal = await sc.isInternal(r0.phone).catch(() => true);
+              const away = await sc.marshaAway().catch(() => 'day_off');
+              if (!internal && away !== 'day_off') {
+                const { tapNumber, COMPANY } = await import('../domain/sheikha.js');
+                const nm = (await pool.query<{ name: string | null }>(`SELECT name FROM whatsapp_leads WHERE right(phone,9) = right($1,9) ORDER BY updated_at DESC NULLS LAST LIMIT 1`, [r0.phone]).catch(() => ({ rows: [] as { name: string | null }[] }))).rows[0]?.name;
+                const why = st.errorCode === 131047 ? "she hasn't written to us in 24 hours, so WhatsApp held it"
+                  : st.errorCode === 131026 ? "her number can't receive WhatsApp messages from us"
+                  : st.errorCode === 130472 ? 'WhatsApp is testing her number and blocked business messages'
+                  : (st.errorTitle ?? 'WhatsApp refused it');
+                const what = String(r0.body ?? '').replace(/\s+/g, ' ').trim().slice(0, 90);
+                const { sendWhatsAppText } = await import('../integrations/whatsapp.js');
+                await sendWhatsAppText({ to: COMPANY, fromStaff: true, allowCompanyPhone: true,
+                  body: [`⚠️ A customer didn't get our message`, `🔸 ${nm ? `${nm}, ` : ''}${tapNumber(r0.phone)}`, what ? `🔸 Our message: «${what}${what.length >= 90 ? '…' : ''}»` : '', `🔸 Why: ${why}`, `🔸 Please message her yourself from the phone`].filter(Boolean).join('\n') }).catch(() => {});
+              }
             }
           }
           const { syncCoexistence } = await import('../domain/whatsappSync.js');
