@@ -139,7 +139,7 @@ describe('audit 8 Dec fixes', () => {
 describe('package question fast reply (owner, 8 Dec)', () => {
   it('recognises a general package or price question', async () => {
     const { PACKAGES_Q } = await import('../src/domain/sheikhaCustomer.js');
-    for (const t of ['على كم الباقه؟', 'كم اسعار الباقات؟', 'Hello! Can I get more info on this?', 'packages?', 'how much are the packages', 'الباقات']) expect(PACKAGES_Q.test(t)).toBe(true);
-    for (const t of ['متى بيوصل التيم؟', 'ابي ثيم ستيتش', 'شكرا']) expect(PACKAGES_Q.test(t)).toBe(false);
+    for (const t of ['على كم الباقه؟', 'كم اسعار الباقات؟', 'Hello! Can I get more info on this?', 'packages?', 'how much are the packages', 'الباقات', 'و شو البكجات المتوفرة', 'what packages do you have', 'الباقات المتوفرة عندكم؟']) expect(PACKAGES_Q.test(t)).toBe(true);
+    for (const t of ['متى بيوصل التيم؟', 'ابي ثيم ستيتش', 'شكرا', 'شو الثيمات المتوفرة للأولاد']) expect(PACKAGES_Q.test(t)).toBe(false);
   });
 });
