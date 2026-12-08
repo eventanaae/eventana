@@ -675,6 +675,9 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
   const burst = await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(regexp_replace(phone,'\\D','','g'),9) = $1 AND direction = 'in'
       AND created_at > now() - interval '10 minutes' ORDER BY created_at DESC LIMIT 4`, [p9]).catch(() => ({ rows: [] as { b: string }[] }));
   if (!PACKAGES_Q.test(msg.text) && !burst.rows.some((r) => PACKAGES_Q.test(r.b ?? ''))) return false;
+  // Owner, 8 Dec («عندج موانا» after the ad's «more info»): her newest message asks something else (a theme,
+  // a question): the full answer handles it, not the fixed package reply.
+  if (!PACKAGES_Q.test(msg.text) && (themesNamedIn(msg.text).length || OTHER_THEME_RE.test(msg.text) || /[?؟]|عندج|عندكم|تسوون|do you have/i.test(msg.text))) return false;
   const { NON_KIDS_RE } = await import('./campaigns.js');
   const chk = await pool.query<{ nonkids: boolean; sent: boolean; ar: boolean }>(`SELECT
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}') nonkids,
@@ -806,6 +809,8 @@ const THEME_ALIASES: Array<[RegExp, string]> = [
   [/ستيتش|ستتش|stitch|ليلو|lilo/i, 'stitch and lilo'], [/فراولة|فراوله|strawberr/i, 'strawberry'], [/ماريو|mario/i, 'super mario'],
   [/تيدي|دبدوب|teddy/i, 'teddy bear'], [/توي ستوري|toy ?story/i, 'toy story'], [/يونيكورن|يونكورن|unicorn/i, 'unicorn'],
 ];
+/** Themes on our list that have no photos yet (owner, 8 Dec: Moana): spotted so a question about them isn't answered with the package cards. */
+const OTHER_THEME_RE = /موانا|موانه|moana|سندريلا|سندريلّا|cinderella|سينامون|cinnamon|فانسي|fancy ?nancy|فلامنجو|فلامينغو|flamingo|ماشا|masha|انجل|angel|سبايدر|كوكوميلون|ليلو|كيتي/i;
 export function themesNamedIn(text: string): string[] {
   const t = String(text ?? '');
   return [...new Set(THEME_ALIASES.filter(([re]) => re.test(t)).map(([, k]) => k))].slice(0, 2);
