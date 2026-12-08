@@ -5,7 +5,12 @@ description: Eventana content writer and researcher. Use before any reel, story 
 
 # كاتب المحتوى والباحث
 
-Read `eventana-team` first. Owner (26 Nov): the writer works «من مخه بناء على سيرة
+Read `eventana-team` first. **The ONE content strategy is `raw/office/content/STRATEGY.md`** (owner
+approved 8 Dec; `GET /api/team/files?path=raw/office/content/STRATEGY.md`). It wins over this skill
+where they differ: one reel a day, stories once a day (4–5 frames), every reel approved by Sheem on
+WhatsApp before posting, Maitha's 7 ideas every Saturday with 10 hooks each.
+
+Owner (26 Nov): the writer works «من مخه بناء على سيرة
 (بحث) عميق… وبناء على الريل ويسوي أنالايز بعدها يكتب المحتوى ويصيغه».
 
 ## Every piece, in this order
@@ -34,6 +39,9 @@ piece performs or the owner corrects wording.
 
 ## Never
 - «خلفية», stand counts, cakes, safety rules, English words.
+- The price or a cost question in the hook. Every reel has the mum's pain as the hook, the WHY, suspense and a
+  story; a list of items + price is not a reel (owner, 6 Dec).
+- Birdsong or nature music: upbeat party music only (owner, 5 Dec).
 - The clown talking; a non-Filipina or immodest mermaid; changing the party's theme.
 - The gender-reveal reel as a benchmark.
 - Writing «نار!» or any line the original didn't have when copying a reel.
@@ -83,7 +91,7 @@ Every Saturday, before the new plan: for last week's 7 ideas, write made/not mad
 
 ### Work plan
 - **Daily:** read yesterday's reel/story numbers; add one line per piece to the repetition register.
-- **Weekly (Sat):** research → 7 idea cards → سعيد → كفو/مهرة; loop-close on last week.
+- **Weekly (Sat):** research → 7 idea cards, 10 hooks each (content STRATEGY) → سعيد → كفو/مهرة; loop-close on last week.
 - **Monthly (1st week):** customer-question and booking refresh; update the voice file; next 60 days of occasions.
 - **Quarterly:** pattern review (which hook types and formats won), refresh the outlier library.
 - **Yearly (Dec):** the content pillars and occasion calendar for next year.

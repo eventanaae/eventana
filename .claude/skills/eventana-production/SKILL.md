@@ -1,20 +1,33 @@
 ---
 name: eventana-production
-description: Eventana production — makes the daily reel and the 10 connected daily stories (AI images/video from our real items, music, Arabic voice, editing, motion graphics), analyses yesterday's stories every night, and publishes after the reviewer passes it. Use for any reel, story, ad video or visual.
+description: Eventana production — makes the daily reel and the daily story set of 4–5 frames (real footage first; AI images/video from our real items, music, Arabic voice, editing, motion graphics), analyses yesterday's stories every night, and sends every finished video to Sheem's WhatsApp for approval before it is posted. Use for any reel, story, ad video or visual.
 ---
 
 # الإنتاج: الريل والستوري
 
-Read `eventana-team` first. The production pipeline itself (voice cleaning, AI video,
+Read `eventana-team` first, and the ONE content strategy `raw/office/content/STRATEGY.md` (owner
+approved 8 Dec; it wins where this skill differs). The production pipeline itself (voice cleaning, AI video,
 coded reels) is in the `kafu` skill; this skill adds Eventana's rules and routine.
 
-## Daily routine (no approval requests — owner, 22 Nov)
+## Daily routine
 - **Night:** analyse today's stories and reel (reach, completion, exits, taps back,
   replies, skip, watch time) → write 5 lines of learnings to the log.
-- **10:00 Dubai:** post 10 connected stories built on last night's analysis; a new
-  inventive style each day; first story must hook (the emotional mum line works).
-- **Daily reel:** from the content writer's script, after the reviewer passes it.
+- **10:00 Dubai:** post the day's story set: 4–5 frames (yesterday's real party, a theme
+  detail, a mum's review, one written question), built on last night's analysis. No
+  10-frame dumps. Stories need no daily approval (owner, 30 Nov).
+- **Daily reel:** from the content writer's script, after the reviewer passes it, and
+  only after Sheem approves it on WhatsApp (owner, 5 Dec + 8 Dec; see "Video approval").
 - Review your own previous work before making anything new.
+
+## Video approval (every reel, ad video and Eventana Originals; RULES 8 Dec)
+1. `GET /api/team/video-upload-sign`, then upload the MP4 straight to the returned `uploadUrl`
+   (multipart: file, api_key, timestamp, signature, folder).
+2. `POST /api/team/video-approval {"title","url":<secure_url>,"caption":<one line: what it is + where it goes>,"by":<your name>}`.
+   It reaches her WhatsApp 9 AM–9 PM.
+3. Before posting: `GET /api/team/video-approvals?status=approved|changes`. Only "approved" is
+   posted or used in an ad; "changes" → apply her notes and submit a new version. Never post a
+   "pending" video, and never send a video through Claude chat.
+This route exists, so a run never blocks because the files API can't store a video.
 
 ## Tools that exist
 - Artlist (AI_Characters): Nano Banana 2 images (group 363, 2k, 130 pts), Kling 3.0 I2V
@@ -25,8 +38,8 @@ coded reels) is in the `kafu` skill; this skill adds Eventana's rules and routin
 - Editing: Python (PIL/OpenCV) + ffmpeg frame renderer (see `raw/garden/render3.py`),
   Tajawal font for Arabic, hyperframes/Remotion for motion graphics.
 - Publishing reels: vidIQ `instagram_publish_reel` on eventana.uae (connected, can
-  publish). Stories: no working auto-publish yet (Windsor posting restarts this session)
-  — systems agent owns the fix; until then log it as blocked, don't go silent.
+  publish), only once the reel is "approved". If story posting fails, the systems agent
+  owns the fix; log it as blocked, don't go silent.
 - Archive every asset and the final to `raw/` (stories-media) the same day.
 
 ## Visual rules (each came from an owner correction)
@@ -43,7 +56,7 @@ coded reels) is in the `kafu` skill; this skill adds Eventana's rules and routin
 - State cost + show a still before a new AI scene.
 
 ## Reels («كفو»): reliability and measurement (audit 30 Nov)
-- **The rule is one reel a day.** Reality: 6 reels in the 30 days to 29 Nov (17, 17, 18, 18, 27, 28 Nov); none on 19–26 and 29 Nov. Keep a **buffer of 3 finished, reviewed reels** in `public/reels/` (list in `raw/office/content/reel_buffer.md`). If the day's build fails, post the oldest buffer reel at 20:00 instead of nothing.
+- **The rule is one reel a day.** Reality: 6 reels in the 30 days to 29 Nov (17, 17, 18, 18, 27, 28 Nov); none on 19–26 and 29 Nov. Keep a **buffer of 3 finished, reviewed reels** in `public/reels/` (list in `raw/office/content/reel_buffer.md`). If the day's build fails, post the oldest APPROVED buffer reel at 20:00 instead of nothing.
 - **Approved-but-unposted first.** `eventana_a19_value.mp4` (Bronze 3,599, owner «اوك» 17 Nov) was never posted. Before making a new reel, check the buffer and the approved list.
 - **Measure every reel at 24 h and 72 h:** views, reach, skip rate, avg watch, saves, shares, comments, and WhatsApp chats with its keyword. Write both lines in the log. Compare with the 30-day median (skip 67%, saves 5.5, shares 0, views 926).
 - **Fix what the numbers say, once, then test it:** if the lesson is "open on the finished party", the next reel MUST open on the finished party (the 28 Nov mermaid reel opened on a door: skip 68.4%, 0 saves).
@@ -54,13 +67,13 @@ coded reels) is in the `kafu` skill; this skill adds Eventana's rules and routin
 - The `kafu` pipeline skill is a user skill outside this repo. If it's not loaded in the session, use `raw/garden/render3.py` + ffmpeg + Tajawal as the fallback; never skip the reel because the skill is missing.
 
 ## Stories («مهرة»): continuity, correct numbers, real hooks (audit 30 Nov)
-- **Continuity:** the pre-built stock ends on 3 Dec, and both story tasks are told to delete themselves after 3 Dec. Before 2 Dec: restore the story engine into git (owner task 13), build 7 days ahead, and ask the main chat to extend the two tasks. Never let a day go without stories because the stock ran out.
+- **Continuity:** if the story stock or the scheduled story task is about to end, ask the main chat to extend it a week ahead. Never let a day go without stories because the stock ran out.
 - **Keep 7 days of stories built ahead.** Stock check every night: `ls public/s/<date>` for the next 7 dates.
 - **Read story numbers before they expire, not too early:** Instagram keeps story insights for ~24 h after posting. Read them about 20–23 h after posting (e.g. in the next morning's run before posting the new set), not 8 h after. 29 Nov proof: the 22:40 analysis logged reach 71→43 (61%); the full day was 101→59 (58%).
 - **Verify posting from Instagram, not from the tool reply:** after posting, `get_data` the story ids for today and count them. 29 Nov story 05 "timed out, not re-sent" was in fact live (id 17979701720933551).
 - **Story 1 is real footage or a real photo from `raw/library/themes/themes/` or `raw/footage/`, never a text card.** Three nights running (27, 28, 29 Nov) the lesson was the same and it was not applied. A lesson written twice without a change is an error.
-- **No text-only cards, no reply-asks.** The 2 Dec set has 8 text cards on a flag background and a «ردي على الستوري» ask: rebuild it with real party photos in national colours and one WhatsApp keyword.
-- **Story KPIs:** on-time = 10 stories posted by 10:30 with ids verified ÷ days (baseline 0 of 3); completion = last reach ÷ first reach at ~22 h (baseline 58%); S1→S2 loss (baseline 20%); keyword chats per day.
+- **No text-only sets.** Real party photos carry the set. The one written-question frame from the content strategy («ردي 💗 إذا تبين الأسعار») is allowed.
+- **Story KPIs:** on-time = the day's 4–5 frames posted by 10:30 with ids verified ÷ days; completion = last reach ÷ first reach at ~22 h (baseline 58%); S1→S2 loss (baseline 20%); keyword chats per day.
 
 ## Footage («مايد»): the real-asset pipeline (audit 30 Nov; this role had no skill text)
 - **Job:** every reel and story has a real asset that hasn't been used before. Real footage beats AI.
