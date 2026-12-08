@@ -232,7 +232,40 @@ export async function sweepAiRuns(): Promise<void> {
         }
       }
     }
+    // 3) Blocked streaks: a job whose last BLOCKED_STREAK finished runs were all
+    //    "blocked" escalates like a missed slot — once per job per Dubai day.
+    for (const j of jobs.rows) {
+      if (!j.escalate) continue;
+      try { await escalateBlockedStreak(j); } catch (err) { console.error('[ai-runs] blocked escalate failed:', (err as Error).message); }
+    }
   } catch (err) {
     console.error('[ai-runs] sweep failed:', (err as Error).message);
   }
+}
+
+/** How many blocked runs in a row escalate a job to the owner. */
+export const BLOCKED_STREAK = 3;
+
+/**
+ * Open an owner task (same path as a missed slot) when the job's last BLOCKED_STREAK
+ * finished runs are all "blocked". Never twice for one job on the same Dubai day.
+ * Returns true when it escalated.
+ */
+export async function escalateBlockedStreak(j: { key: string; employee: string; title: string }): Promise<boolean> {
+  const last = await pool.query<{ id: number; status: string; blockers: string | null; error: string | null }>(
+    `SELECT id, status, blockers, error FROM ai_runs WHERE job_key = $1 AND status <> 'running'
+      ORDER BY COALESCE(started_at, scheduled_for, created_at) DESC, id DESC LIMIT $2`, [j.key, BLOCKED_STREAK]);
+  if (last.rows.length < BLOCKED_STREAK || last.rows.some((r) => r.status !== 'blocked')) return false;
+  const today = await pool.query(
+    `SELECT 1 FROM ai_runs WHERE job_key = $1 AND status = 'blocked' AND escalated_at IS NOT NULL
+        AND (escalated_at AT TIME ZONE 'Asia/Dubai')::date = (now() AT TIME ZONE 'Asia/Dubai')::date LIMIT 1`, [j.key]);
+  if (today.rows.length) return false;
+  // Claim first (latest run), so two sweeps racing cannot both open a task.
+  const claim = await pool.query(`UPDATE ai_runs SET escalated_at = now() WHERE id = $1 AND escalated_at IS NULL RETURNING id`, [last.rows[0].id]);
+  if (!claim.rows.length) return false;
+  const why = (last.rows[0].blockers ?? last.rows[0].error ?? '').trim().slice(0, 200);
+  const { createTask, updateTask } = await import('./ownerTasks.js');
+  const t = await createTask({ title: `مهمة متوقفة ${BLOCKED_STREAK} مرات: ${j.title} (${j.employee})`, source: 'watchdog', assignee: 'سلطان', department: 'التقنية', dueHours: 6 });
+  await updateTask(t.id, { status: 'blocked', issue: `آخر ${BLOCKED_STREAK} تشغيلات لـ ${j.title} كلها متوقفة${why ? `: ${why}` : ''}. سلطان يشيّك ويحل السبب` });
+  return true;
 }
