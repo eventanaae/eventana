@@ -318,7 +318,7 @@ export function Checkout({
     const want = (payChoice === 'tabby' || payChoice === 'tamara') ? payChoice : walletName;
     const live = pms.some((p) => p.name === want)
       ? want
-      : (pms.find((p) => p.name === 'stripe')?.name ?? pms[0].name);
+      : (pms.find((p) => p.name === 'ziina')?.name ?? pms.find((p) => p.name === 'stripe')?.name ?? pms[0].name);
     if (live && live !== draft.provider) update({ provider: live });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [payChoice, catalogue.paymentMethods, draft.provider]);
@@ -621,7 +621,9 @@ export function Checkout({
 
   // The live wallet rail (Card + Apple Pay both settle through it) is Stripe,
   // the in-site (embedded) rail and Eventana's only card provider.
+  // Owner, 8 Dec: Ziina first (the money lands at once), Stripe when Ziina is off.
   const walletName =
+    catalogue.paymentMethods.find((p) => p.name === 'ziina')?.name ??
     catalogue.paymentMethods.find((p) => p.name === 'stripe')?.name ??
     catalogue.paymentMethods[0]?.name ??
     'stripe';
