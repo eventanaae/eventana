@@ -1141,6 +1141,21 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     await addReportLink(String(b.title), String(b.url));
     return { ok: true };
   });
+  app.get('/api/team/report-links', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const { listReportLinks } = await import('../domain/ownerTasks.js');
+    return { links: await listReportLinks(Number((request.query as { hours?: string }).hours ?? 24)) };
+  });
+  // Owner, 8 Dec: the daily report page is filled; Shamma's 6 PM WhatsApp sends its link.
+  app.post('/api/team/daily-report-ready', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { date?: string; url?: string; asks?: number };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.date ?? '')) || !/^https:\/\//.test(String(b.url ?? ''))) return reply.code(400).send({ error: 'date YYYY-MM-DD and https url required' });
+    await pool.query(`INSERT INTO settings (key, value, updated_by) VALUES ($1, $2, 'daily-report') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [`daily_report_${b.date}`, JSON.stringify({ url: b.url, asks: Number(b.asks ?? 0) })]);
+    return { ok: true };
+  });
   app.post('/api/team/meta-purchase-backfill', async (request, reply) => {
     const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });

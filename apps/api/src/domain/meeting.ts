@@ -103,21 +103,36 @@ export function meetingCopyText(m: { done: string[]; doing: string[]; ask: strin
   ].filter(Boolean).join('\n\n');
 }
 
+/** Owner, 8 Dec («ما أحب الكلام الطويل»): the WhatsApp is short; the full report is the moving page. */
+export function dailyReportMessage(url: string, asks: number): string {
+  return ['📋 تقرير اليوم جاهز 🎀', `🔗 ${url}`, asks ? `✍️ فيه ${asks} ${asks === 1 ? 'سؤال' : 'أسئلة'} لج، تقدرين تردين عليهم في نفس الصفحة` : '✍️ تقدرين تكتبين أي ملاحظة في نفس الصفحة'].join('\n');
+}
+
 export async function sweepMeetingCopy(nowMs = Date.now()): Promise<boolean> {
   const now = new Date(nowMs + 4 * 3600 * 1000);
-  if (now.getUTCHours() < 18 || now.getUTCHours() >= 21) return false;
+  const h = now.getUTCHours() + now.getUTCMinutes() / 60;
+  if (h < 18 || h >= 21) return false;
   const day = now.toISOString().slice(0, 10);
+  const ready = (await pool.query<{ value: { url: string; asks?: number } }>(`SELECT value FROM settings WHERE key = $1`, [`daily_report_${day}`]).catch(() => ({ rows: [] as { value: { url: string; asks?: number } }[] }))).rows[0]?.value;
+  // The page is filled at about 5:45 PM; if it isn't there by 7:30 PM she still gets the short text.
+  if (!ready && h < 19.5) return false;
   const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`meeting_copy_${day}`]).catch(() => ({ rowCount: 0 }));
   if (!once.rowCount) return false;
-  await pool.query(`CREATE TABLE IF NOT EXISTS ai_meetings (day DATE PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
-  let m = (await pool.query<{ data: { done: string[]; doing: string[]; ask: string[] } }>(`SELECT data FROM ai_meetings WHERE day = $1::date`, [day]).catch(() => ({ rows: [] as any[] }))).rows[0]?.data;
-  if (!m) { const b = await buildMeeting().catch(() => null); if (b) m = { done: b.done, doing: b.doing, ask: b.ask }; }
-  if (!m) return false;
-  const { listReportLinks } = await import('./ownerTasks.js');
-  const links = await listReportLinks(24).catch(() => []);
-  if (!m.done.length && !m.doing.length && !m.ask.length && !links.length) return false;
   const { sendToSheem } = await import('./sheikhaCustomer.js');
-  const ok = await sendToSheem(meetingCopyText(m, links));
+  let text = '';
+  if (ready) {
+    text = dailyReportMessage(ready.url, Number(ready.asks ?? 0));
+  } else {
+    await pool.query(`CREATE TABLE IF NOT EXISTS ai_meetings (day DATE PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
+    let m = (await pool.query<{ data: { done: string[]; doing: string[]; ask: string[] } }>(`SELECT data FROM ai_meetings WHERE day = $1::date`, [day]).catch(() => ({ rows: [] as any[] }))).rows[0]?.data;
+    if (!m) { const b = await buildMeeting().catch(() => null); if (b) m = { done: b.done, doing: b.doing, ask: b.ask }; }
+    const { listReportLinks } = await import('./ownerTasks.js');
+    const links = await listReportLinks(24).catch(() => []);
+    if (!m || (!m.done.length && !m.doing.length && !m.ask.length && !links.length)) return false;
+    // Short: at most 3 lines per part.
+    text = meetingCopyText({ done: m.done.slice(0, 3), doing: m.doing.slice(0, 3), ask: m.ask.slice(0, 3) }, links);
+  }
+  const ok = await sendToSheem(text);
   if (!ok) await pool.query(`DELETE FROM app_kv WHERE k = $1`, [`meeting_copy_${day}`]).catch(() => {}); // try again next sweep
   return ok;
 }
