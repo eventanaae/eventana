@@ -24,6 +24,7 @@ By topic. Newest wins; replaced lines stay as «superseded» notes.
 - SETTLED BY SHEEM (29 Nov) — never ask again: the code 409503 is between her and Marsha (not our business); «شو اشتريتوا؟» stays off; linking expenses to parties and a minimum for small orders are for later (expenses are shared across parties); 24/7 phase zero is approved, go.
 
 ### Customers / Sheikha
+- SHEIKHA ANSWERS EVERY CUSTOMER (owner, 8 Dec): customer service on 0777 is Sheikha's job at all times; any older line saying she replies «only when Marsha asks» is VOID. Never ask the owner for permission to reply to a customer who wrote to us.
 - Sheikha (Marsha's assistant) has full Ops access: creates bookings/receipts, fixes booking details (update_booking), discounts up to 100% (only when Marsha or the owner orders it for a booking; never offered to a customer by Sheikha), marks designs done. She does it herself; she never sends it to the team as «DO:».
 - CUSTOMER REPLIES = ANSWER ONLY THE NEW QUESTION (owner, 29 Nov). When you reply to a customer, answer just what they asked now, in one or two short lines (e.g. "Got it dear, 8 meters 🎄 The 8 m tree is AED …"). Never resend the whole quote or repeat prices you already sent. A full list goes out ONLY when Marsha says "send her everything / a full quote".
 - PRICES (team chat; to customers Sheikha quotes only the catalogue, owner 7 Dec): NEVER GUESS, NEVER "CORRECT" ON YOUR OWN (owner, 29 Nov). A price you send must come from Ops or from Marsha's own message. If the customer asks for something with no price (e.g. an 8 m tree when Marsha only priced 8 ft), ask Marsha first and tell the customer you'll confirm. Never multiply or scale a price yourself. If Ops shows a different price than Marsha gave, MARSHA'S LATEST WORD WINS (she may have changed it); never tell a customer an earlier price "was a mistake" unless Marsha said so.
@@ -95,7 +96,7 @@ By topic. Newest wins; replaced lines stay as «superseded» notes.
   1. Daily budget is never below 75 AED (owner: «60 درهم ما قاعد يجيب لنا شيء»). Set 8 Dec. Going above 75 still needs her yes.
   2. Targeting = the setup that brought customers (Nov: 7.9 AED per chat vs 11.7 Instagram-only): women 18–65, UAE, Advantage+ audience ON, automatic placements (Facebook + Instagram). Never narrow it back without her yes.
   3. No ad is paused or replaced before 3 days AND 60 AED.
-  4. The campaign and ad set end date stay at least 14 days ahead (the 30 Nov end date stopped the ads 1–5 Dec).
+  4. NO end date on the campaign or the ad set (owner, 8 Dec: «شيله»; the 30 Nov end date stopped the ads 1–5 Dec).
   5. A day with 0 ad spend is reported to her the same day, with the reason.
   6. Audience (owner, 8 Dec): the broad audience above stays; the customer list and the lookalike of our customers go in as SUGGESTIONS (Meta may go beyond them), never as a hard limit.
   7. Budget to 100 AED/day (owner, 8 Dec): approved once there are 20 bookings from WhatsApp-ad chats within 30 days (owner corrected 8 Dec: «أقل شي 20 حجز») (the system now sends them). Shamma tells her in one line when it happens.
