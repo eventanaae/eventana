@@ -121,7 +121,7 @@ When a rule is unclear, read the source or ask — do not guess.
 - **Never delete or mutate real customer/financial records** to make a test pass. Prod DB access is **read-only** unless the user explicitly approves a specific write.
 - Never expose secrets, passwords, card or personal data in a report or commit.
 - Never bypass a role/permission check or disable a security check to pass a test.
-- Never deploy unapproved changes; never auto-deploy. Pushing to `main` deploys to prod — only push fixes the user has approved, and prefer a branch + PR for anything touching payments, auth, financial records or migrations. **Superseded for website/app/API fixes by the owner rule of 28 Nov 22:20 (see "Website management" below): no approval needed once type-check + API unit tests pass.**
+- Pushing to `main` deploys to prod. Website/app/API fixes need no owner approval once type-check + API unit tests pass (owner, 28 Nov 22:20; see "Deploy rule" below). Anything touching payments, auth, financial records or migrations goes via a branch + PR with a review agent first.
 - Never claim a bug is fixed without observing the fix (CI green and/or the behaviour verified in the browser).
 - Use obviously-synthetic test data (e.g. name "QA Test", a test email, phone `0501234567`). Keep it out of live outbound sends.
 
@@ -132,8 +132,8 @@ When a rule is unclear, read the source or ask — do not guess.
 - Deploy/verify loop: push `main` → watch Render deploy to `live` → verify in the in-app browser.
 
 ## Team routing (owner, 26 Nov)
-Read `eventana-team`. Report results to the team log; only the secretary
-(`eventana-secretary`) talks to the owner. The Daily System Audit
+Read `eventana-team`. Report results to the team log; Shamma (`eventana-secretary`) takes
+what the owner needs to the 5:30 meeting. The Daily System Audit
 (`apps/api/src/domain/dailyAudit.ts`, ~45 read-only checks, emailed to the owner at 10:00
 Dubai) is the daily QA baseline — build on it rather than duplicating checks.
 
