@@ -90,6 +90,21 @@ describe('database errors never reach the client raw', () => {
   });
 });
 
+describe('GET /api/admin/inventory', () => {
+  it('counts reservations still ahead, not every past party', async () => {
+    const { rows } = await pool.query(`SELECT code FROM inventory_assets ORDER BY code LIMIT 1`);
+    const code = rows[0].code as string;
+    const before = (await get('/api/admin/inventory', 'manager')).json().find((a: any) => a.code === code).reserved;
+    await pool.query(
+      `INSERT INTO inventory_holds (asset_code, order_id, starts_at, ends_at, status)
+       VALUES ($1, $2, now() - interval '30 days', now() - interval '29 days', 'reserved')`,
+      [code, SENT],
+    );
+    const after = (await get('/api/admin/inventory', 'manager')).json().find((a: any) => a.code === code).reserved;
+    expect(after).toBe(before);
+  });
+});
+
 describe('DELETE /api/admin/days-off/:id', () => {
   async function dayOff(status: string) {
     const { rows } = await pool.query(

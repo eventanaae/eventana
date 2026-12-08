@@ -5190,8 +5190,10 @@ const ITEMS_REQUIRED = {
   app.get('/api/admin/inventory', async () => {
     const { rows } = await pool.query(
       `SELECT a.*,
+              -- Bookings still ahead only: firm reservations never expire, so the
+              -- lifetime count ("3 units · 18 reserved") mixed in every past party.
               count(h.id) FILTER (
-                WHERE h.status = 'reserved'
+                WHERE h.status = 'reserved' AND h.ends_at > now()
               )::int AS reserved,
               count(h.id) FILTER (
                 WHERE h.status = 'held' AND h.expires_at > now()
