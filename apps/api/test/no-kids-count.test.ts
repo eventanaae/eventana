@@ -14,6 +14,12 @@ test('keeps statements about tables by number of kids', () => {
 });
 test('fixed replies and prompt never ask the kids count', () => {
   assert.ok(!/كم طفل|how many kids/i.test(shortPackagesQuestion(true, false) + shortPackagesQuestion(false, false)));
-  assert.ok(!/كم طفل|عدد الأطفال|how many kids|number of kids/i.test(AWAY_SALES_RULES.replace(/0k\. NEVER ASK HOW MANY KIDS[^']*/, '').replace('Never ask how many kids (rule 0k)', '')));
+  assert.ok(!/كم طفل|عدد الأطفال|how many kids|number of kids/i.test(AWAY_SALES_RULES.replace(/0k\. NEVER ASK HOW MANY KIDS[^']*/, '').replace('Never ask how many kids (rule 0k)', '').replace('or how many kids (owner, 8 Dec; rule 0k)', '')));
   assert.match(AWAY_SALES_RULES, /NEVER ASK HOW MANY KIDS/);
+});
+
+test('drops age and boy-or-girl questions (owner, 8 Dec)', () => {
+  assert.equal(noKidsCount('أكيد نسوي ثيم سونيك 💕 كم عمره حبيبتي؟'), 'أكيد نسوي ثيم سونيك 💕');
+  assert.equal(noKidsCount('Lovely 💕 Is it a boy or a girl?'), 'Lovely 💕');
+  assert.equal(noKidsCount('تمام حبيبتي 💕 بنت ولا ولد؟'), 'تمام حبيبتي 💕');
 });

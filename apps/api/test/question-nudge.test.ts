@@ -13,6 +13,6 @@ describe('question nudge (owner, 8 Dec)', () => {
   it('a reply that repeats the package prices becomes the short question', () => {
     expect(packagesRepeated('البرونزية 3,599 (…)، الفضية 4,799 (…)، الذهبية 5,999')).toBe(true);
     expect(packagesRepeated('الفضية 4,799 فيها سلايد')).toBe(false);
-    expect(shortPackagesQuestion(true, true)).toBe('صباح الخير يا قلبي 🤍 أمري، أي وحدة من الباقات اللي طرشناها عجبتج؟ ومتى تاريخ الحفلة؟');
+    expect(shortPackagesQuestion(true, true)).toBe('صباح الخير يا قلبي 🤍 إذا عجبج أي شي من الباقات خبريني 💕');
   });
 });
