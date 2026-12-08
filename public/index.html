@@ -352,7 +352,7 @@ const baseOf=k=>plain(k).split("~")[0], flvOf=k=>plain(k).split("~")[1]||"";
 const unitPrice=k=>k==="extra"?EXTRA:PRICE+(hasX(k)?EXTRA:0);
 const prodKeys=()=>Object.keys(cart).filter(k=>k!=="extra");
 const cartSubtotal=()=>Object.keys(cart).reduce((a,k)=>a+cart[k]*unitPrice(k),0);
-let discount=null; // {amount, pin} — set by staff at checkout
+let discount=null; // {amount} — staff types the price the customer pays; amount = order total minus that price
 const cartTotal=()=>Math.max(0,cartSubtotal()-(discount?discount.amount:0));
 const flvName=(id,f)=>{ const o=(FLAVORS[id]||[]).find(x=>x[0]===f); return o?o[1]:""; };
 const lineName=k=>{ const id=baseOf(k), f=flvOf(k); return byId[id].en+(f?" · "+flvName(id,f):"")+(hasX(k)?" + Extra Flavour":""); };
@@ -423,13 +423,13 @@ function openCart(){
     ${ids.map(id=>{return `<div class="line"><img src="${lineImg(id)}" alt=""><div class="t"><b class="en">${esc(lineName(id))}</b><small class="num">${cart[id]} × ${unitPrice(id)}${AED}</small></div><div data-slot="${id}">${stepHTML(id)}</div></div>`}).join("")}
     ${nx?`<div class="xrow"><div class="xinfo"><b class="en">Extra Flavour</b><small class="num">${nx} × ${EXTRA}${AED}</small></div><div class="step"><button data-dec="extra" aria-label="نقّص">−</button><b class="num">${nx}</b><button class="p" data-inc="extra" aria-label="زيد">+</button></div></div>`:""}
     <div class="xrow"><button class="addx" data-inc="extra">+ Extra Flavour <span class="num">${EXTRA}</span>${AED}</button></div>
-    ${discount?`<div class="xrow drow"><div class="xinfo"><b>Customer discount</b></div><div class="dval"><b class="num">−${discount.amount}${AED}</b><button class="dx" data-rmdisc aria-label="Remove discount">✕</button></div></div>`:""}
+    ${discount?`<div class="xrow drow"><div class="xinfo"><b>Special price</b><small class="num">was ${cartSubtotal()}${AED} · −${discount.amount}${AED}</small></div><div class="dval"><button class="dx" data-rmdisc aria-label="Back to normal price">✕</button></div></div>`:""}
     <div class="total"><span>Total</span><span class="num">${cartTotal()}${AED}</span></div>
     <div class="lbl">How would you like to pay?</div>
     <div class="pay"><button data-pay="cash" aria-pressed="${payment==="cash"}">${ICON_CASH}<span>Cash</span></button><button data-pay="card" aria-pressed="${payment==="card"}">${ICON_CARD}<span>Card</span></button></div>
     <button class="go" id="confirm" ${payment?"":"disabled"}>Confirm order</button>
     <div class="hint">${payment?"You pay at the counter":"Choose Cash or Card to confirm"}</div>
-    ${discount?"":`<button class="dlink" data-disc>Customer discount</button>`}`);
+    <button class="dlink" data-disc>${discount?"Change price":"Change price (discount)"}</button>`);
 }
 /* ---------- Staff discount (PIN, works offline once the PIN was used online) ---------- */
 async function sha(t){ try{ const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("oddly:"+t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }catch(e){ return ""; } }
@@ -462,13 +462,13 @@ async function discKey(k){
   }
 }
 function renderDiscAmt(){
-  const sub=cartSubtotal(), v=+damt||0, ok=v>0&&v<=sub;
-  sheet("damt",`<div class="sh-head"><h3>Discount amount</h3><button class="x" data-back aria-label="Back to order">✕</button></div>
-    <div class="damt num">${v}${AED}</div>
-    <div class="quick">${[5,10,15,20].filter(x=>x<=sub).map(x=>`<button data-dq="${x}" class="num">${x}${AED}</button>`).join("")}</div>
+  const sub=cartSubtotal(), v=damt===""?null:+damt, ok=v!==null&&v<sub;
+  sheet("damt",`<div class="sh-head"><h3>Price the customer pays</h3><button class="x" data-back aria-label="Back to order">✕</button></div>
+    <p class="hint" style="margin:0">Order total <b class="num">${sub}${AED}</b> · type what the customer pays</p>
+    <div class="damt num">${v===null?"–":v}${AED}</div>
     ${padKeys("data-dn",["1","2","3","4","5","6","7","8","9","C","0","⌫"])}
-    <button class="go" data-dapply ${ok?"":"disabled"}>Apply discount</button>
-    <div class="hint">${v>sub?"The discount can't be more than the order":"Order before discount: "+sub+" AED"}</div>`);
+    <button class="go" data-dapply ${ok?"":"disabled"}>${ok?`Save · ${sub-v}${AED} off`:"Save price"}</button>
+    <div class="hint">${v!==null&&v>=sub?"Price must be less than "+sub+" AED":""}</div>`);
 }
 function discNum(k){ if(k==="C") damt=""; else if(k==="⌫") damt=damt.slice(0,-1); else if(damt.length<4) damt=(damt+k).replace(/^0+/,""); renderDiscAmt(); }
 
@@ -508,13 +508,13 @@ function confirmOrder(){
   const btn=$("#confirm"); if(!btn||btn.disabled) return; btn.disabled=true;
   const items=Object.keys(cart).map(k=>({id:baseOf(k),flavor:flvOf(k)||undefined,extra:hasX(k)||undefined,q:cart[k]}));
   const num=nextTicket(), total=cartTotal(), p=payment, disc=discount&&discount.amount>0?discount:null;
-  queue.push({cid:newId(),num,at:new Date().toISOString(),items,pay:p,...(disc?{discount:disc.amount,dk:disc.pin}:{})}); lsSet(QK,queue); renderSync();
+  queue.push({cid:newId(),num,at:new Date().toISOString(),items,pay:p,...(disc?{discount:disc.amount}:{})}); lsSet(QK,queue); renderSync();
   discount=null;
   Object.keys(cart).forEach(k=>delete cart[k]); payment=null;
   PRODUCTS.forEach(i=>document.querySelectorAll(`[data-q="${i.id}"]`).forEach(el=>el.innerHTML="")); renderBar();
   sheet("done",`<div class="done"><div class="ok"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#FFF4EC" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
     <h3>Order received!</h3><div class="no num">#${num}</div>
-    <p>${p==="cash"?"💵 Please pay cash at the counter":"💳 Please pay by card at the counter"}</p><p style="color:var(--muted)">${disc?`Discount <b class="num">−${disc.amount}${AED}</b> · `:""}Total <b class="num">${total}${AED}</b></p>
+    <p>${p==="cash"?"💵 Please pay cash at the counter":"💳 Please pay by card at the counter"}</p><p style="color:var(--muted)">${disc?`Discount <b class="num">−${disc.amount}${AED}</b> · `:""}Customer pays <b class="num">${total}${AED}</b></p>
     <button class="go" data-close>New order</button></div>`);
   clearTimeout(doneTimer); doneTimer=setTimeout(()=>{ if($("#layer").dataset.view==="done") closeLayer(); },12000);
   flushQueue();
@@ -721,12 +721,12 @@ document.addEventListener("click",e=>{
   else if(d.pay){ payment=d.pay; openCart(); }
   else if(d.key!==undefined) pinKey(d.key);
   else if(d.del){ if(String(armed)===d.del){ armed=null; api("/api/orders/"+d.del,{method:"DELETE"}).then(loadReport).catch(()=>{}); } else { armed=+d.del; renderReport(); setTimeout(()=>{ if(armed===+d.del){armed=null;renderReport();} },3000); } }
-  else if(d.disc!==undefined) openDiscPin();
+  else if(d.disc!==undefined){ damt=discount?String(cartSubtotal()-discount.amount):""; renderDiscAmt(); }
   else if(d.dkey!==undefined) discKey(d.dkey);
   else if(d.dq){ damt=d.dq; renderDiscAmt(); }
   else if(d.dn!==undefined) discNum(d.dn);
-  else if(d.dapply!==undefined){ const v=+damt||0; if(discount&&v>0&&v<=cartSubtotal()){ discount.amount=v; renderBar(); openCart(); } }
-  else if(d.back!==undefined){ if(discount&&!discount.amount) discount=null; openCart(); }
+  else if(d.dapply!==undefined){ const sub=cartSubtotal(), v=damt===""?null:+damt; if(v!==null&&v<sub){ discount={amount:sub-v}; renderBar(); openCart(); } }
+  else if(d.back!==undefined){ openCart(); }
   else if(d.rmdisc!==undefined){ discount=null; renderBar(); openCart(); }
   else if(t.id==="openCart") openCart();
   else if(t.id==="confirm") confirmOrder();

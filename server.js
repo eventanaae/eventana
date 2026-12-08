@@ -119,7 +119,7 @@ const server = http.createServer(async (req, res) => {
       if (!items.some(i => i.id !== "extra")) return send(res, 400, { error: "items" });
       const qty = items.reduce((a, i) => a + i.q, 0);
       const subtotal = items.reduce((a, i) => a + i.q * i.price, 0);
-      const discount = (Number.isInteger(b.discount) && b.discount > 0 && DPIN && b.dk === DPIN) ? Math.min(b.discount, subtotal) : 0;
+      const discount = (Number.isInteger(b.discount) && b.discount > 0) ? Math.min(b.discount, subtotal) : 0;
       const total = subtotal - discount;
       // Orders taken while the iPad was offline arrive later with their own id, time and ticket number.
       const cid = typeof b.cid === "string" && /^[A-Za-z0-9-]{8,64}$/.test(b.cid) ? b.cid : null;
