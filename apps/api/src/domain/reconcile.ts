@@ -484,6 +484,7 @@ export async function runSheikhaSweeps(
     ['ads-down', async () => (await import('./adsWeekly.js')).sweepAdsDown()],
     // Owner, 8 Dec: a WhatsApp copy of the meeting (done, in progress, her questions, report links) at 6 PM.
     ['meeting-copy', async () => (await import('./meeting.js')).sweepMeetingCopy()],
+    ['video-approvals', async () => (await import('./videoApproval.js')).sendPendingVideos()],
     ['customer-queue', async () => (await import('./customerQueue.js')).sweepCustomerQueue()],
     // Owner, 7 Dec: in the day, customers waiting 30+ min with no reply get Sheikha's answer (away mode only).
     ['late-customers', async () => (await import('./sheikhaCustomer.js')).sweepLateCustomers()],

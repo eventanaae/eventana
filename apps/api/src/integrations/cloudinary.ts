@@ -23,7 +23,8 @@ export type UploadFolder =
   | 'eventana/customers'
   | 'eventana/reference'
   | 'eventana/event-photos'
-  | 'eventana/ad-voice';
+  | 'eventana/ad-voice'
+  | 'eventana/ad-videos';
 
 export interface SignedUpload {
   cloudName: string;
