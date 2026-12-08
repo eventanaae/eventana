@@ -37,3 +37,10 @@ test('a request for a person is spotted (owner, 8 Dec)', () => {
   for (const t of ['Can i speak to a person not AI chatbot', 'are you a bot?', 'ابي اكلم موظفة', 'ابغى اكلم حد من التيم', 'انتي ذكاء اصطناعي؟']) assert.ok(HUMAN_RE.test(t), t);
   for (const t of ['ابي احجز', 'what time is the party', 'Bow theme please', 'about the bouncy castle']) assert.ok(!HUMAN_RE.test(t), t);
 });
+
+test('drops «وكم بيصير العمر» (owner, 8 Dec)', async () => {
+  const { noKidsCount } = await import('../src/domain/sheikhaCustomer.js');
+  const out = noKidsCount('أول ما تحددين التاريخ خبريني.\nوالحفلة لولد ولا بنت؟ وكم بيصير العمر إن شاء الله؟');
+  assert.ok(!/عمر|ولد ولا بنت/.test(out), out);
+  assert.ok(out.includes('خبريني'), out);
+});

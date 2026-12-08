@@ -859,7 +859,7 @@ export function dropConfirmAsk(text: string): string {
 
 /** Owner, 8 Dec: never ask the number of kids (packages are the same for any number). Drops that question from a reply. */
 export function noKidsCount(text: string): string {
-  const ask = /[^.!?؟\n💕🤍✨🎈🌸]*(?:كم\s+(?:عدد\s+)?(?:ال)?(?:أطفال|اطفال|طفل|يهال|ياهل|بزارين|عيال)|عدد\s+(?:ال)?(?:أطفال|اطفال|يهال)\s+(?:تقريب|كم)|كم\s+(?:عمره|عمرها|عمر\s+\S+)|(?:بنت|ولد)\s+(?:ولا|أو|او)\s+(?:ولد|بنت)|how\s+old|boy\s+or\s+(?:a\s+)?girl|girl\s+or\s+(?:a\s+)?boy|how\s+many\s+(?:kids|children|little\s+ones)|(?:number|no\.?)\s+of\s+(?:kids|children))[^.!?؟\n]*[.!?؟]?/giu;
+  const ask = /[^.!?؟\n💕🤍✨🎈🌸]*(?:كم\s+(?:عدد\s+)?(?:ال)?(?:أطفال|اطفال|طفل|يهال|ياهل|بزارين|عيال)|عدد\s+(?:ال)?(?:أطفال|اطفال|يهال)\s+(?:تقريب|كم)|كم\s+(?:عمره|عمرها|عمر\s+\S+)|كم\s+(?:\S+\s+){0,2}(?:ال)?(?:عمر|سن)\S*|(?:شو|ايش|إيش|وش)\s+(?:ال)?(?:عمر|سن)\S*|(?:بنت|ولد)\s+(?:ولا|أو|او)\s+(?:ولد|بنت)|how\s+old|boy\s+or\s+(?:a\s+)?girl|girl\s+or\s+(?:a\s+)?boy|how\s+many\s+(?:kids|children|little\s+ones)|(?:number|no\.?)\s+of\s+(?:kids|children))[^.!?؟\n]*[.!?؟]?/giu;
   const out = String(text ?? '').replace(ask, (m) => (/[؟?]/.test(m) || /كم|how many|how old/i.test(m) ? '' : m))
     .replace(/\s+و\s*$/u, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   return out || String(text ?? '');
