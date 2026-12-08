@@ -592,10 +592,13 @@ export async function offerLinkFor(input: any, phone = ''): Promise<{ link?: str
 }
 
 /** A general question about the packages or their prices (incl. the ad's «more info on this»). */
-export const PACKAGES_Q = /((كم|بكم|على كم|سعر|اسعار|أسعار|تفاصيل|how much|price|prices|cost|details).{0,20}(باق|باك|بكج|بكيج|package))|((باق|باكج|بكج|بكيج|packages?).{0,20}(كم|سعر|اسعار|أسعار|price|cost|how much))|(more info on this)|(^\s*(الباقات|الباقه|الباقة|packages?|prices?|الأسعار|الاسعار)\s*[?؟]?\s*$)/i;
+export const PACKAGES_Q = /((كم|بكم|على كم|سعر|اسعار|أسعار|تفاصيل|how much|price|prices|cost|details).{0,20}(باق|باك|بكج|بكيج|package))|((باق|باكج|بكج|بكيج|packages?).{0,20}(كم|سعر|اسعار|أسعار|price|cost|how much))|((شو|وش|ايش|إيش|what|which).{0,15}(باق|باك|بكج|بكيج|packages?))|((باق|بكج|بكيج|packages?).{0,15}(المتوفر|available|you have|عندكم))|(more info on this)|(^\s*(الباقات|الباقه|الباقة|packages?|prices?|الأسعار|الاسعار)\s*[?؟]?\s*$)/i;
 async function packagesFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
-  if (!PACKAGES_Q.test(msg.text)) return false;
   const p9 = tail9(msg.phone);
+  // Messages come in bursts («شو الثيمات المتوفرة» then «و شو البكجات المتوفرة»): look at the last few minutes.
+  const burst = await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(regexp_replace(phone,'\\D','','g'),9) = $1 AND direction = 'in'
+      AND created_at > now() - interval '10 minutes' ORDER BY created_at DESC LIMIT 4`, [p9]).catch(() => ({ rows: [] as { b: string }[] }));
+  if (!PACKAGES_Q.test(msg.text) && !burst.rows.some((r) => PACKAGES_Q.test(r.b ?? ''))) return false;
   const { NON_KIDS_RE } = await import('./campaigns.js');
   const chk = await pool.query<{ nonkids: boolean; sent: boolean; ar: boolean }>(`SELECT
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}') nonkids,
