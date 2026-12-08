@@ -21,6 +21,7 @@
 import { ingestExternalTxn, noteFeedSuccess, checkFeedStale } from './bankInbox.js';
 import { pool } from '../db/pool.js';
 import { pushToOwner } from '../integrations/push.js';
+import { dubaiToday } from '../util/dubai.js';
 
 const BASE = 'https://api.wafeq.com/v1';
 
@@ -38,10 +39,6 @@ function cfg(): WafeqCfg | null {
   };
 }
 
-/** Dubai "today" as YYYY-MM-DD. */
-function dubaiToday(): string {
-  return new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
-}
 /** YYYY-MM-DD `days` before Dubai today. */
 function dubaiDaysAgo(days: number): string {
   return new Date(Date.now() + 4 * 3_600_000 - days * 86_400_000).toISOString().slice(0, 10);

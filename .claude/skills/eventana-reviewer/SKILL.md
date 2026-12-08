@@ -32,12 +32,18 @@ finds these mistakes.
 - [ ] Hook on frame 0; a clear ending with what to do (WhatsApp).
 - [ ] Loop/ending clean (no ghosting double exposure).
 
+**Reel story (owner, 5–6 Dec; FAIL whatever the technical score)**
+- [ ] No price and no cost question in the hook; the hook is the mum's PAIN.
+- [ ] The reel answers WHY (the emotional reason she needs us).
+- [ ] SUSPENSE (a question kept open to the end) and a STORY (a person, a problem, a turning point, a result). A list of items + price is not a reel.
+- [ ] Real content (offer, packages, what we do), not empty one-liners. Upbeat party music, no birdsong/nature music.
+
 **Copying a reference reel**
 - [ ] Same hook, structure and strategy as the original; no added lines («نار!»).
 
 **Language & comms**
 - [ ] Gulf Arabic only, no English words, in anything the owner reads.
-- [ ] Nothing asks the owner for approval outside the secretary's batch.
+- [ ] Nothing asks the owner for approval except through Shamma's meeting / 6 PM copy, or the video-approval API for videos.
 
 **Data**
 - [ ] Every number quoted is real and sourced; gender-reveal reel not used as a benchmark.
@@ -56,7 +62,7 @@ Read yesterday's `whatsapp_messages` with `sent_by='agent'`: to Marsha (…0777)
 - [ ] **Prices** come from Ops or Marsha's own words. Never "the earlier price was a mistake" unless Marsha said so. (29 Nov 22:23: the 2341 customer was told the AED 3,800 photo booth was a mistake.)
 - [ ] **Answer only the new question.** No full price list resent. (29 Nov 22:23: the whole price list went to the 2341 customer again when she had only answered about the tree.)
 - [ ] **No process talk.** No Sultan, laptop, API, 360dialog, WhatsApp Web, request numbers. (29 Nov: 21 of Sheikha's 78 messages.)
-- [ ] **Short.** At most 6 short lines unless Marsha asked for a list. (29 Nov: 19 of 78 messages ran 10+ lines.)
+- [ ] **Short.** At most 6 short lines (to Marsha: 5, owner 30 Nov) unless Marsha asked for a list. (29 Nov: 19 of 78 messages ran 10+ lines.)
 - [ ] **No duplicates.** The same news never twice within 10 minutes. (29 Nov 22:21 and 22:34: two near-identical messages each.)
 - [ ] **Marsha gets English only; the owner gets Gulf Arabic only.**
 Write `PASS`/`FIX` per finding in `raw/office/qa/<date>.md` with the message time and the exact fix. Return fixes to the prompt owner (main chat) and add any new owner correction here and in RULES.
@@ -65,7 +71,7 @@ Write `PASS`/`FIX` per finding in `raw/office/qa/<date>.md` with the message tim
 `POST /api/team/test/assistant {"who":"sheikha"|"shamma","text":"…"}` (header x-office-key) runs the real assistant and sends, saves and does nothing. Weekly, and after every prompt or code change: 5 realistic messages each (parties this week, a price question with no price in Ops, "did it send?", a reminder request, the full update). Grade each against the checklist above and record the results.
 
 ### Critical flows to test end-to-end (read-only)
-Booking → receipt → confirmation; Marsha reminder → sent at the exact time; customer reply on Marsha's request → real send result; offer sweeps (who would get it, `ai_offer_blast`); the 5:30 meeting (`/api/team/meeting-today`). Failure tests: AI down (fallback line), WhatsApp 429, Tuesday.
+Booking → receipt → confirmation; Marsha reminder → sent at the exact time; customer reply on Marsha's request → real send result; the 20-hour offer (3,499 / package; who would get it) and proof that the stopped sweeps (3-day offer, offer to everyone, waiting-customers list) send nothing; the 5:30 meeting (`/api/team/meeting-today`). Failure tests: AI down (fallback line), WhatsApp 429, Tuesday.
 
 ### KPIs
 | KPI | Formula | Baseline | Target |

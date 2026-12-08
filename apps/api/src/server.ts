@@ -116,6 +116,10 @@ export async function buildServer(): Promise<FastifyInstance> {
     return { ok: database === 'ok', database, commit: process.env.RENDER_GIT_COMMIT ?? 'dev', ...readinessSummary() };
   });
 
+  // Bare root: a deploy-time probe (a Go client) hits GET / and got ~230 404s a day.
+  // Cheap liveness only — no DB, no secrets; /health stays the full check.
+  app.get('/', { logLevel: 'warn' }, async () => ({ ok: true, service: 'eventana-api' }));
+
   await app.register(publicRoutes);
   await app.register(staffAuthRoutes);
   await app.register(eventRoutes);

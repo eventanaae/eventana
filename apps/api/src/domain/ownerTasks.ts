@@ -12,6 +12,7 @@
  * Messages to the owner only go out 09:00–23:00 Dubai (overnight ones wait for the next sweep).
  */
 import { pool } from '../db/pool.js';
+import { dubaiHour } from '../util/dubai.js';
 
 export type TaskStatus = 'assigned' | 'in_progress' | 'done' | 'blocked' | 'failed' | 'cancelled';
 const OPEN: TaskStatus[] = ['assigned', 'in_progress', 'blocked'];
@@ -123,7 +124,6 @@ export async function updateTask(id: number, u: {
   return { task, notified };
 }
 
-const dubaiHour = () => new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
 const short = (s: string | null | undefined, n: number) => {
   const t = String(s ?? '').replace(/\s+/g, ' ').trim();
   return t.length > n ? t.slice(0, n - 1) + '…' : t;

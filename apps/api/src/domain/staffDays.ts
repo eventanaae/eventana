@@ -1,7 +1,8 @@
 import { pool } from '../db/pool.js';
+import { dubaiYmd } from '../util/dubai.js';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-export const dubaiYmd = (d = new Date()) => new Date(d.getTime() + 4 * 3_600_000).toISOString().slice(0, 10);
+export { dubaiYmd };
 
 /**
  * Owner, 1 Dec 2026: Marsha's day off comes from the system (team_members.weekly_day_off + approved

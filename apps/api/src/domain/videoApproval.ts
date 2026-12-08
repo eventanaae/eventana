@@ -5,6 +5,7 @@
  * She answers Shamma «موافقة على الفيديو N» or what to change; the team reads the status.
  */
 import { pool } from '../db/pool.js';
+import { dubaiHour } from '../util/dubai.js';
 
 const DDL = `CREATE TABLE IF NOT EXISTS ai_video_approvals (
   id SERIAL PRIMARY KEY, title TEXT NOT NULL, url TEXT NOT NULL, caption TEXT NOT NULL DEFAULT '',
@@ -22,7 +23,6 @@ export function whatsappVideoUrl(url: string): string {
   return `${m[1]}q_auto:eco,w_720,vc_h264,ac_aac/${rest}.mp4`;
 }
 
-const dubaiHour = () => new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
 
 export async function submitVideo(a: { title: string; url: string; caption?: string; by?: string }): Promise<{ id: number; sent: boolean }> {
   await ensure();
