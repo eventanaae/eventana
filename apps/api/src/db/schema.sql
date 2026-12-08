@@ -1109,6 +1109,33 @@ CREATE TABLE IF NOT EXISTS whatsapp_leads (
 CREATE INDEX IF NOT EXISTS whatsapp_leads_status_idx ON whatsapp_leads (status, last_message_at DESC);
 CREATE INDEX IF NOT EXISTS whatsapp_leads_event_date_idx ON whatsapp_leads (event_date);
 CREATE INDEX IF NOT EXISTS whatsapp_leads_ad_idx ON whatsapp_leads (source_ad_id);
+-- A booking recorded only as a sales receipt (no order behind it) links its lead here.
+ALTER TABLE whatsapp_leads ADD COLUMN IF NOT EXISTS receipt_id BIGINT;
+CREATE INDEX IF NOT EXISTS whatsapp_leads_phone9_idx ON whatsapp_leads (right(phone, 9));
+
+-- Every Purchase reported to Meta's Conversions API, one row per booking. The
+-- primary key is what keeps a booking from ever being reported twice, whichever
+-- path (payment webhook, Ops receipt, converted event) gets there first.
+-- booking_key = the order id, or 'receipt-<id>' for a receipt with no order.
+CREATE TABLE IF NOT EXISTS meta_purchase_reports (
+  booking_key     TEXT PRIMARY KEY,
+  order_id        TEXT,
+  receipt_id      BIGINT,
+  lead_id         BIGINT,          -- the whatsapp_leads row it was linked to, if any
+  ctwa_clid       TEXT,
+  source_ad_id    TEXT,
+  waba_id         TEXT,
+  value_fils      BIGINT NOT NULL,
+  currency        TEXT NOT NULL DEFAULT 'AED',
+  action_source   TEXT,            -- business_messaging | chat | website
+  status          TEXT NOT NULL,   -- sending | sent | failed
+  attempts        INT NOT NULL DEFAULT 1,
+  events_received INT,
+  error           TEXT,
+  sent_at         TIMESTAMPTZ,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 -- Every inbound/outbound WhatsApp message, so a lead's history survives even
 -- though the chat itself lives in Meta's app. Append-only.

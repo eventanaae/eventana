@@ -222,6 +222,9 @@ export async function webhookRoutes(app: FastifyInstance) {
     setImmediate(() => {
       void (async () => {
         try {
+          // The 0777 WhatsApp Business Account id rides on every payload (entry[].id). Keep it, so a
+          // booking from a click-to-WhatsApp ad can be reported to Meta as business messaging.
+          { const { rememberWabaIdFromWebhook } = await import('../domain/waba0777.js'); await rememberWabaIdFromWebhook(body).catch(() => {}); }
           // Owner, 2 Dec: a message WhatsApp accepted but could not deliver only shows up here. Record it and
           // tell Marsha once, so nobody thinks a customer got a message they never saw.
           const { parseStatuses } = await import('../integrations/whatsapp.js');

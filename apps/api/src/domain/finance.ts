@@ -427,7 +427,13 @@ export async function createReceipt(d: DocInput & { date?: string | null; paidWi
   );
   // An upcoming sale becomes an operational event automatically, so it shows on
   // the schedule/board. No-op for past-dated receipts. Never blocks the receipt.
-  void ensureEventForReceipt(rows[0].id).catch(() => {});
+  // Then, a sale that stays a bare receipt (no order/event behind it) and came from a
+  // WhatsApp chat is linked to that chat and reported to Meta once (whatsappPurchase.ts).
+  const receiptId = Number(rows[0].id);
+  void ensureEventForReceipt(receiptId).catch(() => null)
+    .then(() => import('./whatsappPurchase.js'))
+    .then(({ reportReceiptPurchase }) => reportReceiptPurchase(receiptId))
+    .catch((e) => console.error('[wa-purchase] receipt failed:', (e as Error).message));
   return decorateReceipt(rows[0]);
 }
 

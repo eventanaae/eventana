@@ -73,15 +73,7 @@ function splitName(name: string | null | undefined): { fn?: string; ln?: string 
   return { fn: parts[0], ln: parts.slice(1).join(' ') };
 }
 
-/**
- * Posts one standard event to the Conversions API.
- *
- * `eventId` de-duplicates against the browser pixel (and replayed webhooks):
- * pass the order id for a Purchase, the customer id for a registration, etc.
- * so the same conversion is counted once whether the pixel or the server (or
- * both) reported it.
- */
-export async function sendMetaEvent(args: {
+export interface MetaEventArgs {
   eventName: 'Purchase' | 'CompleteRegistration' | 'Lead' | 'InitiateCheckout' | 'ViewContent' | 'PageView';
   eventId: string;
   valueFils?: number;
@@ -92,11 +84,19 @@ export async function sendMetaEvent(args: {
   attribution?: Attribution | null;
   /** Reported as the content category. */
   kind?: string;
-}): Promise<CapiResult> {
-  const pixelId = config.meta.pixelId;
-  const accessToken = config.meta.capiAccessToken;
-  if (!pixelId || !accessToken) return { ok: false, error: 'meta_capi_disabled' };
+  /**
+   * The WhatsApp Business Account the chat ran on (0777's, see domain/waba0777.ts).
+   * Falls back to META_WABA_ID. Without one, a click-to-WhatsApp event cannot be sent
+   * as business messaging and goes as a plain 'chat' event matched on the phone.
+   */
+  wabaId?: string | null;
+}
 
+/**
+ * Builds the one event object the Conversions API receives. Pure, so the payload
+ * can be checked in tests without a network call.
+ */
+export function buildMetaEvent(args: MetaEventArgs): { event: Record<string, any>; messaging: boolean } | { error: 'no_match_keys' } {
   const attr = args.attribution ?? {};
   const { fn, ln } = splitName(args.customer?.name);
 
@@ -113,17 +113,15 @@ export async function sendMetaEvent(args: {
   };
   // A booking that started from a click-to-WhatsApp ad: report it as a business-messaging
   // event with the click id, so Meta learns which ad brought the booking. Needs the WhatsApp
-  // Business Account id (META_WABA_ID); without it the event goes as before (phone match).
-  const waba = process.env.META_WABA_ID;
+  // Business Account id; without it the event goes as before (phone match).
+  const waba = (args.wabaId ?? process.env.META_WABA_ID ?? '').trim() || null;
   const messaging = Boolean(attr.ctwaClid && waba);
   if (messaging) { userData.ctwa_clid = attr.ctwaClid; userData.whatsapp_business_account_id = waba; }
   for (const k of Object.keys(userData)) if (userData[k] === undefined) delete userData[k];
 
   // No identifiers at all means Meta can never attribute the event; skip it
   // rather than spend a request and pollute the dataset's match quality.
-  if (Object.keys(userData).length === 0) {
-    return { ok: false, error: 'no_match_keys' };
-  }
+  if (Object.keys(userData).length === 0) return { error: 'no_match_keys' };
 
   const hasValue = typeof args.valueFils === 'number';
   // A booking made by hand from a WhatsApp chat (Ops / Sheikha) has no browser behind it:
@@ -146,6 +144,24 @@ export async function sendMetaEvent(args: {
       ...(args.kind ? { content_category: args.kind } : {}),
     },
   };
+  return { event, messaging };
+}
+
+/**
+ * Posts one standard event to the Conversions API.
+ *
+ * `eventId` de-duplicates against the browser pixel (and replayed webhooks):
+ * pass the order id for a Purchase, the customer id for a registration, etc.
+ * so the same conversion is counted once whether the pixel or the server (or
+ * both) reported it.
+ */
+export async function sendMetaEvent(args: MetaEventArgs): Promise<CapiResult> {
+  const pixelId = config.meta.pixelId;
+  const accessToken = config.meta.capiAccessToken;
+  if (!pixelId || !accessToken) return { ok: false, error: 'meta_capi_disabled' };
+
+  const built = buildMetaEvent(args);
+  if ('error' in built) return { ok: false, error: built.error };
 
   const url = `https://graph.facebook.com/${config.meta.graphVersion}/${pixelId}/events`;
 
@@ -155,7 +171,7 @@ export async function sendMetaEvent(args: {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        data: [event],
+        data: [built.event],
         access_token: accessToken,
         ...(config.meta.testEventCode ? { test_event_code: config.meta.testEventCode } : {}),
       }),
@@ -179,9 +195,11 @@ export function sendPurchaseEvent(args: {
   customer?: { name?: string | null; phone?: string | null; email?: string | null };
   attribution?: Attribution | null;
   kind?: string;
+  wabaId?: string | null;
 }): Promise<CapiResult> {
   return sendMetaEvent({
     eventName: 'Purchase',
+    wabaId: args.wabaId,
     eventId: args.orderId,
     valueFils: args.valueFils,
     currency: args.currency,
