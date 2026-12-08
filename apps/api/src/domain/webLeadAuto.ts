@@ -14,9 +14,9 @@ import { pool } from '../db/pool.js';
 export const WEB_REPLY_TEMPLATE = 'eventana_web_reply';
 export const WEB_REPLY_BODIES: Record<'en' | 'ar', { text: string; example: string[] }> = {
   ar: { text: 'هلا {{1}} 🌸 معاكم إيفنتانا، شكراً على تواصلج ويانا من موقعنا. {{2}} ردي علينا هني ونساعدج 🙏',
-        example: ['فاطمة', 'حابين نساعدج في التحضير لمناسبتج، شو المناسبة ومتى التاريخ وكم عدد الأطفال؟'] },
+        example: ['فاطمة', 'حابين نساعدج في التحضير لمناسبتج، شو المناسبة ومتى التاريخ؟'] },
   en: { text: 'Hi {{1}} 🌸 This is Eventana, thank you for reaching out through our website. {{2}} Just reply here and we will help 🙏',
-        example: ['Sara', 'We would love to help you plan your celebration. What is the occasion, the date and how many kids?'] },
+        example: ['Sara', 'We would love to help you plan your celebration. What is the occasion and the date?'] },
 };
 
 /** v2 (owner, 7 Dec): Sheikha introduces herself, no «reply here», no kids count (it may not be a kids party). */

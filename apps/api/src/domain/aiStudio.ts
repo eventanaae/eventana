@@ -98,8 +98,8 @@ export async function salesDraft(rawPhone: string, mode: 'reply' | 'followup') {
   const convo = msgs.map((m: any) => `${m.direction === 'in' ? 'CUSTOMER' : 'EVENTANA'}: ${String(m.body ?? '').slice(0, 500)}`).join('\n');
 
   const task = mode === 'followup'
-    ? `This customer has not confirmed a booking. Write ONE short, kind follow-up message (no pressure) that reminds them of what they asked about, offers the best-fit package or add-on, and asks one easy question to move forward (date / number of kids / budget).`
-    : `Write the next reply to the customer's latest message: answer it, suggest the best-fit package and 1–3 add-ons, and include a simple quote when there is enough info (kids count, celebration). Ask for any missing detail (date, area, number of kids).`;
+    ? `This customer has not confirmed a booking. Write ONE short, kind follow-up message (no pressure) that reminds them of what they asked about, offers the best-fit package or add-on, and asks one easy question to move forward (date / area).`
+    : `Write the next reply to the customer's latest message: answer it, suggest the best-fit package and 1–3 add-ons, and include a simple quote when there is enough info (celebration, date). Ask for any missing detail (date, area). Never ask how many kids: our packages are the same for any number (owner, 8 Dec).`;
 
   const prompt = `${task}
 
@@ -128,8 +128,8 @@ Return ONLY JSON:
     ai: anthropicEnabled() && Boolean(ai?.reply),
     reply: ai?.reply
       ?? (mode === 'followup'
-        ? `Hi${lead.name ? ' ' + lead.name : ''}! 😊 Just checking in about your party${lead.event_date ? ` on ${lead.event_date}` : ''}. Would you like us to hold the date for you? Tell us the number of kids and we'll send the best package.`
-        : `Hi${lead.name ? ' ' + lead.name : ''}! 😊 Thanks for reaching Eventana. When is the party, and how many kids are you expecting? We'll suggest the best package for you.`),
+        ? `Hi${lead.name ? ' ' + lead.name : ''}! 😊 Just checking in about your party${lead.event_date ? ` on ${lead.event_date}` : ''}. Would you like us to hold the date for you? 💕`
+        : `Hi${lead.name ? ' ' + lead.name : ''}! 😊 Thanks for reaching Eventana. When is the party? We'll suggest the best package for you.`),
     suggestions,
     quote,
     quoteTotalAed: Math.round(quote.reduce((s, l) => s + l.totalAed, 0) * 100) / 100,
