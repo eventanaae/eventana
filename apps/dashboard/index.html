@@ -58,6 +58,9 @@
       .tap { transition: background .15s ease, transform .12s ease; }
       .tap:active { transform: scale(.985); }
       .navi { transition: background .16s ease, color .16s ease; }
+      .navbtn { -webkit-tap-highlight-color: transparent; }
+      .navbtn:focus { outline: none; }
+      .navbtn:focus-visible { outline: 2px solid #E94F9C; outline-offset: 2px; }
 
       @media (prefers-reduced-motion: reduce) {
         .rise-in, .pop-in { animation: none; opacity: 1; }

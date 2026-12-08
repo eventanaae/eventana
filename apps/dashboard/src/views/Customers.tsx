@@ -30,7 +30,10 @@ export function Customers() {
   };
   useEffect(() => { load(undefined, true); }, []);
   // Debounced search — keeps the current list on screen (no full-page flicker).
+  // Night review 9 Dec: not on open — the effect above already loads the full list (it was fetched twice).
+  const searched = useRef(false);
   useEffect(() => {
+    if (!searched.current) { searched.current = true; return; }
     const t = setTimeout(() => load(q.trim() || undefined), 300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps

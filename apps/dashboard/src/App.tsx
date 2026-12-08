@@ -382,7 +382,7 @@ export default function App() {
         {offlineBar}
         <div style={{ flex: 1, padding: 14, paddingBottom: 84, minWidth: 0 }}><InstallPrompt /><NotificationsPrompt />{body}</div>
 
-        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 10, background: '#fff', borderTop: `1px solid ${C.line}`, display: 'flex', padding: '8px 4px calc(8px + env(safe-area-inset-bottom))' }}>
+        <nav aria-label="Main" style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 10, background: '#fff', borderTop: `1px solid ${C.line}`, display: 'flex', padding: '6px 4px calc(6px + env(safe-area-inset-bottom))' }}>
           {primaryNav.map((n) => (
             <BarItem
               key={n.id}
@@ -397,7 +397,7 @@ export default function App() {
           {moreNav.length > 0 && role !== 'manager' && role !== 'owner' && (
             <BarItem id="more" label="More" active={moreOpen || moreNav.some((n) => n.id === view)} onClick={() => setMoreOpen(true)} />
           )}
-        </div>
+        </nav>
 
         {moreOpen && (
           <div onClick={() => setMoreOpen(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(59,54,65,.4)', zIndex: 15, display: 'flex', alignItems: 'flex-end' }}>
@@ -483,48 +483,53 @@ export default function App() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0 10px', overflowY: 'auto' }}>
+        {/* Night review 9 Dec: real buttons (Tab / Enter / screen readers), grouped and labelled. */}
+        <nav aria-label="Sections" style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0 10px', overflowY: 'auto' }}>
           {SECTIONS.map((sec) => {
             const items = visibleNav.filter((n) => n.section === sec.id);
             if (items.length === 0) return null;
+            const headId = `nav-sec-${sec.id}`;
             return (
-              <div key={sec.id} style={{ marginBottom: 6 }}>
-                <div style={{ fontSize: 9.5, fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase', color: C.muted, padding: '10px 12px 4px' }}>
+              <div key={sec.id} role="group" aria-labelledby={headId} style={{ marginBottom: 6 }}>
+                <div id={headId} style={{ fontSize: 9.5, fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase', color: C.muted, padding: '10px 12px 4px' }}>
                   {sec.label}
                 </div>
                 {items.map((n) => {
                   const active = view === n.id;
                   const badge = n.id === 'schedule' ? counts.tasks : 0;
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={n.id}
                       onClick={() => setView(n.id)}
-                      className="navi"
+                      className="navi navbtn"
+                      aria-current={active ? 'page' : undefined}
+                      aria-label={badge > 0 ? `${n.label}, ${badge} open` : n.label}
                       style={{
-                        display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px',
-                        borderRadius: 13, cursor: 'pointer', marginBottom: 1,
+                        display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', width: '100%',
+                        borderRadius: 13, cursor: 'pointer', marginBottom: 1, border: 'none', textAlign: 'left', font: 'inherit',
                         background: active ? C.gradPink : 'transparent',
                         boxShadow: active ? '0 6px 15px rgba(233,79,156,.28)' : 'none',
                       }}
                       onMouseEnter={(ev) => { if (!active) (ev.currentTarget as HTMLElement).style.background = C.pinkSoft; }}
                       onMouseLeave={(ev) => { if (!active) (ev.currentTarget as HTMLElement).style.background = 'transparent'; }}
                     >
-                      <span style={{ fontSize: 14, width: 18, textAlign: 'center' }}>{n.icon}</span>
+                      <span aria-hidden="true" style={{ fontSize: 14, width: 18, textAlign: 'center' }}>{n.icon}</span>
                       <span style={{ flex: 1, fontSize: 13, fontWeight: active ? 700 : 600, color: active ? '#fff' : C.muted2 }}>
                         {n.label}
                       </span>
                       {badge > 0 && (
-                        <span style={{ background: active ? 'rgba(255,255,255,.9)' : (n.id === 'schedule' ? C.red : C.pink), color: active ? C.pinkDeep : '#fff', fontSize: 10, fontWeight: 800, padding: '2px 7px', borderRadius: 9 }}>
+                        <span aria-hidden="true" style={{ background: active ? 'rgba(255,255,255,.9)' : (n.id === 'schedule' ? C.red : C.pink), color: active ? C.pinkDeep : '#fff', fontSize: 10, fontWeight: 800, padding: '2px 7px', borderRadius: 9 }}>
                           {badge}
                         </span>
                       )}
-                    </div>
+                    </button>
                   );
                 })}
               </div>
             );
           })}
-        </div>
+        </nav>
 
         <div style={{ flex: 1 }} />
         <div style={{ padding: '16px 20px 0', borderTop: `1px solid ${C.line}`, margin: '0 10px' }}>
@@ -583,7 +588,12 @@ export default function App() {
   );
 }
 
-/** A single bottom-bar tab. */
+/** Short labels for the phone bottom bar (the full name stays the screen-reader label and tooltip). */
+const BAR_LABEL: Partial<Record<View | 'more', string>> = {
+  today: 'Home', schedule: 'Events', driverschedule: 'Schedule', inventory: 'Stock', theweek: 'Week',
+  profile: 'Profile', ceo: 'CEO', alerts: 'Updates', more: 'More',
+};
+
 /**
  * Clean, uniform line icons for the phone tab bar — one visual language and one
  * size for every tab (like Instagram's bar), instead of mixed emoji that render
@@ -614,20 +624,36 @@ function NavIcon({ id, active }: { id: View | 'more'; active: boolean }) {
   }
 }
 
+/** A single bottom-bar tab. */
 function BarItem({
   id, label, active, badge = 0, badgeColor = C.pink, onClick,
 }: {
   id: View | 'more'; label: string; active: boolean; badge?: number; badgeColor?: string; onClick: () => void;
 }) {
+  // Night review 9 Dec: a real button (keyboard + screen reader) with a short visible label under the icon.
+  const short = BAR_LABEL[id] ?? label;
   return (
-    <div onClick={onClick} className="tap" aria-label={label} title={label} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: active ? C.pinkDeep : C.muted2, position: 'relative', height: 34 }}>
+    <button
+      type="button"
+      onClick={onClick}
+      className="tap navbtn"
+      aria-label={badge > 0 ? `${label}, ${badge} open` : label}
+      aria-current={active ? 'page' : undefined}
+      title={label}
+      style={{
+        flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
+        cursor: 'pointer', color: active ? C.pinkDeep : C.muted2, position: 'relative', height: 44,
+        border: 'none', background: 'transparent', padding: 0, font: 'inherit', borderRadius: 10,
+      }}
+    >
       <NavIcon id={id} active={active} />
+      <span aria-hidden="true" style={{ fontSize: 10, fontWeight: active ? 800 : 600, lineHeight: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{short}</span>
       {badge > 0 && (
-        <span style={{ position: 'absolute', top: 0, left: '50%', marginLeft: 4, background: badgeColor, color: '#fff', fontSize: 8, fontWeight: 700, padding: '1px 5px', borderRadius: 8 }}>
+        <span aria-hidden="true" style={{ position: 'absolute', top: 0, left: '50%', marginLeft: 4, background: badgeColor, color: '#fff', fontSize: 8, fontWeight: 700, padding: '1px 5px', borderRadius: 8 }}>
           {badge}
         </span>
       )}
-    </div>
+    </button>
   );
 }
 

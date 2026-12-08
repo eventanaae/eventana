@@ -761,7 +761,9 @@ export async function adminRoutes(app: FastifyInstance) {
   /* ------------------------------ Today --------------------------- */
 
   app.get('/api/admin/today', async (request) => {
-    const [kpis, events, tasks, inventory, approvals, shopOrders] = await Promise.all([
+    // Night review 9 Dec: the all-time single-unit inventory count (criticalInventory) was computed on every
+    // Home refresh (every 30 s per open screen) and never shown anywhere; it is gone.
+    const [kpis, events, tasks, approvals, shopOrders] = await Promise.all([
       pool.query(
         `SELECT
            (SELECT count(*)::int FROM events WHERE event_date = (now() AT TIME ZONE 'Asia/Dubai')::date AND phase <> 'Cancelled') AS events_today,
@@ -813,18 +815,6 @@ export async function adminRoutes(app: FastifyInstance) {
           WHERE t.status <> 'done'
           ORDER BY e.event_date, t.department
           LIMIT 40`,
-      ),
-      pool.query(
-        `SELECT a.code, a.name, a.variant, a.units, a.status,
-                count(h.id) FILTER (
-                  WHERE h.status IN ('held','reserved')
-                    AND (h.expires_at IS NULL OR h.expires_at > now())
-                )::int AS committed
-           FROM inventory_assets a
-           LEFT JOIN inventory_holds h ON h.asset_code = a.code
-          WHERE a.units = 1
-          GROUP BY a.code
-          ORDER BY committed DESC, a.name`,
       ),
       pool.query(
         `SELECT d.id, d.event_id, d.version, d.status, d.created_at
@@ -887,7 +877,6 @@ export async function adminRoutes(app: FastifyInstance) {
         return { ...e, total_fils: hideMoney ? null : e.total_fils, totalDisplay: hideMoney ? null : formatAed(Number(e.total_fils)) };
       }),
       tasks: tasks.rows,
-      criticalInventory: inventory.rows,
       pendingDesignApprovals: approvals.rows,
       shopOrders: shopRows.map((o) => {
         const cart = (o.cart ?? {}) as { items?: Array<{ serviceId?: string; name?: string; title?: string; quantity?: number }>; readyBy?: string; emirate?: string };
