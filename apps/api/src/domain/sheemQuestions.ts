@@ -97,6 +97,7 @@ export async function ownerAnswersText(): Promise<string> {
 /** Sheem answered: Sheikha writes the customer's reply from it, sends it, and keeps it. One short line back. */
 export async function handleOwnerAnswer(q: { id: string; phone: string; answer: string }): Promise<string> {
   await pool.query(`UPDATE ai_sheem_questions SET answer = $2, answered_at = now() WHERE id = $1`, [q.id, q.answer.slice(0, 1500)]);
+  await addAnswerNote(q.phone, q.answer, 0).catch(() => {});
   const { replyOnRequest } = await import('./sheikhaCustomer.js');
   const r = await replyOnRequest(q.phone, `Sheem (the owner) answered your question. Her answer: «${q.answer}». Answer the customer from it, warmly and correctly, in the customer's language. Don't copy it word for word if it doesn't read well; never add facts she didn't give.`).catch((e) => ({ ok: false, error: (e as Error).message } as { ok: boolean; sent?: string; error?: string }));
   if (r.ok) {
@@ -140,6 +141,8 @@ export async function answerCustomer(phone: string, answer: string, photoUrls: s
     const last = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' ORDER BY created_at DESC LIMIT 1`, [p.slice(-9)]).catch(() => ({ rows: [] as { body: string }[] }));
     await pool.query(`INSERT INTO ai_sheem_questions (phone, question, customer_text, answer, answered_at, sent_at) VALUES ($1,'(asked via Shamma)',$2,$3,now(),now())`, [p, (last.rows[0]?.body ?? '').slice(0, 600), answer.slice(0, 1500)]);
   }
+  // Owner, 8 Dec («لازم شيخة تحط نوت حق التيم»): a booked customer's answer also goes in the team note.
+  await addAnswerNote(p, answer, photoUrls.length).catch(() => {});
   const { sendImage0777 } = await import('../integrations/d360.js');
   for (const u of photoUrls.slice(0, 6)) {
     const im = await sendImage0777(p, u).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
@@ -150,4 +153,18 @@ export async function answerCustomer(phone: string, answer: string, photoUrls: s
   const r = await replyOnRequest(p, `Sheem (the owner) answered${photoUrls.length ? ` and ${photoUrls.length} photo(s) were just sent to the customer` : ''}. Her answer: «${answer}». Reply to the customer from it, warmly and correctly, in the customer's language; don't copy it word for word if it doesn't read well; never add facts she didn't give.`)
     .catch((e) => ({ ok: false, error: (e as Error).message } as { ok: boolean; sent?: string; error?: string }));
   return r.ok ? { ok: true, line: `✅ رديت على …${p.slice(-4)} وحفظت المعلومة` } : { ok: false, line: `⚠️ ما قدرت أرد على …${p.slice(-4)}: ${String(r.error ?? '').slice(0, 100)}` };
+}
+
+/** The upcoming booking on this number (only one) gets Sheem's answer in its team note. */
+export async function addAnswerNote(phone: string, answer: string, photos: number): Promise<boolean> {
+  const p9 = String(phone).replace(/\D/g, '').slice(-9);
+  const e = await pool.query<{ id: string }>(`SELECT e.id FROM events e JOIN customers c ON c.id = e.customer_id
+      WHERE (right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = $1 OR right(regexp_replace(COALESCE(c.backup_phone,''),'\\D','','g'),9) = $1)
+        AND e.cancelled_at IS NULL AND COALESCE(e.phase,'') NOT IN ('Cancelled','Event Completed')
+        AND e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date ORDER BY e.event_date LIMIT 2`, [p9]);
+  if (e.rows.length !== 1) return false;
+  const d = new Date(Date.now() + 4 * 3600 * 1000);
+  const note = `Sheem ${d.getUTCDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]}: ${answer.replace(/\s+/g, ' ').trim()}${photos ? ` (${photos} photo(s) sent to the customer)` : ''}`.slice(0, 300);
+  await pool.query(`UPDATE events SET team_note = concat_ws(' · ', NULLIF(trim(COALESCE(team_note,'')), ''), $2::text) WHERE id = $1`, [e.rows[0]!.id, note]);
+  return true;
 }
