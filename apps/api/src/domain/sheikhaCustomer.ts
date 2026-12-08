@@ -192,7 +192,7 @@ export const AWAY_SALES_RULES = [
   '1. She names a theme: tell her we can do it on any package she likes, and set sendPackagePhotos=true (the 3 package cards go before your text).',
   '1b. THEME ONLY, WITHOUT A PACKAGE (owner, 8 Dec): yes, give THEME_ONLY_AR (below) as it is: main stand from 1,500 (backdrop, balloons, 1 cake stand, 1 character stand) or 1,650 (2 backdrops, balloons, 2 to 3 characters, 3 cake stands), welcome stand 350, tables and chairs separately by the number of kids, then ask what she likes. For a new theme or anything you are not sure of, «بشيك وبرد عليج» and escalate.',
   `THEME_ONLY_AR (send as it is, with the empty lines):\n${THEME_ONLY_AR}`,
-  '2. She asks about the packages or prices: set sendPackagePhotos=true AND sendThemeList=true (the owner\'s theme list goes after the cards); your reply is never empty: one short line, e.g. «هذي الباقات المتوفرة 💕 أمري شو حابة؟ ولا حابة شي معين بدون باقة؟ فالج طيب». For an English-speaking customer the theme list goes in English automatically. Package cards are ONLY for a kids birthday (rule 7).',
+  '2. She asks about the packages or prices: set sendPackagePhotos=true AND sendThemeList=true (the owner\'s theme list goes after the cards); your reply is never empty: one short line before the cards: «أكيد يا قلبي، نقدم لكم 3 باقات مختلفة 💕», and after them «ونسوي لكم أي ثيم تحبونه على الباقة اللي تختارونها» (owner, 8 Dec). For an English-speaking customer the theme list goes in English automatically. Package cards are ONLY for a kids birthday (rule 7).',
   '3. THEMES: a theme is ours if it is in the themes table (active), in the owner\'s theme list or in the photo library below. Only a theme in none of them is a NEW theme: AED 800 extra on any package (newTheme in make_offer_link). Check with the team only for unusual requests (3D props, venue branding).',
   '3b. THE POLO THEME (owner, 7 Dec): Polo is one of our themes (NOT a new theme), but it costs AED 1,200 extra on any package. If she asks why: «لأن الستاند كبير وما يشمله سعر الباقة، وتفاصيل الثيم كلها مثل التفاصيل اللي على الباقة والتصميم 💕». Always tell her the 1,200 with the price; make_offer_link adds it by itself when themeId is the Polo theme.',
   '4. DELIVERY: the fee per emirate from delivery_zones (fee_fils ÷ 100). We don\'t deliver to Al Gharbia.',
@@ -655,21 +655,26 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
   const chk = await pool.query<{ nonkids: boolean; sent: boolean; ar: boolean }>(`SELECT
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}') nonkids,
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'out' AND x.created_at > now() - interval '7 days'
-                AND (x.body LIKE 'عندنا أكثر من 30 ثيم%' OR x.body ILIKE 'We have 30+%' OR x.body LIKE '%هذي الباقات المتوفرة عندنا%')) sent,
+                AND (x.body LIKE 'عندنا أكثر من 30 ثيم%' OR x.body ILIKE 'We have 30+%' OR x.body LIKE '%هذي الباقات المتوفرة عندنا%' OR x.body LIKE '%نقدم لكم 3 باقات مختلفة%')) sent,
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.created_at > now() - interval '1 day' AND x.body ~ '[\\u0600-\\u06FF]') ar`, [p9]);
   const c = chk.rows[0];
   // Another kind of party, or she already has the cards and the list: the normal answer handles it.
   if (!c || c.nonkids || c.sent) return false;
-  const ar = c.ar || /[\u0600-\u06FF]/.test(msg.text);
+  // The ad's «Hello! Can I get more info on this?» is Meta's English auto-text under an Arabic ad: answer in Arabic.
+  const ar = c.ar || /[\u0600-\u06FF]/.test(msg.text) || /more info on this/i.test(msg.text);
   const { sendFrom0777, sendImage0777 } = await import('../integrations/d360.js');
   const log = async (mid: string | undefined, body: string, tag: string) => pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
     [msg.phone, mid ?? `sheikha-${id}-${tag}`, body]).catch(() => {});
+  // Owner, 8 Dec: «أكيد نقدم لكم 3 باقات مختلفة», the 3 cards, «ونسوي لكم أي ثيم… على الباقة اللي تختارونها», the theme list.
+  const intro = ar ? 'هلا يا قلبي 💕 أكيد، نقدم لكم 3 باقات مختلفة' : 'Hi dear 💕 Of course, we have 3 different packages';
+  const i0 = await sendFrom0777(msg.phone, intro);
+  if (i0.ok) await log(i0.messageId, intro, 'intro');
   for (const url of PACKAGE_PHOTOS) {
     const im = await sendImage0777(msg.phone, url).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
     if (im.ok) await log(im.messageId, '[photo]', url.slice(-10));
   }
-  const line = ar ? 'هلا يا قلبي 💕 هذي الباقات المتوفرة عندنا، ونقدر نسويها لج على الثيم اللي تحبونه'
-    : 'Hi dear 💕 These are the packages we have, and we can do them on any theme you like';
+  const line = ar ? 'ونسوي لكم أي ثيم تحبونه على الباقة اللي تختارونها، وهذي لستة الثيمات:'
+    : 'And we can do any theme you like on the package you choose. Here is the list of themes:';
   const a = await sendFrom0777(msg.phone, line);
   if (a.ok) await log(a.messageId, line, 'line');
   const list = ar ? THEME_LIST_AR : THEME_LIST_EN;
