@@ -70,6 +70,18 @@ export async function openOwnerAsks(): Promise<Array<{ id: number; question: str
   return r.rows;
 }
 
+/**
+ * Night review 9 Dec (register GM-36: «owner asks … cannot be read from fresh sessions»): the team's
+ * scheduled sessions read the asks with GET /api/team/owner-asks; until now only POST existed (404 loops).
+ * Read-only. open → the unanswered ones (as the meeting shows them); else the last 7 days with answers.
+ */
+export async function listOwnerAsks(open: boolean): Promise<Array<{ id: number; question: string; source: string | null; created_at: string; answered_at: string | null; answer: string | null }>> {
+  await ensureAsks().catch(() => {});
+  const r = await pool.query(`SELECT id::int, question, source, created_at, answered_at, answer FROM ai_owner_asks
+      WHERE created_at > now() - interval '7 days' ${open ? 'AND answered_at IS NULL' : ''} ORDER BY id`).catch(() => ({ rows: [] as never[] }));
+  return r.rows;
+}
+
 export async function answerOwnerAsk(id: number, answer: string): Promise<boolean> {
   await ensureAsks().catch(() => {});
   const r = await pool.query(`UPDATE ai_owner_asks SET answered_at = now(), answer = $2 WHERE id = $1 AND answered_at IS NULL`, [id, answer.slice(0, 500)]).catch(() => ({ rowCount: 0 }));
