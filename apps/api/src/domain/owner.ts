@@ -150,6 +150,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         /(اعلان|إعلان|ميتا|حمدان|صرف|ads?)/i.test(msg.text) ? await (await import('./adsWeekly.js')).adsWeeklyText().catch(() => '') : '', '',
         'حملات الإيميل اللي تنتظر موافقتها (رقم: العنوان). إذا قالت «موافقة على الحملة …» أو وافقت على وحدة منهم أضيفي {"type":"approve_campaign","id":<الرقم>}؛ وإذا رفضت أو طلبت تعديل {"type":"reject_campaign","id":<الرقم>,"reason":"<شو تبي يتغير>"}:', await (await import('./campaignApproval.js')).pendingCampaignsText(), '',
         'العروض (شيم، ٥ ديسمبر): إذا طلبت تطرشين عرض أو خصم للعملاء اللي كلمونا وما حجزوا، أضيفي {"type":"offer_campaign","text":"<نص العرض بكلامها بالضبط، بدون أي تعديل>","ends":"YYYY-MM-DD HH:MM"} (وقت نهاية العرض بتوقيت دبي من كلامها). النظام يطرشه للعملاء الحقيقيين بس (مب الموظفين ولا البارت تايمرز ولا الموردين ولا اللي إحنا كلمناهم أول) بعد موافقة واتساب، والنتيجة تنضاف لردج. لا تقولين انطرش قبلها. إذا سألت عن نتيجة العرض: {"type":"offer_report"}.', '',
+        'زباين ينتظرون ردج (شيخة سألتج عنهم في آخر ٢٤ ساعة). إذا رسالتها فيها جواب لوحدة منهم، حتى لو ما ردت على الرسالة نفسها، أضيفي لكل زبونة {"type":"answer_customer","phone":"<رقمها>","answer":"<جواب شيم بكلامها>","photos":["P<رقم الصورة>"] أو "latest" إذا أرسلت صور معها} وشيخة ترد على الزبونة على طول. لا تحطينه في team. ردج لشيم سطر واحد بس:', await (await import('./sheemQuestions.js')).waitingCustomersText(), '',
         'آخر المحادثة:', await chat(),
         // Owner, 29 Nov: the newest rules go LAST so they always win.
         '', await teamRules(),
@@ -228,6 +229,20 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
               const { sheikhaFromShamma } = await import('./sheikha.js');
               const r = await sheikhaFromShamma(String(a.text));
               reply = `${reply}\n\nشيخة: ${r.answer}`.trim();
+              continue;
+            }
+            if (a?.type === 'answer_customer' && a?.phone && a?.answer) {
+              // Owner, 8 Dec: her answers reach the customer through Sheikha (photos too), and Sheikha keeps them.
+              let urls: string[] = [];
+              if (a.photos === 'latest' || a.photos === true) {
+                const ph = await pool.query<{ url: string }>(`SELECT url FROM wa_media WHERE right(phone,9) = right($1,9) AND kind = 'image' AND url IS NOT NULL AND created_at > now() - interval '20 minutes' ORDER BY id`, [msg.phone]).catch(() => ({ rows: [] as { url: string }[] }));
+                urls = ph.rows.map((x) => x.url);
+              } else if (Array.isArray(a.photos)) {
+                const ids = a.photos.map((x: unknown) => String(x).replace(/\D/g, '')).filter(Boolean);
+                if (ids.length) urls = (await pool.query<{ url: string }>(`SELECT url FROM wa_media WHERE id = ANY($1::bigint[]) AND url IS NOT NULL ORDER BY id`, [ids]).catch(() => ({ rows: [] as { url: string }[] }))).rows.map((x) => x.url);
+              }
+              const res = await (await import('./sheemQuestions.js')).answerCustomer(String(a.phone), String(a.answer), urls);
+              reply = `${reply}\n${res.line}`.trim();
               continue;
             }
             if (a?.type === 'attach_photo') {
