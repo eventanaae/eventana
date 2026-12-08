@@ -38,6 +38,16 @@ export async function askSheem(phone: string, customerText: string, need: string
   await sweepSheemQuestions();
 }
 
+/** Owner, 8 Dec: what this customer is still waiting for from Sheem, so Sheikha doesn't keep promising or asking. */
+export async function waitingOnSheemText(phone: string): Promise<string> {
+  await ensureQuestions();
+  const r = await pool.query<{ question: string; mins: number }>(`SELECT question, round(extract(epoch FROM now() - created_at) / 60)::int AS mins FROM ai_sheem_questions
+    WHERE right(phone,9) = right($1,9) AND answered_at IS NULL AND created_at > now() - interval '2 days' ORDER BY id DESC LIMIT 1`, [phone]);
+  const q = r.rows[0];
+  if (!q) return '';
+  return `WAITING ON SHEEM (rule 0w): ${q.mins} minutes ago you asked Sheem «${q.question.slice(0, 200)}» for this customer and she has not answered yet. You already told the customer you will get back to her: don't promise it again or say «بعد شوي» again. Answer only what is new in her message; if she only waits or repeats the request, one short warm line like «أكيد حبيبتي، أول ما توصلني بطرشها لج 💕» and no question.`;
+}
+
 let busy = false;
 export async function sweepSheemQuestions(): Promise<void> {
   const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
