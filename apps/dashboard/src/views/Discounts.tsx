@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, type PromoCode } from '../api';
 import { Button, C, Panel, Spinner } from '../ui';
-import { dubaiToday } from '../locale';
+import { dubaiToday, parseNumber } from '../locale';
 
 const input: React.CSSProperties = {
   width: '100%', boxSizing: 'border-box', border: `1px solid ${C.line}`, borderRadius: 10,
@@ -103,8 +103,14 @@ function CodeCreator({ onClose, onCreated }: { onClose: () => void; onCreated: (
   const save = async () => {
     const clean = code.trim().toUpperCase();
     if (!/^[A-Z0-9]{3,24}$/.test(clean)) { setErr('Code must be 3–24 letters/numbers, no spaces.'); return; }
-    const v = Number(value);
+    // parseNumber: the team types on Arabic keyboards (٢٠٠٠). Number('٢٠٠٠') is
+    // NaN, which used to reach the server as null.
+    const v = parseNumber(value);
     if (!Number.isFinite(v) || v <= 0) { setErr('Enter the discount amount.'); return; }
+    const min = minSpend.trim() ? parseNumber(minSpend) : 0;
+    if (!Number.isFinite(min) || min < 0) { setErr('Enter a valid minimum spend (or leave it empty).'); return; }
+    const uses = maxUses.trim() ? parseNumber(maxUses) : null;
+    if (uses != null && (!Number.isFinite(uses) || uses < 1)) { setErr('Enter a valid number of uses (or leave it empty).'); return; }
     if (kind === 'percent' && (v < 1 || v > 100)) { setErr('A percentage must be between 1 and 100.'); return; }
     setBusy(true); setErr(null);
     try {
@@ -112,8 +118,8 @@ function CodeCreator({ onClose, onCreated }: { onClose: () => void; onCreated: (
         code: clean,
         kind,
         value: Math.round(v),
-        minSpendAed: minSpend ? Math.max(0, Math.round(Number(minSpend))) : 0,
-        maxUses: maxUses ? Math.max(1, Math.round(Number(maxUses))) : null,
+        minSpendAed: Math.round(min),
+        maxUses: uses != null ? Math.round(uses) : null,
         expiresOn: expiresOn || null,
       });
       onCreated();

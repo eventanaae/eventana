@@ -107,6 +107,15 @@ const ROLE_VIEWS: Record<string, View[] | 'all'> = {
   driver: ['schedule', 'driverschedule', 'theweek'],
 };
 
+// Views reachable without a nav entry (Home links, the phone Menu, deep links).
+const EXTRA_TITLES: Partial<Record<View, string>> = {
+  menu: 'Menu', feedback: 'What customers say', themes: 'Theme Backfill',
+  kpis: 'Achievements', reviews: 'Google Reviews', tasks: 'Tasks',
+};
+// Every view the app can render — an unknown ?view= falls back to Home instead
+// of an empty page.
+const KNOWN_VIEWS = new Set<View>([...NAV.map((n) => n.id), ...(Object.keys(EXTRA_TITLES) as View[])]);
+
 export default function App() {
   const [authed, setAuthed] = useState(hasStaffToken());
   // Open straight to a view when linked with ?view= (e.g. the Google-review
@@ -194,8 +203,9 @@ export default function App() {
       .then((m) => { setRole(m.role); setStaffName(m.name); })
       .catch(() => setRole('employee'))
       .finally(() => setRoleLoaded(true));
-    const load = () =>
-      api
+    const load = () => {
+      if (typeof document !== 'undefined' && document.hidden) return; // background tab/phone: save battery & data
+      return api
         .today()
         .then((d) => {
           setCounts({ tasks: d.kpis?.myOpenTasks ?? 0, review: d.kpis?.needsReview ?? 0 });
@@ -203,21 +213,27 @@ export default function App() {
           setError(null);
         })
         .catch((e) => setError(e.message));
+    };
     load();
     const timer = setInterval(load, 30_000);
-    // Back online: refresh right away instead of waiting for the next tick.
+    // Back online / back in the foreground: refresh right away instead of
+    // waiting for the next tick.
+    const onVisible = () => { if (!document.hidden) load(); };
     window.addEventListener('online', load);
-    return () => { clearInterval(timer); window.removeEventListener('online', load); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearInterval(timer); window.removeEventListener('online', load); document.removeEventListener('visibilitychange', onVisible); };
   }, [authed]);
 
-  const allowed = ROLE_VIEWS[role] ?? 'all';
+  // An unknown/new access level gets the least-privileged menu, never 'all'.
+  const allowed = ROLE_VIEWS[role] ?? ROLE_VIEWS.employee;
   // Views the OWNER doesn't need in their own menu (Profile is a staff page for
   // achievements; the owner has no incentives to show).
   const OWNER_HIDDEN: View[] = ['profile'];
   // Marsha co-runs the office (her access level is 'employee'): she can approve
   // leave, so she sees the Leave tab even though the employee list omits it.
   const isVisible = (id: View) =>
-    (allowed === 'all' ? !OWNER_HIDDEN.includes(id) : allowed.includes(id)) || (id === 'leave' && staffName === 'Marsha');
+    KNOWN_VIEWS.has(id) &&
+    ((allowed === 'all' ? !OWNER_HIDDEN.includes(id) : allowed.includes(id)) || (id === 'leave' && staffName === 'Marsha'));
   const visibleNav = NAV.filter((n) => isVisible(n.id));
   // Phone bottom bar: exactly four primary tabs. The Owner keeps the CEO
   // Dashboard as their 4th; everyone else gets Latest updates. Whatever else
@@ -254,7 +270,7 @@ export default function App() {
     return <StaffLogin onDone={() => setAuthed(true)} />;
   }
 
-  const current = NAV.find((n) => n.id === view) ?? { ...NAV[0], id: view, title: view === 'menu' ? 'Menu' : view === 'feedback' ? 'What customers say' : view === 'themes' ? 'Theme Backfill' : NAV[0].title };
+  const current = NAV.find((n) => n.id === view) ?? { ...NAV[0], id: view, title: EXTRA_TITLES[view] ?? NAV[0].title, sub: '' };
   // Only warn when a provider is genuinely in test/sandbox mode. A 'disabled'
   // provider (e.g. Tabby/Tamara/Ziina awaiting production creds) is not a
   // sandbox — Stripe being live means real payments work.
@@ -263,10 +279,11 @@ export default function App() {
 
   const go = (id: View) => { setView(id); setMoreOpen(false); };
 
-  // Before the role is known, only render a view the least-privileged role may
-  // see; a deep-linked owner/manager view waits (spinner) instead of rendering
-  // with the placeholder role or flashing to someone who can't see it.
-  const body = !roleLoaded && !isVisible(view) ? (
+  // Render nothing role-specific until /api/me has answered, and never a view
+  // this role can't see. The snap-back effect runs AFTER a render, so without
+  // this a forbidden deep link (?view=ceo for an employee) mounted for one frame
+  // and fired its owner/manager API calls; a driver briefly got employee views.
+  const body = !roleLoaded || !isVisible(view) ? (
     <div style={{ padding: 40, textAlign: 'center', fontSize: 13, fontWeight: 600, color: C.muted }}>Loading…</div>
   ) : error ? (
     <div style={{ padding: 40, textAlign: 'center' }}>

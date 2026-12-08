@@ -174,7 +174,7 @@ export function LeadThread({
                       borderRadius: mine ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
                       padding: '9px 13px', fontSize: 13, fontWeight: 500, lineHeight: 1.55,
                       whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-                    }}>
+                    }} dir="auto">
                       {m.body}
                     </div>
                     <div style={{
