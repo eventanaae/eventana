@@ -183,7 +183,7 @@ export function parseInbound(body: unknown): InboundMessage[] {
           m.interactive?.button_reply?.title ??
           m.interactive?.list_reply?.title ??
           (loc || media || '');
-        // Owner, 8 Dec (+971 50 186 1117): an ad enquiry reached us with no text and no ad, so Sheikha never answered.
+        // Owner, 8 Dec (a customer, 8 Dec): an ad enquiry reached us with no text and no ad, so Sheikha never answered.
         // A message WhatsApp can't show the API (type "unsupported") gets a marker instead of an empty body.
         const KNOWN = ['text', 'button', 'interactive', 'location', 'image', 'video', 'audio', 'document', 'sticker', 'reaction', 'system', 'ephemeral'];
         let shown: string = String(text);
