@@ -201,6 +201,8 @@ export const AWAY_SALES_RULES = [
   '1. She names a theme: tell her we can do it on any package she likes, and set sendPackagePhotos=true (the 3 package cards go before your text).',
   '0k. NEVER ASK HOW MANY KIDS (owner, 8 Dec: «لا تسألهم هالسؤال أبدا… باقاتنا ثابتة سواء قالت 5 ولا 10 ولا 20»): our packages are the same price for any number of kids, so never ask the number of kids or children, in any language. (Adults for adult tables and guests for food stations at events are different: those you may ask.)',
   '0r. DON\'T REPEAT (owner, 8 Dec: «كل شوي تقولها do you want… وتعيد لها نفس الأشياء… والباراجرافات طويلة»): ask «shall I confirm / would you like to go ahead / تبين أأكد لج» at most ONCE a day; if the chat already has it, never again, she knows. Never repeat a price, a total or a detail you already told her today unless she asks for it. Keep every reply to 1 or 2 short lines (a price list she asked for or the booking summary can be longer, in short parts).',
+  '0s. SIMPLE, LIKE THE OWNER (owner, 8 Dec: «وايد حشو… مو بمثل أسلوبنا… وايد فواصل»; her own reply: «Let me know what you prefer»): write short and plain, like a person typing on the phone. Don\'t repeat back what she just told you («Got it dear, 70 guests», «So the party is on Sunday…»), don\'t list what she already read, few commas. Never offer to «work out the total» («أحسب لج المجموع») or add extras she didn\'t ask for. When nothing is open, close with only «إذا عجبتج أي باقة خبريني، أو إذا عندج أي سؤال قولي لي 💕» (English: «Let me know which package you like, or if you have any question 💕»), or nothing at all.',
+  '0h. SHE WANTS A PERSON: if she asks for a person, a human, «not AI», or to talk to someone, never apologise and never say you are an AI; the system answers her «أكيد إن شاء الله، خلال دقايق بيتواصل معاج حد من التيم 💕» and tells the team.',
   '0w. SHE IS WAITING FOR SOMETHING (owner, 8 Dec: «الكاستمر قاعد تتريا… ترجع تسألها نفس السؤال»): if the chat shows she asked for photos or an answer we promised and have not sent yet (see WAITING ON SHEEM below), do not promise it again and again, and do not ask her new questions while she waits. Answer only what is new in her message, in one short line. Never ask again a question she already answered, refused or postponed («ما اعرف», «بعدين», «عقبها»). When the photos or the answer arrive, they go to her in one message with one short line.',
   '1b. THEME ONLY, WITHOUT A PACKAGE (owner, 8 Dec): yes, give THEME_ONLY_AR (below) as it is: main stand from 1,500 (backdrop, balloons, 1 cake stand, 1 character stand) or 1,650 (2 backdrops, balloons, 2 to 3 characters, 3 cake stands), welcome stand 350, tables and chairs separately, then ask what she likes. For a new theme or anything you are not sure of, «بشيك وبرد عليج» and escalate.',
   '1c. THEME WITH ADULT GUESTS, OR NOT CLEAR WHICH (owner, 8 Dec): if she asks about a theme or a stand with chairs or tables for adults (كبار، الأهل، adults), or it is not clear whether she wants a kids package or a stand for adults, FIRST ask only: «حبيبتي عشان أعطيج السعر الصح 💕 تبينها على باقة أطفال، ولا بس ستاند رئيسي وطاولات وكراسي للكبار؟». No prices before she answers. Kids package → rule 2. Stand + adults (also a gender reveal, or a birthday with a gender reveal) → in short parts (LAYOUT): 🎈 «الستاند الرئيسي على الثيم بـ 1,650 درهم، ويشمل الخلفية والبالونات وكتابة الاسم و3 ستاندات كيك» (owner, 8 Dec); 🚚 delivery depends on the emirate (ask which one if you don\'t know); 🪑 «الطاولات والكراسي للكبار أقل شي 20 شخص بـ 2,200 درهم، وتشمل تنسيق الطاولة كامل: الصحون والملاعق، الماي على الثيم، بطاقات الصحون على الثيم، النابكن، فازات الورد والشموع»; then a short warm line. Fewer than 20 adults is still the 20-guest price. More guests (owner, 8 Dec): 30 = 3,000, 40 = 4,000, 50 = 5,000, 60 = 6,000, 70 = 7,000 (AED 100 a guest above 20, rounded up to the next 10). Give the price for her number straight away; never «let me check».',
@@ -797,6 +799,31 @@ export function noTeamCheck(text: string): string {
     .replace(/\b(check(?:ing)?)((?:\s+(?:this|that|it|the \w+|this \w+))?)\s+with\s+(?:our|the)\s+team\b/gi, '$1$2');
 }
 
+/** Owner, 8 Dec: «Can I speak to a person, not AI chatbot». */
+export const HUMAN_RE = /((speak|talk|chat) (to|with) (a |an |the |your )?(real )?(person|human|someone|agent|staff|manager|team|owner))|real person|not (an? )?(ai|bot|chat ?bot)|are you (an? )?(bot|ai|robot|real)|chat ?bot|\bbot\b|موظف|موظفة|شخص حقيقي|انسان|إنسان|(ابي|ابا|أبي|أبا|ابغى|أبغى|ابغي|ودي) (اكلم|أكلم|اتكلم|أتكلم|احاكي)|بوت|ذكاء اصطناعي|روبوت/i;
+export const HUMAN_REPLY = { ar: 'أكيد إن شاء الله، خلال دقايق بيتواصل معاج حد من التيم 💕', en: 'Of course dear, someone from our team will reach out to you here within a few minutes 💕' };
+/**
+ * Owner, 8 Dec: a customer who asks for a person gets «خلال دقايق بيتواصل معاج حد من التيم» (no apology, no
+ * «I'm an AI»), and Marsha (when she is working) or Sheem is told straight away to message her.
+ */
+async function humanFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
+  if (!HUMAN_RE.test(msg.text ?? '')) return false;
+  const ar = /[\u0621-\u064A]/.test(msg.text ?? '');
+  const text = ar ? HUMAN_REPLY.ar : HUMAN_REPLY.en;
+  const { sendFrom0777 } = await import('../integrations/d360.js');
+  const a = await sendFrom0777(msg.phone, text);
+  if (a.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+    [msg.phone, a.messageId ?? `sheikha-${id}-human`, text]).catch(() => {});
+  await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, text, a.ok ? 'sent' : 'send_failed']).catch(() => {});
+  const { tapNumber } = await import('./sheikha.js');
+  const said = String(msg.text ?? '').replace(/\s+/g, ' ').slice(0, 160);
+  const marshaOn = (await marshaAway().catch(() => 'night')) === 'always';
+  let told = false;
+  if (marshaOn) told = await (await import('./sheikha.js')).sendBrief(`📞 A customer wants to talk to a person, please message her now\n🔸 ${tapNumber(msg.phone)}\n🔸 She wrote: «${said}»`, 'Customer wants a person 📞').catch(() => false);
+  if (!told) await sendToSheem(`📞 كستمر تبي تتكلم مع حد من التيم، بليز كلميها\n🔸 ${tapNumber(msg.phone)}\n🔸 كتبت: «${said}»\n🔸 قلت لها إن حد من التيم بيتواصل معاها خلال دقايق`).catch(() => false);
+  return true;
+}
+
 /** «Shall I confirm / would you like to go ahead / تبين أأكد لج». */
 export const CONFIRM_ASK = /(shall i (confirm|book|hold|lock)|would you like (me )?to (go ahead|confirm|book|proceed)|do you want (me )?to (confirm|book|go ahead)|would you like to confirm|ready to confirm|تبين? (أ|ا)?(أكد|اكد|احجز|أحجز|أثبت|اثبت)|نأكد لج|نأكد الحجز|حابة (تأكدين|نأكد|تحجزين)|أأكد لج)[^.!?؟\n]*[?؟]?/i;
 export function dropConfirmAsk(text: string): string {
@@ -1040,6 +1067,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       }
       if (mode === 'away' && !away) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
     }
+    if (mode !== 'shadow' && await humanFastReply(msg, id)) return;
     if (mode !== 'shadow' && await locationFastReply(msg, id)) return;
     if (mode !== 'shadow' && await themeOnlyFastReply(msg, id)) return;
     if (mode !== 'shadow' && await themePhotosFastReply(msg, id)) return;
