@@ -189,6 +189,7 @@ export const AWAY_SALES_RULES = [
   '15b. She asks about a Spa party: sendPackageCard="spa" and one short line. A Movie Night: sendPackageCard="movie". One specific birthday package: that card ("bronze"/"silver"/"golden") instead of all three.',
   '15c. PACKAGE GIVEAWAYS (owner, 7 Dec): the 10 giveaways in our packages are drawing tablets (LCD writing tablet with pen), prizes for the games. When she asks what the giveaways are or wants a picture: sendPackageCard="giveaway" and one line. Extra tablets on top of the 10: AED 35 each, NO minimum, with the "Give Aways" service (quantity = how many extra). Different from the customised water bottle / surprise box (minimum 20).',
   '16. INVENTORY: what each package and add-on includes is in the CATALOGUE below; inflatables, kiosks and machines are booked per day, so if check_date shows the same item already booked that day, don\'t promise it: say you will confirm and escalate.',
+  '16b. She says no to something we offered or asked (an add-on, a change, «تبين أأكد لج الحجز؟»): never leave it unanswered and never push again. Close warmly: «تمام حبيبتي، noted 💕 وإذا حابة أي شي ثاني خبريني» (English: «Noted dear, thank you 💕 If you need anything else, just let me know»). Answer her salaam first if she gave one.',
   '17. Any other question: use the team examples below for warmth and phrasing only, never for prices, discounts, deposits or policies; if the rules and the catalogue don\'t answer it, «بشيك وبرد عليج» and escalate.',
   '- Times: always 12-hour, e.g. 6:00 PM, «6 المسا». Numbers always in English digits (6, 600, 5:30), never Arabic digits.',
   '- If the team already sent the cards or the theme list in this chat, don\'t send them again; just answer.',
@@ -623,6 +624,37 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
   return true;
 }
 
+/** Owner, 8 Dec (Salama): she answered our question with «لا» → close politely, no AI. */
+const DECLINE_RE = /(^|[\s،,.!])(لا+ء?|لأ|no+|nope|nah|no thanks?|ما ?ن?بي|ما ?ابي|ما ?أبي|مب لازم|ما يحتاج|ماله داعي|ما له داعي|not needed|no need)(?=$|[\s،,.!])/i;
+const NEGATED_WANT_RE = /(ما|مب|مو|مش|don'?t|do not)\s*(ن|ا|أ)?(بي|بغى|حتاج|want|need)\S*/gi;
+const STILL_ASKING_RE = /[?؟]|(^|\s)(كم|بكم|متى|وين|شو|ليش|هل|كيف|ابي|أبي|ابغى|نبي|نبغى|بدال|بدل|غير|سعر|how|what|when|where|why|price|instead|want|can you|could you)(?=$|\s)/i;
+export function isDeclineBurst(texts: string[]): boolean {
+  const all = texts.join(' \n ').trim();
+  if (!all || all.split(/\s+/).length > 25) return false;
+  if (!DECLINE_RE.test(all)) return false;
+  return !STILL_ASKING_RE.test(all.replace(NEGATED_WANT_RE, ' '));
+}
+export function declineCloseText(texts: string[]): string {
+  const all = texts.join(' ');
+  const ar = /[\u0600-\u06FF]/.test(all);
+  if (!ar) return 'Noted dear, thank you 💕 If you need anything else, just let me know';
+  const salaam = /سلام/.test(all) ? 'وعليكم السلام حبيبتي، ' : 'تمام حبيبتي، ';
+  return `${salaam}${salaam.startsWith('تمام') ? '' : 'تمام '}noted 💕 وإذا حابة أي شي ثاني خبريني`;
+}
+/** Her messages since our last one, when our last one (automatic, last 48h) asked her something. */
+async function declineBurst(phone: string): Promise<string[] | null> {
+  const r = await pool.query<{ q: boolean; texts: string[] | null }>(`WITH o AS (
+      SELECT created_at, id, sent_by, body FROM whatsapp_messages WHERE right(regexp_replace(phone,'\\D','','g'),9) = $1 AND direction = 'out'
+        AND COALESCE(line,'0777') = '0777' AND body <> '[photo]' ORDER BY created_at DESC, id DESC LIMIT 1)
+    SELECT (o.sent_by = 'agent' AND o.created_at > now() - interval '48 hours' AND o.body ~ '[?؟]') q,
+      (SELECT array_agg(i.body ORDER BY i.created_at, i.id) FROM whatsapp_messages i WHERE right(regexp_replace(i.phone,'\\D','','g'),9) = $1
+         AND i.direction = 'in' AND COALESCE(i.line,'0777') = '0777' AND btrim(COALESCE(i.body,'')) <> '' AND (i.created_at, i.id) > (o.created_at, o.id)) texts
+    FROM o`, [tail9(phone)]).catch(() => ({ rows: [] as { q: boolean; texts: string[] | null }[] }));
+  const row = r.rows[0];
+  if (!row?.q || !row.texts?.length || row.texts.length > 6) return null;
+  return isDeclineBurst(row.texts) ? row.texts : null;
+}
+
 /** Called for every customer message that reached 0777. Never throws. */
 export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?: boolean; force?: boolean } = {}): Promise<void> {
   try {
@@ -632,7 +664,9 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     // Owner, 7 Dec: in 'away' mode Sheikha only acts while Marsha is away (day off / night); otherwise
     // nothing at all (no draft, no cost). Late daytime chats are picked up by sweepLateCustomers().
     const away = mode === 'away' ? await marshaAway() : null;
-    if (mode === 'away' && !away && !opts.late) return;
+    // While Marsha is on, Sheikha still closes a «لا» to a question we sent (owner, 8 Dec).
+    const declining = mode !== 'shadow' && !opts.late ? await declineBurst(msg.phone) : null;
+    if (mode === 'away' && !away && !opts.late && !declining) return;
     if (await isInternal(msg.phone)) return;
     await ensure();
     const claim = await pool.query(`INSERT INTO ai_customer_replies (phone, inbound_id, inbound, mode, status) VALUES ($1,$2,$3,$4,'thinking')
@@ -648,7 +682,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     const newerSql = `SELECT 1 FROM whatsapp_messages n, (SELECT created_at, id FROM whatsapp_messages WHERE wa_message_id = $1 LIMIT 1) m
           WHERE right(n.phone,9) = $2 AND n.direction = 'in' AND COALESCE(n.line,'0777') = '0777' AND btrim(COALESCE(n.body,'')) <> ''
             AND (n.created_at, n.id) > (m.created_at, m.id) LIMIT 1`;
-    if (mode === 'away' && !opts.late) {
+    if ((mode === 'away' || declining) && !opts.late) {
       // Messages in a burst: wait a little and answer only the last one, seeing them all.
       await new Promise((ok) => setTimeout(ok, 20_000));
       const newer = await pool.query(newerSql, [msg.messageId, tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
@@ -656,6 +690,19 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     }
     // Owner, 8 Dec: «أي حد يسأل عن باقات الأطفال أو باقات بشكل عام»: the 3 package cards, «هذي الباقات المتوفرة عندنا،
     // ونقدر نسويها على الثيم اللي تحبونه», then the theme list. Fixed, so it needs no AI (works even when the credit is out).
+    if (declining) {
+      const texts = (await declineBurst(msg.phone)) ?? null;
+      if (texts) {
+        const close = declineCloseText(texts);
+        const { sendFrom0777 } = await import('../integrations/d360.js');
+        const a = await sendFrom0777(msg.phone, close);
+        if (a.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+          [msg.phone, a.messageId ?? `sheikha-${id}-close`, close]).catch(() => {});
+        await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, close, a.ok ? 'sent' : 'send_failed']);
+        return;
+      }
+      if (mode === 'away' && !away) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
+    }
     if (mode !== 'shadow' && await packagesFastReply(msg, id)) return;
     // A bare "ok", sticker or emoji needs no AI answer (audit 8 Dec: it spent a full top-model call).
     const { isAckOnly } = await import('./sheikhaWatch.js');
