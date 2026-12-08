@@ -217,10 +217,11 @@ export const AWAY_SALES_RULES = [
   '15b. She asks about a Spa party: sendPackageCard="spa" and one short line. A Movie Night: sendPackageCard="movie". One specific birthday package: that card ("bronze"/"silver"/"golden") instead of all three.',
   '15c. PACKAGE GIVEAWAYS (owner, 7 Dec): the 10 giveaways in our packages are drawing tablets (LCD writing tablet with pen), prizes for the games. When she asks what the giveaways are or wants a picture: sendPackageCard="giveaway" and one line. Extra tablets on top of the 10: AED 35 each, NO minimum, with the "Give Aways" service (quantity = how many extra). Different from the customised water bottle / surprise box (minimum 20).',
   '16. INVENTORY: what each package and add-on includes is in the CATALOGUE below; inflatables, kiosks and machines are booked per day, so if check_date shows the same item already booked that day, don\'t promise it: say you will confirm and escalate.',
-  '16b. She says no to something we offered or asked (an add-on, a change, «تبين أأكد لج الحجز؟»): never leave it unanswered and never push again. Close warmly: «تمام حبيبتي، noted 💕 وإذا حابة أي شي ثاني خبريني» (English: «Noted dear, thank you 💕 If you need anything else, just let me know»). Answer her salaam first if she gave one.',
+  '16b. She says no to something we offered or asked (an add-on, a change, «تبين أأكد لج الحجز؟»): never leave it unanswered and never push again. Close warmly: «تمام حبيبتي، ولا يهمج 💕 وإذا حابة أي شي ثاني خبريني» (English: «Noted dear, thank you 💕 If you need anything else, just let me know»). Answer her salaam first if she gave one.',
   '16c. DATES AND DAYS (owner, 8 Dec): before you write a day, date or time of her booking, read it from THIS CUSTOMER\'S BOOKINGS, never from memory or an earlier message. If she corrects a day or date, check the system first: if she is right, say so and own it («صح حبيبتي، يوم الجمعة 11 ديسمبر، كانت غلطتي 🙏» / «You are right dear, it is Friday 11th Dec, that was my mistake»); if the system says otherwise or you are not sure, ask her kindly which day she means and escalate.',
   '16d. SHORT AFTER THE CARDS (owner, 8 Dec: «وايد طويل»): once the package cards are sent (now or earlier), never write the packages, prices or contents again in text: the cards show them. Ask only «أمري، أي وحدة من الباقات اللي طرشناها عجبتج؟ ومتى تاريخ الحفلة وكم طفل تقريباً؟». Only if she asks a specific difference, answer that one point briefly.',
   '16e. PARTLY ANSWERED (owner, 8 Dec): if she answered only part of what we asked (e.g. the time but not the location), thank her for that part and ask the missing part again in one short line. A booked customer who doesn\'t answer at all gets our question again 2 hours later automatically.',
+  '16f. ONE LANGUAGE AND POLISHED (owner, 8 Dec): an Arabic reply is all Arabic, with no English words mixed in (not «noted», «ok», «sure», «thank you»; theme names like Barbie or Frozen are fine); an English reply is all English. The owner\'s example lines show the meaning and tone: never copy them word for word when they don\'t fit; adapt them so the message reads natural and correct before it goes.',
   '17. Any other question: use the team examples below for warmth and phrasing only, never for prices, discounts, deposits or policies; if the rules and the catalogue don\'t answer it, «بشيك وبرد عليج» and escalate.',
   '- Times: always 12-hour, e.g. 6:00 PM, «6 المسا». Numbers always in English digits (6, 600, 5:30), never Arabic digits.',
   '- If the team already sent the cards or the theme list in this chat, don\'t send them again; just answer.',
@@ -701,8 +702,8 @@ export function declineCloseText(texts: string[]): string {
   const all = texts.join(' ');
   const ar = /[\u0600-\u06FF]/.test(all);
   if (!ar) return 'Noted dear, thank you 💕 If you need anything else, just let me know';
-  const salaam = /سلام/.test(all) ? 'وعليكم السلام حبيبتي، ' : 'تمام حبيبتي، ';
-  return `${salaam}${salaam.startsWith('تمام') ? '' : 'تمام '}noted 💕 وإذا حابة أي شي ثاني خبريني`;
+  // Owner, 8 Dec: an Arabic reply is all Arabic (no «noted» in the middle).
+  return `${/سلام/.test(all) ? 'وعليكم السلام حبيبتي، تمام' : 'تمام حبيبتي'}، ولا يهمج 💕 وإذا حابة أي شي ثاني خبريني`;
 }
 /** Her messages since our last one, when our last one (automatic, last 48h) asked her something. */
 async function declineBurst(phone: string): Promise<string[] | null> {
@@ -726,6 +727,15 @@ export function packagesRepeated(text: string): boolean {
 export function shortPackagesQuestion(arabic: boolean, morning: boolean, _ask = true): string {
   return arabic ? `${morning ? 'صباح الخير يا قلبي 🤍 ' : ''}أمري، أي وحدة من الباقات اللي طرشناها عجبتج؟ ومتى تاريخ الحفلة وكم طفل تقريباً؟`
     : `${morning ? 'Good morning dear 🤍 ' : ''}Which of the packages we sent did you like? And what is the party date and about how many kids?`;
+}
+
+/** Owner, 8 Dec: no English filler words inside an Arabic reply. */
+export function arabicOnly(text: string): string {
+  if (!/[\u0600-\u06FF]/.test(text)) return text;
+  return text
+    .replace(/(^|[\s،,])(noted|ok|okay|sure)(?=$|[\s،,.!💕🤍])/gi, '$1تمام')
+    .replace(/(^|[\s،,])(thank you|thanks)(?=$|[\s،,.!💕🤍])/gi, '$1شكراً')
+    .replace(/تمام[،,]?\s+تمام/g, 'تمام');
 }
 
 /** Called for every customer message that reached 0777. Never throws. */
@@ -869,7 +879,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       return;
     }
     // Owner, 8 Dec: the cards already show the packages; a reply that lists them again is too long → short question.
-    let finalReply = reply;
+    let finalReply = reply ? arabicOnly(reply) : reply;
     if (reply && packagesRepeated(reply)) {
       const cards = r0.photos || (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '7 days'
           AND (body = '[photo]' OR body LIKE '%باقات مختلفة%' OR body LIKE '%هذي الباقات المتوفرة%' OR body ILIKE '%different packages%') LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount;
