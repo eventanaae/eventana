@@ -13,6 +13,7 @@
 import { pool } from '../db/pool.js';
 import { formatAed } from '@eventana/shared';
 import { emailEnabled, sendEmail } from '../integrations/email.js';
+import { dubaiToday } from '../util/dubai.js';
 
 const OWNER_EMAIL = 'sheem@eventanauae.com';
 const MARSHA_EMAIL = 'marsha@eventanauae.com';
@@ -56,10 +57,6 @@ function cleanName(name: string | null | undefined): string {
 /** SQL twin of personKey(). */
 const SQL_KEY = (expr: string) => `lower(regexp_replace(btrim(${expr}), '\\s+', ' ', 'g'))`;
 
-/** Today in Dubai (UTC+4, no DST) as YYYY-MM-DD. */
-function dubaiToday(): string {
-  return new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 10);
-}
 /** Today's date in Dubai, in SQL — "the event has happened" cut-off. */
 const SQL_DUBAI_TODAY = `(now() AT TIME ZONE 'Asia/Dubai')::date`;
 

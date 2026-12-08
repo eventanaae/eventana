@@ -20,6 +20,7 @@ import { pool } from '../db/pool.js';
 import { config } from '../config.js';
 import { ingestExternalTxn, noteFeedSuccess, checkFeedStale, type ParsedAlert } from './bankInbox.js';
 import { pushToOwner } from '../integrations/push.js';
+import { dubaiToday } from '../util/dubai.js';
 
 const THROTTLE_MS = 6 * 60 * 60 * 1000;
 // Feed history to consider. Yodlee/partner feeds rarely bring more than ~90
@@ -41,10 +42,6 @@ const OVERLAP_DAYS = 30;
 const STALE_FEED_DAYS = 4;
 const STALE_ALERT_THROTTLE_MS = 24 * 60 * 60 * 1000; // re-warn at most once a day
 
-/** Dubai "today" as YYYY-MM-DD. */
-function dubaiToday(): string {
-  return new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
-}
 function daysAgo(iso: string, n: number): string {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() - n);
