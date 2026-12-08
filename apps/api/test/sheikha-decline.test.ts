@@ -18,6 +18,13 @@ describe('decline close (owner, 8 Dec)', () => {
     expect(arabicOnly('Noted dear, thank you')).toBe('Noted dear, thank you');
     expect(arabicOnly('ثيم Barbie حلو')).toBe('ثيم Barbie حلو');
   });
+  it('closes a goodbye with the door open (Wafaa)', () => {
+    const w = ['أسعاركم وايد غاليه', 'شكرا'];
+    expect(isDeclineBurst(w)).toBe(true);
+    expect(declineCloseText(w)).toBe('ولا يهمج حبيبتي 💕 حياكم الله أي وقت، وإن شاء الله نخدمكم في أفراحكم الياية');
+    expect(declineCloseText(['too expensive, thanks'])).toMatch(/^No worries dear/);
+    expect(isDeclineBurst(['غالي، في شي أرخص؟'])).toBe(false);
+  });
   it('leaves real questions and wants to the normal answer', () => {
     expect(isDeclineBurst(['لا بس كم سعر الباقة؟'])).toBe(false);
     expect(isDeclineBurst(['لا، نبي الثيم الثاني'])).toBe(false);

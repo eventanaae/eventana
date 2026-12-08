@@ -218,6 +218,7 @@ export const AWAY_SALES_RULES = [
   '15c. PACKAGE GIVEAWAYS (owner, 7 Dec): the 10 giveaways in our packages are drawing tablets (LCD writing tablet with pen), prizes for the games. When she asks what the giveaways are or wants a picture: sendPackageCard="giveaway" and one line. Extra tablets on top of the 10: AED 35 each, NO minimum, with the "Give Aways" service (quantity = how many extra). Different from the customised water bottle / surprise box (minimum 20).',
   '16. INVENTORY: what each package and add-on includes is in the CATALOGUE below; inflatables, kiosks and machines are booked per day, so if check_date shows the same item already booked that day, don\'t promise it: say you will confirm and escalate.',
   '16b. She says no to something we offered or asked (an add-on, a change, «تبين أأكد لج الحجز؟»): never leave it unanswered and never push again. Close warmly: «تمام حبيبتي، ولا يهمج 💕 وإذا حابة أي شي ثاني خبريني» (English: «Noted dear, thank you 💕 If you need anything else, just let me know»). Answer her salaam first if she gave one.',
+  '16b2. SHE IS LEAVING (owner, 8 Dec: «أسعاركم وايد غاليه / شكرا», «بنفكر», «مرة ثانية»): don\'t argue or push; close kindly with the door open: «ولا يهمج حبيبتي 💕 حياكم الله أي وقت، وإن شاء الله نخدمكم في أفراحكم الياية».',
   '16c. DATES AND DAYS (owner, 8 Dec): before you write a day, date or time of her booking, read it from THIS CUSTOMER\'S BOOKINGS, never from memory or an earlier message. If she corrects a day or date, check the system first: if she is right, say so and own it («صح حبيبتي، يوم الجمعة 11 ديسمبر، كانت غلطتي 🙏» / «You are right dear, it is Friday 11th Dec, that was my mistake»); if the system says otherwise or you are not sure, ask her kindly which day she means and escalate.',
   '16d. SHORT AFTER THE CARDS (owner, 8 Dec: «وايد طويل»): once the package cards are sent (now or earlier), never write the packages, prices or contents again in text: the cards show them. Ask only «أمري، أي وحدة من الباقات اللي طرشناها عجبتج؟ ومتى تاريخ الحفلة وكم طفل تقريباً؟». Only if she asks a specific difference, answer that one point briefly.',
   '16e. PARTLY ANSWERED (owner, 8 Dec): if she answered only part of what we asked (e.g. the time but not the location), thank her for that part and ask the missing part again in one short line. A booked customer who doesn\'t answer at all gets our question again 2 hours later automatically.',
@@ -692,31 +693,44 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
 const DECLINE_RE = /(^|[\s،,.!])(لا+ء?|لأ|no+|nope|nah|no thanks?|ما ?ن?بي|ما ?ابي|ما ?أبي|مب لازم|ما يحتاج|ماله داعي|ما له داعي|not needed|no need)(?=$|[\s،,.!])/i;
 const NEGATED_WANT_RE = /(ما|مب|مو|مش|don'?t|do not)\s*(ن|ا|أ)?(بي|بغى|حتاج|want|need)\S*/gi;
 const STILL_ASKING_RE = /[?؟]|(^|\s)(كم|بكم|متى|وين|شو|ليش|هل|كيف|ابي|أبي|ابغى|نبي|نبغى|بدال|بدل|غير|سعر|how|what|when|where|why|price|instead|want|can you|could you)(?=$|\s)/i;
-export function isDeclineBurst(texts: string[]): boolean {
+// Owner, 8 Dec (Wafaa: «أسعاركم وايد غاليه / شكرا»): she is leaving → close kindly, the door open.
+const GOODBYE_RE = /غالي|غاليه|غالية|غاليين|expensive|pricey|(over|out of) (our|my|the) budget|ميزانيت|بنفكر|بفكر|بشاور|نشاور|we'?ll think|will think|think about it|maybe later|مرة ثانية|مره ثانيه|المرة الياية|المره اليايه|بعدين نتواصل|next time/i;
+export function closeKind(texts: string[]): 'decline' | 'goodbye' | null {
   const all = texts.join(' \n ').trim();
-  if (!all || all.split(/\s+/).length > 25) return false;
-  if (!DECLINE_RE.test(all)) return false;
-  return !STILL_ASKING_RE.test(all.replace(NEGATED_WANT_RE, ' '));
+  if (!all || all.split(/\s+/).length > 25) return null;
+  if (STILL_ASKING_RE.test(all.replace(NEGATED_WANT_RE, ' '))) return null;
+  if (GOODBYE_RE.test(all)) return 'goodbye';
+  return DECLINE_RE.test(all) ? 'decline' : null;
+}
+export function isDeclineBurst(texts: string[]): boolean {
+  return closeKind(texts) !== null;
 }
 export function declineCloseText(texts: string[]): string {
   const all = texts.join(' ');
   const ar = /[\u0600-\u06FF]/.test(all);
+  const salaam = /سلام/.test(all) ? 'وعليكم السلام، ' : '';
+  if (closeKind(texts) === 'goodbye') {
+    return ar ? `${salaam}ولا يهمج حبيبتي 💕 حياكم الله أي وقت، وإن شاء الله نخدمكم في أفراحكم الياية`
+      : 'No worries dear 💕 You are welcome anytime, and we hope to celebrate with you soon';
+  }
   if (!ar) return 'Noted dear, thank you 💕 If you need anything else, just let me know';
   // Owner, 8 Dec: an Arabic reply is all Arabic (no «noted» in the middle).
   return `${/سلام/.test(all) ? 'وعليكم السلام حبيبتي، تمام' : 'تمام حبيبتي'}، ولا يهمج 💕 وإذا حابة أي شي ثاني خبريني`;
 }
 /** Her messages since our last one, when our last one (automatic, last 48h) asked her something. */
 async function declineBurst(phone: string): Promise<string[] | null> {
-  const r = await pool.query<{ q: boolean; texts: string[] | null }>(`WITH o AS (
+  const r = await pool.query<{ q: boolean; recent: boolean; texts: string[] | null }>(`WITH o AS (
       SELECT created_at, id, sent_by, body FROM whatsapp_messages WHERE right(regexp_replace(phone,'\\D','','g'),9) = $1 AND direction = 'out'
         AND COALESCE(line,'0777') = '0777' AND body <> '[photo]' ORDER BY created_at DESC, id DESC LIMIT 1)
-    SELECT (o.sent_by = 'agent' AND o.created_at > now() - interval '48 hours' AND o.body ~ '[?؟]') q,
+    SELECT (o.sent_by = 'agent' AND o.created_at > now() - interval '48 hours' AND o.body ~ '[?؟]') q, (o.created_at > now() - interval '48 hours') recent,
       (SELECT array_agg(i.body ORDER BY i.created_at, i.id) FROM whatsapp_messages i WHERE right(regexp_replace(i.phone,'\\D','','g'),9) = $1
          AND i.direction = 'in' AND COALESCE(i.line,'0777') = '0777' AND btrim(COALESCE(i.body,'')) <> '' AND (i.created_at, i.id) > (o.created_at, o.id)) texts
-    FROM o`, [tail9(phone)]).catch(() => ({ rows: [] as { q: boolean; texts: string[] | null }[] }));
+    FROM o`, [tail9(phone)]).catch(() => ({ rows: [] as { q: boolean; recent: boolean; texts: string[] | null }[] }));
   const row = r.rows[0];
-  if (!row?.q || !row.texts?.length || row.texts.length > 6) return null;
-  return isDeclineBurst(row.texts) ? row.texts : null;
+  if (!row?.texts?.length || row.texts.length > 6) return null;
+  const kind = closeKind(row.texts);
+  // A «no» closes only after our question; «too expensive, thanks» closes after any recent message of ours.
+  return (kind === 'decline' && row.q) || (kind === 'goodbye' && row.recent) ? row.texts : null;
 }
 
 /** A reply that spells out two or more package prices (the cards already show them). */
