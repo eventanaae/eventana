@@ -36,7 +36,7 @@ export async function campaignAudience(template: string): Promise<Array<{ phone:
       SELECT right(regexp_replace(phone,'\\D','','g'),9) p9, max(phone) phone,
              (array_agg(direction ORDER BY created_at))[1] first_dir,
              bool_or(direction = 'in') has_in,
-             bool_or(direction = 'in' AND body ~ '[\\u0600-\\u06FF]') ar
+             bool_or(direction = 'in' AND body ~ '[\\u0621-\\u064A]') ar
         FROM whatsapp_messages
        WHERE COALESCE(body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%'
        GROUP BY 1),
