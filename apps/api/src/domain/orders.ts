@@ -296,6 +296,28 @@ export async function applyPaymentStatus(
   if (!payment) throw new Error(`Unknown payment ${args.paymentId}`);
 
   const current = payment.status as PaymentStatus;
+  const isRefundStatus = (st: PaymentStatus) => st === 'refunded' || st === 'partially_refunded';
+  // A SECOND partial refund keeps the status at partially_refunded: only the
+  // refunded total grows. Record the new total (and catch the ledger up) instead
+  // of dropping it as a repeat.
+  if (current === args.nextStatus && isRefundStatus(current)
+      && args.refundedFils != null && args.refundedFils > Number(payment.refunded_fils ?? 0)) {
+    await catchUpRefundLedger(db, payment, args.refundedFils, args.providerStatus ?? null);
+    const { rows: grown } = await db.query(
+      `UPDATE payments SET refunded_fils = GREATEST(refunded_fils, $2),
+              last_provider_status = COALESCE($3, last_provider_status),
+              raw = COALESCE($4, raw), updated_at = now()
+        WHERE id = $1 RETURNING *`,
+      [payment.id, args.refundedFils, args.providerStatus ?? null, args.payload ? JSON.stringify(args.payload) : null],
+    );
+    await recordPaymentEvent(db, {
+      paymentId: payment.id, orderId: payment.order_id, provider: payment.provider,
+      oldStatus: current, newStatus: current, source: args.source, providerStatus: args.providerStatus,
+      amountFils: payment.amount_fils, payload: args.payload,
+      note: `Refunded total rose from ${Number(payment.refunded_fils ?? 0)} to ${args.refundedFils} fils`,
+    });
+    return { applied: true, payment: grown[0] };
+  }
   // The SAME status again is a no-op, not an anomaly worth an audit row: the
   // status poll (every ~2 s while a customer waits) and the reconcile sweep
   // re-verify open payments over and over. Logging each repeat wrote ~50,000
@@ -373,12 +395,22 @@ export async function applyPaymentStatus(
     }
   }
 
+  // A refund made outside the app (provider dashboard) reaches us only here: put
+  // it in the refunds ledger and on the receipt, like an in-app refund. Not for a
+  // refund of an extra payment while another one still covers the order.
+  if (nextIsRefund && moveOrder && args.refundedFils != null) {
+    await catchUpRefundLedger(db, payment, args.refundedFils, args.providerStatus ?? null);
+  }
+
   const { rows: updated } = await db.query(
     `UPDATE payments
         SET status = $2,
             last_provider_status = COALESCE($3, last_provider_status),
-            captured_fils = COALESCE($4, captured_fils),
-            refunded_fils = COALESCE($5, refunded_fils),
+            -- What was collected never shrinks because money went back.
+            captured_fils = CASE WHEN $2 IN ('refunded','partially_refunded')
+                                 THEN GREATEST(captured_fils, COALESCE($4, 0))
+                                 ELSE COALESCE($4, captured_fils) END,
+            refunded_fils = GREATEST(refunded_fils, COALESCE($5, refunded_fils)),
             raw = COALESCE($6, raw),
             updated_at = now()
       WHERE id = $1
@@ -435,6 +467,66 @@ export async function applyPaymentStatus(
   // attempt, and no second confirmation / sale / capture for a double payment.
   if (!moveOrder && !nextIsRefund) return { applied: false, payment: updated[0] };
   return { applied: true, payment: updated[0] };
+}
+
+/** The sales receipt(s) of an order ($1): by order, by the event it created, or (an
+ *  add-on) by its parent event. Shared with refund.ts. */
+export const RECEIPT_FOR_ORDER_SQL = `(order_id = $1
+   OR event_id IN (SELECT id FROM events WHERE order_id = $1)
+   OR (NOT EXISTS (SELECT 1 FROM finance_receipts x WHERE x.order_id = $1)
+       -- a tip is the crew's money, never part of the party's sales receipt
+       AND (SELECT kind FROM orders WHERE id = $1) IS DISTINCT FROM 'tip'
+       AND (event_id = (SELECT event_id FROM orders WHERE id = $1)
+            OR order_id = (SELECT e.order_id FROM events e
+                            WHERE e.id = (SELECT event_id FROM orders WHERE id = $1)))))`;
+
+/**
+ * The provider reports `providerRefundedFils` refunded on this payment. Whatever is
+ * beyond what we already know of — the larger of the payment's refunded_fils and the
+ * order's refunds ledger (an in-app or by-hand refund writes both / the ledger) — was
+ * refunded OUTSIDE the app: record it in `refunds`, on the sales receipt, and tell ops.
+ * Never moves money; never touches what was paid. Idempotent: a replay finds nothing new.
+ */
+export async function catchUpRefundLedger(
+  db: PoolClient,
+  payment: { id: string; order_id: string; provider: string; refunded_fils: number | string | null },
+  providerRefundedFils: number,
+  providerReference: string | null,
+): Promise<number> {
+  const ledger = Number((await db.query<{ s: string }>(
+    `SELECT COALESCE(SUM(amount_fils),0)::bigint AS s FROM refunds WHERE order_id = $1`, [payment.order_id],
+  )).rows[0]?.s ?? 0);
+  const known = Math.max(Number(payment.refunded_fils ?? 0), ledger);
+  const delta = Math.round(providerRefundedFils) - known;
+  if (!(delta > 0)) return 0;
+  const { rows: ord } = await db.query<{ event_id: string | null; customer_id: string | null }>(
+    `SELECT event_id, customer_id FROM orders WHERE id = $1`, [payment.order_id]);
+  const note = `Refunded outside the app (at ${payment.provider}); recorded from the provider's refunded total`;
+  await db.query(
+    `INSERT INTO refunds (order_id, event_id, customer_id, amount_fils, reason_category, reason_note, event_cancelled, provider_reference, created_by)
+     VALUES ($1,$2,$3,$4,'other',$5,FALSE,$6,'provider')`,
+    [payment.order_id, ord[0]?.event_id ?? null, ord[0]?.customer_id ?? null, delta, note, providerReference],
+  );
+  await db.query('SAVEPOINT external_refund_receipt');
+  try {
+    await db.query(
+      `UPDATE finance_receipts
+          SET refunded_fils = refunded_fils + $2,
+              refunded_items = refunded_items || $3::jsonb
+        WHERE ${RECEIPT_FOR_ORDER_SQL}`,
+      [payment.order_id, delta, JSON.stringify([{ label: null, amountFils: delta, reasonCategory: 'other', at: new Date().toISOString(), source: 'provider' }])],
+    );
+    await db.query(
+      `INSERT INTO notifications (event_id, channel, template, scheduled_for, payload)
+       VALUES (NULL, 'ops_alert', 'order_needs_review', now(), $1)`,
+      [JSON.stringify({ orderId: payment.order_id, reason: `A refund of ${delta} fils was made outside the app (${payment.provider}). It is now on the refunds list and the receipt; check whether the event should change.` })],
+    );
+    await db.query('RELEASE SAVEPOINT external_refund_receipt');
+  } catch (err) {
+    await db.query('ROLLBACK TO SAVEPOINT external_refund_receipt');
+    console.error('[refund] external refund receipt update failed:', (err as Error).message);
+  }
+  return delta;
 }
 
 /** Flags an order for a human. Used on amount mismatch and late success. */
