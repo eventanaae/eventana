@@ -494,6 +494,8 @@ export async function runSheikhaSweeps(
     // Owner, 7 Dec: one supplier update at 4 PM (prices, who replied, questions only Marsha can answer).
     ['supplier-update', async () => (await import('./supplierAgent.js')).sweepSupplierUpdate()],
     ['supplier-followups', async () => (await import('./supplierAgent.js')).sweepSupplierFollowUps()],
+    // Owner, 8 Dec: customer notifications move to 0777; submit their templates there once.
+    ['notify-0777-templates', async () => { await (await import('../integrations/customerNotify0777.js')).ensureCustomerTemplates0777(); }],
     // Owner, 7 Dec («محد حجز منها خلاص نشيلها»): the 3-day follow-up offer is stopped.
     // Owner, 7 Dec: the 3,499 full-party offer, 20 hours after a customer went quiet (off until the owner switches it on).
     // Owner, 8 Dec: a booked customer who didn't answer our question gets it again 2 hours later (once).
