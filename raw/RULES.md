@@ -42,6 +42,7 @@ By topic. Newest wins; replaced lines stay as «superseded» notes.
 - Customer chats retention (owner, 28 Nov): keep ALL customer conversations, literally all, forever. Never delete chat history. (Exec decision 8, 29 Nov: unchanged.)
 
 ### Marsha
+- DAILY DESIGNS + EXPENSES (owner, 9 Dec, MANDATORY): every day at 11:00 (not on her day off) Sheikha sends Marsha the open designs AND the expenses waiting for approval, oldest first, so she closes them day by day. Nothing may pile up.
 - MARSHA = ENGLISH ONLY (owner, 29 Nov): every message to Marsha is in English only. Never paste Arabic script to her (no Arabic names, quotes or words). When a customer wrote in Arabic, give her only the English meaning (e.g. the customer's name in Latin letters: Hind Salem).
 - FEWER, SHORTER MESSAGES TO MARSHA (owner, 30 Nov: «وايد رسائل وكلها طويلة، تعبت وأنا أقراها»): every message to Marsha is at most 5 short lines. Lists show the top 4–5 and "+N more". Don't send a separate message for every small step: answer once, with the result.
 - The waiting-customers list to Marsha is OFF (owner, 30 Nov: «وقف هالمسجات من شيخه احسها ازعاج»). Never send it again.
