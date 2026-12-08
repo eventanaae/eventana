@@ -590,6 +590,39 @@ export async function offerLinkFor(input: any, phone = ''): Promise<{ link?: str
   } catch (e) { return { error: (e as Error).message }; }
 }
 
+/** A general question about the packages or their prices (incl. the ad's «more info on this»). */
+export const PACKAGES_Q = /((كم|بكم|على كم|سعر|اسعار|أسعار|تفاصيل|how much|price|prices|cost|details).{0,20}(باق|باك|بكج|بكيج|package))|((باق|باكج|بكج|بكيج|packages?).{0,20}(كم|سعر|اسعار|أسعار|price|cost|how much))|(more info on this)|(^\s*(الباقات|الباقه|الباقة|packages?|prices?|الأسعار|الاسعار)\s*[?؟]?\s*$)/i;
+async function packagesFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
+  if (!PACKAGES_Q.test(msg.text)) return false;
+  const p9 = tail9(msg.phone);
+  const { NON_KIDS_RE } = await import('./campaigns.js');
+  const chk = await pool.query<{ nonkids: boolean; sent: boolean; ar: boolean }>(`SELECT
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}') nonkids,
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'out' AND x.created_at > now() - interval '7 days'
+                AND (x.body LIKE 'عندنا أكثر من 30 ثيم%' OR x.body ILIKE 'We have 30+%' OR x.body LIKE '%هذي الباقات المتوفرة عندنا%')) sent,
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.created_at > now() - interval '1 day' AND x.body ~ '[\\u0600-\\u06FF]') ar`, [p9]);
+  const c = chk.rows[0];
+  // Another kind of party, or she already has the cards and the list: the normal answer handles it.
+  if (!c || c.nonkids || c.sent) return false;
+  const ar = c.ar || /[\u0600-\u06FF]/.test(msg.text);
+  const { sendFrom0777, sendImage0777 } = await import('../integrations/d360.js');
+  const log = async (mid: string | undefined, body: string, tag: string) => pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+    [msg.phone, mid ?? `sheikha-${id}-${tag}`, body]).catch(() => {});
+  for (const url of PACKAGE_PHOTOS) {
+    const im = await sendImage0777(msg.phone, url).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
+    if (im.ok) await log(im.messageId, '[photo]', url.slice(-10));
+  }
+  const line = ar ? 'هلا يا قلبي 💕 هذي الباقات المتوفرة عندنا، ونقدر نسويها لج على الثيم اللي تحبونه'
+    : 'Hi dear 💕 These are the packages we have, and we can do them on any theme you like';
+  const a = await sendFrom0777(msg.phone, line);
+  if (a.ok) await log(a.messageId, line, 'line');
+  const list = ar ? THEME_LIST_AR : THEME_LIST_EN;
+  const t = await sendFrom0777(msg.phone, list);
+  if (t.ok) await log(t.messageId, list, 'themes');
+  await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, line, a.ok ? 'sent' : 'send_failed']);
+  return true;
+}
+
 /** Called for every customer message that reached 0777. Never throws. */
 export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?: boolean; force?: boolean } = {}): Promise<void> {
   try {
@@ -621,6 +654,9 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       const newer = await pool.query(newerSql, [msg.messageId, tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
       if (newer.rowCount) { await pool.query(`UPDATE ai_customer_replies SET status='merged_into_next' WHERE id=$1`, [id]); return; }
     }
+    // Owner, 8 Dec: «أي حد يسأل عن باقات الأطفال أو باقات بشكل عام»: the 3 package cards, «هذي الباقات المتوفرة عندنا،
+    // ونقدر نسويها على الثيم اللي تحبونه», then the theme list. Fixed, so it needs no AI (works even when the credit is out).
+    if (mode !== 'shadow' && await packagesFastReply(msg, id)) return;
     // A bare "ok", sticker or emoji needs no AI answer (audit 8 Dec: it spent a full top-model call).
     const { isAckOnly } = await import('./sheikhaWatch.js');
     if (isAckOnly(msg.text)) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
