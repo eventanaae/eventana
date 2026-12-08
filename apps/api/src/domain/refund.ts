@@ -10,24 +10,11 @@
  */
 import { pool, withTransaction } from '../db/pool.js';
 import { getProvider } from '../payments/index.js';
-import { orderStatusFor, recordPaymentEvent } from './orders.js';
+import { orderStatusFor, recordPaymentEvent, RECEIPT_FOR_ORDER_SQL } from './orders.js';
 import { loadConfig } from './settings.js';
 import { formatAed } from '@eventana/shared';
 
-// The receipt(s) a refund on order $1 should show on: the order's own receipt,
-// the receipt linked to the event this order created, and — for an ADD-ON
-// (orders.event_id), whose money is merged into the event's receipt — that
-// event's receipt (linked by event_id or by the booking order). The add-on
-// fallback applies only when the add-on has no receipt of its own, so a refund
-// is never reflected twice.
-const RECEIPT_FOR_ORDER_SQL = `(order_id = $1
-   OR event_id IN (SELECT id FROM events WHERE order_id = $1)
-   OR (NOT EXISTS (SELECT 1 FROM finance_receipts x WHERE x.order_id = $1)
-       -- a tip is the crew's money, never part of the party's sales receipt
-       AND (SELECT kind FROM orders WHERE id = $1) IS DISTINCT FROM 'tip'
-       AND (event_id = (SELECT event_id FROM orders WHERE id = $1)
-            OR order_id = (SELECT e.order_id FROM events e
-                            WHERE e.id = (SELECT event_id FROM orders WHERE id = $1)))))`;
+// RECEIPT_FOR_ORDER_SQL (orders.ts): the receipt(s) a refund on order $1 shows on.
 
 export interface RefundResult {
   ok: boolean;
