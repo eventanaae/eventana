@@ -31,7 +31,7 @@ export async function shammaMorningText(): Promise<string> {
      WHERE line = '0777' AND direction = 'in' AND (created_at AT TIME ZONE 'Asia/Dubai')::date = ${D} - 1
        AND right(phone, 9) NOT IN (SELECT right(regexp_replace(coalesce(phone,''),'\\D','','g'),9) FROM (
          SELECT phone FROM team_members UNION ALL SELECT phone FROM part_timers UNION ALL SELECT phone FROM drivers
-         UNION ALL SELECT phone FROM suppliers UNION ALL SELECT phone9 FROM ai_contact_kind WHERE kind NOT IN ('customer','customer_no_kpi')) x WHERE phone IS NOT NULL)`);
+         UNION ALL SELECT phone FROM suppliers UNION ALL SELECT phone9 FROM ai_contact_kind WHERE kind NOT IN ('customer','customer_no_kpi','customer_no_offer')) x WHERE phone IS NOT NULL)`);
   const crew = await one<{ n: number }>(`
     SELECT count(*)::int n FROM events e WHERE e.cancelled_at IS NULL AND e.event_date BETWEEN ${D} AND ${D} + 2
        AND NOT EXISTS (SELECT 1 FROM event_staff s WHERE s.event_id = e.id)`);

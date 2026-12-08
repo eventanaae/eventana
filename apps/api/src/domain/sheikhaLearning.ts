@@ -59,7 +59,7 @@ async function weekChats(days = 7): Promise<string> {
        FROM (SELECT right(regexp_replace(phone,'\\D','','g'),9) p9, count(*) n FROM whatsapp_messages
               WHERE line = '0777' AND created_at > now() - ($1 || ' days')::interval AND COALESCE(body,'') <> ''
               GROUP BY 1 HAVING count(*) FILTER (WHERE direction = 'in') >= 2) x
-      WHERE x.p9 NOT IN (SELECT phone9 FROM ai_contact_kind WHERE kind NOT IN ('customer','customer_no_kpi'))
+      WHERE x.p9 NOT IN (SELECT phone9 FROM ai_contact_kind WHERE kind NOT IN ('customer','customer_no_kpi','customer_no_offer'))
         AND x.p9 NOT IN ('564500777','566069616','564534077')
         AND x.p9 NOT IN (SELECT right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) FROM (
               SELECT phone FROM team_members UNION ALL SELECT phone FROM part_timers UNION ALL SELECT phone FROM drivers UNION ALL SELECT phone FROM suppliers) z WHERE phone IS NOT NULL)
@@ -132,7 +132,7 @@ export async function conversionByDay(days = 14): Promise<Array<{ day: string; c
       SELECT f.p9, f.first_at FROM firsts f
        WHERE f.first_at > now() - ($1 || ' days')::interval
          AND f.p9 NOT IN ('564500777','566069616','564534077')
-         AND f.p9 NOT IN (SELECT phone9 FROM ai_contact_kind WHERE kind NOT IN ('customer','customer_no_kpi'))
+         AND f.p9 NOT IN (SELECT phone9 FROM ai_contact_kind WHERE kind NOT IN ('customer','customer_no_kpi','customer_no_offer'))
          AND f.p9 NOT IN (SELECT right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) FROM (
                SELECT phone FROM team_members UNION ALL SELECT phone FROM part_timers UNION ALL SELECT phone FROM drivers UNION ALL SELECT phone FROM suppliers) z WHERE phone IS NOT NULL)
          -- not an existing customer writing about a booking she already had

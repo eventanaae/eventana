@@ -146,7 +146,10 @@ export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9
        AND li.p9 NOT IN (SELECT phone9 FROM ai_contact_kind WHERE kind NOT IN ('customer','customer_no_kpi'))
        AND li.p9 NOT IN ('564500777','566069616','564534077')
        -- kids parties only
-       AND NOT EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = li.p9 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}')`);
+       AND NOT EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = li.p9 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}')
+       -- Owner, 8 Dec (Rawdha, Emirates NBD): a company chat (invoices, payments, quotations, an email) never gets the offer.
+       AND NOT EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = li.p9 AND x.created_at > now() - interval '120 days'
+                         AND x.body ~* '(invoice|quotation|payment update|purchase order|\\mLPO\\M|national day|sent you a mail|sent you an email|فاتورة|كوتيشن|عرض سعر)')`);
   const out: Array<{ phone: string; p9: string; name: string; lang: 'ar' | 'en'; lastIn: string; pkg: keyof typeof PACKAGE_OFFER | 'other' | null }> = [];
   for (const x of r.rows) {
     // She went quiet after our answer, or her last word ended the chat. An unanswered question is not "silent": that one is ours to answer.
