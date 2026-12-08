@@ -210,12 +210,19 @@ export async function sendBookingQuestion0777(to: string, lang: 'en' | 'ar', nam
 
 /** Owner, 7 Dec: a follow-up to a customer who wrote to us more than 24 hours ago (an unanswered question, a complaint). */
 /** v2 (owner, 7 Dec): no «reply here» line — of course they reply here. */
-export const FOLLOW_UP_TEMPLATE = 'eventana_follow_up_v2';
+// Owner, 8 Dec: no «بخصوص رسالتج لنا» and no «مع حبنا، فريق إيفنتانا»: «أهلاً، معاج شيخة من إيفنتانا».
+// v2 stays only as the fallback until Meta approves v3.
+export const FOLLOW_UP_TEMPLATE = 'eventana_follow_up_v3';
 export const FOLLOW_UP_BODIES: Record<'en' | 'ar', { text: string; example: string[] }> = {
-  en: { text: 'Hi {{1}} 🌸 This is Eventana, following up on your message to us. {{2}} With love, the Eventana team 💕',
-        example: ['Sara', 'Sorry for the late reply! Yes, we take bookings for February too. What date is your event?'] },
-  ar: { text: 'هلا {{1}} 🌸 معاكم إيفنتانا بخصوص رسالتج لنا. {{2}} مع حبنا، فريق إيفنتانا 💕',
-        example: ['فاطمة', 'نعتذر على تأخر الرد! أكيد نستقبل حجوزات شهر فبراير، متى تاريخ الحفلة؟'] },
+  en: { text: 'Hi {{1}} 🌸 This is Sheikha from Eventana. {{2}} 💕',
+        example: ['Sara', 'Yes, we take bookings for February too. What date is your event?'] },
+  ar: { text: 'أهلاً {{1}} 🌸 معاج شيخة من إيفنتانا. {{2}} 💕',
+        example: ['فاطمة', 'أكيد نستقبل حجوزات شهر فبراير، متى تاريخ الحفلة؟'] },
+};
+export const OLD_FOLLOW_UP_TEMPLATE = 'eventana_follow_up_v2';
+const OLD_FOLLOW_UP_BODIES: Record<'en' | 'ar', string> = {
+  en: 'Hi {{1}} 🌸 This is Eventana, following up on your message to us. {{2}} With love, the Eventana team 💕',
+  ar: 'هلا {{1}} 🌸 معاكم إيفنتانا بخصوص رسالتج لنا. {{2}} مع حبنا، فريق إيفنتانا 💕',
 };
 export async function createFollowUpTemplates(): Promise<Array<{ lang: string; ok: boolean; status?: number; body: string }>> {
   const k = await key();
@@ -237,19 +244,25 @@ export async function createFollowUpTemplates(): Promise<Array<{ lang: string; o
 }
 export async function sendFollowUp0777(to: string, lang: 'en' | 'ar', name: string, message: string): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
   const params = [name || (lang === 'ar' ? 'حبيبتي' : 'dear'), message.replace(/\s+/g, ' ').trim().slice(0, 900)];
-  const text = FOLLOW_UP_BODIES[lang].text.replace('{{1}}', params[0]!).replace('{{2}}', params[1]!);
   const k = await key();
-  if (!k) return { ok: false, error: 'd360_key_missing', text };
-  try {
-    const res = await fetch('https://waba-v2.360dialog.io/messages', {
-      method: 'POST', signal: AbortSignal.timeout(15000),
-      headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
-      body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: String(to).replace(/\D/g, ''), type: 'template',
-        template: { name: FOLLOW_UP_TEMPLATE, language: { code: lang }, components: [{ type: 'body', parameters: params.map((t) => ({ type: 'text', text: t })) }] } }),
-    });
-    if (res.ok) { const j = (await res.json()) as { messages?: Array<{ id?: string }> }; return { ok: true, messageId: j.messages?.[0]?.id, text }; }
-    return { ok: false, error: `${res.status}: ${(await res.text()).slice(0, 300)}`, text };
-  } catch (e) { return { ok: false, error: (e as Error).message.slice(0, 300), text }; }
+  const fill = (t: string) => t.replace('{{1}}', params[0]!).replace('{{2}}', params[1]!);
+  if (!k) return { ok: false, error: 'd360_key_missing', text: fill(FOLLOW_UP_BODIES[lang].text) };
+  const sendAs = async (tpl: string, body: string) => {
+    const text = fill(body);
+    try {
+      const res = await fetch('https://waba-v2.360dialog.io/messages', {
+        method: 'POST', signal: AbortSignal.timeout(15000),
+        headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
+        body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: String(to).replace(/\D/g, ''), type: 'template',
+          template: { name: tpl, language: { code: lang }, components: [{ type: 'body', parameters: params.map((t) => ({ type: 'text', text: t })) }] } }),
+      });
+      if (res.ok) { const j = (await res.json()) as { messages?: Array<{ id?: string }> }; return { ok: true, messageId: j.messages?.[0]?.id, text }; }
+      return { ok: false, error: `${res.status}: ${(await res.text()).slice(0, 300)}`, text };
+    } catch (e) { return { ok: false, error: (e as Error).message.slice(0, 300), text }; }
+  };
+  // Use the new wording once Meta approved it; until then the old one, so the message still reaches her.
+  const approved = (await listTemplates360().catch(() => [])).some((t) => t.name === FOLLOW_UP_TEMPLATE && t.language.startsWith(lang) && /approved/i.test(String(t.status)));
+  return approved ? sendAs(FOLLOW_UP_TEMPLATE, FOLLOW_UP_BODIES[lang].text) : sendAs(OLD_FOLLOW_UP_TEMPLATE, OLD_FOLLOW_UP_BODIES[lang]);
 }
 
 /** Owner, 7 Dec: two MARKETING templates to re-contact website leads (submitted for Meta review; used only when the owner says). */

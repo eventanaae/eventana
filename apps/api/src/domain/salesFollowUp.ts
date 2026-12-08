@@ -10,7 +10,7 @@ import { pool } from '../db/pool.js';
 export const SALES_FOLLOWUP_OFF = 'sales_followup_off';
 export const FOLLOWUP_HINT = '(No new message from her: she went quiet after our last message. Owner, 8 Dec: write ONE short line only (one sentence, max about 15 words), warm, in her language. Never repeat a question we already asked her or anything we already told her; bring something new that helps her decide, e.g. «حبيبتي التاريخ اللي تبينه للحين فاضي، تبين أثبته لج؟ 💕» (only if you know her date and check_date is not needed), or which package suits her party. No greeting, no prices, no discount or offer, no link, never ask how many kids.)';
 /** Our last message was an offer, a follow-up, a reminder, or a holding line while we check: no follow-up on top of it. */
-export const SKIP_AFTER_OUT = /3,499|خصم اليوم|one-time discount|عرض خاص|special offer|تذكير بسيط|gentle reminder|احجزي حفلة كاملة|Book a complete party|معاكم إيفنتانا بخصوص رسالتج|following up on your message|خليني أشوف|أشيك|اشيك|escalated|let me check|get back to you/i;
+export const SKIP_AFTER_OUT = /3,499|خصم اليوم|one-time discount|عرض خاص|special offer|تذكير بسيط|gentle reminder|احجزي حفلة كاملة|Book a complete party|معاكم إيفنتانا بخصوص رسالتج|following up on your message|معاج شيخة من إيفنتانا|This is Sheikha from Eventana|خليني أشوف|أشيك|اشيك|escalated|let me check|get back to you/i;
 /** Her last words close the chat. */
 export const CLOSED_IN = /الله يوفق|يعطيج العافية|يعطيك العافية|مشكور|شكرا|thank/i;
 const COMPANY_RE = '(invoice|quotation|payment update|purchase order|\\mLPO\\M|national day|sent you a mail|sent you an email|trade licen|فاتورة|كوتيشن|عرض سعر|الرخصة التجارية)';
