@@ -16,6 +16,8 @@ import { generateWithTools } from '../integrations/anthropic.js';
 import type { InboundMessage } from '../integrations/whatsapp.js';
 import { SHEIKHA_CUSTOMER_PROMPT } from './prompts/sheikhaCustomer.js';
 import { OPS_GUIDE } from './prompts/opsGuide.js';
+/** Same text as AD_ENQUIRY in integrations/whatsapp.ts (kept literal: that module is loaded lazily here). */
+const AD_ENQUIRY_TEXT = '[ad enquiry: more info on this]';
 
 let ready = false;
 async function ensure(): Promise<void> {
@@ -702,6 +704,21 @@ export function adThemeName(headline: string): { ar: string; en: string } | null
   return { ar, en: `${key.replace(/\b\w/g, (c) => c.toUpperCase())} theme` };
 }
 
+/** Owner, 9 Dec: «How much is the Bow Theme party» / «بكم ثيم الفيونكة» — a price question about ONE theme.
+ * Answer: the package cards + «we can do that theme on the package you like» + «we have other themes too»
+ * (the theme list only if she asks for it). */
+export const THEME_PRICE_RE = /(^|[\s،,؟?])(كم|بكم|بجم|سعر|السعر|اسعار|أسعار|الاسعار|الأسعار|تكلف\S*)(?=$|[\s،,؟?])|how much|\bprices?\b|\bcosts?\b|\brates?\b/i;
+export function askedThemeName(text: string): { ar: string; en: string } | null {
+  const t = String(text ?? '');
+  const keys = themesNamedIn(t);
+  if (keys.length !== 1 || !THEME_PRICE_RE.test(t)) return null;
+  const alias = THEME_ALIASES.find(([re, k]) => k === keys[0] && re.test(t));
+  const word = alias ? (t.match(alias[0])?.[0] ?? '').trim() : '';
+  const arWord = /[\u0621-\u064A]/.test(word) ? word.replace(/^(ال)?/, 'ال') : '';
+  const ar = arWord ? `ثيم ${arWord}` : `ثيم ${keys[0]}`;
+  return { ar: ar + (keys[0] === 'bow' ? ' 🎀' : ''), en: `${keys[0].replace(/\b\w/g, (c) => c.toUpperCase())} theme` };
+}
+
 /** A general question about the packages or their prices (incl. the ad's «more info on this»). */
 export const PACKAGES_Q = /((كم|بكم|على كم|سعر|اسعار|أسعار|تفاصيل|how much|price|prices|cost|details).{0,20}(باق|باك|بكج|بكيج|package))|((باق|باكج|بكج|بكيج|packages?).{0,20}(كم|سعر|اسعار|أسعار|price|cost|how much))|((شو|وش|ايش|إيش|what|which).{0,15}(باق|باك|بكج|بكيج|packages?))|((باق|بكج|بكيج|packages?).{0,15}(المتوفر|available|you have|عندكم))|(more info on this)|(^\s*(الباقات|الباقه|الباقة|packages?|prices?|الأسعار|الاسعار)\s*[?؟]?\s*$)/i;
 async function packagesFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
@@ -709,10 +726,11 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
   // Messages come in bursts («شو الثيمات المتوفرة» then «و شو البكجات المتوفرة»): look at the last few minutes.
   const burst = await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(regexp_replace(phone,'\\D','','g'),9) = $1 AND direction = 'in'
       AND created_at > now() - interval '10 minutes' ORDER BY created_at DESC LIMIT 4`, [p9]).catch(() => ({ rows: [] as { b: string }[] }));
-  if (!PACKAGES_Q.test(msg.text) && !burst.rows.some((r) => PACKAGES_Q.test(r.b ?? ''))) return false;
+  const asked = askedThemeName(msg.text);
+  if (!asked && !PACKAGES_Q.test(msg.text) && !burst.rows.some((r) => PACKAGES_Q.test(r.b ?? ''))) return false;
   // Owner, 8 Dec («عندج موانا» after the ad's «more info»): her newest message asks something else (a theme,
   // a question): the full answer handles it, not the fixed package reply.
-  if (!PACKAGES_Q.test(msg.text) && (themesNamedIn(msg.text).length || OTHER_THEME_RE.test(msg.text) || /[?؟]|عندج|عندكم|تسوون|do you have/i.test(msg.text))) return false;
+  if (!asked && !PACKAGES_Q.test(msg.text) && (themesNamedIn(msg.text).length || OTHER_THEME_RE.test(msg.text) || /[?؟]|عندج|عندكم|تسوون|do you have/i.test(msg.text))) return false;
   const { NON_KIDS_RE } = await import('./campaigns.js');
   const chk = await pool.query<{ nonkids: boolean; sent: boolean; ar: boolean }>(`SELECT
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}') nonkids,
@@ -728,12 +746,18 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
   // the package cards, and «we have other themes too» (no theme list).
   const ad = (await pool.query<{ h: string | null }>(`SELECT source_headline h FROM whatsapp_leads WHERE right(phone,9) = $1 AND source_headline IS NOT NULL
       ORDER BY updated_at DESC NULLS LAST LIMIT 1`, [p9]).catch(() => ({ rows: [] as { h: string | null }[] }))).rows[0]?.h ?? '';
-  const adTheme = adThemeName(ad);
+  const adTheme = asked ?? adThemeName(ad);
+  // Owner, 9 Dec (+971 52 777 7397): WhatsApp hid her ad message (error 131060), so we don't know the ad,
+  // the theme or her language. She wrote «How much is the Bow Theme party» and got Arabic + all 30 themes.
+  // When we can't read it: both languages, and ask which theme instead of the long list.
+  const blind = msg.text === AD_ENQUIRY_TEXT && !adTheme && !c.ar;
   const { sendFrom0777, sendImage0777 } = await import('../integrations/d360.js');
   const log = async (mid: string | undefined, body: string, tag: string) => pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
     [msg.phone, mid ?? `sheikha-${id}-${tag}`, body]).catch(() => {});
   // Owner, 8 Dec: «أكيد نقدم لكم 3 باقات مختلفة», the 3 cards, «ونسوي لكم أي ثيم… على الباقة اللي تختارونها», the theme list.
-  const intro = adTheme
+  const intro = blind
+    ? 'هلا يا قلبي 💕 أكيد، نقدم لكم 3 باقات مختلفة\nHi dear 💕 Of course, we have 3 different packages'
+    : adTheme
     ? (ar ? `هلا يا قلبي 💕 أكيد نقدر نسوي لج ${adTheme.ar} على الباقة اللي تختارينها، وهذي باقاتنا:` : `Hi dear 💕 Of course, we can do the ${adTheme.en} on the package you choose. Here are our packages:`)
     : (ar ? 'هلا يا قلبي 💕 أكيد، نقدم لكم 3 باقات مختلفة' : 'Hi dear 💕 Of course, we have 3 different packages');
   const i0 = await sendFrom0777(msg.phone, intro);
@@ -744,14 +768,16 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
     if (im.ok) { await log(im.messageId, '[photo]', url.slice(-10)); shot.push(im.messageId); }
   }
   await waitPhotos(shot);
-  const line = adTheme
+  const line = blind
+    ? 'ونسوي أي ثيم تحبونه على الباقة اللي تختارونها، شو الثيم اللي في بالكم؟ ✨\nAnd we can do any theme you like on the package you choose. Which theme do you have in mind? ✨'
+    : adTheme
     ? (ar ? 'وعندنا ثيمات ثانية بعد إذا حابة تختارين منهم ✨\nإذا عجبتج أي باقة خبريني، أو إذا عندج أي سؤال قولي لي 💕'
       : 'We have other themes too if you would like to choose one ✨\nIf you like any package let me know, or if you have any question just tell me 💕')
     : (ar ? 'ونسوي لكم أي ثيم تحبونه على الباقة اللي تختارونها، وهذي لستة الثيمات:'
       : 'And we can do any theme you like on the package you choose. Here is the list of themes:');
   const a = await sendFrom0777(msg.phone, line);
   if (a.ok) await log(a.messageId, line, 'line');
-  if (!adTheme) {
+  if (!adTheme && !blind) {
     const list = ar ? THEME_LIST_AR : THEME_LIST_EN;
     const t = await sendFrom0777(msg.phone, list);
     if (t.ok) await log(t.messageId, list, 'themes');
