@@ -100,6 +100,27 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return { fromMarsha: r.rows, sentByTeam: sent.rows, openRequests: open.rows };
   });
 
+  /**
+   * GET /api/team/requests?open=1 — read-only: Marsha's and the owner's requests to the team (open=1: still open),
+   * each with has_task (a tracked owner task exists for it). Night review 9 Dec (GM-36): the daily checklist
+   * reads «open Marsha requests» and «OWNER requests without a task» here; only POST …/close existed.
+   * (The same open list is also in GET /api/team/replies → openRequests.)
+   */
+  app.get('/api/team/requests', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const open = ['1', 'true', 'yes'].includes(String((request.query as { open?: string })?.open ?? '').toLowerCase());
+    await (await import('../domain/ownerTasks.js')).ensureTable().catch(() => {});
+    const r = await pool.query(
+      `SELECT r.id, r.source, r.text, r.marsha_said, r.status,
+              to_char(r.created_at AT TIME ZONE 'Asia/Dubai','YYYY-MM-DD HH24:MI') AS at,
+              EXISTS (SELECT 1 FROM ai_owner_tasks t WHERE t.request_id = r.id) AS has_task
+         FROM ai_team_requests r
+        WHERE ${open ? `r.status = 'open'` : `r.created_at > now() - interval '7 days'`}
+        ORDER BY r.created_at LIMIT 100`).catch(() => ({ rows: [] as unknown[] }));
+    return { open, count: r.rows.length, requests: r.rows };
+  });
+
   /** POST /api/team/requests/close { id } — the team finished one of Marsha's requests. */
   app.post('/api/team/requests/close', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
@@ -668,6 +689,16 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (!b.question) return reply.code(400).send({ error: 'question required' });
     await m.addOwnerAsk(String(b.question), 'team');
     return { ok: true, open: await m.openOwnerAsks() };
+  });
+  // GET /api/team/owner-asks?open=1 — read-only: the questions still waiting for the owner (open=1), or the
+  // last 7 days with her answers. The team's scheduled sessions read them here (night review 9 Dec, GM-36).
+  app.get('/api/team/owner-asks', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const open = ['1', 'true', 'yes'].includes(String((request.query as { open?: string })?.open ?? '').toLowerCase());
+    const { listOwnerAsks } = await import('../domain/ownerUpdate.js');
+    const asks = await listOwnerAsks(open);
+    return { open, count: asks.length, asks };
   });
   // Test mode (owner, 29 Nov: «تعبت من الغباء في الرد»): run Shamma or Sheikha on a message
   // exactly as if it came in, but send nothing, do nothing, save nothing. Returns the answer + actions.
