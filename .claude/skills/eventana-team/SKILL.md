@@ -151,7 +151,7 @@ role needs it:
 
 ## Owner decisions 29 Nov (these win over anything older above)
 - **Customer service = شيخة** (instead of حصة). She has access to everything and owns the 0777 customer chats.
-  - She writes to a customer **only when Marsha asks**. No shadow drafts.
+  - Owner, 8 Dec: she answers every customer who writes to 0777 herself, without waiting for permission. No shadow drafts.
   - Customer replies: short (one line when one line is enough), correct facts only, answer only the new question, never restart the conversation.
   - Customers waiting for a reply: every 2 hours Sheikha asks Marsha "Shall I reply to them instead of you?".
   - Website enquiries go to Marsha, and Sheikha offers to reply.
