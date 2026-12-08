@@ -1167,6 +1167,21 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const { listVideos } = await import('../domain/videoApproval.js');
     return { videos: await listVideos(q.status && /^(pending|approved|changes)$/.test(q.status) ? q.status : undefined) };
   });
+  // Owner, 9 Dec: payment-provider fees must be recorded every period, never forgotten (Khalifa).
+  app.get('/api/team/payment-fees', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const { paymentFeeStatus } = await import('../domain/paymentFees.js');
+    return { providers: await paymentFeeStatus() };
+  });
+  app.post('/api/team/payment-fees', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { provider?: string; period?: string; amountAed?: number; vatAed?: number; ref?: string; note?: string; spentOn?: string };
+    const { recordPaymentFee } = await import('../domain/paymentFees.js');
+    const r = await recordPaymentFee({ provider: String(b.provider ?? ''), period: String(b.period ?? ''), amountAed: Number(b.amountAed), vatAed: b.vatAed, ref: b.ref, note: b.note, spentOn: b.spentOn });
+    return r.ok ? r : reply.code(400).send(r);
+  });
   app.post('/api/team/report-link', async (request, reply) => {
     const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
