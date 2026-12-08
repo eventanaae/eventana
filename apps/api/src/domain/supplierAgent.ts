@@ -20,6 +20,9 @@ async function ensure(): Promise<void> {
   await pool.query(`ALTER TABLE ai_suppliers ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ`).catch(() => {});
   // Owner, 8 Dec («ما ابغى ال 3D… خلا تنسى هذا الموضوع»): the 3D printer request is closed.
   await pool.query(`UPDATE ai_suppliers SET closed_at = now() WHERE closed_at IS NULL AND need ILIKE '%Bambu Lab%' AND created_at < '2026-12-09'`).catch(() => {});
+  // Owner, 8 Dec («اسم البراند… لاكجري»): the hot chocolate machine's brand, for suppliers who ask for the plate.
+  await pool.query(`UPDATE ai_suppliers SET brief = concat_ws(E'\n\n', brief, 'MACHINE BRAND (owner, 8 Dec): Luxury (10 litre hot chocolate dispenser). If they ask for the machine plate or brand, say the brand is Luxury.')
+    WHERE need ILIKE '%hot chocolate%' AND COALESCE(brief,'') NOT ILIKE '%brand (owner%'`).catch(() => {});
   // Owner, 8 Dec: WAF has no parts, only a new machine, which we don't want: thanked and closed.
   await pool.query(`UPDATE ai_suppliers SET closed_at = now() WHERE closed_at IS NULL AND right(phone, 9) = '527070036' AND created_at < '2026-12-09'`).catch(() => {});
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_supplier_notes (
