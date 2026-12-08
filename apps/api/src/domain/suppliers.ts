@@ -134,9 +134,9 @@ async function sendSupplierNow(to: string, name: string, need: string, photos: s
     [to, String(name ?? '').slice(0, 120), need, JSON.stringify([...new Set(photos)].slice(0, 10)), on0777 ? '0777' : 'meta']);
   if (on0777) {
     await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
-      [to, r.messageId ?? `supplier-${to}-${Date.now()}`, BODY.replace('{{1}}', need)]).catch(() => {});
+      [to, r.messageId ?? `supplier-${to}-${Date.now()}`, r.text]).catch(() => {});
   } else {
-    await recordOutboundMessage({ phone: to, body: BODY.replace('{{1}}', need), messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+    await recordOutboundMessage({ phone: to, body: r.text, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
   }
   return { ok: true };
 }
