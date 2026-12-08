@@ -231,7 +231,8 @@ def main(spec_path, out_root="public/s"):
     days = runpy.run_path(spec_path)["DAYS"]
     seen = set()
     for day, stories in days.items():
-        assert len(stories) == 10, f"{day}: {len(stories)} stories"
+        # Owner, 8 Dec: one story a day of 4-5 frames (was 10).
+        assert 4 <= len(stories) <= 10, f"{day}: {len(stories)} stories"
         os.makedirs(os.path.join(out_root, day), exist_ok=True)
         for i, s in enumerate(stories, 1):
             assert s["photo"] not in seen, f"repeated photo {s['photo']}"
