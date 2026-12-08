@@ -120,12 +120,14 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
     const live = !dry && !String(msg.messageId).endsWith('-retry');
     if (live) {
       await new Promise((ok) => setTimeout(ok, 7000));
-      const newer = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone, 9) = '566069616' AND direction = 'in'
+      // Night review 9 Dec: only her chat with Shamma counts. What she writes on the 0777 line (to Marsha / the
+      // team, e.g. 7 Dec 19:06–19:20) must not cancel Shamma's answer or be read as an order to Shamma.
+      const newer = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone, 9) = '566069616' AND direction = 'in' AND COALESCE(line,'') <> '0777'
           AND created_at > (SELECT created_at FROM whatsapp_messages WHERE wa_message_id = $1 LIMIT 1) LIMIT 1`, [msg.messageId]).catch(() => ({ rowCount: 0 }));
       if (newer.rowCount) return;
-      const burst = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone, 9) = '566069616' AND direction = 'in'
+      const burst = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone, 9) = '566069616' AND direction = 'in' AND COALESCE(line,'') <> '0777'
           AND COALESCE(body,'') <> '' AND created_at > now() - interval '3 minutes'
-          AND created_at > COALESCE((SELECT max(created_at) FROM whatsapp_messages WHERE right(phone, 9) = '566069616' AND direction = 'out' AND sent_by = 'agent'), now() - interval '1 day')
+          AND created_at > COALESCE((SELECT max(created_at) FROM whatsapp_messages WHERE right(phone, 9) = '566069616' AND direction = 'out' AND sent_by = 'agent' AND COALESCE(line,'') <> '0777'), now() - interval '1 day')
         ORDER BY created_at LIMIT 10`).catch(() => ({ rows: [] as { body: string }[] }));
       if (burst.rows.length > 1) msg = { ...msg, text: burst.rows.map((m) => m.body).join('\n') };
     }
@@ -268,6 +270,9 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
       }
     }
     if (dry && (!reply || reply.startsWith('{'))) { dry.reply = '(NO ANSWER)'; dry.team = team; return; }
+    // Night review 9 Dec (4 Dec 10:16: she wrote «شو تحتاجون واحد واحد», as the good-morning tells her to, and got
+    // «ما قدرت أرد»): her open questions come straight from the records when the AI can't answer.
+    if ((!reply || reply.startsWith('{')) && isNeedsAsk(msg.text)) { reply = await needsListText(); team = ''; }
     if (!reply || reply.startsWith('{')) { const { todaySpend, dailyCaps } = await import('../integrations/anthropic.js'); const capped = (await todaySpend()).usd >= dailyCaps().essential; reply = capped ? 'ما قدرت أرد على رسالتج الحين 🙏 وصلت الحد اليومي، أرد عليج أول شي باجر الصبح.' : 'ما قدرت أرد على رسالتج الحين 🙏 وصلت للفريق، وبرد عليج بأقرب وقت.'; team = team || msg.text.slice(0, 480); }
     // Owner task protocol (28 Nov): every request becomes a tracked task with one responsible
     // employee; Shamma tells her who has it, and the result/delay reaches her automatically.
@@ -322,4 +327,35 @@ export async function plainForOwner(text: string): Promise<string> {
   const better = !!t && !t.startsWith('{') && (n(t) < n(text) || (TECH_TALK.test(text) && !TECH_TALK.test(t)));
   console.log(`[owner] plain rewrite: ${n(text)} → ${t ? n(t) : 'none'} lines, tech ${TECH_TALK.test(text)} → ${t ? TECH_TALK.test(t) : '-'}, used ${better}`);
   return better ? t : text;
+}
+
+/** «شو تحتاجون» / «شو تحتاجون مني واحد واحد»: the good-morning (09:00) asks her to write exactly this. */
+export function isNeedsAsk(text: string): boolean {
+  const t = String(text ?? '').trim();
+  return t.length <= 60 && /(^|\s)(شو|وش|ايش)\s+(تحتاجون|تبون|تبغون)(\s|$|[؟?])/.test(t);
+}
+
+/**
+ * Her open questions, straight from the records (no AI): the team's questions (ai_owner_asks, the count in
+ * the good-morning) and the customers waiting on her answer (ai_sheem_questions). Layout per the owner's rule.
+ */
+export async function needsListText(): Promise<string> {
+  const { openOwnerAsks } = await import('./ownerUpdate.js');
+  const asks = await openOwnerAsks().catch(() => [] as Array<{ id: number; question: string }>);
+  const cust = await pool.query<{ id: string; question: string }>(`SELECT id, question FROM ai_sheem_questions
+      WHERE sent_at IS NOT NULL AND answered_at IS NULL AND created_at > now() - interval '2 days' ORDER BY id LIMIT 20`)
+    .catch(() => ({ rows: [] as Array<{ id: string; question: string }> }));
+  if (!asks.length && !cust.rows.length) return '✅ ما في شي ينتظر ردج الحين';
+  const one = (q: string) => q.replace(/\s+/g, ' ').trim().slice(0, 160);
+  const lines = [`❓ ${asks.length + cust.rows.length} شي ينتظر ردج`];
+  if (asks.length) {
+    lines.push('', '*من الفريق*', ...asks.slice(0, 6).map((a) => `• ${one(a.question)}`));
+    if (asks.length > 6) lines.push(`• و${asks.length - 6} غيرها`);
+  }
+  if (cust.rows.length) {
+    lines.push('', '*زباين ينتظرون*', ...cust.rows.slice(0, 5).map((q) => `• سؤال #${q.id}: ${one(q.question)}`));
+    if (cust.rows.length > 5) lines.push(`• و${cust.rows.length - 5} غيرها`);
+  }
+  lines.push('', 'ردي على أي وحدة هني، وسؤال الزبونة ردي عليه برقمه 🤍');
+  return lines.join('\n');
 }
