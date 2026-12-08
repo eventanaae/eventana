@@ -60,48 +60,43 @@ export function askedPackage(texts: string[]): keyof typeof PACKAGE_OFFER | 'oth
   return found;
 }
 
+/** Owner, 8 Dec: the approved wording, short and in parts. */
 export function silentOfferText(lang: 'ar' | 'en', name: string): string {
   if (lang === 'en') {
     return [
       `Hi ${name || 'dear'} 💕`,
-      'Book a complete party for just AED 3,499, imagine! 😍 With free delivery 🚚',
+      'A special, amazing discount for your next party 🎉',
+      'A complete party for just AED 3,499 😍',
       '',
-      'The offer includes:',
       '🏰 Bouncy castle',
-      '🎈 Main balloon backdrop',
-      '🪑 Tables & chairs for 20 kids, fully styled',
-      '🍿 Popcorn kiosk for 40 kids',
-      '🍭 Cotton candy kiosk for 40 kids',
-      '🎊 Entrance stand designed on your party theme',
       '🎭 2 entertainers with dancing and games',
+      '🎈 Main balloon backdrop',
+      '🎊 Entrance stand on your party theme',
+      '🍿 Popcorn and cotton candy for 40 kids',
+      '🪑 Tables and chairs for 20 kids',
       '🔊 Music speaker',
       '',
-      '🚚 Free delivery to Dubai, Sharjah and Ajman (other emirates AED 280)',
-      '🚨 A booking is confirmed only after full payment, and the offer is not available with Tabby or Tamara',
-      '⏳ The offer is valid for 24 hours only',
-      '',
-      'Shall I book the date for you? 💕',
+      '🚚 Free delivery to Dubai, Sharjah and Ajman',
+      '⏳ The offer is valid until tomorrow only',
+      'Shall I hold the date for you? 💕',
     ].join('\n');
   }
   return [
     `هلا ${name || 'يا قلبي'} 💕`,
-    'احجزي حفلة كاملة بـ 3,499 درهم بس، تخيلي! 😍 والتوصيل مجاني 🚚',
+    'خصم خرافي وخاص لحفلتكم الياية 🎉',
+    'حفلة كاملة بـ 3,499 درهم بس 😍',
     '',
-    'العرض يشمل:',
     '🏰 نطاطية القلعة',
-    '🎈 ستاند بالونات رئيسي',
-    '🪑 طاولات وكراسي لـ 20 طفل مع كل التنسيقات',
-    '🍿 كشك بوبكورن لـ 40 طفل',
-    '🍭 كشك كوتن كاندي لـ 40 طفل',
-    '🎊 ستاند مدخل مصمم على ثيم حفلتج',
     '🎭 2 مهرجين مع رقص ومسابقات',
+    '🎈 ستاند بالونات رئيسي',
+    '🎊 ستاند مدخل على ثيم حفلتج',
+    '🍿 بوب كورن وكوتن كاندي لـ 40 طفل',
+    '🪑 طاولات وكراسي لـ 20 طفل',
     '🔊 سماعة أغاني',
     '',
-    '🚚 التوصيل مجاني لدبي والشارقة وعجمان، وباقي الإمارات 280 درهم',
-    '🚨 الحجز يتأكد بعد الدفع الكامل، والعرض ما يشمل تابي أو تمارا',
-    '⏳ العرض ساري 24 ساعة بس',
-    '',
-    'تبين أحجز لج التاريخ؟ 💕',
+    '🚚 التوصيل مجاني لدبي والشارقة وعجمان',
+    '⏳ العرض لين باجر بس',
+    'تبين أثبت لج التاريخ؟ 💕',
   ].join('\n');
 }
 
