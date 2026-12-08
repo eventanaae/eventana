@@ -147,15 +147,42 @@ export async function conversionByDay(days = 14): Promise<Array<{ day: string; c
 }
 
 /** Every day after 11 AM Dubai: re-learn from the last 7 days and tell the owner the rate, yesterday vs the week. */
+/**
+ * Night sweep, 8 Dec: a failed round used to free the day at once, so it ran again on EVERY 5-minute
+ * sweep (108 model calls a day, 48 «failed» log lines on 8 Dec while the credit was out). Now: at
+ * most LEARN_MAX_TRIES a day, an hour apart; after that it waits for tomorrow.
+ */
+export const LEARN_MAX_TRIES = 3;
+export async function learnFailed(day: string): Promise<'retry_later' | 'give_up'> {
+  const prev = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM app_kv WHERE k LIKE $1`, [`sheikha_learn_fail_${day}_%`]);
+  const tries = (prev.rows[0]?.n ?? 0) + 1;
+  await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING`, [`sheikha_learn_fail_${day}_${tries}`]);
+  if (tries >= LEARN_MAX_TRIES) return 'give_up'; // the day stays claimed: no more tries today
+  await pool.query(`INSERT INTO app_kv (k, v) VALUES ($1, now() + interval '1 hour') ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v`, [`sheikha_learn_retry_${day}`]);
+  await pool.query(`DELETE FROM app_kv WHERE k = $1`, [`sheikha_learn_${day}`]);
+  return 'retry_later';
+}
+
+/** True while a failed round's one-hour wait is running. */
+export async function learnWaiting(day: string): Promise<boolean> {
+  const r = await pool.query(`SELECT 1 FROM app_kv WHERE k = $1 AND v > now()`, [`sheikha_learn_retry_${day}`]).catch(() => ({ rowCount: 0 }));
+  return Boolean(r.rowCount);
+}
+
 export async function sweepLearning(): Promise<void> {
   const d = new Date(Date.now() + 4 * 3600 * 1000);
   if (d.getUTCHours() < 11 || d.getUTCHours() >= 20) return;
-  const key = `sheikha_learn_${d.toISOString().slice(0, 10)}`;
+  const day = d.toISOString().slice(0, 10);
+  const key = `sheikha_learn_${day}`;
+  if (await learnWaiting(day)) return;
   const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [key]).catch(() => ({ rowCount: 0 }));
   if (!once.rowCount) return;
   const r = await learnFromWeek();
-  // A failed round is tried again on the next sweep (same day).
-  if (!r.ok) { await pool.query(`DELETE FROM app_kv WHERE k = $1`, [key]).catch(() => {}); console.error('[sheikha-learning] failed:', r.error); return; }
+  if (!r.ok) {
+    const next = await learnFailed(day).catch(() => 'give_up' as const);
+    console.error(`[sheikha-learning] failed (${next === 'retry_later' ? 'next try in 1 hour' : 'no more tries today'}):`, r.error);
+    return;
+  }
   const days = await conversionByDay(9);
   const yday = new Date(d.getTime() - 24 * 3600 * 1000).toISOString().slice(0, 10);
   const y = days.find((x) => x.day === yday);

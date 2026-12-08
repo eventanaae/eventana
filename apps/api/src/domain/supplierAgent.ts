@@ -207,6 +207,27 @@ export const outwardNeed = (need: string) => String(need ?? '').replace(/\s*No o
  * Our message unanswered for 12 hours → one follow-up (at most 2): a smart free message while their 0777 chat
  * is open, else the 0777 inquiry template again.
  */
+/**
+ * Night sweep, 8 Dec: WhatsApp answered «131026 Message undeliverable» / «130472 number is part of an
+ * experiment» for some supplier numbers, and 12 hours later the follow-up sent the same template to the
+ * same number again (and failed again). Every failed business message counts against the 0777 quality
+ * rating. A number whose last message failed for one of these reasons, and who hasn't written to us since,
+ * is skipped until they write (they show up in Marsha's list as «couldn't reach»).
+ */
+export const UNDELIVERABLE_CODES = ['131026', '130472'];
+export async function supplierUndeliverable(phone: string): Promise<boolean> {
+  const r = await pool.query(
+    `SELECT 1 FROM whatsapp_messages w
+      WHERE right(w.phone, 9) = right($1, 9) AND w.direction = 'out'
+        AND split_part(COALESCE(w.delivery_error, ''), ' ', 1) = ANY($2::text[])
+        AND w.created_at > COALESCE((SELECT max(i.created_at) FROM whatsapp_messages i
+                                      WHERE right(i.phone, 9) = right($1, 9) AND i.direction = 'in'), '-infinity'::timestamptz)
+      LIMIT 1`,
+    [digits(phone), UNDELIVERABLE_CODES],
+  ).catch(() => ({ rowCount: 0 }));
+  return Boolean(r.rowCount);
+}
+
 export async function sweepSupplierFollowUps(now = new Date()): Promise<number> {
   const { quietHours } = await import('./suppliers.js');
   if (quietHours(now)) return 0;
@@ -233,6 +254,7 @@ export async function sweepSupplierFollowUps(now = new Date()): Promise<number> 
   for (const s of rows.rows) {
     if (n >= 10) break;
     if (['quoted', 'not_available', 'needs_marsha'].includes(String(s.status ?? ''))) continue;
+    if (await supplierUndeliverable(s.phone)) continue;
     const note = (kind: string, text: string) => pool.query(`INSERT INTO ai_supplier_notes (phone, name, kind, text) VALUES ($1,$2,$3,$4)`, [s.phone, s.name, kind, text]).catch(() => {});
     // Never reached from 0777: start the chat there (photos go once they reply).
     if (!s.out777) {
