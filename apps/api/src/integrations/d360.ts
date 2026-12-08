@@ -242,8 +242,43 @@ export async function createFollowUpTemplates(): Promise<Array<{ lang: string; o
   }
   return out;
 }
+/**
+ * Night review 9 Dec: the template already greets her by name, says who we are and ends with 💕, but the words
+ * we put in {{2}} often start with their own greeting and end with a sign-off. 8 Dec: «هلا SamAlz 🌸 معاكم إيفنتانا
+ * بخصوص رسالتج لنا. هلا شيخة 💕 …» and «Hi dear 🌸 This is Eventana, following up… Hello dear 💕 …». Keep only the message.
+ */
+export function cleanFollowUpMessage(message: string): string {
+  const original = String(message ?? '').replace(/\s+/g, ' ').trim();
+  let m = original;
+  const EMO = '[\\p{Extended_Pictographic}\\u200d\\ufe0f]';
+  // A greeting, up to a few words of name/endearment, then a comma, full stop or emoji (never cut mid-sentence).
+  const greet = new RegExp(`^(?:hi|hello|hey|dear|good (?:morning|afternoon|evening)|هلا(?: والله)?|أهلاً|أهلا|اهلا|مرحبا|صباح الخير|مساء الخير|مسا الخير)(?![\\p{L}])[^\\n.!?؟,،\\p{Extended_Pictographic}]{0,25}(?:[,،.!]|${EMO})(?:\\s|${EMO})*`, 'iu');
+  const who = new RegExp(`^(?:this is|it'?s|we are|معاكم|معاج|معج|معك)\\s+(?:eventana|إيفنتانا|ايفنتانا|sheikha|شيخة)[^.!،,؟?]*[.!،,]?(?:\\s|${EMO})*`, 'iu');
+  const about = new RegExp(`^(?:following up on (?:your|her) message(?: to us)?|بخصوص رسالتج(?: لنا)?)[.!،,]?(?:\\s|${EMO})*`, 'iu');
+  for (let i = 0; i < 3; i++) {
+    const next = m.replace(greet, '').replace(who, '').replace(about, '').trim();
+    if (next === m) break;
+    m = next;
+  }
+  m = m.replace(/\s*(?:with love,? (?:from )?the eventana team|مع حبنا،?\s*فريق إيفنتانا)[^\n]*$/iu, '')
+    .replace(new RegExp(`(?:\\s|${EMO})+$`, 'u'), '').trim();
+  return m || original;
+}
+/** A real first name for {{1}}: not initials or a fragment from her WhatsApp profile («KH», «ASK», «Um»). */
+export function followUpName(name: string): string {
+  const n = String(name ?? '').trim();
+  return /^[\p{L}]{3,20}$/u.test(n) && !/^[A-Z]{2,4}$/.test(n) ? n : '';
+}
+let fuCache: { at: number; ok: Set<string> } | null = null;
+async function followUpV3Langs(): Promise<Set<string>> {
+  if (fuCache && Date.now() - fuCache.at < 600000) return fuCache.ok;
+  const t = await listTemplates360().catch(() => []);
+  const ok = new Set(t.filter((x) => x.name === FOLLOW_UP_TEMPLATE && /approved/i.test(String(x.status))).map((x) => x.language.slice(0, 2)));
+  fuCache = { at: Date.now(), ok };
+  return ok;
+}
 export async function sendFollowUp0777(to: string, lang: 'en' | 'ar', name: string, message: string): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
-  const params = [name || (lang === 'ar' ? 'حبيبتي' : 'dear'), message.replace(/\s+/g, ' ').trim().slice(0, 900)];
+  const params = [followUpName(name) || (lang === 'ar' ? 'حبيبتي' : 'dear'), cleanFollowUpMessage(message).slice(0, 900)];
   const k = await key();
   const fill = (t: string) => t.replace('{{1}}', params[0]!).replace('{{2}}', params[1]!);
   if (!k) return { ok: false, error: 'd360_key_missing', text: fill(FOLLOW_UP_BODIES[lang].text) };
@@ -261,7 +296,8 @@ export async function sendFollowUp0777(to: string, lang: 'en' | 'ar', name: stri
     } catch (e) { return { ok: false, error: (e as Error).message.slice(0, 300), text }; }
   };
   // Use the new wording once Meta approved it; until then the old one, so the message still reaches her.
-  const approved = (await listTemplates360().catch(() => [])).some((t) => t.name === FOLLOW_UP_TEMPLATE && t.language.startsWith(lang) && /approved/i.test(String(t.status)));
+  // Cached 10 minutes like the other template checks (it was one extra 360dialog call per follow-up).
+  const approved = (await followUpV3Langs()).has(lang);
   return approved ? sendAs(FOLLOW_UP_TEMPLATE, FOLLOW_UP_BODIES[lang].text) : sendAs(OLD_FOLLOW_UP_TEMPLATE, OLD_FOLLOW_UP_BODIES[lang]);
 }
 
@@ -411,7 +447,19 @@ export async function supplier0777Ready(): Promise<boolean> {
   supCache = { at: Date.now(), ok };
   return ok;
 }
-export async function sendSupplier0777(to: string, need: string): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
+/**
+ * The request as the supplier reads it inside «We are looking for {{1}}. Could you…» (night review 9 Dec; 8 Dec
+ * three suppliers got «…No order, no payment.. Could you…» and «looking for Spare parts…»): Marsha's internal note
+ * stays out, no double full stop, and a capital first word becomes lower case.
+ */
+export function supplierNeedText(need: string): string {
+  let n = String(need ?? '').replace(/\s*No order,?\s*no payment\.?/gi, '').replace(/\s+/g, ' ').trim().replace(/[\s.,;:!]+$/u, '');
+  // Only ordinary first words («Spare parts», «Quote for…»), never a brand name.
+  if (/^(?:A|An|The|Quote|Quotes|Spare|Price|Prices|Parts|New|Used|Some)\b/.test(n)) n = n[0]!.toLowerCase() + n.slice(1);
+  return n || String(need ?? '').trim();
+}
+export async function sendSupplier0777(to: string, rawNeed: string): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
+  const need = supplierNeedText(rawNeed);
   const text = SUPPLIER_0777_BODY.replace('{{1}}', need);
   const k = await key();
   if (!k) return { ok: false, error: 'd360_key_missing', text };

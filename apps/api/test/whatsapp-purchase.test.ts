@@ -8,7 +8,7 @@ import { pool } from '../src/db/pool.js';
 import { config } from '../src/config.js';
 import { buildMetaEvent } from '../src/integrations/metaCapi.js';
 import { wabaIdFromWebhook, rememberWabaIdFromWebhook, wabaId0777, resetWabaCache, WABA_SETTING_KEY } from '../src/domain/waba0777.js';
-import { phoneTail, inLeadWindow, findLeadForBooking, reportReceiptPurchase } from '../src/domain/whatsappPurchase.js';
+import { phoneTail, inLeadWindow, findLeadForBooking, reportReceiptPurchase, backfillRecentPurchases } from '../src/domain/whatsappPurchase.js';
 import { reportPurchaseToMeta } from '../src/domain/attribution.js';
 
 const WABA = '102938475610293';
@@ -221,5 +221,70 @@ describe('linking a booking to its WhatsApp lead', () => {
     const noChat = await receipt(newPhone());
     expect((await reportReceiptPurchase(noChat))?.status).toBe('skipped');
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('no second Purchase for one booking', () => {
+  /** An Ops receipt whose booking order hangs off its event (receipt.order_id stays NULL). */
+  async function opsBooking(phone: string) {
+    const order = await addPaidOrder(phone, { totalFils: 120_000 });
+    const cust = (await pool.query(`SELECT customer_id FROM orders WHERE id = $1`, [order])).rows[0].customer_id;
+    const ev = `EV-T${randomBytes(4).toString('hex').toUpperCase()}`;
+    await pool.query(
+      `INSERT INTO events (id, order_id, customer_id, celebration_type, event_date, start_time, base_end_time, emirate, address, map_lat, map_lng, phase)
+       VALUES ($1,$2,$3,'kids', current_date + 5, '16:00', '20:00', 'Dubai', '{}'::jsonb, 0, 0, 'Booking Confirmed')`,
+      [ev, order, cust]);
+    const hc = await pool.query(
+      `INSERT INTO historical_customers (full_name, phone, dedupe_key, source) VALUES ('Ops Test', $1, $2, 'dashboard') RETURNING id`,
+      [phone, `t-${randomBytes(6).toString('hex')}`]);
+    const r = await pool.query(
+      `INSERT INTO finance_receipts (number, customer_id, customer_name, date, total_fils, paid_with, event_id)
+       VALUES ($1, $2, 'Ops Test', current_date, 120_000, 'Ziina', $3) RETURNING id`,
+      [`T-${randomBytes(4).toString('hex')}`, hc.rows[0].id, ev]);
+    return { order, receiptId: Number(r.rows[0].id) };
+  }
+  const mine = (keys: string[]) => (o: { key: string }) => keys.includes(o.key);
+
+  it('the backfill reports an Ops receipt under its booking order, not as receipt-<id>', async () => {
+    const phone = newPhone();
+    await addLead(phone, 2, 'CLID-BF');
+    const { order, receiptId } = await opsBooking(phone);
+    const out = (await backfillRecentPurchases(7)).filter(mine([order, `receipt-${receiptId}`]));
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ key: order, outcome: { status: 'sent' } });
+    expect(sentEvents().some((e) => e.event_id === `receipt-${receiptId}`)).toBe(false);
+    // The payment path reaching the same order later sends nothing more.
+    const before = fetchMock.mock.calls.length;
+    await reportPurchaseToMeta(order);
+    expect(fetchMock.mock.calls.length).toBe(before);
+  });
+
+  it('an order the earlier Meta path already reported is never sent again', async () => {
+    const phone = newPhone();
+    await addLead(phone, 2, 'CLID-OLD');
+    const { order } = await opsBooking(phone);
+    await pool.query(
+      `INSERT INTO payment_events (order_id, provider, new_status, source, note) VALUES ($1,'meta_capi','reported','system','Purchase reported to Meta (1 received)')`,
+      [order]);
+    const before = fetchMock.mock.calls.length;
+    const out = (await backfillRecentPurchases(7)).filter(mine([order]));
+    expect(out[0]?.outcome.status).toBe('duplicate');
+    await reportPurchaseToMeta(order);
+    expect(fetchMock.mock.calls.length).toBe(before);
+  });
+
+  it('a receipt with no customer id is matched by name only when the name is unique', async () => {
+    const phone = newPhone();
+    await addLead(phone, 2, 'CLID-NAME');
+    const name = `Twin ${randomBytes(3).toString('hex')}`;
+    for (const p of [phone, newPhone()]) {
+      await pool.query(`INSERT INTO historical_customers (full_name, phone, dedupe_key, source) VALUES ($1, $2, $3, 'dashboard')`,
+        [name, p, `t-${randomBytes(6).toString('hex')}`]);
+    }
+    const r = await pool.query(
+      `INSERT INTO finance_receipts (number, customer_name, date, total_fils, paid_with) VALUES ($1, $2, current_date - 2, 50_000, 'Cash') RETURNING id`,
+      [`T-${randomBytes(4).toString('hex')}`, name]);
+    // Two people share the name: no phone is guessed, so nothing goes to Meta.
+    expect((await reportReceiptPurchase(Number(r.rows[0].id)))?.status).toBe('skipped');
   });
 });

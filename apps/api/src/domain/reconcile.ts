@@ -192,6 +192,11 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
       WHERE o.status IN ('processing','awaiting_payment')
         AND p.provider_payment_id IS NOT NULL
         AND o.updated_at < $1
+        -- An abandoned checkout the provider never closes (a Ziina intent stays
+        -- 'requires_payment_instrument' forever) was re-chased every sweep for
+        -- months, always first in this oldest-first LIMIT 100. Ops was alerted
+        -- (payment_unresolved) long before 14 days; stop asking the provider.
+        AND o.created_at > now() - interval '14 days'
       ORDER BY o.updated_at ASC
       LIMIT 100`,
     [stuckSince],

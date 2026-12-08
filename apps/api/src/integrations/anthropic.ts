@@ -27,7 +27,13 @@ export async function noteApiFailure(status: number, body: string, opts: { test?
     const { OWNER_PHONE } = await import('../domain/owner.js');
     const { sendWhatsAppText, sendWhatsAppTemplate } = await import('./whatsapp.js');
     const ownerMsg = '⚠️ رصيد الذكاء الاصطناعي خلص\n\nشمّا وشيخة ما يقدرون يردون لين ينشحن.\n\n💳 اشحنيه من هني:\nhttps://console.anthropic.com/settings/billing';
-    const t = await sendWhatsAppText({ to: OWNER_PHONE, body: (opts.test ? '(تجربة) ' : '') + ownerMsg, fromStaff: true }).catch((e) => ({ ok: false, error: (e as Error).message } as any));
+    // Night sweep 8 Dec: outside the 4077 24-hour window Meta accepts the text and drops it (131047),
+    // so the template was never tried. Go straight to the template when the window is closed.
+    const { mainLineWindowOpen } = await import('../domain/ownerWindow.js');
+    const open = await mainLineWindowOpen(OWNER_PHONE);
+    const t = open
+      ? await sendWhatsAppText({ to: OWNER_PHONE, body: (opts.test ? '(تجربة) ' : '') + ownerMsg, fromStaff: true }).catch((e) => ({ ok: false, error: (e as Error).message } as any))
+      : { ok: false, error: 'no 24h window on 4077' };
     let how = t.ok ? 'text' : `text failed: ${(t as any).error ?? '?'}`;
     if (!t.ok) {
       const tp = await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['Sheem', 'AI credit ran out ⚠️', 'Shamma and Sheikha are paused until the credit is topped up: console.anthropic.com/settings/billing'], fromStaff: true }).catch((e) => ({ ok: false, error: (e as Error).message } as any));
@@ -128,8 +134,12 @@ async function overBudget(priority: Priority): Promise<boolean> {
       console.error(`[anthropic] daily cap reached for ${priority} ($${capCache.usd.toFixed(2)})`);
       if (priority === 'essential') {
         const { OWNER_PHONE } = await import('../domain/owner.js');
-        const { sendWhatsAppText } = await import('./whatsapp.js');
-        await sendWhatsAppText({ to: OWNER_PHONE, body: `🛑 شمّا وشيخة وقفوا لين باجر الصبح، لأننا وصلنا حد الصرف اليومي.`, fromStaff: true }).catch(() => {});
+        const { sendWhatsAppText, sendWhatsAppTemplate } = await import('./whatsapp.js');
+        const { mainLineWindowOpen } = await import('../domain/ownerWindow.js');
+        const capMsg = `🛑 شمّا وشيخة وقفوا لين باجر الصبح، لأننا وصلنا حد الصرف اليومي.`;
+        // Night sweep 8 Dec: a text outside the 4077 24-hour window is dropped (131047); use the template then.
+        if (await mainLineWindowOpen(OWNER_PHONE)) await sendWhatsAppText({ to: OWNER_PHONE, body: capMsg, fromStaff: true }).catch(() => {});
+        else await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['شيم', 'حد الصرف اليومي 🛑', capMsg], fromStaff: true }).catch(() => {});
       }
     }
     return true;
