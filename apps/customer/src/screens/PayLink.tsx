@@ -40,6 +40,9 @@ export function PayLink({
   const [villa, setVilla] = useState('');
   const [details, setDetails] = useState('');
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
+  // The map could not load and the customer chose to continue without it:
+  // the team confirms the exact spot before the party (same as checkout).
+  const [pinLater, setPinLater] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
 
@@ -78,14 +81,14 @@ export function PayLink({
   const emailOk = /.+@.+\..+/.test(email.trim());
   const ready = isAddon
     ? !busy
-    : nameOk && phoneOk && emailOk && eventFor.trim().length > 0 && pin && agreed && !busy;
+    : nameOk && phoneOk && emailOk && eventFor.trim().length > 0 && (pin || pinLater) && agreed && !busy;
   // Say WHY Pay is greyed out — first missing item, in form order.
   const blockedReason = ready || busy || isAddon ? null
     : !eventFor.trim() ? (ar ? 'اكتب اسم صاحب الحفلة.' : 'Enter the guest of honour’s name.')
     : !nameOk ? (ar ? 'اكتب اسمك.' : 'Enter your name.')
     : !phoneOk ? (ar ? 'اكتب رقم جوال إماراتي صحيح (05XXXXXXXX).' : 'Enter a valid UAE mobile (05XXXXXXXX).')
     : !emailOk ? (ar ? 'اكتب إيميل صحيح.' : 'Enter a valid email.')
-    : !pin ? (ar ? 'حدّد موقع الحفلة على الخريطة.' : 'Pin the event location on the map.')
+    : !pin && !pinLater ? (ar ? 'حدّد موقع الحفلة على الخريطة.' : 'Pin the event location on the map.')
     : !agreed ? (ar ? 'وافق على الشروط والأحكام للمتابعة.' : 'Accept the Terms & Conditions to continue.')
     : null;
 
@@ -102,6 +105,7 @@ export function PayLink({
           phone: phone.trim(),
           address: { area, street, villa, details },
           mapPin: pin,
+          ...(pin ? {} : { locationTbd: true }),
           termsAccepted: true,
         });
       }
@@ -222,8 +226,14 @@ export function PayLink({
           mapsKey={mapsKey}
           value={pin}
           lang={ar ? 'ar' : 'en'}
-          onChange={(p, addr) => { setPin(p); if (addr && !street) setStreet(addr); }}
+          onChange={(p, addr) => { setPin(p); setPinLater(false); if (addr && !street) setStreet(addr); }}
+          onUnavailable={() => setPinLater(true)}
         />
+        {pinLater && !pin && (
+          <div role="status" style={{ fontSize: 11.5, fontWeight: 700, color: C.green, marginTop: 6 }}>
+            {ar ? '✓ بنأكد معاج الموقع بالضبط على الواتساب قبل الحفلة.' : "✓ We'll confirm the exact spot with you on WhatsApp before the party."}
+          </div>
+        )}
 
         <label style={{ display: 'flex', gap: 9, alignItems: 'flex-start', margin: '16px 0 6px', cursor: 'pointer' }}>
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} style={{ marginTop: 3 }} />

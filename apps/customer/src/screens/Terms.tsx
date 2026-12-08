@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { C, fredoka } from '../ui';
 
 /**
@@ -264,6 +265,13 @@ const AR: Section[] = [
 
 export function TermsSheet({ lang, onClose }: { lang: 'en' | 'ar'; onClose: () => void }) {
   const ar = lang === 'ar';
+  // Its own browser title while open (a deep link lands straight on it); the
+  // previous title comes back on close.
+  useEffect(() => {
+    const prev = document.title;
+    document.title = ar ? 'الشروط والأحكام | إيفنتانا' : 'Terms & Conditions | Eventana';
+    return () => { document.title = prev; };
+  }, [ar]);
   const sections = ar ? AR : EN;
   return (
     <div
@@ -283,9 +291,9 @@ export function TermsSheet({ lang, onClose }: { lang: 'en' | 'ar'; onClose: () =
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-          <div style={{ ...fredoka(20, 800), color: C.pinkDeep }}>
+          <h1 style={{ ...fredoka(20, 800), color: C.pinkDeep, margin: 0 }}>
             {ar ? 'الشروط والأحكام' : 'Terms & Conditions'}
-          </div>
+          </h1>
           <button
             type="button"
             onClick={onClose}

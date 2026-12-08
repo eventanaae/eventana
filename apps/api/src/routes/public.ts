@@ -209,6 +209,23 @@ export function tabbyPromoConfig(qaTabby: boolean): { publicKey: string; merchan
   return { publicKey, merchantCode: (cfg.merchantCode ?? '').trim() || 'EEUAE', live: cfg.mode === 'live' };
 }
 
+/** How long a status poll's provider re-verify of one order is reused. */
+export const ORDER_REVERIFY_TTL_MS = 10_000;
+const lastReverify = new Map<string, number>();
+/**
+ * True when this order may be re-verified with the provider now (and records it);
+ * false within ORDER_REVERIFY_TTL_MS of the last one. In-memory per instance.
+ */
+export function claimOrderReverify(orderId: string, now = Date.now()): boolean {
+  const last = lastReverify.get(orderId);
+  if (last !== undefined && now - last < ORDER_REVERIFY_TTL_MS) return false;
+  lastReverify.set(orderId, now);
+  if (lastReverify.size > 5000) {
+    for (const [k, t] of lastReverify) if (now - t >= ORDER_REVERIFY_TTL_MS) lastReverify.delete(k);
+  }
+  return true;
+}
+
 export async function publicRoutes(app: FastifyInstance) {
   // ---- Lightweight in-memory rate limiting (single instance) ----
   // Protects the unauthenticated, abuse-prone endpoints: checkout (inventory-
@@ -748,7 +765,10 @@ export async function publicRoutes(app: FastifyInstance) {
     // 'awaiting_payment' with a provider payment id is included so a card whose
     // success webhook was lost (Stripe jumps awaiting_payment→paid, no
     // 'processing' step) is still confirmed the moment the customer lands here.
-    if ((order.status === 'processing' || order.status === 'awaiting_payment') && order.provider && order.provider_payment_id) {
+    // At most once per ~10 s per order: the screen polls every ~2 s per waiting
+    // customer, and each re-verify is a provider API call.
+    if ((order.status === 'processing' || order.status === 'awaiting_payment') && order.provider && order.provider_payment_id
+        && claimOrderReverify(order.id)) {
       try {
         await processDelivery(null, order.provider, order.provider_payment_id);
         const refreshed = await pool.query(selectOrder, [orderId]);
@@ -848,9 +868,13 @@ export async function publicRoutes(app: FastifyInstance) {
       email: z.string().email().optional(),
       phone: z.string().min(3).max(40).optional(),
       address: z.object({ area: z.string().optional(), street: z.string().optional(), villa: z.string().optional(), details: z.string().optional() }).optional(),
-      mapPin: z.object({ lat: z.number(), lng: z.number() }),
+      // A pin, or "I'll pin the exact location later" (locationTbd) when the
+      // map cannot load: the same path as the main checkout, so a pay link
+      // never falls back to an invented Downtown Dubai pin.
+      mapPin: z.object({ lat: z.number(), lng: z.number() }).nullable().optional(),
+      locationTbd: z.boolean().optional(),
       termsAccepted: z.literal(true),
-    });
+    }).refine((b) => Boolean(b.mapPin) || b.locationTbd === true, { message: 'map pin required', path: ['mapPin'] });
     const parsed = schema.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ error: 'invalid_request', details: parsed.error.flatten() });
     const d = parsed.data;
@@ -868,7 +892,13 @@ export async function publicRoutes(app: FastifyInstance) {
     const o = rows[0];
     if (!o || o.source !== 'manual') return reply.status(404).send({ error: 'not_found' });
     if (o.status !== 'awaiting_payment') return reply.status(409).send({ error: 'not_editable' });
-    const cart = { ...(o.cart ?? {}), eventFor: d.eventFor, address: d.address ?? (o.cart ?? {}).address ?? null, mapPin: d.mapPin };
+    const cart = {
+      ...(o.cart ?? {}),
+      eventFor: d.eventFor,
+      address: d.address ?? (o.cart ?? {}).address ?? null,
+      mapPin: d.mapPin ?? null,
+      locationTbd: !d.mapPin,
+    };
     await pool.query(`UPDATE orders SET cart = $2, updated_at = now() WHERE id = $1`, [orderId, JSON.stringify(cart)]);
     // The pay link is a bearer link (forwardable). It may fill in a GUEST's
     // contact details for a booking, but must never rewrite the login email /
@@ -898,7 +928,8 @@ export async function publicRoutes(app: FastifyInstance) {
     // An add-on attaches to an existing event, so it needs no customer details —
     // only a full manual BOOKING must have its guest/location completed first.
     // An invoice balance (kind invoice_pay) is the same: no guest/location to fill.
-    if (o.kind !== 'addon' && o.kind !== 'invoice_pay' && (!cart.eventFor || !cart.mapPin || typeof cart.mapPin.lat !== 'number')) {
+    const pinned = Boolean(cart.mapPin && typeof cart.mapPin.lat === 'number');
+    if (o.kind !== 'addon' && o.kind !== 'invoice_pay' && (!cart.eventFor || (!pinned && cart.locationTbd !== true))) {
       return reply.status(422).send({ error: 'incomplete', message: 'Please complete your details before paying.' });
     }
     try {

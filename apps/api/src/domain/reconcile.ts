@@ -47,7 +47,7 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
           AND o.status IN ('awaiting_payment','failed','cancelled','expired')
           AND pr.created_at < now() - interval '2 hours'`,
     )
-    .catch(() => {});
+    .catch((err) => console.error('[reconcile] promo-release failed:', (err as Error).message));
 
   // Refund loyalty points / store credit RESERVED (decremented) at checkout by an
   // abandoned order, back to the customer — exactly once. The data-modifying CTE
@@ -75,7 +75,7 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
               referral_credit_fils = referral_credit_fils + agg.cr
          FROM agg WHERE c.id = agg.customer_id`,
     )
-    .catch(() => {});
+    .catch((err) => console.error('[reconcile] loyalty-refund failed:', (err as Error).message));
 
   // Auto-detect low stock → create a missing item so it's bought BEFORE it runs
   // out, instead of waiting for someone to notice. One row per low consumable,
@@ -106,7 +106,7 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
                     OR (mi.status IN ('received','cancelled','rejected')
                         AND COALESCE(mi.actioned_at, mi.created_at) > now() - interval '3 days')))`,
     )
-    .catch(() => {});
+    .catch((err) => console.error('[reconcile] low-stock failed:', (err as Error).message));
 
   // Safety net (owner, Nov 2026): an event can never be "Event Completed" while its
   // date is TBD or still in the future (Dubai) — re-open any that slipped through
