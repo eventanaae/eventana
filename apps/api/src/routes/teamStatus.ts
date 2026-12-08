@@ -1130,6 +1130,14 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const booked = await pool.query<{ n: number }>(`SELECT count(*)::int n FROM whatsapp_leads WHERE order_id IS NOT NULL`);
     return { events: ev.rows.length, linked, fromAds: ads.length, leadsBooked: booked.rows[0]?.n ?? 0 };
   });
+  // Owner, 8 Dec: send the last 7 days' WhatsApp-ad bookings to Meta (each once).
+  app.post('/api/team/meta-purchase-backfill', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const days = Number((request.body as { days?: number } | null)?.days ?? 7);
+    const { backfillRecentPurchases } = await import('../domain/whatsappPurchase.js');
+    return { results: await backfillRecentPurchases(days) };
+  });
   app.get('/api/team/ads-weekly', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
