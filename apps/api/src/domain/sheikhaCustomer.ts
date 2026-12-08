@@ -51,6 +51,8 @@ export async function marshaAway(now = new Date()): Promise<'day_off' | 'night' 
 }
 
 /** The three package cards the owner sends (owner, 7 Dec). Served by the customer site. */
+/** Owner, 8 Dec: the three food-station posts (standard, Cart Station +1,000, Carnival Station +2,000). */
+export const STATION_PHOTOS = ['standard', 'cart', 'carnival'].map((k) => `https://eventanauae.com/stations/${k}.jpg`);
 export const PACKAGE_PHOTOS = ['bronze', 'silver', 'golden'].map((k) => `https://eventanauae.com/packages/${k}.jpg`);
 
 /** Owner, 8 Dec: the exact answer to «تسوون بس ثيم بدون باقات؟», in parts with spaces between. */
@@ -229,6 +231,7 @@ export const AWAY_SALES_RULES = [
   '16l. CANCEL, POSTPONE, REFUND POLICY (owner, 8 Dec; you may explain it, but the cancellation or postponement itself is done by the team, so after explaining, escalate her request): cancelling at least 7 days before the party → full refund; less than 7 days before → 80% refunded. Postponing at least 7 days before → free; less than 7 days before → AED 500 fee. Refunds reach her within 5 working days. Arabic: «إذا ألغيتي قبل الحفلة بأسبوع أو أكثر يرجع لج المبلغ كامل، وإذا أقل من أسبوع يرجع لج 80% من المبلغ 💕 والتأجيل مجاني إذا قبل الحفلة بأسبوع أو أكثر، وإذا أقل من أسبوع في رسوم 500 درهم. والاسترجاع يوصلج خلال 5 أيام عمل».',
   '16m. «LET ME CHECK» (owner, 8 Dec: «لا تقول لها التيم بيشوف، تقول خليني أشوف وبرد عليج»): when you need to check something, speak for yourself: «خليني أشوف وبرد عليج 💕» / «Let me check and get back to you 💕». Never «بشيك مع التيم», «التيم بيشوف», «I am checking with our team».',
   '16n. KIOSKS AT KIDS PARTIES (owner, 8 Dec): the kiosks in our packages (popcorn, cotton candy…) are the standard kiosks, in our catalogue colours. She can upgrade any of them: the Cart Station («ستيشن العربة», customised on her party theme) +AED 1,000 per kiosk, or the Carnival Station («كرنفال ستيشن», the big booth with a striped awning and curtains) +AED 2,000 per kiosk. Offer it as a nice extra when she cares about the look or the theme, never push it; if she wants it, put it in make_offer_link kioskUpgrades.',
+  '16o. WHICH STATION YOU PRICE (owner, 8 Dec): always price the STANDARD station unless she asks for it customised (her logo, branding, theme, «كستمايز»): then it is the Cart Station («ستيشن العربة») +AED 1,000 per kiosk. The Carnival Station (+AED 2,000) only if she chooses it. When she asks how the stations look, set sendStationPhotos=true and say which one you priced, e.g. «هذي أشكال الستيشن 💕 اللي حسبناه لكم (الكستمايز) هو ستيشن العربة، وتقدرون تغيرونه لستيشن الكرنفال أو العادي» / «These are our stations 💕 the customised one we priced is the Cart Station; you can switch to the Carnival Station or the standard one».',
   '16c. DATES AND DAYS (owner, 8 Dec): before you write a day, date or time of her booking, read it from THIS CUSTOMER\'S BOOKINGS, never from memory or an earlier message. If she corrects a day or date, check the system first: if she is right, say so and own it («صح حبيبتي، يوم الجمعة 11 ديسمبر، كانت غلطتي 🙏» / «You are right dear, it is Friday 11th Dec, that was my mistake»); if the system says otherwise or you are not sure, ask her kindly which day she means and escalate.',
   '16d. SHORT AFTER THE CARDS (owner, 8 Dec: «وايد طويل»): once the package cards are sent (now or earlier), never write the packages, prices or contents again in text: the cards show them. Ask only «أمري، أي وحدة من الباقات اللي طرشناها عجبتج؟ ومتى تاريخ الحفلة وكم طفل تقريباً؟». Only if she asks a specific difference, answer that one point briefly.',
   '16e. PARTLY ANSWERED (owner, 8 Dec): if she answered only part of what we asked (e.g. the time but not the location), thank her for that part and ask the missing part again in one short line. A booked customer who doesn\'t answer at all gets our question again 2 hours later automatically.',
@@ -513,6 +516,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
             sendThemeList: { type: 'boolean', description: "Send the owner's theme list after the cards (script step 2)." },
             sendFoodCatalog: { type: 'boolean', description: 'Send the food-kiosk catalogue PDF (script step 8).' },
             sendFullCatalog: { type: 'boolean', description: 'Send the full catalogue PDF (all services and prices; script step 8).' },
+            sendStationPhotos: { type: 'boolean', description: 'Send the 3 food-station pictures (standard, Cart Station, Carnival Station) when she asks how the kiosks/stations look (rule 16o).' },
             sendThemePhotos: { type: 'string', description: 'Theme name (from the list in step 10) whose real party photos to send; empty if none.' },
             sendPackageCard: { type: 'string', enum: ['', 'spa', 'movie', 'bronze', 'silver', 'golden', 'giveaway'], description: 'One package card to send (script step 11); empty if none.' },
           } : {}),
@@ -521,7 +525,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
     let reply = '', escalate = '', who = 'customer', photos = false, themes = false, food = false, catalog = false; let themePhotos: string[] = []; let card = '';
     if (!out) return { who: 'customer', reply: '', escalate: '', links, photos: false, themes: false, food: false, catalog: false, themePhotos: [], card: '', aiFailed: true };
     if (out) {
-      try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); photos = opts.sell === true && j.sendPackagePhotos === true; themes = opts.sell === true && j.sendThemeList === true; food = opts.sell === true && j.sendFoodCatalog === true; catalog = opts.sell === true && j.sendFullCatalog === true; themePhotos = opts.sell === true ? themePhotoUrls(String(j.sendThemePhotos ?? '')) : []; card = opts.sell === true ? (PACKAGE_CARDS[String(j.sendPackageCard ?? '')] ?? '') : ''; }
+      try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); photos = opts.sell === true && j.sendPackagePhotos === true; themes = opts.sell === true && j.sendThemeList === true; food = opts.sell === true && j.sendFoodCatalog === true; catalog = opts.sell === true && j.sendFullCatalog === true; themePhotos = opts.sell === true ? (j.sendStationPhotos === true ? STATION_PHOTOS : themePhotoUrls(String(j.sendThemePhotos ?? ''))) : []; card = opts.sell === true ? (PACKAGE_CARDS[String(j.sendPackageCard ?? '')] ?? '') : ''; }
       catch { reply = ''; }
     }
     // Never send a booking link the system didn't make in this answer.
