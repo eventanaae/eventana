@@ -1,0 +1,106 @@
+import { pool } from '../db/pool.js';
+
+/**
+ * Owner, 8 Dec: «أي شيء ما عرفت ترد عليه تكتب لي أنا… وتتعلم من ردودها لما نعطيها انفورميشن».
+ * Every customer question Sheikha can't answer goes to Sheem (not Marsha), short, in lines (never one
+ * paragraph). Sheem answers by replying to that message (or starting with its number); Sheikha then
+ * answers the customer with it, and keeps the answer for every future customer.
+ */
+export async function ensureQuestions(): Promise<void> {
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_sheem_questions (
+    id BIGSERIAL PRIMARY KEY, phone TEXT NOT NULL, name TEXT, question TEXT NOT NULL, customer_text TEXT,
+    wa_message_id TEXT, sent_at TIMESTAMPTZ, answer TEXT, answered_at TIMESTAMPTZ, reply_sent TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+}
+
+export function questionText(n: number | string, phoneTap: string, name: string | null, customerText: string, need: string): string {
+  const said = customerText.replace(/\s+/g, ' ').trim().slice(0, 300);
+  return [
+    `❓ سؤال #${n} من كستمر`,
+    `${phoneTap}${name ? ` (${name})` : ''}`,
+    `كتبت: «${said}»`,
+    `ما عرفت: ${need.replace(/\s+/g, ' ').trim().slice(0, 300)}`,
+    'شو أرد عليها؟ ردي على هالرسالة 🤍',
+  ].join('\n');
+}
+
+/** Queue the question; it goes now (9 AM to 11 PM) or at 9 AM. */
+export async function askSheem(phone: string, customerText: string, need: string): Promise<void> {
+  await ensureQuestions();
+  // The same customer, still waiting on an earlier question in the last 6 hours: no second message.
+  const open = await pool.query(`SELECT 1 FROM ai_sheem_questions WHERE right(phone,9) = right($1,9) AND answered_at IS NULL AND created_at > now() - interval '6 hours' LIMIT 1`, [phone]);
+  if (open.rowCount) {
+    await pool.query(`UPDATE ai_sheem_questions SET customer_text = left(concat_ws(' / ', customer_text, $2::text), 600) WHERE id = (SELECT id FROM ai_sheem_questions WHERE right(phone,9) = right($1,9) AND answered_at IS NULL ORDER BY id DESC LIMIT 1)`, [phone, customerText]);
+    return;
+  }
+  const nm = await pool.query<{ name: string | null }>(`SELECT c.name FROM customers c WHERE right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = right($1,9) ORDER BY c.created_at DESC LIMIT 1`, [phone]).catch(() => ({ rows: [] as { name: string | null }[] }));
+  await pool.query(`INSERT INTO ai_sheem_questions (phone, name, question, customer_text) VALUES ($1,$2,$3,$4)`, [phone, nm.rows[0]?.name ?? null, need.slice(0, 600), customerText.slice(0, 600)]);
+  await sweepSheemQuestions();
+}
+
+let busy = false;
+export async function sweepSheemQuestions(): Promise<void> {
+  const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
+  if (h < 9 || h >= 23 || busy) return;
+  busy = true;
+  try {
+    await ensureQuestions();
+    const r = await pool.query<{ id: string; phone: string; name: string | null; question: string; customer_text: string | null }>(
+      `SELECT id, phone, name, question, customer_text FROM ai_sheem_questions WHERE sent_at IS NULL AND answered_at IS NULL AND created_at > now() - interval '2 days' ORDER BY id LIMIT 5`);
+    if (!r.rows.length) return;
+    const { tapNumber } = await import('./sheikha.js');
+    const { OWNER_PHONE } = await import('./owner.js');
+    const { sendWhatsAppText, sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
+    const { recordOutboundMessage } = await import('./whatsappLeads.js');
+    for (const q of r.rows) {
+      const text = questionText(q.id, tapNumber(q.phone), q.name, q.customer_text ?? '', q.question);
+      const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = right($1, 9) AND COALESCE(line,'') <> '0777' AND created_at > now() - interval '23 hours' LIMIT 1`, [OWNER_PHONE]).catch(() => ({ rows: [] }));
+      const s = open24.rows.length
+        ? await sendWhatsAppText({ to: OWNER_PHONE, body: text, fromStaff: true })
+        : await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['شيم', `شيخة: سؤال #${q.id}`, text.replace(/\s*\n+\s*/g, ' • ').slice(0, 900)], fromStaff: true });
+      if (!s.ok) break;
+      await pool.query(`UPDATE ai_sheem_questions SET sent_at = now(), wa_message_id = $2 WHERE id = $1`, [q.id, s.messageId ?? null]);
+      await recordOutboundMessage({ phone: OWNER_PHONE, body: text, messageId: s.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+    }
+  } finally { busy = false; }
+}
+
+/** Which open question an owner message answers: a reply to it, or «#12 …» / «12: …». */
+export async function questionFor(text: string, replyToId: string | null): Promise<{ id: string; phone: string; question: string; customer_text: string | null; answer: string } | null> {
+  await ensureQuestions();
+  let row: { id: string; phone: string; question: string; customer_text: string | null } | undefined;
+  let answer = String(text ?? '').trim();
+  if (replyToId) {
+    row = (await pool.query(`SELECT id, phone, question, customer_text FROM ai_sheem_questions WHERE wa_message_id = $1 AND answered_at IS NULL`, [replyToId])).rows[0];
+  }
+  if (!row) {
+    const m = answer.match(/^\s*(?:#|رقم\s*|سؤال\s*#?)?(\d{1,6})\s*[:：\-–]\s*([\s\S]+)$/) ?? answer.match(/^\s*#(\d{1,6})\s+([\s\S]+)$/);
+    if (m) {
+      row = (await pool.query(`SELECT id, phone, question, customer_text FROM ai_sheem_questions WHERE id = $1::bigint AND sent_at IS NOT NULL AND answered_at IS NULL`, [m[1]])).rows[0];
+      if (row) answer = m[2]!.trim();
+    }
+  }
+  return row && answer ? { ...row, answer } : null;
+}
+
+/** Owner's answers so far, for Sheikha's prompt: she reuses them with every customer. */
+export async function ownerAnswersText(): Promise<string> {
+  await ensureQuestions().catch(() => {});
+  const r = await pool.query<{ question: string; customer_text: string | null; answer: string }>(
+    `SELECT question, customer_text, answer FROM ai_sheem_questions WHERE answer IS NOT NULL ORDER BY answered_at DESC LIMIT 40`).catch(() => ({ rows: [] as never[] }));
+  if (!r.rows.length) return '';
+  return 'OWNER\'S ANSWERS TO QUESTIONS YOU COULD NOT ANSWER (Sheem, newest first). These are facts and policy: use them with every customer; they beat older examples:\n'
+    + r.rows.map((x) => `- Customer asked: «${(x.customer_text ?? '').slice(0, 160)}» (${x.question.slice(0, 120)}) → Sheem: «${x.answer.slice(0, 300)}»`).join('\n');
+}
+
+/** Sheem answered: Sheikha writes the customer's reply from it, sends it, and keeps it. One short line back. */
+export async function handleOwnerAnswer(q: { id: string; phone: string; answer: string }): Promise<string> {
+  await pool.query(`UPDATE ai_sheem_questions SET answer = $2, answered_at = now() WHERE id = $1`, [q.id, q.answer.slice(0, 1500)]);
+  const { replyOnRequest } = await import('./sheikhaCustomer.js');
+  const r = await replyOnRequest(q.phone, `Sheem (the owner) answered your question. Her answer: «${q.answer}». Answer the customer from it, warmly and correctly, in the customer's language. Don't copy it word for word if it doesn't read well; never add facts she didn't give.`).catch((e) => ({ ok: false, error: (e as Error).message } as { ok: boolean; sent?: string; error?: string }));
+  if (r.ok) {
+    await pool.query(`UPDATE ai_sheem_questions SET reply_sent = $2 WHERE id = $1`, [q.id, String(r.sent ?? '').slice(0, 1500)]);
+    return `✅ رديت عليها وحفظت المعلومة للمرات الياية`;
+  }
+  return `⚠️ حفظت المعلومة، بس ما قدرت أرد عليها: ${String(r.error ?? '').slice(0, 120)}`;
+}
