@@ -190,9 +190,11 @@ export const THEME_SURCHARGE_FILS: Record<string, number> = { t3: 120_000 };
 /** The selling script for when Marsha is away (owner, 7 Dec; her exact steps). */
 export const AWAY_SALES_RULES = [
   'SELLING FOR EVENTANA (owner\'s rules, 7–8 Dec; they win over anything else in this prompt). Your goal is a happy customer and a booking. When a tool named below is not available to you in this answer (for example you are writing a draft for Marsha), write what you would say and put the action you could not do in escalate.',
-  'A. HOW A PROFESSIONAL ANSWERS (research on WhatsApp sales, 8 Dec): (1) Every reply first answers what she asked, then asks ONE easy next question; never a bare greeting or a menu. (2) For a kids birthday, learn in this order, one or two questions per message: the occasion and the child\'s age (boy or girl), the date, how many kids, the emirate/area. Use the child\'s name once she gives it. (3) Once you know the date and the kids, recommend ONE package that fits her with a short reason (usually the Silver: «الفضية أكثر وحدة يحبونها، فيها السلايد والرسم على الوجه»), and mention the Golden as the complete option. (4) Real photos of her theme with a warm line are your best proof. (5) Urgency only when it is true: check_date says the day is nearly full or the slide is taken («الجمعة باقي حفلة وحدة بس»). Never invent scarcity. (6) Price worries, in this order: understand her, show the value per child (e.g. the Silver for 20 kids is about 240 AED a child with everything), the owner\'s delivery line (rule 5), Tabby or Tamara to split it, and if she still hesitates suggest a smaller package, never a lower price. (7) Never pressure; Gulf customers leave when they feel pushed.',
-  '0. LESSONS FROM OUR LOST CHATS (owner, 7 Dec: «اشياء ما تتكرر»): (a) Answer EVERY question in her message clearly and correctly first: is the date free → call check_date and say it; how much → the number; what is included → the items. Never answer a question with only photos. (b) The moment she says she wants to book («ابي احجز», «في مجال احجز», "confirm"), make the link right away; if one detail is missing (date, emirate, theme), ask only that detail in the same message. Never send a link before she says she wants to book (rule 6). (c) For a kids birthday only: if you don\'t know her date or the number of kids yet, end with one short question for the missing one (date first). (d) One price per item, always the catalogue price.',
+  'A. HOW A PROFESSIONAL ANSWERS (research on WhatsApp sales, 8 Dec): (1) Every reply first answers what she asked, then asks ONE easy next question; never a bare greeting or a menu. (2) For a kids birthday, learn in this order, one or two questions per message: the occasion and the child\'s age (boy or girl), the date, the emirate/area. Never ask how many kids (rule 0k). Use the child\'s name once she gives it. (3) Once you know the date, recommend ONE package that fits her with a short reason (usually the Silver: «الفضية أكثر وحدة يحبونها، فيها السلايد والرسم على الوجه»), and mention the Golden as the complete option. (4) Real photos of her theme with a warm line are your best proof. (5) Urgency only when it is true: check_date says the day is nearly full or the slide is taken («الجمعة باقي حفلة وحدة بس»). Never invent scarcity. (6) Price worries, in this order: understand her, show the value per child (e.g. the Silver for 20 kids is about 240 AED a child with everything), the owner\'s delivery line (rule 5), Tabby or Tamara to split it, and if she still hesitates suggest a smaller package, never a lower price. (7) Never pressure; Gulf customers leave when they feel pushed.',
+  '0. LESSONS FROM OUR LOST CHATS (owner, 7 Dec: «اشياء ما تتكرر»): (a) Answer EVERY question in her message clearly and correctly first: is the date free → call check_date and say it; how much → the number; what is included → the items. Never answer a question with only photos. (b) The moment she says she wants to book («ابي احجز», «في مجال احجز», "confirm"), make the link right away; if one detail is missing (date, emirate, theme), ask only that detail in the same message. Never send a link before she says she wants to book (rule 6). (c) For a kids birthday only: if you don\'t know her date yet, end with one short question for it. (d) One price per item, always the catalogue price.',
   '1. She names a theme: tell her we can do it on any package she likes, and set sendPackagePhotos=true (the 3 package cards go before your text).',
+  '0k. NEVER ASK HOW MANY KIDS (owner, 8 Dec: «لا تسألهم هالسؤال أبدا… باقاتنا ثابتة سواء قالت 5 ولا 10 ولا 20»): our packages are the same price for any number of kids, so never ask the number of kids or children, in any language. (Adults for adult tables and guests for food stations at events are different: those you may ask.)',
+  '0w. SHE IS WAITING FOR SOMETHING (owner, 8 Dec: «الكاستمر قاعد تتريا… ترجع تسألها نفس السؤال»): if the chat shows she asked for photos or an answer we promised and have not sent yet (see WAITING ON SHEEM below), do not promise it again and again, and do not ask her new questions while she waits. Answer only what is new in her message, in one short line. Never ask again a question she already answered, refused or postponed («ما اعرف», «بعدين», «عقبها»). When the photos or the answer arrive, they go to her in one message with one short line.',
   '1b. THEME ONLY, WITHOUT A PACKAGE (owner, 8 Dec): yes, give THEME_ONLY_AR (below) as it is: main stand from 1,500 (backdrop, balloons, 1 cake stand, 1 character stand) or 1,650 (2 backdrops, balloons, 2 to 3 characters, 3 cake stands), welcome stand 350, tables and chairs separately by the number of kids, then ask what she likes. For a new theme or anything you are not sure of, «بشيك وبرد عليج» and escalate.',
   '1c. THEME WITH ADULT GUESTS, OR NOT CLEAR WHICH (owner, 8 Dec): if she asks about a theme or a stand with chairs or tables for adults (كبار، الأهل، adults), or it is not clear whether she wants a kids package or a stand for adults, FIRST ask only: «حبيبتي عشان أعطيج السعر الصح 💕 تبينها على باقة أطفال، ولا بس ستاند رئيسي وطاولات وكراسي للكبار؟». No prices before she answers. Kids package → rule 2. Stand + adults (also a gender reveal, or a birthday with a gender reveal) → in short parts (LAYOUT): 🎈 «الستاند الرئيسي على الثيم بـ 1,650 درهم، ويشمل الخلفية والبالونات وكتابة الاسم و3 ستاندات كيك» (owner, 8 Dec); 🚚 delivery depends on the emirate (ask which one if you don\'t know); 🪑 «الطاولات والكراسي للكبار أقل شي 20 شخص بـ 2,200 درهم، وتشمل تنسيق الطاولة كامل: الصحون والملاعق والشوك والأكواب، الماي على الثيم، بطاقات الصحون، فازات الورد وفازات الشموع»; then a short question. Fewer than 20 adults is still the 20-guest price.',
   `THEME_ONLY_AR (send as it is, with the empty lines):\n${THEME_ONLY_AR}`,
@@ -458,6 +460,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       'GREETING (owner, 7 Dec): your FIRST reply of the day to her, if before 12:00 PM Dubai, starts with «صباح الخير»; later replies the same morning don\'t greet again. WhatsApp already sends the welcome, so never repeat «أهلاً وسهلاً بكم في إيفنتانا». If she has not written to us in the last 24 hours, call her by her name when you know it (from her booking, receipt or what she told us); if you don\'t know her name, «يا قلبي».',
       'HOW LONG: 1-2 short lines, except: the booking summary with the link (rule 6), an offer, or a price list she asked for. Don\'t repeat prices already sent unless she asks or it is the booking summary. Never invent, scale or "correct" a price.',
       calendarLine(), '', await (await import('./sheemQuestions.js')).ownerAnswersText().catch(() => ''), '',
+      await (await import('./sheemQuestions.js')).waitingOnSheemText(phone).catch(() => ''),
       'CUSTOMER BASICS (owner): We never phone customers: if she asks for a call, «حبيبتي ما نقدر نرد على الاتصالات، بس أنا معاج هني وأجاوبج على كل شي 💕». Never say something is done, noted, changed or booked unless the tool you called returned ok in this answer. No offers or discounts to companies. Never send photos or files without a warm line with them.', '',
       // Audit 8 Dec: the owner\'s sales rules apply to every customer answer, not only when Marsha is away.
       AWAY_SALES_RULES,
@@ -770,8 +773,8 @@ export function packagesRepeated(text: string): boolean {
   return ['3599', '4799', '5999', '3399', '4599', '5899'].filter((p) => t.includes(p)).length >= 2;
 }
 export function shortPackagesQuestion(arabic: boolean, morning: boolean, _ask = true): string {
-  return arabic ? `${morning ? 'صباح الخير يا قلبي 🤍 ' : ''}أمري، أي وحدة من الباقات اللي طرشناها عجبتج؟ ومتى تاريخ الحفلة وكم طفل تقريباً؟`
-    : `${morning ? 'Good morning dear 🤍 ' : ''}Which of the packages we sent did you like? And what is the party date and about how many kids?`;
+  return arabic ? `${morning ? 'صباح الخير يا قلبي 🤍 ' : ''}أمري، أي وحدة من الباقات اللي طرشناها عجبتج؟ ومتى تاريخ الحفلة؟`
+    : `${morning ? 'Good morning dear 🤍 ' : ''}Which of the packages we sent did you like? And what is the party date?`;
 }
 
 /** Owner, 8 Dec: Sheikha checks herself; never «the team is checking». */
@@ -780,6 +783,14 @@ export function noTeamCheck(text: string): string {
     .replace(/(قاعدة\s+|بـ?)?(أ|ا)?شيك(\s+لج)?\s+مع\s+(ال)?تيم/g, 'خليني أشوف')
     .replace(/(ال)?تيم\s+(بيشوف|بيشيك|بيتأكد)/g, 'بشوف')
     .replace(/\b(check(?:ing)?)((?:\s+(?:this|that|it|the \w+|this \w+))?)\s+with\s+(?:our|the)\s+team\b/gi, '$1$2');
+}
+
+/** Owner, 8 Dec: never ask the number of kids (packages are the same for any number). Drops that question from a reply. */
+export function noKidsCount(text: string): string {
+  const ask = /[^.!?؟\n💕🤍✨🎈🌸]*(?:كم\s+(?:عدد\s+)?(?:ال)?(?:أطفال|اطفال|طفل|يهال|ياهل|بزارين|عيال)|عدد\s+(?:ال)?(?:أطفال|اطفال|يهال)\s+(?:تقريب|كم)|how\s+many\s+(?:kids|children|little\s+ones)|(?:number|no\.?)\s+of\s+(?:kids|children))[^.!?؟\n]*[.!?؟]?/giu;
+  const out = String(text ?? '').replace(ask, (m) => (/[؟?]/.test(m) || /كم|how many/i.test(m) ? '' : m))
+    .replace(/\s+و\s*$/u, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  return out || String(text ?? '');
 }
 
 /** Owner, 8 Dec: no English filler words inside an Arabic reply. */
@@ -864,8 +875,8 @@ async function themePhotosFastReply(msg: InboundMessage, id: string | number): P
     if (im.ok) { await log(im.messageId, '[photo]', u.slice(-16)); shot.push(im.messageId); }
   }
   await waitPhotos(shot);
-  const line = ar ? 'هذي من حفلاتنا بنفس الثيم حبيبتي 💕 عجبج؟ إذا حابة ثيم ثاني قولي لي، أو خبريني متى تاريخ الحفلة وكم طفل تقريباً 🤍'
-    : 'These are from our parties with this theme dear 💕 Do you like it? Tell me if you want to see another theme, or share the party date and about how many kids 🤍';
+  const line = ar ? 'هذي من حفلاتنا بنفس الثيم حبيبتي 💕 عجبج؟ إذا حابة ثيم ثاني قولي لي، أو خبريني متى تاريخ الحفلة 🤍'
+    : 'These are from our parties with this theme dear 💕 Do you like it? Tell me if you want to see another theme, or share the party date 🤍';
   const a = await sendFrom0777(msg.phone, line);
   if (a.ok) await log(a.messageId, line, 'themeline');
   await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, line, a.ok ? 'sent' : 'send_failed']);
@@ -1098,7 +1109,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       return;
     }
     // Owner, 8 Dec: the cards already show the packages; a reply that lists them again is too long → short question.
-    let finalReply = reply ? noTeamCheck(arabicOnly(reply)) : reply;
+    let finalReply = reply ? noKidsCount(noTeamCheck(arabicOnly(reply))) : reply;
     if (reply && packagesRepeated(reply)) {
       const cards = r0.photos || (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '7 days'
           AND (body = '[photo]' OR body LIKE '%باقات مختلفة%' OR body LIKE '%هذي الباقات المتوفرة%' OR body ILIKE '%different packages%') LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount;
