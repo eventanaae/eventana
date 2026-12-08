@@ -9,7 +9,13 @@
 import { config } from '../config.js';
 import { pool } from '../db/pool.js';
 import { sendWhatsAppImage, sendWhatsAppTemplate, sendWhatsAppText, type InboundMessage } from '../integrations/whatsapp.js';
-import { nextMorning, nextSlot, quietHours } from './customerQueue.js';
+import { nextMorning, nextSlot } from './customerQueue.js';
+
+/** Owner, 8 Dec: suppliers are messaged from 10 AM to 11 PM Dubai at most. */
+export function quietHours(now = new Date()): boolean {
+  const h = new Date(now.getTime() + 4 * 3600 * 1000).getUTCHours();
+  return h < 10 || h >= 23;
+}
 import { recordOutboundMessage } from './whatsappLeads.js';
 
 export const SUPPLIER_TEMPLATE = 'supplier_inquiry';
@@ -106,11 +112,11 @@ async function usedByDay(): Promise<Record<string, number>> {
 }
 
 /** Send the template now; the photos wait (pending_photos) until the supplier replies. */
-async function sendSupplierNow(to: string, name: string, need: string, photos: string[]): Promise<{ ok: boolean; error?: string }> {
+async function sendSupplierNow(to: string, name: string, need: string, photos: string[], ignoreLimit = false): Promise<{ ok: boolean; error?: string }> {
   await ensureSupplierTables();
   const today = await pool.query<{ n: number }>(
     `SELECT count(*)::int AS n FROM ai_suppliers WHERE (last_sent_at AT TIME ZONE 'Asia/Dubai')::date = (now() AT TIME ZONE 'Asia/Dubai')::date`);
-  if ((today.rows[0]?.n ?? 0) >= SUPPLIER_DAILY_LIMIT) return { ok: false, error: 'daily_limit' };
+  if (!ignoreLimit && (today.rows[0]?.n ?? 0) >= SUPPLIER_DAILY_LIMIT) return { ok: false, error: 'daily_limit' };
   // Owner, 7 Dec: from 0777 once its supplier template is approved, so the chat shows on the company phone.
   const d = await import('../integrations/d360.js');
   const on0777 = await d.supplier0777Ready().catch(() => false);
@@ -135,12 +141,12 @@ async function sendSupplierNow(to: string, name: string, need: string, photos: s
 const cleanNeed = (need: string) => String(need ?? '').replace(/\s*\n+\s*/g, ' ').trim().slice(0, 300);
 
 /** Open a chat with a supplier right now (still within the daily limit). */
-export async function messageSupplier(phone: string, name: string, need: string, photos: string[] = []): Promise<{ ok: boolean; error?: string }> {
+export async function messageSupplier(phone: string, name: string, need: string, photos: string[] = [], ignoreLimit = false): Promise<{ ok: boolean; error?: string }> {
   const to = e164(phone);
   if (!to) return { ok: false, error: 'bad_phone' };
   const n = cleanNeed(need);
   if (!n) return { ok: false, error: 'need_required' };
-  return sendSupplierNow(to, name, n, photos);
+  return sendSupplierNow(to, name, n, photos, ignoreLimit);
 }
 
 export type SupplierResult = {

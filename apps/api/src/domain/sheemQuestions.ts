@@ -48,8 +48,24 @@ export async function waitingOnSheemText(phone: string): Promise<string> {
   return `WAITING ON SHEEM (rule 0w): ${q.mins} minutes ago you asked Sheem «${q.question.slice(0, 200)}» for this customer and she has not answered yet. You already told the customer you will get back to her: don't promise it again or say «بعد شوي» again. Answer only what is new in her message; if she only waits or repeats the request, one short warm line like «أكيد حبيبتي، أول ما توصلني بطرشها لج 💕» and no question.`;
 }
 
+/** A holding line («خليني أشوف وبرد عليج») is not an answer. */
+export const HOLDING_SQL = `(خليني أشوف|أشيك|اشيك|بشوف|بطرش.{0,40}(بعد شوي|على طول|shortly)|shortly|get back to you|let me check|checking with|escalated)`;
+/**
+ * Owner, 8 Dec (Shamma listed 4 customers as waiting who already had their answer): a question is
+ * closed once the customer got a real answer in the chat (photos, or a message that is not a holding line).
+ * The answer column stays empty, so nothing is learned from it.
+ */
+export async function closeAnsweredInChat(): Promise<number> {
+  await ensureQuestions();
+  const r = await pool.query(`UPDATE ai_sheem_questions q SET answered_at = now(), reply_sent = '(answered in the chat)'
+    WHERE q.answered_at IS NULL AND EXISTS (SELECT 1 FROM whatsapp_messages w WHERE right(w.phone,9) = right(q.phone,9) AND w.direction = 'out'
+      AND w.created_at > q.created_at + interval '1 minute' AND (w.body = '[photo]' OR COALESCE(w.body,'') !~* '${HOLDING_SQL}'))`);
+  return r.rowCount ?? 0;
+}
+
 let busy = false;
 export async function sweepSheemQuestions(): Promise<void> {
+  await closeAnsweredInChat().catch(() => {});
   const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
   if (h < 9 || h >= 23 || busy) return;
   busy = true;
@@ -123,6 +139,7 @@ export async function handleOwnerAnswer(q: { id: string; phone: string; answer: 
  */
 export async function waitingCustomersText(): Promise<string> {
   await ensureQuestions().catch(() => {});
+  await closeAnsweredInChat().catch(() => {});
   const { OWNER_PHONE } = await import('./owner.js');
   const r = await pool.query<{ body: string; at: string }>(`SELECT body, to_char(created_at AT TIME ZONE 'Asia/Dubai','HH12:MI AM') at FROM whatsapp_messages
       WHERE right(phone,9) = right($1,9) AND direction = 'out' AND created_at > now() - interval '24 hours'
@@ -133,7 +150,10 @@ export async function waitingCustomersText(): Promise<string> {
     const ph = (m.body.match(/\+?971[\s\d]{9,13}/)?.[0] ?? '').replace(/\D/g, '');
     if (!ph || seen.has(ph.slice(-9))) continue;
     seen.add(ph.slice(-9));
-    const answered = await pool.query(`SELECT 1 FROM ai_sheem_questions WHERE right(phone,9) = $1 AND answered_at > now() - interval '24 hours' LIMIT 1`, [ph.slice(-9)]).catch(() => ({ rowCount: 0 }));
+    const answered = await pool.query(`SELECT 1 FROM ai_sheem_questions WHERE right(phone,9) = $1 AND answered_at > now() - interval '24 hours'
+      UNION ALL SELECT 1 FROM whatsapp_messages w WHERE right(w.phone,9) = $1 AND w.direction = 'out' AND w.created_at > now() - interval '24 hours'
+        AND w.created_at > (SELECT max(created_at) FROM whatsapp_messages o WHERE right(o.phone,9) = right($2,9) AND o.direction = 'out' AND (o.body LIKE '%زبونة تحتاج رد%' OR o.body LIKE '❓ سؤال #%') AND regexp_replace(o.body,'\D','','g') LIKE '%' || $3 || '%')
+        AND (w.body = '[photo]' OR COALESCE(w.body,'') !~* '${HOLDING_SQL}') LIMIT 1`, [ph.slice(-9), OWNER_PHONE, ph.slice(-9)]).catch(() => ({ rowCount: 0 }));
     if (answered.rowCount) continue;
     lines.push(`+${ph} (${m.at}): ${m.body.replace(/\s+/g, ' ').slice(0, 220)}`);
   }

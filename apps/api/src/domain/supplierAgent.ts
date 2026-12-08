@@ -17,6 +17,9 @@ async function ensure(): Promise<void> {
   if (ready) return;
   await pool.query(`ALTER TABLE ai_suppliers ADD COLUMN IF NOT EXISTS brief TEXT`).catch(() => {});
   await pool.query(`ALTER TABLE ai_suppliers ADD COLUMN IF NOT EXISTS line TEXT`).catch(() => {});
+  await pool.query(`ALTER TABLE ai_suppliers ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ`).catch(() => {});
+  // Owner, 8 Dec («ما ابغى ال 3D… خلا تنسى هذا الموضوع»): the 3D printer request is closed.
+  await pool.query(`UPDATE ai_suppliers SET closed_at = now() WHERE closed_at IS NULL AND need ILIKE '%Bambu Lab%' AND created_at < '2026-12-09'`).catch(() => {});
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_supplier_notes (
     id BIGSERIAL PRIMARY KEY, phone TEXT NOT NULL, name TEXT, kind TEXT NOT NULL, text TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
@@ -102,7 +105,7 @@ export async function handleSupplierMessage(phone: string, name: string): Promis
     await ensure();
     await new Promise((ok) => setTimeout(ok, 20000));
     const s = await pool.query<{ phone: string; need: string; brief: string | null; line: string | null }>(
-      `SELECT phone, need, brief, line FROM ai_suppliers WHERE right(phone, 9) = $1 LIMIT 1`, [k]);
+      `SELECT phone, need, brief, line FROM ai_suppliers WHERE right(phone, 9) = $1 AND closed_at IS NULL LIMIT 1`, [k]);
     const row = s.rows[0];
     if (!row) return;
     // Suppliers sent later from the queue share the brief of the same request.
@@ -154,7 +157,7 @@ export async function sweepSupplierUpdate(now = new Date()): Promise<boolean> {
   if (done.rowCount) return false;
   const sup = await pool.query<{ phone: string; name: string; need: string; replied: boolean }>(
     `SELECT s.phone, s.name, s.need, EXISTS (SELECT 1 FROM whatsapp_messages w WHERE right(w.phone, 9) = right(s.phone, 9) AND w.direction = 'in' AND w.created_at > s.last_sent_at) AS replied
-       FROM ai_suppliers s WHERE s.last_sent_at > now() - interval '2 days' ORDER BY s.need, s.name`);
+       FROM ai_suppliers s WHERE s.last_sent_at > now() - interval '2 days' AND s.closed_at IS NULL ORDER BY s.need, s.name`);
   if (!sup.rowCount) return false;
   const notes = await pool.query<{ phone: string; kind: string; text: string }>(
     `SELECT DISTINCT ON (right(phone, 9), kind) phone, kind, text FROM ai_supplier_notes WHERE created_at > now() - interval '2 days'
@@ -178,20 +181,20 @@ export async function sweepSupplierUpdate(now = new Date()): Promise<boolean> {
 }
 
 /** Owner, 8 Dec: «ترجع تكلمهم من رقم 777… وتسوي فولو أب معاهم لو ما ردوا». */
-export const SUPPLIER_FOLLOWUP_ASK = 'They have not answered our last message for more than a day. Write ONE short, polite follow-up that reminds them what we need and asks only for what is still missing (is it available, the price incl. VAT, how soon). Never repeat a question they already answered. Never write internal notes such as "no order, no payment".';
+export const SUPPLIER_FOLLOWUP_ASK = 'They have not answered our last message for more than 12 hours. Write ONE short, polite follow-up that reminds them what we need and asks only for what is still missing (is it available, the price incl. VAT, how soon). Never repeat a question they already answered. Never write internal notes such as "no order, no payment".';
 const FOLLOWUP_MAX = 2;
 /** The request as the supplier may read it: Marsha's internal notes stay out. */
 export const outwardNeed = (need: string) => String(need ?? '').replace(/\s*No order,? no payment\.?/gi, '').trim();
 
 /**
- * Every tick, 10 AM–6 PM Dubai: suppliers asked in the last 7 days who have no price yet.
+ * Every tick, 10 AM–11 PM Dubai: suppliers asked in the last 7 days who have no price yet.
  * Never reached on 0777 (only the old notification number) → the 0777 inquiry (daily limit and queue apply).
- * Our message unanswered for 24 hours → one follow-up (at most 2): a smart free message while their 0777 chat
+ * Our message unanswered for 12 hours → one follow-up (at most 2): a smart free message while their 0777 chat
  * is open, else the 0777 inquiry template again.
  */
 export async function sweepSupplierFollowUps(now = new Date()): Promise<number> {
-  const h = new Date(now.getTime() + 4 * 3600 * 1000).getUTCHours();
-  if (h < 10 || h >= 18) return 0;
+  const { quietHours } = await import('./suppliers.js');
+  if (quietHours(now)) return 0;
   if (!(await supplierAutoOn())) return 0;
   await ensure();
   const d360 = await import('../integrations/d360.js');
@@ -206,11 +209,11 @@ export async function sweepSupplierFollowUps(now = new Date()): Promise<number> 
       (SELECT count(*)::int FROM ai_supplier_notes n WHERE right(n.phone,9) = right(s.phone,9) AND n.kind = 'followup' AND n.created_at > now() - interval '7 days') AS fups,
       (SELECT max(created_at) FROM ai_supplier_notes n WHERE right(n.phone,9) = right(s.phone,9) AND n.kind = 'followup') AS "lastFup",
       (SELECT n.text FROM ai_supplier_notes n WHERE right(n.phone,9) = right(s.phone,9) AND n.kind = 'status' ORDER BY n.created_at DESC LIMIT 1) AS status
-    FROM ai_suppliers s WHERE s.last_sent_at > now() - interval '7 days'
+    FROM ai_suppliers s WHERE s.last_sent_at > now() - interval '7 days' AND s.closed_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM ai_supplier_notes n WHERE right(n.phone,9) = right(s.phone,9) AND n.kind = 'quote' AND n.created_at > s.last_sent_at - interval '1 day')
     ORDER BY s.last_sent_at LIMIT 40`);
-  const { contactSupplier } = await import('./suppliers.js');
-  const DAY = 24 * 3600 * 1000;
+  const { messageSupplier } = await import('./suppliers.js');
+  const WAIT = 12 * 3600 * 1000; // owner, 8 Dec: follow up after 12 hours
   let n = 0, templates = 0;
   for (const s of rows.rows) {
     if (n >= 10) break;
@@ -219,14 +222,16 @@ export async function sweepSupplierFollowUps(now = new Date()): Promise<number> 
     // Never reached from 0777: start the chat there (photos go once they reply).
     if (!s.out777) {
       if (s.fups > 0) continue; // already sent or waiting in the queue
-      const r = await contactSupplier({ phone: s.phone, name: s.name, need: outwardNeed(s.need), photos: s.photos ?? [] }, now);
-      if (r.ok) { await note('followup', `0777 inquiry ${r.status === 'sent' ? 'sent' : 'queued'}`); n++; }
+      // Owner, 8 Dec («خلي أطرش لهم الحين»): they were already asked once, so the daily new-chat limit doesn't hold them back.
+      const r = await messageSupplier(s.phone, s.name, outwardNeed(s.need), s.photos ?? [], true);
+      if (r.ok) { await note('followup', '0777 inquiry sent'); n++; }
+      else await note('send_failed', `0777 inquiry: ${r.error ?? 'failed'}`);
       continue;
     }
     const last = s.lastOut ? new Date(s.lastOut).getTime() : 0;
     if (s.lastIn && new Date(s.lastIn).getTime() > last) continue; // they wrote last: the agent answers them
-    if (now.getTime() - last < DAY || s.fups >= FOLLOWUP_MAX) continue;
-    if (s.lastFup && now.getTime() - new Date(s.lastFup).getTime() < DAY) continue;
+    if (now.getTime() - last < WAIT || s.fups >= FOLLOWUP_MAX) continue;
+    if (s.lastFup && now.getTime() - new Date(s.lastFup).getTime() < WAIT) continue;
     const open = s.in777 && now.getTime() - new Date(s.in777).getTime() < 23 * 3600 * 1000;
     let r: { ok: boolean; messageId?: string; error?: string }, body = '';
     if (open) {
