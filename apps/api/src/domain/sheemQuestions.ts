@@ -49,7 +49,7 @@ export async function waitingOnSheemText(phone: string): Promise<string> {
 }
 
 /** A holding line («خليني أشوف وبرد عليج») is not an answer. */
-export const HOLDING_SQL = `(خليني أشوف|أشيك|اشيك|بشوف|بطرش.{0,40}(بعد شوي|على طول|shortly)|shortly|get back to you|let me check|checking with|escalated)`;
+export const HOLDING_SQL = `(خليني أشوف|أشيك|اشيك|بشوف|بطرش.{0,40}(بعد شوي|على طول|shortly)|shortly|get back to you|let me check|checking with|escalated|the moment I have|as soon as I have|أول ما توصلني|أول ما يوصلني)`;
 /**
  * Owner, 8 Dec (Shamma listed 4 customers as waiting who already had their answer): a question is
  * closed once the customer got a real answer in the chat (photos, or a message that is not a holding line).
