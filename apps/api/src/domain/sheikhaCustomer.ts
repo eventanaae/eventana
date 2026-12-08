@@ -730,11 +730,11 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
 }
 
 /** Owner, 8 Dec (Salama): she answered our question with «لا» → close politely, no AI. */
-const DECLINE_RE = /(^|[\s،,.!])(لا+ء?|لأ|no+|nope|nah|no thanks?|ما ?ن?بي|ما ?ابي|ما ?أبي|مب لازم|ما يحتاج|ماله داعي|ما له داعي|not needed|no need)(?=$|[\s،,.!])/i;
+export const DECLINE_RE = /(^|[\s،,.!])(لا+ء?|لأ|no+|nope|nah|no thanks?|ما ?ن?بي|ما ?ابي|ما ?أبي|مب لازم|ما يحتاج|ماله داعي|ما له داعي|not needed|no need)(?=$|[\s،,.!])/i;
 const NEGATED_WANT_RE = /(ما|مب|مو|مش|don'?t|do not)\s*(ن|ا|أ)?(بي|بغى|حتاج|want|need)\S*/gi;
 const STILL_ASKING_RE = /[?؟]|(^|\s)(كم|بكم|متى|وين|شو|ليش|هل|كيف|ابي|أبي|ابغى|نبي|نبغى|بدال|بدل|غير|سعر|how|what|when|where|why|price|instead|want|can you|could you)(?=$|\s)/i;
 // Owner, 8 Dec (Wafaa: «أسعاركم وايد غاليه / شكرا»): she is leaving → close kindly, the door open.
-const GOODBYE_RE = /غالي|غاليه|غالية|غاليين|expensive|pricey|(over|out of) (our|my|the) budget|ميزانيت|بنفكر|بفكر|بشاور|نشاور|we'?ll think|will think|think about it|maybe later|مرة ثانية|مره ثانيه|المرة الياية|المره اليايه|بعدين نتواصل|next time/i;
+export const GOODBYE_RE = /غالي|غاليه|غالية|غاليين|expensive|pricey|(over|out of) (our|my|the) budget|ميزانيت|بنفكر|بفكر|بشاور|نشاور|we'?ll think|will think|think about it|maybe later|مرة ثانية|مره ثانيه|المرة الياية|المره اليايه|بعدين نتواصل|next time/i;
 export function closeKind(texts: string[]): 'decline' | 'goodbye' | null {
   const all = texts.join(' \n ').trim();
   if (!all || all.split(/\s+/).length > 25) return null;
