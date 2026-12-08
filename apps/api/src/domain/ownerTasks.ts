@@ -136,9 +136,8 @@ export async function sendOwner(headline: string, details: string): Promise<bool
   const { sendWhatsAppText, sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
   const { OWNER_PHONE } = await import('./owner.js');
   const one = (x: string) => x.replace(/\s*\n+\s*/g, ' • ').trim();
-  const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = '566069616'
-      AND created_at > now() - interval '23 hours' LIMIT 1`).catch(() => ({ rows: [] }));
-  const r = open24.rows.length
+  const { mainLineWindowOpen } = await import('./ownerWindow.js');
+  const r = (await mainLineWindowOpen(OWNER_PHONE))
     ? await sendWhatsAppText({ to: OWNER_PHONE, body: `${headline}\n${details}`, fromStaff: true })
     : await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['شيم', one(headline), one(details)], fromStaff: true });
   if (!r.ok) { console.error('[owner-tasks] send failed:', r.error ?? 'unknown'); return false; }
