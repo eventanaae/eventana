@@ -384,6 +384,11 @@ export async function processDelivery(
   // so this fires once — and Meta de-duplicates on the order id regardless.
   if (outcome === 'accepted' && paidNow) {
     void reportPurchaseToMeta(payment.order_id);
+    // Owner, 8 Dec: Sheikha thanks the customer she sent the link to (receipt by email, WhatsApp confirmation).
+    if (newBooking || addonBooking) {
+      const orderId = payment.order_id, addon = addonBooking;
+      void import('./paidThanks.js').then(({ sendPaidThanks }) => sendPaidThanks(orderId, addon)).catch(() => {});
+    }
   }
 
   // Collect the BNPL funds: capture the authorisation now that the booking is
