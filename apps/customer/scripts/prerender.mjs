@@ -409,6 +409,14 @@ if (!shell.includes('<html lang="en">')) {
 const LANGS = ['en', 'ar'];
 
 /**
+ * Short links to standalone pages in public/. `_redirects` (Netlify format)
+ * lists them, but Render ignores that file and its catch-all rewrite answers
+ * /rec and /hatta-festival with the home document. Until the same rules exist
+ * as Render redirects, the inline script below sends them on.
+ */
+const SHORT_LINKS = { rec: '/rec.html', 'hatta-festival': '/hatta-festival.html' };
+
+/**
  * Slashless-URL fix, run inline before the app bundle.
  *
  * Render answers /kids-birthday (no slash) with the home document through its
@@ -423,8 +431,9 @@ const LANGS = ['en', 'ar'];
 const redirectScript = () => {
   const slugs = JSON.stringify(pages.map((p) => p.slug));
   return (
-    `<script>(function(){try{var S=${slugs},p=location.pathname,` +
+    `<script>(function(){try{var S=${slugs},R=${JSON.stringify(SHORT_LINKS)},p=location.pathname,` +
     `l=p.toLowerCase().replace(/\\/index\\.html$/,'').replace(/^\\/+|\\/+$/g,''),a=0;` +
+    `if(Object.prototype.hasOwnProperty.call(R,l)){location.replace(R[l]+location.search+location.hash);return}` +
     `if(l==='ar'){a=1;l=''}else if(l.indexOf('ar/')===0){a=1;l=l.slice(3)}` +
     `if(l&&S.indexOf(l)<0)return;if(!l&&!a)return;` +
     `var t='/'+(a?'ar/':'')+(l?l+'/':'');` +
