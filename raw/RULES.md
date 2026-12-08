@@ -86,6 +86,12 @@ By topic. Newest wins; replaced lines stay as «superseded» notes.
   9. Ad budget: the owner allows raising it per the ads expert's (Hamdan's) evidence-based recommendation. Hamdan decides within his documented criteria (measured cost per booking, operations capacity confirmed by Marsha/Sheikha) and Shamma informs the owner in one line before the change takes effect.
 
 ### Marketing / Instagram
+- META ADS (owner, 8 Dec, replaces the 2,000 AED monthly cap, «Instagram only» and any rule below that differs):
+  1. Daily budget is never below 75 AED (owner: «60 درهم ما قاعد يجيب لنا شيء»). Set 8 Dec. Going above 75 still needs her yes.
+  2. Targeting = the setup that brought customers (Nov: 7.9 AED per chat vs 11.7 Instagram-only): women 18–65, UAE, Advantage+ audience ON, automatic placements (Facebook + Instagram). Never narrow it back without her yes.
+  3. No ad is paused or replaced before 3 days AND 60 AED.
+  4. The campaign and ad set end date stay at least 14 days ahead (the 30 Nov end date stopped the ads 1–5 Dec).
+  5. A day with 0 ad spend is reported to her the same day, with the reason.
 - [SUPERSEDED FOR REELS by the 5 Dec rule: every REEL is shown to Sheem and approved before posting; stories keep auto-posting] INSTAGRAM POSTING NEEDS NO DAILY APPROVAL (owner, 30 Nov: «لما اربط انستغرام ما تطلبون كل يوم مني موافقة عشان تسوون شير»): stories and reels are posted by the team on schedule (Kafu decides the reel, Mahra the stories, Saeed checks them). Never ask Sheem to approve a post. Only new AI spend, ad budget increases and theme changes still need her yes.
 - Instagram + Meta ads (owner, 28 Nov): run them from the main chat's connectors / Chrome where it's logged in. NO Windsor API-key form. Scheduled Instagram/ads jobs stay on the existing connector-based tasks until a cloud route exists without a new key.
 - B2B outreach ON, «مطر» runs it (owner, 28 Nov) (superseded 29 Nov: see B2B OFF)
