@@ -789,7 +789,7 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
             const r = await replyOnRequest(String(act.phone), String(act.hint ?? ''));
             if (r.ok) customerSends++;
             if (!r.ok) sendResults.push({ phone: String(act.phone), name: '', ok: false });
-            reply = `${reply}\n\n${r.ok ? `✅ Sent to the customer ending ${String(act.phone).replace(/\D/g, '').slice(-4)}:\n"${r.sent}"` : `I didn't send anything: ${r.error}`}`.trim();
+            reply = `${reply}\n\n${r.ok ? `✅ Sent to the customer ending ${String(act.phone).replace(/\D/g, '').slice(-4)}` : `I didn't send anything: ${r.error}`}`.trim();
             return;
           }
           if (act?.type === 'send_photos' && act?.phone) {
@@ -1002,7 +1002,8 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
       const intro = reply.split('\n').find((l) => l.trim() && !/sent|contacted|✅/i.test(l)) ?? '';
       reply = [
         intro.trim(),
-        okL.length ? `✅ Sent (${okL.length}):\n${okL.map((x) => `• ${x.name ? x.name + ' ' : ''}${link(x.phone)}`).join('\n')}` : '',
+        // Owner, 8 Dec: one short line, not a list of every customer.
+        okL.length ? `✅ Sent (${okL.length})` : '',
         later.length ? `⏰ Not sent yet (${later.length}), scheduled. I'll tell you when it goes:\n${later.map((x) => `• ${x.name ? x.name + ' ' : ''}${link(x.phone)}: ${x.queuedAt}`).join('\n')}` : '',
         no24.length ? `🚫 Not sent (${no24.length}): they haven't written to us in the last 24 hours, so WhatsApp blocks a normal message:\n${no24.map((x) => `• ${x.name ? x.name + ' ' : ''}${link(x.phone)}`).join('\n')}\nPlease message them yourself from the phone (owner rule: we don't phone customers).` : '',
         bad.length ? `❌ Not sent (${bad.length}), WhatsApp blocked it for a moment:\n${bad.map((x) => `• ${x.name ? x.name + ' ' : ''}${link(x.phone)}`).join('\n')}\nSay "send again" and I'll retry.` : '',
