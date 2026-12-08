@@ -170,6 +170,17 @@ export async function queueOwnerDigest(headline: string, details: string): Promi
   await pool.query(`INSERT INTO ai_owner_digest (headline, details) VALUES ($1, $2)`, [headline.slice(0, 120), details.slice(0, 1200)]);
 }
 
+/** Owner, 8 Dec: report pages (links) made for her go into Shamma's daily WhatsApp copy. */
+export async function addReportLink(title: string, url: string): Promise<void> {
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_report_links (id SERIAL PRIMARY KEY, title TEXT NOT NULL, url TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await pool.query(`INSERT INTO ai_report_links (title, url) VALUES ($1, $2)`, [title.slice(0, 120), url.slice(0, 500)]);
+}
+export async function listReportLinks(hours = 24): Promise<Array<{ title: string; url: string }>> {
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_report_links (id SERIAL PRIMARY KEY, title TEXT NOT NULL, url TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  const r = await pool.query<{ title: string; url: string }>(`SELECT DISTINCT ON (url) title, url FROM ai_report_links WHERE created_at > now() - ($1 || ' hours')::interval ORDER BY url, id DESC`, [String(hours)]);
+  return r.rows.slice(0, 8);
+}
+
 async function notifyResult(_id: number): Promise<boolean> {
   return false; // results are sent in the daily digest (sweepOwnerTasks), never one by one
 }

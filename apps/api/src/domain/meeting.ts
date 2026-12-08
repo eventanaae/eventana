@@ -85,3 +85,39 @@ export async function takeMeetingReplies(items: Array<{ id: string; text: string
   }
   return n;
 }
+
+/**
+ * Owner, 8 Dec («أنا مو كل يوم أسوي الاجتماع… شمة ما تطرش لي نسخ… ولا تطرش اللينكات»):
+ * every day at 6:00 PM Dubai Shamma sends her a WhatsApp copy of today's meeting:
+ * what was done, what is in progress, her questions, and the links to any report made
+ * today (Artifact pages). Once a day; built now if the 5:30 meeting didn't run.
+ */
+export function meetingCopyText(m: { done: string[]; doing: string[]; ask: string[] }, links: Array<{ title: string; url: string }>): string {
+  const part = (head: string, icon: string, xs: string[]) => (xs.length ? [head, ...xs.map((x) => `${icon} ${x}`)].join('\n') : '');
+  return [
+    '📋 نسخة اجتماع اليوم من شمّا',
+    part('✅ خلص:', '🔸', m.done),
+    part('🔄 شغالين عليه:', '🔸', m.doing),
+    part('❓ يحتاج ردج:', '👈', m.ask),
+    links.length ? ['📎 التقارير:', ...links.map((l) => `🔗 ${l.title}: ${l.url}`)].join('\n') : '',
+  ].filter(Boolean).join('\n\n');
+}
+
+export async function sweepMeetingCopy(nowMs = Date.now()): Promise<boolean> {
+  const now = new Date(nowMs + 4 * 3600 * 1000);
+  if (now.getUTCHours() < 18 || now.getUTCHours() >= 21) return false;
+  const day = now.toISOString().slice(0, 10);
+  const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`meeting_copy_${day}`]).catch(() => ({ rowCount: 0 }));
+  if (!once.rowCount) return false;
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_meetings (day DATE PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
+  let m = (await pool.query<{ data: { done: string[]; doing: string[]; ask: string[] } }>(`SELECT data FROM ai_meetings WHERE day = $1::date`, [day]).catch(() => ({ rows: [] as any[] }))).rows[0]?.data;
+  if (!m) { const b = await buildMeeting().catch(() => null); if (b) m = { done: b.done, doing: b.doing, ask: b.ask }; }
+  if (!m) return false;
+  const { listReportLinks } = await import('./ownerTasks.js');
+  const links = await listReportLinks(24).catch(() => []);
+  if (!m.done.length && !m.doing.length && !m.ask.length && !links.length) return false;
+  const { sendToSheem } = await import('./sheikhaCustomer.js');
+  const ok = await sendToSheem(meetingCopyText(m, links));
+  if (!ok) await pool.query(`DELETE FROM app_kv WHERE k = $1`, [`meeting_copy_${day}`]).catch(() => {}); // try again next sweep
+  return ok;
+}
