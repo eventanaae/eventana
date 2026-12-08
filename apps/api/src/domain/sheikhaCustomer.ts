@@ -763,6 +763,70 @@ export function calendarLine(now = new Date(Date.now() + 4 * 3600 * 1000)): stri
   return `CALENDAR (Dubai; take every weekday from here, never guess): today ${days[0]}; ${days.slice(1).join(', ')}.`;
 }
 
+/** Owner, 8 Dec («اسألها أي من الثيمات تبا صورهم وتطرش لها»): theme names as customers write them → library key. */
+const THEME_ALIASES: Array<[RegExp, string]> = [
+  [/باليرينا|بالرينا|ballerina/i, 'Ballerina'], [/مينيونز|منيونز|minions?/i, 'Minions'], [/بولو|polo/i, 'Polo'],
+  [/باور ?باف|power ?puff/i, 'Power puff girls'], [/ميكي|mickey/i, 'Retro Mickey'], [/سبا(?!يدر)|\bspa\b/i, 'Spa party'],
+  [/باربي|barbie/i, 'barbie'], [/فيونكة|فيونكه|\bbow\b/i, 'bow'], [/فراشة|فراشه|فراشات|butterfl/i, 'butterfly'],
+  [/كرنفال|كارنفال|carn[ai]val/i, 'carnival'], [/كارز|سيارات|\bcars\b/i, 'cars'], [/كوكوميلون|كوكو ميلون|cocomelon/i, 'cocomelon'],
+  [/ديناصور|dino/i, 'dinosaur'], [/اميرات|أميرات|princess(?! peach)/i, 'disney princess'], [/جنية|جنيه|fairy/i, 'fairy'],
+  [/فروزن|فروزين|frozen|elsa|السا|إلسا/i, 'frozen'], [/جابي|قابي|gabby/i, "gabby's doll house"], [/هالوين|halloween/i, 'halloween'],
+  [/هيلو ?كيتي|هلو ?كيتي|hello ?kitty/i, 'hello kitty'], [/(^|\s)(ال)?(خيول|خيل|حصان)|horse/i, 'horses'], [/جنقل|جنجل|غابة|غابه|jungle|safari|سفاري/i, 'jungle'],
+  [/كيبوب|كي بوب|k-?pop/i, 'kpop demon hunter'], [/حورية|حوريه|ميرميد|مرميد|mermaid|ariel|آريل|اريل/i, 'mermaid'],
+  [/\bmoon\b/i, 'moon'], [/باو باترول|باو|paw ?patrol/i, 'paw patrol'], [/بيتش|peach/i, 'princess peach'],
+  [/سنو ?وايت|بياض الثلج|snow ?white/i, 'snow white'], [/فضاء|space/i, 'space'], [/سبايدر|spider/i, 'spider man'],
+  [/ستيتش|ستتش|stitch|ليلو|lilo/i, 'stitch and lilo'], [/فراولة|فراوله|strawberr/i, 'strawberry'], [/ماريو|mario/i, 'super mario'],
+  [/تيدي|دبدوب|teddy/i, 'teddy bear'], [/توي ستوري|toy ?story/i, 'toy story'], [/يونيكورن|يونكورن|unicorn/i, 'unicorn'],
+];
+export function themesNamedIn(text: string): string[] {
+  const t = String(text ?? '');
+  return [...new Set(THEME_ALIASES.filter(([re]) => re.test(t)).map(([, k]) => k))].slice(0, 2);
+}
+const PHOTO_Q = /(^|[\s،,])(ال)?(صور|صوره|صورة|صورهم|صورها)(?=$|[\s،,.!?؟])|\b(photos?|pictures?|pics)\b/i;
+export const ASK_WHICH_THEME_AR = 'أكيد يا قلبي 💕 أي ثيم حابة تشوفين صوره؟ قولي لي وأطرش لج صوره على طول';
+const ASK_WHICH_THEME_EN = 'Of course dear 💕 Which theme would you like to see? Tell me and I will send you its photos right away';
+async function themePhotosFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
+  const text = msg.text ?? '';
+  if (/باق|بكج|package/i.test(text)) return false;
+  const named = themesNamedIn(text);
+  const asked = PHOTO_Q.test(text);
+  const p9 = tail9(msg.phone);
+  const ctx = await pool.query<{ askedwhich: boolean; ar: boolean }>(`SELECT
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'out' AND x.created_at > now() - interval '24 hours'
+        AND (x.body LIKE '%أي ثيم حابة تشوفين صوره%' OR x.body LIKE '%Which theme would you like to see%')) askedwhich,
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.created_at > now() - interval '1 day' AND x.body ~ '[؀-ۿ]') ar`, [p9])
+    .catch(() => ({ rows: [] as { askedwhich: boolean; ar: boolean }[] }));
+  const c = ctx.rows[0];
+  if (!c) return false;
+  // Photos asked with no theme, or a theme named right after we asked which one.
+  if (!(asked || (c.askedwhich && named.length && text.split(/\s+/).length <= 8))) return false;
+  const ar = c.ar || /[؀-ۿ]/.test(text);
+  const { sendFrom0777, sendImage0777 } = await import('../integrations/d360.js');
+  const log = async (mid: string | undefined, body: string, tag: string) => pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+    [msg.phone, mid ?? `sheikha-${id}-${tag}`, body]).catch(() => {});
+  const urls = named.flatMap((k) => themePhotoUrls(k, named.length > 1 ? 3 : 4));
+  if (!urls.length) {
+    if (c.askedwhich) return false; // already asked: the normal answer (or the team) takes it from here
+    const q = ar ? ASK_WHICH_THEME_AR : ASK_WHICH_THEME_EN;
+    const a = await sendFrom0777(msg.phone, q);
+    if (a.ok) await log(a.messageId, q, 'askwhich');
+    await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, q, a.ok ? 'sent' : 'send_failed']);
+    return true;
+  }
+  const line = ar ? 'تفضلي حبيبتي، هذي من حفلاتنا بنفس الثيم 💕' : 'Here you go dear, these are from our parties with this theme 💕';
+  const a = await sendFrom0777(msg.phone, line);
+  if (a.ok) await log(a.messageId, line, 'themeline');
+  for (const u of urls) {
+    const im = await sendImage0777(msg.phone, u).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
+    if (im.ok) await log(im.messageId, '[photo]', u.slice(-16));
+  }
+  const after = ar ? 'عجبج؟ إذا حابة ثيم ثاني قولي لي، أو خبريني متى تاريخ الحفلة وكم طفل تقريباً 🤍' : 'Do you like it? Tell me if you want to see another theme, or share the party date and about how many kids 🤍';
+  const b = await sendFrom0777(msg.phone, after);
+  if (b.ok) await log(b.messageId, after, 'themeafter');
+  await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, line, a.ok ? 'sent' : 'send_failed']);
+  return true;
+}
+
 /** Called for every customer message that reached 0777. Never throws. */
 export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?: boolean; force?: boolean } = {}): Promise<void> {
   try {
@@ -812,6 +876,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       if (mode === 'away' && !away) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
     }
     if (mode !== 'shadow' && await themeOnlyFastReply(msg, id)) return;
+    if (mode !== 'shadow' && await themePhotosFastReply(msg, id)) return;
     if (mode !== 'shadow' && await packagesFastReply(msg, id)) return;
     // A bare "ok", sticker or emoji needs no AI answer (audit 8 Dec: it spent a full top-model call).
     const { isAckOnly } = await import('./sheikhaWatch.js');
