@@ -462,7 +462,7 @@ describe('late success after the hold expired', () => {
 describe('every offered provider', () => {
   // Ziina was retired in favour of Stripe (config.ts: `disabled: true`); it is
   // kept only to refund/reconcile historical orders and is never offered.
-  it.each(['tabby', 'tamara', 'stripe'] as const)(
+  it.each(['tabby', 'tamara', 'stripe', 'ziina'] as const)(
     'runs the whole flow through %s',
     async (provider) => {
       const result = await checkout({ packageId: 'movie' }, { provider });
@@ -478,9 +478,4 @@ describe('every offered provider', () => {
     },
   );
 
-  it('refuses a new checkout through the retired Ziina', async () => {
-    await expect(checkout({ packageId: 'movie' }, { provider: 'ziina' })).rejects.toBeInstanceOf(
-      CheckoutError,
-    );
-  });
 });

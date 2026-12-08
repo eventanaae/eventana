@@ -475,16 +475,14 @@ export const config = {
       liveUrl: 'https://api.tamara.co',
       requires: ['secretKey', 'webhookSecret'],
     }),
-    // Ziina retired in favour of Stripe. Kept in the registry only so the one
-    // historical Ziina order can still be refunded/reconciled; never offered
-    // for new payments.
+    // Owner, 8 Dec («افضل لنك زينا الحين لان الفلوس تنزل نفس الوقت… لين اقول لك استخدم ستريب»):
+    // Ziina is the card / Apple Pay rail for bookings again; Stripe stays for the shop, tips and pay-links.
     ziina: providerConfig('ziina', {
       secretKey: env.ZIINA_API_KEY,
       webhookSecret: env.ZIINA_WEBHOOK_SECRET,
       sandboxUrl: 'https://api-v2.ziina.com/api',
       liveUrl: 'https://api-v2.ziina.com/api',
       requires: ['secretKey'],
-      disabled: true,
     }),
     stripe: providerConfig('stripe', {
       publicKey: env.STRIPE_PUBLISHABLE_KEY,
