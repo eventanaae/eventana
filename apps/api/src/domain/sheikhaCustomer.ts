@@ -221,6 +221,7 @@ export const AWAY_SALES_RULES = [
   '16. INVENTORY: what each package and add-on includes is in the CATALOGUE below; inflatables, kiosks and machines are booked per day, so if check_date shows the same item already booked that day, don\'t promise it: say you will confirm and escalate.',
   '16b. She says no to something we offered or asked (an add-on, a change, «تبين أأكد لج الحجز؟»): never leave it unanswered and never push again. Close warmly: «تمام حبيبتي، ولا يهمج 💕 وإذا حابة أي شي ثاني خبريني» (English: «Noted dear, thank you 💕 If you need anything else, just let me know»). Answer her salaam first if she gave one.',
   '16b2. SHE IS LEAVING (owner, 8 Dec: «أسعاركم وايد غاليه / شكرا», «بنفكر», «مرة ثانية»): don\'t argue or push; close kindly with the door open: «ولا يهمج حبيبتي 💕 حياكم الله أي وقت، وإن شاء الله نخدمكم في أفراحكم الياية».',
+  '16g. EVENTS AND FOOD STATIONS, CUSTOMISED (owner, 8 Dec): for an event or company asking how the stations will look, or for setup pictures: all our stations and food packaging are customised to their event: «If you send us your event theme or logo, our team will create the design and send you a preview of how the stations will look with your branding ✨» (Arabic: «إذا تطرشون لنا الثيم مالكم أو اللوجو، التيم بيسوي لكم الديزاين ونطرش لكم كيف بيكون شكل الستيشن بالديزاين مالكم»). No kids themes or kids package cards for them.',
   '16c. DATES AND DAYS (owner, 8 Dec): before you write a day, date or time of her booking, read it from THIS CUSTOMER\'S BOOKINGS, never from memory or an earlier message. If she corrects a day or date, check the system first: if she is right, say so and own it («صح حبيبتي، يوم الجمعة 11 ديسمبر، كانت غلطتي 🙏» / «You are right dear, it is Friday 11th Dec, that was my mistake»); if the system says otherwise or you are not sure, ask her kindly which day she means and escalate.',
   '16d. SHORT AFTER THE CARDS (owner, 8 Dec: «وايد طويل»): once the package cards are sent (now or earlier), never write the packages, prices or contents again in text: the cards show them. Ask only «أمري، أي وحدة من الباقات اللي طرشناها عجبتج؟ ومتى تاريخ الحفلة وكم طفل تقريباً؟». Only if she asks a specific difference, answer that one point briefly.',
   '16e. PARTLY ANSWERED (owner, 8 Dec): if she answered only part of what we asked (e.g. the time but not the location), thank her for that part and ask the missing part again in one short line. A booked customer who doesn\'t answer at all gets our question again 2 hours later automatically.',
@@ -538,7 +539,7 @@ export function linkWords(text: string): string {
 
 /** The line that goes with photos when Sheikha wrote none (owner, 7 Dec). */
 export function picturesLine(customerText: string, themePhotosOnly = false): string {
-  const ar = /[\u0600-\u06FF]/.test(customerText) || !/[a-z]/i.test(customerText);
+  const ar = /[\u0621-\u064A]/.test(customerText) || !/[a-z]/i.test(customerText);
   if (themePhotosOnly) return ar ? 'هذي من حفلاتنا 💕 أمري شو حابة؟' : 'These are from our parties 💕 What would you like?';
   return ar ? 'هذي الباقات والثيمات المتوفرة 💕 أمري شو حابة؟ ولا حابة شي معين بدون باقة؟ فالج طيب'
     : 'These are our packages and themes 💕 Which one do you like? Or would you like something specific without a package?';
@@ -643,7 +644,7 @@ async function themeOnlyFastReply(msg: InboundMessage, id: string | number): Pro
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.created_at > now() - interval '1 day' AND x.body ~ '[\\u0600-\\u06FF]') ar`, [p9]);
   const c = chk.rows[0];
   if (!c || c.nonkids || c.sent) return false;
-  const ar = c.ar || /[\u0600-\u06FF]/.test(msg.text);
+  const ar = c.ar || /[\u0621-\u064A]/.test(msg.text);
   const text = ar ? `${c.salaam ? 'وعليكم السلام حبيبتي 💕' : 'هلا يا قلبي 💕'}\n${THEME_ONLY_AR}` : `Hi dear 💕\n${THEME_ONLY_EN}`;
   const { sendFrom0777 } = await import('../integrations/d360.js');
   const a = await sendFrom0777(msg.phone, text);
@@ -671,7 +672,7 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
   // Another kind of party, or she already has the cards and the list: the normal answer handles it.
   if (!c || c.nonkids || c.sent) return false;
   // The ad's «Hello! Can I get more info on this?» is Meta's English auto-text under an Arabic ad: answer in Arabic.
-  const ar = c.ar || /[\u0600-\u06FF]/.test(msg.text) || /more info on this/i.test(msg.text);
+  const ar = c.ar || /[\u0621-\u064A]/.test(msg.text) || /more info on this/i.test(msg.text);
   const { sendFrom0777, sendImage0777 } = await import('../integrations/d360.js');
   const log = async (mid: string | undefined, body: string, tag: string) => pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
     [msg.phone, mid ?? `sheikha-${id}-${tag}`, body]).catch(() => {});
@@ -712,7 +713,7 @@ export function isDeclineBurst(texts: string[]): boolean {
 }
 export function declineCloseText(texts: string[]): string {
   const all = texts.join(' ');
-  const ar = /[\u0600-\u06FF]/.test(all);
+  const ar = /[\u0621-\u064A]/.test(all);
   const salaam = /سلام/.test(all) ? 'وعليكم السلام، ' : '';
   if (closeKind(texts) === 'goodbye') {
     return ar ? `${salaam}ولا يهمج حبيبتي 💕 حياكم الله أي وقت، وإن شاء الله نخدمكم في أفراحكم الياية`
@@ -750,7 +751,7 @@ export function shortPackagesQuestion(arabic: boolean, morning: boolean, _ask = 
 
 /** Owner, 8 Dec: no English filler words inside an Arabic reply. */
 export function arabicOnly(text: string): string {
-  if (!/[\u0600-\u06FF]/.test(text)) return text;
+  if (!/[\u0621-\u064A]/.test(text)) return text;
   return text
     .replace(/(^|[\s،,])(noted|ok|okay|sure)(?=$|[\s،,.!💕🤍])/gi, '$1تمام')
     .replace(/(^|[\s،,])(thank you|thanks)(?=$|[\s،,.!💕🤍])/gi, '$1شكراً')
@@ -798,13 +799,18 @@ async function themePhotosFastReply(msg: InboundMessage, id: string | number): P
   const ctx = await pool.query<{ askedwhich: boolean; ar: boolean }>(`SELECT
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'out' AND x.created_at > now() - interval '24 hours'
         AND (x.body LIKE '%أي ثيم حابة تشوفين صوره%' OR x.body LIKE '%Which theme would you like to see%')) askedwhich,
-      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.created_at > now() - interval '1 day' AND x.body ~ '[؀-ۿ]') ar`, [p9])
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.created_at > now() - interval '1 day' AND x.body ~ '[\\u0621-\\u064A]') ar`, [p9])
     .catch(() => ({ rows: [] as { askedwhich: boolean; ar: boolean }[] }));
   const c = ctx.rows[0];
   if (!c) return false;
+  // Owner, 8 Dec (+971 50 888 9796): an event / company chat about food stations is not a theme question.
+  const { NON_KIDS_RE } = await import('./campaigns.js');
+  const biz = await pool.query(`SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.created_at > now() - interval '14 days'
+      AND ((x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}') OR x.body ~* '(station|quotation|catering|branding|كوتيشن|عرض سعر|ستيشن)') LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
+  if (biz.rowCount) return false;
   // Photos asked with no theme, or a theme named right after we asked which one.
   if (!(asked || (c.askedwhich && named.length && text.split(/\s+/).length <= 8))) return false;
-  const ar = c.ar || /[؀-ۿ]/.test(text);
+  const ar = c.ar || /[\u0621-\u064A]/.test(text);
   const { sendFrom0777, sendImage0777 } = await import('../integrations/d360.js');
   const log = async (mid: string | undefined, body: string, tag: string) => pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
     [msg.phone, mid ?? `sheikha-${id}-${tag}`, body]).catch(() => {});
@@ -845,7 +851,7 @@ async function locationFastReply(msg: InboundMessage, id: string | number): Prom
   const e = await upcomingEvent(msg.phone);
   if (!e) return false;
   const r = await pool.query<{ ar: boolean }>(`SELECT EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in'
-      AND x.created_at > now() - interval '3 days' AND x.body ~ '[؀-ۿ]') ar`, [tail9(msg.phone)]).catch(() => ({ rows: [{ ar: false }] }));
+      AND x.created_at > now() - interval '3 days' AND x.body ~ '[\\u0621-\\u064A]') ar`, [tail9(msg.phone)]).catch(() => ({ rows: [{ ar: false }] }));
   const ar = Boolean(r.rows[0]?.ar);
   const text = ar ? 'شكراً حبيبتي 💕 وصلنا اللوكيشن وحفظناه للتيم. وإذا حابة أي شي ثاني خبريني'
     : 'Thank you dear 💕 We received the location and saved it for the team. If you need anything else, just let me know';
@@ -975,7 +981,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     }
     // Audit 8 Dec: her language from her recent messages, not only the last («Barbie», «ok», a photo).
     const recentIn = await pool.query<{ b: string }>(`SELECT string_agg(COALESCE(body,''), ' ') b FROM (SELECT body FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' ORDER BY created_at DESC LIMIT 6) x`, [tail9(msg.phone)]).catch(() => ({ rows: [] as { b: string }[] }));
-    const arabic = /[\u0600-\u06FF]/.test(`${msg.text} ${recentIn.rows[0]?.b ?? ''}`) || !/[a-z]/i.test(`${msg.text} ${recentIn.rows[0]?.b ?? ''}`);
+    const arabic = /[\u0621-\u064A]/.test(`${msg.text} ${recentIn.rows[0]?.b ?? ''}`) || !/[a-z]/i.test(`${msg.text} ${recentIn.rows[0]?.b ?? ''}`);
     if (r0.themes) {
       const list = arabic ? THEME_LIST_AR : THEME_LIST_EN;
       const t = await sendFrom0777(msg.phone, list);
