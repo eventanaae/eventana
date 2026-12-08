@@ -82,7 +82,7 @@ async function sweepCustomerQueueOnce(): Promise<void> {
     // Owner, 2 Dec: outside the 24-hour window WhatsApp drops normal messages/photos. Don't pretend — fail now, say why.
     // Owner, 8 Dec («لازم يطرش بالتمبلت»): a plain text past the 24 hours goes as the approved follow-up template instead.
     if (!m.template && !m.text.startsWith('{"photos"') && m.text.trim() && !(await (await import('../integrations/d360.js')).inWindow24h(m.phone))) {
-      const lang = /[\u0600-\u06FF]/.test(m.text) ? 'ar' : 'en';
+      const lang = /[\u0621-\u064A]/.test(m.text) ? 'ar' : 'en';
       const first = String(m.name ?? '').trim().split(/\s+/)[0] ?? '';
       m.text = JSON.stringify({ kind: 'follow_up', lang, name: /^[\p{L}]{2,20}$/u.test(first) ? first : '', message: m.text.replace(/\s+/g, ' ').trim().slice(0, 900) });
       m.template = true;

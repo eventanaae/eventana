@@ -30,7 +30,7 @@ export async function sweepSalesFollowUps(now = new Date()): Promise<number> {
     await pool.query(`CREATE TABLE IF NOT EXISTS ai_sales_followups (phone9 TEXT NOT NULL, after_in TIMESTAMPTZ NOT NULL, phone TEXT, ok BOOLEAN, text TEXT,
       sent_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (phone9, after_in))`);
     // Cheap first pass (7 days of 0777 messages), then the company / booked / Sheem checks on the few left.
-    const r = await pool.query<{ p9: string; phone: string; last_in: Date; last_in_body: string; last_out_body: string; ar: boolean; name: string | null; intent: boolean }>(`
+    const r = await pool.query<{ p9: string; phone: string; last_in: Date; last_in_body: string; last_out_body: string; intent: boolean }>(`
       WITH m AS MATERIALIZED (SELECT right(phone,9) p9, phone, direction, body, created_at FROM whatsapp_messages
                   WHERE COALESCE(line,'0777') = '0777' AND created_at > now() - interval '7 days'),
       li AS (SELECT DISTINCT ON (p9) p9, phone, body, created_at FROM m WHERE direction = 'in' AND COALESCE(body,'') <> '' ORDER BY p9, created_at DESC),
@@ -39,10 +39,8 @@ export async function sweepSalesFollowUps(now = new Date()): Promise<number> {
       c AS MATERIALIZED (SELECT li.p9, li.phone, li.created_at last_in, li.body last_in_body, lo.body last_out_body FROM li JOIN lo ON lo.p9 = li.p9 JOIN lastany a ON a.p9 = li.p9
         WHERE lo.created_at > li.created_at AND lo.created_at < now() - interval '2 hours' AND a.t <= lo.created_at)
       SELECT c.*,
-        EXISTS (SELECT 1 FROM m x WHERE x.p9 = c.p9 AND x.direction = 'in' AND x.body ~ '[\u0600-\u06FF]') ar,
         EXISTS (SELECT 1 FROM m x WHERE x.p9 = c.p9 AND ((x.direction = 'out' AND (x.body LIKE '%?offer=%' OR x.body LIKE '%درهم%' OR x.body LIKE '%AED%'))
-              OR (x.direction = 'in' AND x.body ~* '(احجز|أحجز|بأكد|باكد|نأكد|book|confirm)'))) intent,
-        (SELECT name FROM whatsapp_leads w WHERE right(w.phone,9) = c.p9 ORDER BY updated_at DESC NULLS LAST LIMIT 1) name
+              OR (x.direction = 'in' AND x.body ~* '(احجز|أحجز|بأكد|باكد|نأكد|book|confirm)'))) intent
       FROM c WHERE NOT EXISTS (SELECT 1 FROM ai_sales_followups f WHERE f.phone9 = c.p9 AND f.after_in = c.last_in)
       ORDER BY c.last_in DESC LIMIT 60`);
     const rows = r.rows.filter((c) => c.intent && !SKIP_AFTER_OUT.test(c.last_out_body ?? ''));
