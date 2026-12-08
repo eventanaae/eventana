@@ -15,7 +15,7 @@ describe('kiosk upgrades at kids parties (owner, 8 Dec)', () => {
     const { kioskUpgradeItems } = await import('../src/domain/sheikhaCustomer.js');
     expect(kioskUpgradeItems({ customised: 2, booth: 1 })).toEqual([
       { name: 'Kiosk upgrade: customised on the party theme', priceFils: 100_000, qty: 2 },
-      { name: 'Kiosk upgrade: booth kiosk', priceFils: 200_000, qty: 1 },
+      { name: 'Kiosk upgrade: Carnival Station', priceFils: 200_000, qty: 1 },
     ]);
     expect(kioskUpgradeItems(undefined)).toEqual([]);
   });
