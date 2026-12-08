@@ -1149,6 +1149,17 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const { submitVideo } = await import('../domain/videoApproval.js');
     return { ok: true, ...(await submitVideo({ title: String(b.title), url: String(b.url), caption: b.caption, by: b.by })) };
   });
+  // Owner's answer given outside WhatsApp (e.g. in the office chat): record it so the video isn't sent again.
+  app.post('/api/team/video-approval/:id/decide', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const id = Number((request.params as { id: string }).id);
+    const b = (request.body ?? {}) as { approve?: boolean; notes?: string };
+    if (!(id > 0) || typeof b.approve !== 'boolean') return reply.code(400).send({ error: 'id and approve (boolean) required' });
+    const { decideVideo } = await import('../domain/videoApproval.js');
+    const v = await decideVideo(id, b.approve, String(b.notes ?? ''));
+    return v ? { ok: true, video: v } : reply.code(404).send({ error: 'no pending video with that id' });
+  });
   app.get('/api/team/video-approvals', async (request, reply) => {
     const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
