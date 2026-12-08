@@ -38,8 +38,9 @@ export const AUTO_GREETING_SQL = `COALESCE(o.body,'') NOT ILIKE 'أهلاً وس
 
 /**
  * Owner, 7 Dec («شيخة لازم تجيب مبيعات… تشتغل في الأوقات اللي مارشا ما تكون فيها موجودة»): when Sheikha
- * answers customers herself. 'day_off' = Marsha's day off (from the schedule), 'night' = 22:00–10:00 Dubai.
- * Daytime chats that waited 30+ minutes are picked up by sweepLateCustomers().
+ * answers customers herself. 'day_off' = Marsha's day off (from the schedule), 'night' = 22:00–10:00 Dubai,
+ * 'always' = a working day in the day (owner, 8 Dec: Sheikha answers then too). It is never «Marsha is on,
+ * Sheikha stays out»; callers use the value only to pick who is told (Marsha in her working hours, else Sheem).
  */
 export async function marshaAway(now = new Date()): Promise<'day_off' | 'night' | 'always'> {
   const { marshaOff, dubaiYmd } = await import('./staffDays.js');
@@ -1115,12 +1116,10 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     }
     const mode = await customerMode();
     if (mode === 'off') return;
-    // Owner, 7 Dec: in 'away' mode Sheikha only acts while Marsha is away (day off / night); otherwise
-    // nothing at all (no draft, no cost). Late daytime chats are picked up by sweepLateCustomers().
-    const away = mode === 'away' ? await marshaAway() : null;
-    // While Marsha is on, Sheikha still closes a «لا» to a question we sent (owner, 8 Dec).
+    // Owner, 8 Dec («ابغيها تكون شغالة طول الوقت… ترد على كل الكاستمر»): in 'away' mode Sheikha answers at
+    // every hour, so there is no «Marsha is on, stay out» branch any more (marshaAway() is never «not away»).
+    // A «لا» to a question we sent gets the short closing line (owner, 8 Dec).
     const declining = mode !== 'shadow' && !opts.late ? await declineBurst(msg.phone) : null;
-    if (mode === 'away' && !away && !opts.late && !declining) return;
     if (await isInternal(msg.phone)) return;
     await ensure();
     const claim = await pool.query(`INSERT INTO ai_customer_replies (phone, inbound_id, inbound, mode, status) VALUES ($1,$2,$3,$4,'thinking')
@@ -1142,8 +1141,6 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       const newer = await pool.query(newerSql, [msg.messageId, tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
       if (newer.rowCount) { await pool.query(`UPDATE ai_customer_replies SET status='merged_into_next' WHERE id=$1`, [id]); return; }
     }
-    // Owner, 8 Dec: «أي حد يسأل عن باقات الأطفال أو باقات بشكل عام»: the 3 package cards, «هذي الباقات المتوفرة عندنا،
-    // ونقدر نسويها على الثيم اللي تحبونه», then the theme list. Fixed, so it needs no AI (works even when the credit is out).
     if (declining) {
       const texts = (await declineBurst(msg.phone)) ?? null;
       if (texts) {
@@ -1155,12 +1152,13 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
         await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, close, a.ok ? 'sent' : 'send_failed']);
         return;
       }
-      if (mode === 'away' && !away) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
     }
     if (mode !== 'shadow' && await humanFastReply(msg, id)) return;
     if (mode !== 'shadow' && await locationFastReply(msg, id)) return;
     if (mode !== 'shadow' && await themeOnlyFastReply(msg, id)) return;
     if (mode !== 'shadow' && await themePhotosFastReply(msg, id)) return;
+    // Owner, 8 Dec: «أي حد يسأل عن باقات الأطفال أو باقات بشكل عام»: the 3 package cards, «هذي الباقات المتوفرة عندنا،
+    // ونقدر نسويها على الثيم اللي تحبونه», then the theme list. Fixed, so it needs no AI (works even when the credit is out).
     if (mode !== 'shadow' && await packagesFastReply(msg, id)) return;
     // A bare "ok", sticker or emoji needs no AI answer (audit 8 Dec: it spent a full top-model call).
     const { isAckOnly } = await import('./sheikhaWatch.js');
@@ -1169,15 +1167,11 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     const think0 = think(msg.phone, msg.text, { cheap: mode === 'shadow', sell: mode === 'away' });
     const { who, reply, escalate, photos, themes, food, catalog, themePhotos, card } = await think0;
     if ((await think0).aiFailed && mode !== 'shadow') {
-      // Audit 8 Dec: the AI call failed: never drop the customer silently.
-      // One alert an hour at most (when the AI credit runs out every message fails: don't flood Marsha).
-      const hourKey = `sheikha_ai_failed_${new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 13)}`;
-      const first = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [hourKey]).catch(() => ({ rowCount: 0 }));
-      if (first.rowCount) {
-        const { sendBrief } = await import('./sheikha.js');
-        await sendBrief(`Sheikha can't answer customers right now (AI error, maybe the credit). Please answer 0777 yourself for now. First one waiting: ${(await import('./sheikha.js')).tapNumber(String(msg.phone))}\n«${msg.text.slice(0, 200)}»`, 'Customer needs you').catch(() => {});
-      }
+      // Audit 8 Dec: the AI call failed: never drop the customer silently. But never flood Marsha either
+      // (night review 9 Dec: ~11 handoffs in 3 hours): see aiOutageNotice.
       await pool.query(`UPDATE ai_customer_replies SET status='ai_failed' WHERE id=$1`, [id]);
+      const notice = await aiOutageNotice(String(msg.phone), msg.text).catch(() => null);
+      if (notice) await (await import('./sheikha.js')).sendBrief(notice, 'Customer needs you').catch(() => {});
       return;
     }
     if (who !== 'customer') {
@@ -1331,14 +1325,79 @@ export async function failedAnswerToRetry(inboundId: string): Promise<boolean> {
 }
 
 /**
- * Owner, 7 Dec («إجازة + الليل + التأخير»): in the day, a customer who has waited 30+ minutes with no
- * reply from the team gets Sheikha's answer. Only real customers, only their latest message, once.
+ * Night review 9 Dec: during the 8 Dec AI outage Marsha got «Sheikha could not answer» once per customer
+ * MESSAGE (~11 in 3 hours), and the later hourly cap still repeats every hour of a long outage. Now:
+ * - an outage window lasts while failures keep coming less than an hour apart;
+ * - each customer is named to Marsha once per window (retries and her next messages stay silent);
+ * - after the first few customers, one summary line instead («N customers have written since …»),
+ *   repeated at most every 2 hours while the outage lasts.
+ * Returns the message for Marsha, or null when nothing should go.
  */
+export const OUTAGE_GAP_MINUTES = 60;
+export const OUTAGE_SINGLE_ALERTS = 3;
+export const OUTAGE_SUMMARY_EVERY_HOURS = 2;
+export async function aiOutageNotice(phone: string, text: string): Promise<string | null> {
+  const p9 = tail9(phone);
+  const client = await pool.connect();
+  let startMs = 0;
+  let n = 0;
+  let firstForHer = false;
+  let summary = false;
+  try {
+    await client.query('BEGIN');
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext('sheikha_ai_outage'))`);
+    const prev = await client.query<{ v: Date }>(`SELECT v FROM app_kv WHERE k = 'sheikha_ai_outage:last'`);
+    const prevAt = prev.rows[0]?.v ? new Date(prev.rows[0].v).getTime() : 0;
+    const same = prevAt > 0 && Date.now() - prevAt <= OUTAGE_GAP_MINUTES * 60_000;
+    const start = await client.query<{ v: Date }>(`INSERT INTO app_kv (k, v) VALUES ('sheikha_ai_outage:start', now())
+        ON CONFLICT (k) DO UPDATE SET v = CASE WHEN $1 THEN app_kv.v ELSE now() END RETURNING v`, [same]);
+    await client.query(`INSERT INTO app_kv (k, v) VALUES ('sheikha_ai_outage:last', now()) ON CONFLICT (k) DO UPDATE SET v = now()`);
+    startMs = new Date(start.rows[0]!.v).getTime();
+    const tag = `sheikha_ai_outage:${startMs}`;
+    firstForHer = Boolean((await client.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`${tag}:c:${p9}`])).rowCount);
+    if (firstForHer) {
+      n = Number((await client.query<{ n: number }>(`SELECT count(*)::int n FROM app_kv WHERE k LIKE $1`, [`${tag}:c:%`])).rows[0]?.n ?? 1);
+      if (n > OUTAGE_SINGLE_ALERTS) {
+        const slot = Math.floor((Date.now() - startMs) / (OUTAGE_SUMMARY_EVERY_HOURS * 3600_000));
+        summary = Boolean((await client.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`${tag}:summary:${slot}`])).rowCount);
+      }
+    }
+    await client.query('COMMIT');
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally { client.release(); }
+  if (!firstForHer) return null;
+  const { tapNumber } = await import('./sheikha.js');
+  const said = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  if (n <= 1) return `⚠️ Sheikha can't answer customers right now (AI error, maybe the credit)\n🔸 Please answer 0777 yourself for now\n🔸 Waiting: ${tapNumber(phone)}\n🔸 She wrote: «${said}»`;
+  if (n <= OUTAGE_SINGLE_ALERTS) return `⚠️ Another customer is waiting, Sheikha still can't answer\n🔸 ${tapNumber(phone)}\n🔸 She wrote: «${said}»`;
+  if (!summary) return null;
+  const since = new Date(startMs + 4 * 3600_000).toISOString().slice(11, 16);
+  return `⚠️ Sheikha still can't answer: ${n} customers have written since ${since}. Please go through the 0777 chats.`;
+}
+
+/**
+ * Owner, 7 Dec («إجازة + الليل + التأخير»): a customer whose latest message (last 3 hours) got no reply
+ * from us gets Sheikha's answer. Only real customers, only their latest message, once (plus the AI-failure
+ * retries). Since the owner's 8 Dec «طول الوقت» there is no 30-minute daytime wait: marshaAway() is never
+ * «Marsha is on», so that branch was dead and is gone; the behaviour is unchanged.
+ *
+ * Night review 9 Dec: each answer is a full AI call (seconds to a minute), and up to 5 ran inside the sweep
+ * ahead of other steps. The sweep now runs this last (reconcile.ts), and it stops starting new answers
+ * once LATE_SWEEP_BUDGET_MS has passed; the rest are picked up on the next sweep.
+ */
+export const LATE_SWEEP_MAX = 5;
+export const LATE_SWEEP_BUDGET_MS = 60_000;
 let lateBusy = false;
-export async function sweepLateCustomers(): Promise<number> {
-  // Audit 8 Dec: also while Marsha is away, so a daytime chat still waiting at 22:00 (or when her day off starts) is answered.
+export async function sweepLateCustomers(opts: {
+  budgetMs?: number;
+  answer?: (msg: InboundMessage, o: { late: boolean }) => Promise<void>;
+} = {}): Promise<number> {
   if (lateBusy || (await customerMode()) !== 'away') return 0;
-  const awayNow = await marshaAway();
+  const budgetMs = opts.budgetMs ?? LATE_SWEEP_BUDGET_MS;
+  const answer = opts.answer ?? sheikhaCustomerInbound;
+  const t0 = Date.now();
   lateBusy = true;
   let n = 0;
   try {
@@ -1349,11 +1408,9 @@ export async function sweepLateCustomers(): Promise<number> {
        WHERE w.direction = 'in' AND w.line = '0777' AND COALESCE(btrim(w.body),'') <> '' AND w.wa_message_id IS NOT NULL
          AND w.created_at > now() - interval '3 hours'
        ORDER BY right(w.phone,9), w.created_at DESC, w.id DESC`);
+    // Her LATEST message decides (audit 8 Dec: an older one was answered while a newer one waited).
     for (const m of r.rows) {
-      if (n >= 5) break; // a few per tick
-      // Her LATEST message decides (audit 8 Dec: an older one was answered while a newer one waited). In the day, it must have waited 30 minutes.
-      const at = await pool.query<{ age: number }>(`SELECT extract(epoch FROM now() - created_at)::int age FROM whatsapp_messages WHERE wa_message_id = $1`, [m.wa_message_id]);
-      if (!awayNow && Number(at.rows[0]?.age ?? 0) < 1800) continue;
+      if (n >= LATE_SWEEP_MAX || Date.now() - t0 >= budgetMs) break; // a few per tick, within the time cap
       const replied = await pool.query(`SELECT 1 FROM whatsapp_messages o, (SELECT created_at FROM whatsapp_messages WHERE wa_message_id = $2) w
           WHERE right(o.phone,9) = $1 AND o.direction = 'out' AND o.created_at > w.created_at AND ${AUTO_GREETING_SQL} LIMIT 1`, [tail9(m.phone), m.wa_message_id]);
       if (replied.rowCount) continue;
@@ -1366,7 +1423,7 @@ export async function sweepLateCustomers(): Promise<number> {
       n++;
       // Stale 'thinking' rows (a restart mid-answer) are retried, and so is an answer the AI failed (see failedAnswerToRetry).
       await pool.query(`DELETE FROM ai_customer_replies WHERE inbound_id = $1 AND ((status = 'thinking' AND created_at < now() - interval '15 minutes') OR ($2 AND status = 'ai_failed'))`, [m.wa_message_id, retry]).catch(() => {});
-      await sheikhaCustomerInbound({ phone: m.phone, name: null, messageId: m.wa_message_id, text: m.body, timestamp: new Date() } as any, { late: true });
+      await answer({ phone: m.phone, name: null, messageId: m.wa_message_id, text: m.body, timestamp: new Date() } as InboundMessage, { late: true });
     }
   } catch (e) { console.error('[sheikha-late] failed:', (e as Error).message); }
   finally { lateBusy = false; }
