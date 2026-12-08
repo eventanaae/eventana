@@ -827,6 +827,32 @@ async function themePhotosFastReply(msg: InboundMessage, id: string | number): P
   return true;
 }
 
+/** Owner, 8 Dec (Akbota sent her map link, no reply came): a booked customer's location gets a thank-you, no AI. */
+const LOCATION_RE = /📍\s*Location pin|https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\.[a-z.]+|www\.google\.[a-z.]+\/maps)\S*/i;
+export function isLocationOnly(text: string): boolean {
+  const t = String(text ?? '');
+  if (!LOCATION_RE.test(t)) return false;
+  const rest = t.replace(/📍\s*Location pin:?/gi, ' ').replace(/https?:\/\/\S+/g, ' ').trim();
+  if (/[?؟]/.test(rest)) return false;
+  return rest.split(/\s+/).filter(Boolean).length <= 8;
+}
+async function locationFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
+  if (!isLocationOnly(msg.text ?? '')) return false;
+  const e = await upcomingEvent(msg.phone);
+  if (!e) return false;
+  const r = await pool.query<{ ar: boolean }>(`SELECT EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in'
+      AND x.created_at > now() - interval '3 days' AND x.body ~ '[؀-ۿ]') ar`, [tail9(msg.phone)]).catch(() => ({ rows: [{ ar: false }] }));
+  const ar = Boolean(r.rows[0]?.ar);
+  const text = ar ? 'شكراً حبيبتي 💕 وصلنا اللوكيشن وحفظناه للتيم. وإذا حابة أي شي ثاني خبريني'
+    : 'Thank you dear 💕 We received the location and saved it for the team. If you need anything else, just let me know';
+  const { sendFrom0777 } = await import('../integrations/d360.js');
+  const a = await sendFrom0777(msg.phone, text);
+  if (a.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+    [msg.phone, a.messageId ?? `sheikha-${id}-loc`, text]).catch(() => {});
+  await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, text, a.ok ? 'sent' : 'send_failed']);
+  return true;
+}
+
 /** Called for every customer message that reached 0777. Never throws. */
 export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?: boolean; force?: boolean } = {}): Promise<void> {
   try {
@@ -875,6 +901,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       }
       if (mode === 'away' && !away) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
     }
+    if (mode !== 'shadow' && await locationFastReply(msg, id)) return;
     if (mode !== 'shadow' && await themeOnlyFastReply(msg, id)) return;
     if (mode !== 'shadow' && await themePhotosFastReply(msg, id)) return;
     if (mode !== 'shadow' && await packagesFastReply(msg, id)) return;
