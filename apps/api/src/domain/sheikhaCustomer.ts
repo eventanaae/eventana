@@ -464,6 +464,9 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       'EVENTANA OPS GUIDE:', OPS_GUIDE, '', await ownBookings(phone), '',
       'DATABASE TABLES:', await dbSchema().catch(() => ''), '',
       'THIS CUSTOMER\'S CHAT (oldest first):', await chatHistory(phone), '',
+      // Owner, 8 Dec: know which ad she came from; a theme ad means «yes, that theme on any package», the packages, and «we have other themes too».
+      await (async () => { const h = (await pool.query<{ h: string | null }>(`SELECT source_headline h FROM whatsapp_leads WHERE right(phone,9) = right($1,9) AND source_headline IS NOT NULL ORDER BY updated_at DESC NULLS LAST LIMIT 1`, [phone]).catch(() => ({ rows: [] as { h: string | null }[] }))).rows[0]?.h;
+        return h ? `SHE CAME FROM OUR AD: «${h}». If it is a theme ad, that theme can go on any package she chooses; tell her we have other themes too if she would like to choose.\n` : ''; })(),
       // Owner, 29 Nov: Marsha's own words about this customer (prices, decisions) win over anything else.
       'MARSHA\'S INSTRUCTIONS TO YOU ABOUT THIS CUSTOMER (last 3 days, newest last; her latest word wins for decisions about this customer, but customer prices are always the catalogue):', await marshaAbout(phone), '',
       'BEFORE YOU ANSWER (owner, 7 Dec): read the WHOLE chat above first (what she asked, what we already told her, prices already quoted, what is still open) and answer in line with it; then use the PLAYBOOK (how we answered past customers) and the data. Prices: ONLY the CATALOGUE in this prompt. If a price already sent in this chat, a database price or a past team message differs from the catalogue, do not quote either: tell her you are confirming the final total and escalate the difference.', '',
@@ -690,6 +693,15 @@ async function themeOnlyFastReply(msg: InboundMessage, id: string | number): Pro
   return true;
 }
 
+/** Owner, 8 Dec: the theme an ad headline is about («الباقة الذهبية بثيم الفيونكة 🎀» → «ثيم الفيونكة 🎀» / "bow theme"). */
+export function adThemeName(headline: string): { ar: string; en: string } | null {
+  const key = themesNamedIn(headline)[0];
+  if (!key) return null;
+  const m = headline.match(/ثيم\s+(ال)?[\u0621-\u064A]+/);
+  const ar = (m ? m[0].replace(/^ثيم\s+(?!ال)/, 'ثيم ال') : `ثيم ${key}`) + (/🎀/.test(headline) ? ' 🎀' : '');
+  return { ar, en: `${key.replace(/\b\w/g, (c) => c.toUpperCase())} theme` };
+}
+
 /** A general question about the packages or their prices (incl. the ad's «more info on this»). */
 export const PACKAGES_Q = /((كم|بكم|على كم|سعر|اسعار|أسعار|تفاصيل|how much|price|prices|cost|details).{0,20}(باق|باك|بكج|بكيج|package))|((باق|باكج|بكج|بكيج|packages?).{0,20}(كم|سعر|اسعار|أسعار|price|cost|how much))|((شو|وش|ايش|إيش|what|which).{0,15}(باق|باك|بكج|بكيج|packages?))|((باق|بكج|بكيج|packages?).{0,15}(المتوفر|available|you have|عندكم))|(more info on this)|(^\s*(الباقات|الباقه|الباقة|packages?|prices?|الأسعار|الاسعار)\s*[?؟]?\s*$)/i;
 async function packagesFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
@@ -712,11 +724,18 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
   if (!c || c.nonkids || c.sent) return false;
   // The ad's «Hello! Can I get more info on this?» is Meta's English auto-text under an Arabic ad: answer in Arabic.
   const ar = c.ar || /[\u0621-\u064A]/.test(msg.text) || /more info on this/i.test(msg.text);
+  // Owner, 8 Dec: she came from a theme ad (e.g. «الباقة الذهبية بثيم الفيونكة»): yes to that theme on any package,
+  // the package cards, and «we have other themes too» (no theme list).
+  const ad = (await pool.query<{ h: string | null }>(`SELECT source_headline h FROM whatsapp_leads WHERE right(phone,9) = $1 AND source_headline IS NOT NULL
+      ORDER BY updated_at DESC NULLS LAST LIMIT 1`, [p9]).catch(() => ({ rows: [] as { h: string | null }[] }))).rows[0]?.h ?? '';
+  const adTheme = adThemeName(ad);
   const { sendFrom0777, sendImage0777 } = await import('../integrations/d360.js');
   const log = async (mid: string | undefined, body: string, tag: string) => pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
     [msg.phone, mid ?? `sheikha-${id}-${tag}`, body]).catch(() => {});
   // Owner, 8 Dec: «أكيد نقدم لكم 3 باقات مختلفة», the 3 cards, «ونسوي لكم أي ثيم… على الباقة اللي تختارونها», the theme list.
-  const intro = ar ? 'هلا يا قلبي 💕 أكيد، نقدم لكم 3 باقات مختلفة' : 'Hi dear 💕 Of course, we have 3 different packages';
+  const intro = adTheme
+    ? (ar ? `هلا يا قلبي 💕 أكيد نقدر نسوي لج ${adTheme.ar} على الباقة اللي تختارينها، وهذي باقاتنا:` : `Hi dear 💕 Of course, we can do the ${adTheme.en} on the package you choose. Here are our packages:`)
+    : (ar ? 'هلا يا قلبي 💕 أكيد، نقدم لكم 3 باقات مختلفة' : 'Hi dear 💕 Of course, we have 3 different packages');
   const i0 = await sendFrom0777(msg.phone, intro);
   if (i0.ok) await log(i0.messageId, intro, 'intro');
   const shot: Array<string | undefined> = [];
@@ -725,13 +744,18 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
     if (im.ok) { await log(im.messageId, '[photo]', url.slice(-10)); shot.push(im.messageId); }
   }
   await waitPhotos(shot);
-  const line = ar ? 'ونسوي لكم أي ثيم تحبونه على الباقة اللي تختارونها، وهذي لستة الثيمات:'
-    : 'And we can do any theme you like on the package you choose. Here is the list of themes:';
+  const line = adTheme
+    ? (ar ? 'وعندنا ثيمات ثانية بعد إذا حابة تختارين منهم ✨\nإذا عجبتج أي باقة خبريني، أو إذا عندج أي سؤال قولي لي 💕'
+      : 'We have other themes too if you would like to choose one ✨\nIf you like any package let me know, or if you have any question just tell me 💕')
+    : (ar ? 'ونسوي لكم أي ثيم تحبونه على الباقة اللي تختارونها، وهذي لستة الثيمات:'
+      : 'And we can do any theme you like on the package you choose. Here is the list of themes:');
   const a = await sendFrom0777(msg.phone, line);
   if (a.ok) await log(a.messageId, line, 'line');
-  const list = ar ? THEME_LIST_AR : THEME_LIST_EN;
-  const t = await sendFrom0777(msg.phone, list);
-  if (t.ok) await log(t.messageId, list, 'themes');
+  if (!adTheme) {
+    const list = ar ? THEME_LIST_AR : THEME_LIST_EN;
+    const t = await sendFrom0777(msg.phone, list);
+    if (t.ok) await log(t.messageId, list, 'themes');
+  }
   await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, line, a.ok ? 'sent' : 'send_failed']);
   return true;
 }
@@ -1023,6 +1047,15 @@ export function kioskUpgradeItems(u: unknown): Array<{ name: string; priceFils: 
 export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?: boolean; force?: boolean } = {}): Promise<void> {
   try {
     if (!msg.text?.trim()) return;
+    // Owner, 8 Dec: a first message WhatsApp couldn't show us is an ad's «more info»: answer it like one.
+    // Later in a chat we can't guess what it said, so Sheikha stays out (the team sees it on the phone).
+    const { UNREADABLE_MSG, AD_ENQUIRY } = await import('../integrations/whatsapp.js');
+    if (msg.text === UNREADABLE_MSG) {
+      const before = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' AND wa_message_id <> $2
+          AND COALESCE(body,'') <> '' LIMIT 1`, [tail9(msg.phone), msg.messageId]).catch(() => ({ rowCount: 1 }));
+      if (before.rowCount) return;
+      msg = { ...msg, text: AD_ENQUIRY };
+    }
     const mode = await customerMode();
     if (mode === 'off') return;
     // Owner, 7 Dec: in 'away' mode Sheikha only acts while Marsha is away (day off / night); otherwise

@@ -149,6 +149,10 @@ export interface InboundMessage {
  * which carry no message body — those are skipped rather than stored as
  * empty leads.
  */
+/** Owner, 8 Dec: markers for an ad enquiry without words, and a message WhatsApp couldn't show us. */
+export const AD_ENQUIRY = '[ad enquiry: more info on this]';
+export const UNREADABLE_MSG = '[message WhatsApp could not show us: open it on the phone]';
+
 export function parseInbound(body: unknown): InboundMessage[] {
   const out: InboundMessage[] = [];
   const entries = (body as { entry?: unknown[] })?.entry;
@@ -179,6 +183,16 @@ export function parseInbound(body: unknown): InboundMessage[] {
           m.interactive?.button_reply?.title ??
           m.interactive?.list_reply?.title ??
           (loc || media || '');
+        // Owner, 8 Dec (+971 50 186 1117): an ad enquiry reached us with no text and no ad, so Sheikha never answered.
+        // A message WhatsApp can't show the API (type "unsupported") gets a marker instead of an empty body.
+        const KNOWN = ['text', 'button', 'interactive', 'location', 'image', 'video', 'audio', 'document', 'sticker', 'reaction', 'system', 'ephemeral'];
+        let shown: string = String(text);
+        if (!shown.trim() && !m.reaction) {
+          const ref = m.referral as Record<string, any> | undefined;
+          if (ref?.headline || ref?.body) shown = AD_ENQUIRY;
+          else if (m.type === 'unsupported' || (m.type && !KNOWN.includes(String(m.type)))) shown = UNREADABLE_MSG;
+          console.log('[wa-inbound] empty message', JSON.stringify({ type: m.type ?? null, keys: Object.keys(m), errors: m.errors ?? null, referral: m.referral ? Object.keys(m.referral) : null }));
+        }
 
         const phone = String(m.from ?? '').replace(/\D+/g, '');
         if (!phone || !m.id) continue;
@@ -195,7 +209,7 @@ export function parseInbound(body: unknown): InboundMessage[] {
           phone,
           name: contact?.profile?.name ?? null,
           messageId: String(m.id),
-          text: String(text),
+          text: shown,
           timestamp: m.timestamp ? new Date(Number(m.timestamp) * 1000) : new Date(),
           ctwaClid: referral?.ctwa_clid ?? null,
           replyToId: m.context?.id ? String(m.context.id) : null,
