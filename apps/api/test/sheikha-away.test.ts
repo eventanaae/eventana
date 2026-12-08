@@ -143,3 +143,13 @@ describe('package question fast reply (owner, 8 Dec)', () => {
     for (const t of ['متى بيوصل التيم؟', 'ابي ثيم ستيتش', 'شكرا', 'شو الثيمات المتوفرة للأولاد']) expect(PACKAGES_Q.test(t)).toBe(false);
   });
 });
+
+describe('theme only (owner, 8 Dec)', () => {
+  it('spots the question and the answer is in parts', async () => {
+    const { THEME_ONLY_Q, THEME_ONLY_AR, AWAY_SALES_RULES } = await import('../src/domain/sheikhaCustomer.js');
+    for (const t of ['تسسون بس ثيم بدون باقات؟', 'تسوون ثيم بدون باقة؟', 'بس الثيم', 'theme only please', 'do you do just theme?']) expect(THEME_ONLY_Q.test(t)).toBe(true);
+    for (const t of ['كم اسعار الباقات؟', 'ابي ثيم ستيتش', 'شو الثيمات المتوفرة']) expect(THEME_ONLY_Q.test(t)).toBe(false);
+    expect(THEME_ONLY_AR.split('\n\n').length).toBeGreaterThanOrEqual(5);
+    expect(String(AWAY_SALES_RULES)).toContain('1,650');
+  });
+});
