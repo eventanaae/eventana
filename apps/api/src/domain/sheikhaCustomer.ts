@@ -629,8 +629,13 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     const { who, reply, escalate, photos, themes, food, catalog, themePhotos, card } = await think0;
     if ((await think0).aiFailed && mode !== 'shadow') {
       // Audit 8 Dec: the AI call failed: never drop the customer silently.
-      const { sendBrief } = await import('./sheikha.js');
-      await sendBrief(`Sheikha could not answer this customer (AI error), please reply: ${(await import('./sheikha.js')).tapNumber(String(msg.phone))}\n«${msg.text.slice(0, 300)}»`, 'Customer needs you').catch(() => {});
+      // One alert an hour at most (when the AI credit runs out every message fails: don't flood Marsha).
+      const hourKey = `sheikha_ai_failed_${new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 13)}`;
+      const first = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [hourKey]).catch(() => ({ rowCount: 0 }));
+      if (first.rowCount) {
+        const { sendBrief } = await import('./sheikha.js');
+        await sendBrief(`Sheikha can't answer customers right now (AI error, maybe the credit). Please answer 0777 yourself for now. First one waiting: ${(await import('./sheikha.js')).tapNumber(String(msg.phone))}\n«${msg.text.slice(0, 200)}»`, 'Customer needs you').catch(() => {});
+      }
       await pool.query(`UPDATE ai_customer_replies SET status='ai_failed' WHERE id=$1`, [id]);
       return;
     }
