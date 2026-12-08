@@ -51,7 +51,7 @@ async function thread(phone: string): Promise<string> {
 
 export type SupplierTurn = { reply: string; ask_marsha: string; price: string; availability: string; lead_time: string; status: string };
 
-export async function decideSupplierReply(name: string, need: string, brief: string, chat: string): Promise<SupplierTurn | null> {
+export async function decideSupplierReply(name: string, need: string, brief: string, chat: string, ask = 'Decide your next message to this supplier now.'): Promise<SupplierTurn | null> {
   const { generateWithTools } = await import('../integrations/anthropic.js');
   const system = [
     'You are Sheikha from Eventana Events (a kids party company in the UAE), talking to a supplier on WhatsApp about a purchase request.',
@@ -73,7 +73,7 @@ export async function decideSupplierReply(name: string, need: string, brief: str
     'THE CHAT SO FAR (oldest first):', chat,
   ].join('\n');
   const out = await generateWithTools({
-    priority: 'essential', system, prompt: 'Decide your next message to this supplier now.', maxTokens: 6000, maxSteps: 2,
+    priority: 'essential', system, prompt: ask, maxTokens: 6000, maxSteps: 2,
     model: config.anthropic.sheikhaModel, tools: [], runTool: async () => '',
     finalTool: { name: 'supplier_turn', description: 'Your reply to the supplier and what you learned.',
       input_schema: { type: 'object', properties: {
@@ -175,4 +175,76 @@ export async function sweepSupplierUpdate(now = new Date()): Promise<boolean> {
   const r = await sendWhatsAppText({ to: COMPANY, body: body.slice(0, 3800), fromStaff: true, allowCompanyPhone: true }).catch(() => ({ ok: false }));
   await pool.query(`INSERT INTO settings (key, value) VALUES ('supplier_update_day', to_jsonb($1::text)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [day]);
   return r.ok;
+}
+
+/** Owner, 8 Dec: «ترجع تكلمهم من رقم 777… وتسوي فولو أب معاهم لو ما ردوا». */
+export const SUPPLIER_FOLLOWUP_ASK = 'They have not answered our last message for more than a day. Write ONE short, polite follow-up that reminds them what we need and asks only for what is still missing (is it available, the price incl. VAT, how soon). Never repeat a question they already answered. Never write internal notes such as "no order, no payment".';
+const FOLLOWUP_MAX = 2;
+/** The request as the supplier may read it: Marsha's internal notes stay out. */
+export const outwardNeed = (need: string) => String(need ?? '').replace(/\s*No order,? no payment\.?/gi, '').trim();
+
+/**
+ * Every tick, 10 AM–6 PM Dubai: suppliers asked in the last 7 days who have no price yet.
+ * Never reached on 0777 (only the old notification number) → the 0777 inquiry (daily limit and queue apply).
+ * Our message unanswered for 24 hours → one follow-up (at most 2): a smart free message while their 0777 chat
+ * is open, else the 0777 inquiry template again.
+ */
+export async function sweepSupplierFollowUps(now = new Date()): Promise<number> {
+  const h = new Date(now.getTime() + 4 * 3600 * 1000).getUTCHours();
+  if (h < 10 || h >= 18) return 0;
+  if (!(await supplierAutoOn())) return 0;
+  await ensure();
+  const d360 = await import('../integrations/d360.js');
+  if (!(await d360.supplier0777Ready().catch(() => false))) return 0;
+  const rows = await pool.query<{ phone: string; name: string; need: string; brief: string | null; photos: string[]; out777: Date | null; lastOut: Date | null; lastIn: Date | null; in777: Date | null; fups: number; lastFup: Date | null; status: string | null }>(`
+    SELECT s.phone, s.name, s.need, COALESCE(s.brief, (SELECT b.brief FROM ai_suppliers b WHERE b.need = s.need AND b.brief IS NOT NULL LIMIT 1)) AS brief,
+      COALESCE((SELECT array_agg(x) FROM ai_suppliers b, jsonb_array_elements_text(b.pending_photos) x WHERE b.need = s.need), '{}') AS photos,
+      (SELECT max(created_at) FROM whatsapp_messages w WHERE right(w.phone,9) = right(s.phone,9) AND w.direction = 'out' AND w.line = '0777') AS "out777",
+      (SELECT max(created_at) FROM whatsapp_messages w WHERE right(w.phone,9) = right(s.phone,9) AND w.direction = 'out') AS "lastOut",
+      (SELECT max(created_at) FROM whatsapp_messages w WHERE right(w.phone,9) = right(s.phone,9) AND w.direction = 'in') AS "lastIn",
+      (SELECT max(created_at) FROM whatsapp_messages w WHERE right(w.phone,9) = right(s.phone,9) AND w.direction = 'in' AND w.line = '0777') AS "in777",
+      (SELECT count(*)::int FROM ai_supplier_notes n WHERE right(n.phone,9) = right(s.phone,9) AND n.kind = 'followup' AND n.created_at > now() - interval '7 days') AS fups,
+      (SELECT max(created_at) FROM ai_supplier_notes n WHERE right(n.phone,9) = right(s.phone,9) AND n.kind = 'followup') AS "lastFup",
+      (SELECT n.text FROM ai_supplier_notes n WHERE right(n.phone,9) = right(s.phone,9) AND n.kind = 'status' ORDER BY n.created_at DESC LIMIT 1) AS status
+    FROM ai_suppliers s WHERE s.last_sent_at > now() - interval '7 days'
+      AND NOT EXISTS (SELECT 1 FROM ai_supplier_notes n WHERE right(n.phone,9) = right(s.phone,9) AND n.kind = 'quote' AND n.created_at > s.last_sent_at - interval '1 day')
+    ORDER BY s.last_sent_at LIMIT 40`);
+  const { contactSupplier } = await import('./suppliers.js');
+  const DAY = 24 * 3600 * 1000;
+  let n = 0, templates = 0;
+  for (const s of rows.rows) {
+    if (n >= 10) break;
+    if (['quoted', 'not_available', 'needs_marsha'].includes(String(s.status ?? ''))) continue;
+    const note = (kind: string, text: string) => pool.query(`INSERT INTO ai_supplier_notes (phone, name, kind, text) VALUES ($1,$2,$3,$4)`, [s.phone, s.name, kind, text]).catch(() => {});
+    // Never reached from 0777: start the chat there (photos go once they reply).
+    if (!s.out777) {
+      if (s.fups > 0) continue; // already sent or waiting in the queue
+      const r = await contactSupplier({ phone: s.phone, name: s.name, need: outwardNeed(s.need), photos: s.photos ?? [] }, now);
+      if (r.ok) { await note('followup', `0777 inquiry ${r.status === 'sent' ? 'sent' : 'queued'}`); n++; }
+      continue;
+    }
+    const last = s.lastOut ? new Date(s.lastOut).getTime() : 0;
+    if (s.lastIn && new Date(s.lastIn).getTime() > last) continue; // they wrote last: the agent answers them
+    if (now.getTime() - last < DAY || s.fups >= FOLLOWUP_MAX) continue;
+    if (s.lastFup && now.getTime() - new Date(s.lastFup).getTime() < DAY) continue;
+    const open = s.in777 && now.getTime() - new Date(s.in777).getTime() < 23 * 3600 * 1000;
+    let r: { ok: boolean; messageId?: string; error?: string }, body = '';
+    if (open) {
+      const turn = await decideSupplierReply(s.name, s.need, s.brief ?? '', await thread(s.phone), SUPPLIER_FOLLOWUP_ASK);
+      body = turn?.reply ?? '';
+      if (!body) continue;
+      r = await d360.sendFrom0777(s.phone, body);
+    } else {
+      if (templates >= 5) continue;
+      const t = await d360.sendSupplier0777(s.phone, outwardNeed(s.need));
+      body = t.text; r = t; templates++;
+    }
+    if (r.ok) {
+      await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+        [s.phone, r.messageId ?? `sup-fup-${digits(s.phone)}-${Date.now()}`, body]).catch(() => {});
+      await note('followup', body.slice(0, 300));
+      n++;
+    } else await note('send_failed', `follow-up: ${r.error ?? 'failed'}`);
+  }
+  return n;
 }
