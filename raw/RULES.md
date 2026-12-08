@@ -81,6 +81,8 @@ By topic. Newest wins; replaced lines stay as «superseded» notes.
   ❌ There's no AED 3,800 photo booth in the system.
 
 ### Money
+- PAYMENT FEES EVERY PERIOD (owner, 9 Dec: «لازم ما ينسون… ما يسوون سكيب»): Khalifa records Ziina, Stripe, Tabby and Tamara fees through POST /api/team/payment-fees, never skipped: Tabby per weekly settlement, the others per month, from the provider statement (never estimated). Missing statement → he asks the owner the same day for the exact export. Gap check: GET /api/team/payment-fees. Fee status goes in his weekly report.
+- VAT (owner, 9 Dec): Eventana registers for VAT this month. Every expense invoice recorded must have ALL its line items with details and the supplier's INVOICE NUMBER (mandatory).
 - EXECUTIVE DECISIONS (owner, 29 Nov 00:30):
   3. Refunds: Marsha and Sheikha may issue them (no owner approval needed).
   6. There is NO QuickBooks. Eventana Ops is the ONLY financial system and book of record. Never depend on QuickBooks.
