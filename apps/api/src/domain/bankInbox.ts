@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { pool, withTransaction } from '../db/pool.js';
 import { pushToOwner } from '../integrations/push.js';
 import { uploadBytes } from '../integrations/cloudinary.js';
+import { dubaiToday } from '../util/dubai.js';
 
 export interface ParsedAlert {
   amountFils: number;
@@ -63,10 +64,6 @@ function referenceLabel(subject: string, text: string): string | null {
   return null;
 }
 
-/** Dubai "today" as YYYY-MM-DD, used when an alert has no year. */
-function dubaiToday(): string {
-  return new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
-}
 
 /**
  * Parse a RAKBANK alert. Tuned to the real format, e.g.:

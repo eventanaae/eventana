@@ -64,8 +64,7 @@ async function main() {
     // is set — seal the past notification backlog so enabling customer WhatsApp
     // never fires messages about parties that already happened. Both no-op unless
     // their env is set; the seal runs BEFORE startReconciliation() below.
-    // Template-status logging is now handled by WA_STATUS (db/waTemplateStatus.ts);
-    // the old logWhatsAppTemplateStatusesFromEnv duplicate is no longer wired.
+    // Template-status logging is handled by WA_STATUS (db/waTemplateStatus.ts).
     const { sealWhatsAppBacklogFromEnv } = await import('./db/whatsappGoLive.js');
     await sealWhatsAppBacklogFromEnv().catch((err) => console.error('[wa-seal] failed:', err));
     // Drivers roster (Shan + freelance own-car / van drivers) from DRIVERS_SEED.
@@ -78,14 +77,6 @@ async function main() {
     // Part-timer contacts (clowns / face-painters) from PARTTIMERS_SEED.
     const { seedPartTimersFromEnv } = await import('./db/seedPartTimers.js');
     await seedPartTimersFromEnv().catch((err) => console.error('[part-timers] failed:', err));
-    // Read-only audit report (AUDIT_REPORT=true) — logs the notification/sales
-    // picture for review. Sends nothing, changes nothing.
-    const { auditReportFromEnv } = await import('./db/auditReport.js');
-    await auditReportFromEnv().catch((err) => console.error('[audit] failed:', err));
-    // Read-only TIME/DATE audit (TIME_AUDIT=true) — finds any event whose stored
-    // time/date differs from the customer's checkout choice. Logs only.
-    const { timeAuditFromEnv } = await import('./db/timeAudit.js');
-    await timeAuditFromEnv().catch((err) => console.error('[time-audit] failed:', err));
     // Read-only MONTHLY REPORT audit (REPORT_AUDIT=true) — logs old vs new
     // revenue/expenses/events per month so the finance-report fix can be verified.
     const { reportAuditFromEnv } = await import('./db/reportAudit.js');
@@ -94,10 +85,6 @@ async function main() {
     // (orphaned prep_issue alerts, event_tasks that kept a blocked_reason).
     const { taskAuditFromEnv } = await import('./db/taskAudit.js');
     await taskAuditFromEnv().catch((err) => console.error('[task-audit] failed:', err));
-    // Read-only customer lookup (CUSTOMER_LOOKUP=<name/phone/email>) — "did they
-    // book, is their receipt right?". Logs only; sends/changes nothing.
-    const { customerLookupFromEnv } = await import('./db/customerLookup.js');
-    await customerLookupFromEnv().catch((err) => console.error('[cust-lookup] failed:', err));
     // Phone maintenance (PHONE_MAINTENANCE=clean|clean+email) — safe normalise +
     // email Marsha the numbers that still need a human check. Owner-approved.
     const { phoneMaintenanceFromEnv } = await import('./db/phoneMaintenance.js');
@@ -109,18 +96,10 @@ async function main() {
     // engine (REASSIGN_ALL=true) — fixes teams assigned by the older logic.
     const { reassignAllFromEnv } = await import('./db/reassignAll.js');
     await reassignAllFromEnv().catch((err) => console.error('[reassign] failed:', err));
-    // Read-only duplicate-events audit (EVENTS_AUDIT=true) — diagnoses the
-    // "same pink card 10+ times on Home" report.
-    const { eventsAuditFromEnv } = await import('./db/eventsAudit.js');
-    await eventsAuditFromEnv().catch((err) => console.error('[events-audit] failed:', err));
     // Re-pick the Event Leader for upcoming events from their current roster
     // (LEADER_FIX=true) — preserves manual crew, only fixes a stale leader badge.
     const { leaderFixFromEnv } = await import('./db/leaderFix.js');
     await leaderFixFromEnv().catch((err) => console.error('[leader-fix] failed:', err));
-    // Read-only Home/Upcoming audit (TODAY_AUDIT=true) — lists upcoming events and
-    // flags any the old Home query dropped (missing order row / undated).
-    const { todayAuditFromEnv } = await import('./db/todayAudit.js');
-    await todayAuditFromEnv().catch((err) => console.error('[today-audit] failed:', err));
     // Staff any upcoming event that has an EMPTY team (STAFF_EMPTY_FIX=true) —
     // fixes converted/imported bookings; never overwrites a manual roster.
     const { staffEmptyFixFromEnv } = await import('./db/staffEmptyFix.js');
@@ -132,18 +111,10 @@ async function main() {
     await resendGhayaFromEnv().catch((err) => console.error('[resend-ghaya] failed:', err));
     const { resendCodeFixedFromEnv } = await import('./db/resendCodeFixed.js');
     await resendCodeFixedFromEnv().catch((err) => console.error('[code-fixed] failed:', err));
-    // Read-only customer-data integrity audit (DATA_AUDIT=true) — per-event
-    // verdict across event/receipt/cart/customer; the pre-send safety gate.
-    const { dataIntegrityAuditFromEnv } = await import('./db/dataIntegrityAudit.js');
-    await dataIntegrityAuditFromEnv().catch((err) => console.error('[data-audit] failed:', err));
     // One-off integrity repairs (INTEGRITY_FIX=true) — align carts to events,
     // suppress pending sends for unreachable customers. Changes data, sends nothing.
     const { integrityFixFromEnv } = await import('./db/integrityFix.js');
     await integrityFixFromEnv().catch((err) => console.error('[integrity-fix] failed:', err));
-    // Read-only: full notification history for one event (BOOKING_HISTORY=<id>) —
-    // exactly what was emailed/WhatsApp'd to the customer and when.
-    const { bookingHistoryFromEnv } = await import('./db/bashayerCheck.js');
-    await bookingHistoryFromEnv().catch((err) => console.error('[booking-history] failed:', err));
     // Owner-approved: schedule the notification lifecycle for existing event(s)
     // that never got it (ENQUEUE_LIFECYCLE=<id>[,<id>...]).
     const { enqueueLifecycleFromEnv } = await import('./db/enqueueLifecycle.js');
@@ -161,14 +132,6 @@ async function main() {
     await makeTestEventFromEnv().catch((err) => console.error('[test-event] failed:', err));
     const { setEventPhaseFromEnv } = await import('./db/setPhase.js');
     await setEventPhaseFromEnv().catch((err) => console.error('[set-phase] failed:', err));
-    const { sqlCheckFromEnv } = await import('./db/sqlCheck.js');
-    await sqlCheckFromEnv().catch((err) => console.error('[sql-check] failed:', err));
-    const { diagFromEnv } = await import('./db/diag.js');
-    await diagFromEnv().catch((err) => console.error('[diag] failed:', err));
-    const { diagCeoFromEnv } = await import('./db/diagCeo.js');
-    await diagCeoFromEnv().catch((err) => console.error('[diag-ceo] failed:', err));
-    const { themeSheetFromEnv } = await import('./db/themeSheet.js');
-    await themeSheetFromEnv().catch((err) => console.error('[theme-sheet] failed:', err));
     const { receiptSyncFromEnv } = await import('./db/receiptSync.js');
     await receiptSyncFromEnv().catch((err) => console.error('[receipt-sync] failed:', err));
     const { integritySweepFromEnv } = await import('./db/integritySweep.js');
@@ -215,140 +178,40 @@ async function main() {
     await diagTamaraFromEnv().catch((err) => console.error('[diag-tamara] failed:', err));
     const { applyTrelloThemesFromEnv } = await import('./db/applyTrelloThemes.js');
     await applyTrelloThemesFromEnv().catch((err) => console.error('[trello-themes] failed:', err));
-    const { diagThemesFromEnv } = await import('./db/diagThemes.js');
-    await diagThemesFromEnv().catch((err) => console.error('[diag-themes] failed:', err));
     const { setThemesManualFromEnv } = await import('./db/setThemesManual.js');
     await setThemesManualFromEnv().catch((err) => console.error('[manual-themes] failed:', err));
     const { copyThemeTwinsFromEnv } = await import('./db/copyThemeTwins.js');
     await copyThemeTwinsFromEnv().catch((err) => console.error('[theme-twins] failed:', err));
-    const { diagThemeNamesFromEnv } = await import('./db/diagThemeNames.js');
-    await diagThemeNamesFromEnv().catch((err) => console.error('[theme-names] failed:', err));
     const { cleanThemeNamesFromEnv } = await import('./db/cleanThemeNames.js');
     await cleanThemeNamesFromEnv().catch((err) => console.error('[clean-themes] failed:', err));
     const { addSuppliersFromEnv } = await import('./db/addSuppliers.js');
     await addSuppliersFromEnv().catch((err) => console.error('[add-suppliers] failed:', err));
-    const { diagExpenseCategoriesFromEnv } = await import('./db/diagExpenseCategories.js');
-    await diagExpenseCategoriesFromEnv().catch((err) => console.error('[exp-cats] failed:', err));
-    const { diagReceiptUrlsFromEnv } = await import('./db/diagReceiptUrls.js');
-    await diagReceiptUrlsFromEnv().catch((err) => console.error('[receipts] failed:', err));
     const { receiptOcrFromEnv } = await import('./db/receiptOcr.js');
     await receiptOcrFromEnv().catch((err) => console.error('[receipt-ocr] failed:', err));
     const { buildSupplierMemoryFromEnv } = await import('./db/buildSupplierMemory.js');
     await buildSupplierMemoryFromEnv().catch((err) => console.error('[sup-memory] failed:', err));
-    const { diagSupplierProfilesFromEnv } = await import('./db/diagSupplierProfiles.js');
-    await diagSupplierProfilesFromEnv().catch((err) => console.error('[sup-profiles] failed:', err));
-    const { diagRawOcrFromEnv } = await import('./db/diagRawOcr.js');
-    await diagRawOcrFromEnv().catch((err) => console.error('[raw-ocr] failed:', err));
     const { applySupplierCleanupFromEnv } = await import('./db/applySupplierCleanup.js');
     await applySupplierCleanupFromEnv().catch((err) => console.error('[sup-clean] failed:', err));
-    const { diagTransferRecipientsFromEnv } = await import('./db/diagTransferRecipients.js');
-    await diagTransferRecipientsFromEnv().catch((err) => console.error('[transfers] failed:', err));
-    const { diagResolveNamesFromEnv } = await import('./db/diagResolveNames.js');
-    await diagResolveNamesFromEnv().catch((err) => console.error('[resolve] failed:', err));
     const { recategorizeExpensesFromEnv } = await import('./db/recategorizeExpenses.js');
     await recategorizeExpensesFromEnv().catch((err) => console.error('[recat] failed:', err));
-    const { dumpSuppliersFromEnv } = await import('./db/dumpSuppliers.js');
-    await dumpSuppliersFromEnv().catch((err) => console.error('[sup-dump] failed:', err));
-    const { dumpSupplierSheetFromEnv } = await import('./db/dumpSupplierSheet.js');
-    await dumpSupplierSheetFromEnv().catch((err) => console.error('[sheet-dump] failed:', err));
-    const { dumpReceiptUrlsFromEnv } = await import('./db/dumpReceiptUrls.js');
-    await dumpReceiptUrlsFromEnv().catch((err) => console.error('[rcpt-dump] failed:', err));
-    const { dumpExpenseAuditFromEnv } = await import('./db/dumpExpenseAudit.js');
-    await dumpExpenseAuditFromEnv().catch((err) => console.error('[exp-audit] failed:', err));
-    const { dumpAllVendorsFromEnv } = await import('./db/dumpAllVendors.js');
-    await dumpAllVendorsFromEnv().catch((err) => console.error('[vend-dump] failed:', err));
-    const { dumpNamedReceiptsFromEnv } = await import('./db/dumpNamedReceipts.js');
-    await dumpNamedReceiptsFromEnv().catch((err) => console.error('[named-rcpt] failed:', err));
-    const { dumpVendorDescsFromEnv } = await import('./db/dumpVendorDescs.js');
-    await dumpVendorDescsFromEnv().catch((err) => console.error('[vdesc] failed:', err));
-    const { dumpCheckJaneFromEnv } = await import('./db/dumpCheckJane.js');
-    await dumpCheckJaneFromEnv().catch((err) => console.error('[cjane] failed:', err));
-    const { applySupplierMappingFromEnv } = await import('./db/applySupplierMapping.js');
-    await applySupplierMappingFromEnv().catch((err) => console.error('[map-apply] failed:', err));
-    const { combLeftoverFromEnv } = await import('./db/combLeftover.js');
-    await combLeftoverFromEnv().catch((err) => console.error('[comb] failed:', err));
-    const { dumpUncat3FromEnv } = await import('./db/dumpUncat3.js');
-    await dumpUncat3FromEnv().catch((err) => console.error('[uncat3] failed:', err));
-    const { applyFinalFixesFromEnv } = await import('./db/applyFinalFixes.js');
-    await applyFinalFixesFromEnv().catch((err) => console.error('[final-fix] failed:', err));
-    const { dumpBlankVendorFromEnv } = await import('./db/dumpBlankVendor.js');
-    await dumpBlankVendorFromEnv().catch((err) => console.error('[blankv] failed:', err));
-    const { blankFix1FromEnv } = await import('./db/blankFix1.js');
-    await blankFix1FromEnv().catch((err) => console.error('[blankfix1] failed:', err));
-    const { dumpBlankReceiptsFromEnv } = await import('./db/dumpBlankReceipts.js');
-    await dumpBlankReceiptsFromEnv().catch((err) => console.error('[blankr] failed:', err));
-    const { blankFix2FromEnv } = await import('./db/blankFix2.js');
-    await blankFix2FromEnv().catch((err) => console.error('[blankfix2] failed:', err));
-    const { blankFix3FromEnv } = await import('./db/blankFix3.js');
-    await blankFix3FromEnv().catch((err) => console.error('[blankfix3] failed:', err));
-    const { sendMarshaMissingSupplierOnce } = await import('./db/sendMarshaMissingSupplier.js');
-    await sendMarshaMissingSupplierOnce().catch((err) => console.error('[marsha-missing] failed:', err));
-    const { supplierRemoveEmployeesFromEnv } = await import('./db/supplierRemoveEmployees.js');
-    await supplierRemoveEmployeesFromEnv().catch((err) => console.error('[sup-rm] failed:', err));
-    const { supplierRemoveStaff2FromEnv } = await import('./db/supplierRemoveStaff2.js');
-    await supplierRemoveStaff2FromEnv().catch((err) => console.error('[sup-rm2] failed:', err));
-    const { mergeDupVendorsFromEnv } = await import('./db/mergeDupVendors.js');
-    await mergeDupVendorsFromEnv().catch((err) => console.error('[merge-vend] failed:', err));
-    const { ownerSpotFixesFromEnv } = await import('./db/ownerSpotFixes.js');
-    await ownerSpotFixesFromEnv().catch((err) => console.error('[spot-fix] failed:', err));
-    const { vanInstallmentsFromEnv } = await import('./db/vanInstallments.js');
-    await vanInstallmentsFromEnv().catch((err) => console.error('[van] failed:', err));
-    const { resyncCartTimesFromEnv } = await import('./db/resyncCartTimes.js');
-    await resyncCartTimesFromEnv().catch((err) => console.error('[cart-resync] failed:', err));
-    const { clearEchoDescsFromEnv } = await import('./db/clearEchoDescs.js');
-    await clearEchoDescsFromEnv().catch((err) => console.error('[echo-desc] failed:', err));
-    const { enrichVendorsFromEnv } = await import('./db/enrichVendors.js');
-    await enrichVendorsFromEnv().catch((err) => console.error('[enrich] failed:', err));
     const { cleanVendorDirectoryFromEnv } = await import('./db/cleanVendorDirectory.js');
     await cleanVendorDirectoryFromEnv().catch((err) => console.error('[clean-vendors] failed:', err));
     const { reReadBankRowsFromEnv } = await import('./db/reReadBankRows.js');
     await reReadBankRowsFromEnv().catch((err) => console.error('[reread-bank] failed:', err));
     const { addWioManualFromEnv } = await import('./db/addWioManual.js');
     await addWioManualFromEnv().catch((err) => console.error('[add-wio-manual] failed:', err));
-    const { rebuildVanLoanFromEnv } = await import('./db/rebuildVanLoan.js');
-    await rebuildVanLoanFromEnv().catch((err) => console.error('[rebuild-van] failed:', err));
-    const { clearTabbyFromEnv } = await import('./db/clearTabby.js');
-    await clearTabbyFromEnv().catch((err) => console.error('[clear-tabby] failed:', err));
-    const { fixZedDateFromEnv } = await import('./db/fixZedDate.js');
-    await fixZedDateFromEnv().catch((err) => console.error('[fix-zed-date] failed:', err));
-    const { recordTabbyFeesFromEnv } = await import('./db/recordTabbyFees.js');
-    await recordTabbyFeesFromEnv().catch((err) => console.error('[record-tabby] failed:', err));
-    const { recordMissing1FromEnv } = await import('./db/recordMissing1.js');
-    await recordMissing1FromEnv().catch((err) => console.error('[missing1] failed:', err));
-    const { fixCommunityNameFromEnv } = await import('./db/fixCommunityName.js');
-    await fixCommunityNameFromEnv().catch((err) => console.error('[fix-community] failed:', err));
-    const { recordMissing2FromEnv } = await import('./db/recordMissing2.js');
-    await recordMissing2FromEnv().catch((err) => console.error('[missing2] failed:', err));
-    const { recordMissing3FromEnv } = await import('./db/recordMissing3.js');
-    await recordMissing3FromEnv().catch((err) => console.error('[missing3] failed:', err));
-    const { recordMissing4FromEnv } = await import('./db/recordMissing4.js');
-    await recordMissing4FromEnv().catch((err) => console.error('[missing4] failed:', err));
     const { stripeFeesFromEnv } = await import('./db/stripeFees.js');
     await stripeFeesFromEnv().catch((err) => console.error('[stripe-fees] failed:', err));
-    const { recordMissing5FromEnv } = await import('./db/recordMissing5.js');
-    await recordMissing5FromEnv().catch((err) => console.error('[missing5] failed:', err));
     const { qbSubAuditFromEnv } = await import('./db/qbSubAudit.js');
     await qbSubAuditFromEnv().catch((err) => console.error('[qb-sub] failed:', err));
-    const { deleteQuickBookSubFromEnv } = await import('./db/deleteQuickBookSub.js');
-    await deleteQuickBookSubFromEnv().catch((err) => console.error('[del-qbsub] failed:', err));
-    const { recordMissing6FromEnv } = await import('./db/recordMissing6.js');
-    await recordMissing6FromEnv().catch((err) => console.error('[missing6] failed:', err));
     const { cashNowFromEnv } = await import('./db/cashNow.js');
     await cashNowFromEnv().catch((err) => console.error('[cash-now] failed:', err));
-    const { clearStripeThrottleFromEnv } = await import('./db/clearStripeThrottle.js');
-    await clearStripeThrottleFromEnv().catch((err) => console.error('[clear-stripe-throttle] failed:', err));
     const { placesEnrichFromEnv } = await import('./db/placesEnrich.js');
     await placesEnrichFromEnv().catch((err) => console.error('[places] failed:', err));
-    const { prepAuditFromEnv } = await import('./db/prepAudit.js');
-    await prepAuditFromEnv().catch((err) => console.error('[prep-audit] failed:', err));
     const { generatePrepMissingFromEnv } = await import('./db/generatePrepMissing.js');
     await generatePrepMissingFromEnv().catch((err) => console.error('[prep-gen] failed:', err));
     const { lineItemsAuditFromEnv } = await import('./db/lineItemsAudit.js');
     await lineItemsAuditFromEnv().catch((err) => console.error('[line-items] failed:', err));
-    const { prepListFromEnv } = await import('./db/prepList.js');
-    await prepListFromEnv().catch((err) => console.error('[prep-list] failed:', err));
-    const { histCheckFromEnv } = await import('./db/histCheck.js');
-    await histCheckFromEnv().catch((err) => console.error('[hist-check] failed:', err));
     const { winbackTestFromEnv } = await import('./db/winbackTest.js');
     await winbackTestFromEnv().catch((err) => console.error('[winback-test] failed:', err));
     const { winbackRolloutFromEnv } = await import('./db/winbackRollout.js');
@@ -374,9 +237,6 @@ async function main() {
     // send delivers every never-emailed code once.
     const { winbackSendAllFromEnv } = await import('./db/winbackSendAll.js');
     await winbackSendAllFromEnv().catch((err) => console.error('[winback-all] failed:', err));
-    // URGENT read-only: find customers wrongly carrying the owner's email.
-    const { emailAuditFromEnv } = await import('./db/emailAudit.js');
-    await emailAuditFromEnv().catch((err) => console.error('[email-audit] failed:', err));
     const { deliverNowFromEnv } = await import('./db/deliverNow.js');
     await deliverNowFromEnv().catch((err) => console.error('[deliver-now] failed:', err));
     // On-demand reconciliation & audit email for the CURRENT month (RECON_SEND_NOW
@@ -467,40 +327,6 @@ async function main() {
       await pool.query(`DELETE FROM services WHERE lower(name) IN ('stripe','tamara')`).catch(async () => {
         await pool.query(`UPDATE services SET active = false WHERE lower(name) IN ('stripe','tamara')`).catch(() => {});
       });
-      // One-time import of QuickBooks products missing from the app catalogue
-      // (owner-approved 2026-09-20). Guarded by app_kv, so it runs once.
-      try {
-        const { importQbProductsOnce } = await import('./db/importQbProducts.js');
-        await importQbProductsOnce();
-      } catch (e) { console.error('[qb-import] failed:', (e as Error).message); }
-      // One-time: send a preview of every sector's B2B first email to the owner
-      // + Marsha for review (before any live sending). Guarded, runs once.
-      try {
-        const { sendCorpPreviewsOnce } = await import('./db/sendCorpPreviews.js');
-        await sendCorpPreviewsOnce();
-      } catch (e) { console.error('[corp-previews] failed:', (e as Error).message); }
-      // One-time: email Marsha (CC owner) the B2B campaign guide. Guarded.
-      try {
-        const { sendCampaignGuideOnce } = await import('./db/sendCampaignGuide.js');
-        await sendCampaignGuideOnce();
-      } catch (e) { console.error('[campaign-guide] failed:', (e as Error).message); }
-      // One-time RESET (owner "start fresh"): wipe every auto-generated occasion
-      // campaign that hasn't been sent + its review tasks, so the calendar starts
-      // clean and re-prepares fresh drafts with the new templates. Sent history is
-      // untouched. Guarded so it runs once.
-      try {
-        const g = await pool.query(`SELECT 1 FROM app_kv WHERE k = 'occasion_reset_20260920'`).catch((e: unknown) => {
-          // A failed marker read must not look like "never ran": stop instead of re-running.
-          console.error('[boot] one-shot marker check failed — skipping (not re-running):', (e as Error)?.message);
-          return { rowCount: 1 };
-        });
-        if (!g.rowCount) {
-          const del = await pool.query(`DELETE FROM email_campaigns WHERE source IN ('occasion','occasion_corp') AND status <> 'sent'`).catch(() => ({ rowCount: 0 }));
-          await pool.query(`DELETE FROM focus_tasks WHERE link_key LIKE 'mktg|%'`).catch(() => {});
-          await pool.query(`INSERT INTO app_kv (k, v) VALUES ('occasion_reset_20260920', now()) ON CONFLICT (k) DO UPDATE SET v = now()`).catch(() => {});
-          console.log(`[occasion-reset] cleared ${del.rowCount ?? 0} unsent occasion draft(s)`);
-        }
-      } catch (e) { console.error('[occasion-reset] failed:', (e as Error).message); }
       // Zero-price imported items must NOT be bookable at AED 0 on the customer
       // site — hide them (they still show in the internal New-Order builder as
       // "OFF", where the owner types the price on selection). Idempotent.
@@ -559,15 +385,6 @@ async function main() {
     // Email "The Eventana Week" schedule to the team (SEND_TEAM_SCHEDULE=true).
     const { sendTeamScheduleFromEnv } = await import('./db/sendTeamSchedule.js');
     await sendTeamScheduleFromEnv().catch((err) => console.error('[team-schedule] failed:', err));
-    // READ-ONLY feedback rollout report (FEEDBACK_AUDIT=true).
-    const { feedbackAuditFromEnv } = await import('./db/feedbackAudit.js');
-    await feedbackAuditFromEnv().catch((err) => console.error('[feedback-audit] failed:', err));
-    // READ-ONLY customer-list health report (CUSTOMER_AUDIT=true).
-    const { customerAuditFromEnv } = await import('./db/customerAudit.js');
-    await customerAuditFromEnv().catch((err) => console.error('[customer-audit] failed:', err));
-    // READ-ONLY exact-dup customers + unpaid orders, for owner review (CLEANUP_CANDIDATES=true).
-    const { cleanupCandidatesFromEnv } = await import('./db/cleanupCandidates.js');
-    await cleanupCandidatesFromEnv().catch((err) => console.error('[cleanup-cand] failed:', err));
     // Owner-approved cleanup: soft-cancel test orders + delete the empty duplicate (CLEANUP_APPLY=true).
     const { cleanupApplyFromEnv } = await import('./db/cleanupApply.js');
     await cleanupApplyFromEnv().catch((err) => console.error('[cleanup-apply] failed:', err));
@@ -590,19 +407,10 @@ async function main() {
     // One-shot: drop the remote designer from the day-of team on custom-theme-only events (STAFF_DESIGN_CLEANUP=true).
     const { staffDesignCleanupFromEnv } = await import('./db/staffDesignCleanup.js');
     await staffDesignCleanupFromEnv().catch((err) => console.error('[design-cleanup] failed:', err));
-    // READ-ONLY: ratings report — counts + full per-rating detail + Google status (RATINGS_REPORT=true).
-    const { ratingsReportFromEnv } = await import('./db/ratingsReport.js');
-    await ratingsReportFromEnv().catch((err) => console.error('[ratings-report] failed:', err));
     // READ-ONLY: list the 5★ good-feedback rewards with their real event + dates (REWARDS_DEBUG=true).
     const { rewardsDebugFromEnv, rewardsCleanupFromEnv } = await import('./db/rewardsDebug.js');
     await rewardsDebugFromEnv().catch((err) => console.error('[rewards-debug] failed:', err));
     await rewardsCleanupFromEnv().catch((err) => console.error('[rewards-cleanup] failed:', err));
-    // READ-ONLY: how many customers miss a phone + how many are backfillable from QB (CUSTOMER_PHONE_AUDIT=true).
-    const { customerPhoneAuditFromEnv } = await import('./db/customerPhoneAudit.js');
-    await customerPhoneAuditFromEnv().catch((err) => console.error('[phone-audit] failed:', err));
-    // READ-ONLY: dump customers + historical_customers as JSON for the QB reconciliation (RECON_DUMP=customers).
-    const { reconDumpFromEnv } = await import('./db/reconDump.js');
-    await reconDumpFromEnv().catch((err) => console.error('[recon-dump] failed:', err));
     // Owner-approved recon actions: backfill 12 phones + add 2 customers + email/task Marsha (RECON_APPLY=true).
     const { reconApplyFromEnv } = await import('./db/reconApply.js');
     await reconApplyFromEnv().catch((err) => console.error('[recon-apply] failed:', err));
@@ -633,60 +441,19 @@ async function main() {
     // (SET_SHAN_LEADER='zohosync' → then blank it). Idempotent (dedupes by txn id).
     const { forceZohoSyncFromEnv } = await import('./db/forceZohoSync.js');
     await forceZohoSyncFromEnv().catch((err) => console.error('[zoho-force] failed:', err));
-    // READ-ONLY one-shot: dump every email campaign's real status/send info
-    // (SET_SHAN_LEADER='campaudit' → then blank it).
-    const { campaignAuditFromEnv } = await import('./db/campaignAudit.js');
-    await campaignAuditFromEnv().catch((err) => console.error('[camp-audit] failed:', err));
     // One-shot: owner-approved feedback reply to the EV-1757 customer, CC Marsha
     // (SET_SHAN_LEADER='ev1757mail' → then blank it). Dedup-guarded via app_kv.
     const { sendComplaintEv1757FromEnv } = await import('./db/sendComplaintEv1757.js');
     await sendComplaintEv1757FromEnv().catch((err) => console.error('[ev1757-reply] failed:', err));
-    // READ-ONLY one-shot: dump the last 3 months of expenses to logs for an Excel
-    // report (SET_SHAN_LEADER='expdump3mo' → then blank it).
-    const { dumpExpenses3moFromEnv } = await import('./db/dumpExpenses3mo.js');
-    await dumpExpenses3moFromEnv().catch((err) => console.error('[expdump] failed:', err));
-    // READ-ONLY one-shot: dump ALL transactions (sales + expenses) base64-chunked
-    // for an all-time statement PDF (SET_SHAN_LEADER='alltxndump' → then blank it).
-    const { dumpAllTxnsFromEnv } = await import('./db/dumpAllTxns.js');
-    await dumpAllTxnsFromEnv().catch((err) => console.error('[alltxndump] failed:', err));
-    // READ-ONLY one-shot: events / receipts / orders since go-live by entry date
-    // (SET_SHAN_LEADER='opsstats' → then blank it).
-    const { opsStatsFromEnv } = await import('./db/opsStats.js');
-    await opsStatsFromEnv().catch((err) => console.error('[opsstats] failed:', err));
-    // READ-ONLY one-shot: every expense with a receipt image + its OCR items
-    // (SET_SHAN_LEADER='rcptall' → then blank it).
-    const { dumpReceiptsAllFromEnv } = await import('./db/dumpReceiptsAll.js');
-    await dumpReceiptsAllFromEnv().catch((err) => console.error('[rcptall] failed:', err));
-    const { dumpPhotoCheckFromEnv } = await import('./db/dumpPhotoCheck.js');
-    await dumpPhotoCheckFromEnv().catch((err) => console.error('[photochk] failed:', err));
-    const { dumpRefundsCheckFromEnv } = await import('./db/dumpRefundsCheck.js');
-    await dumpRefundsCheckFromEnv().catch((err) => console.error('[refundchk] failed:', err));
     const { dumpMonthCheckFromEnv } = await import('./db/dumpMonthCheck.js');
     await dumpMonthCheckFromEnv().catch((err) => console.error('[monthchk] failed:', err));
     const { reopenRedatedFromEnv } = await import('./db/reopenRedated.js');
     await reopenRedatedFromEnv().catch((err) => console.error('[reopenfix] failed:', err));
-    const { dumpBookedDayFromEnv } = await import('./db/dumpBookedDay.js');
-    await dumpBookedDayFromEnv().catch((err) => console.error('[bookedday] failed:', err));
-    const { dumpBackfillTraceFromEnv } = await import('./db/dumpBackfillTrace.js');
-    await dumpBackfillTraceFromEnv().catch((err) => console.error('[bftrace] failed:', err));
-    const { dumpBackfillImpactFromEnv } = await import('./db/dumpBackfillImpact.js');
-    await dumpBackfillImpactFromEnv().catch((err) => console.error('[bfimpact] failed:', err));
     const { linkImportedReceiptsFromEnv } = await import('./db/linkImportedReceipts.js');
     await linkImportedReceiptsFromEnv().catch((err) => console.error('[linkqb] failed:', err));
-    const { dumpOneReceiptFromEnv } = await import('./db/dumpOneReceipt.js');
-    await dumpOneReceiptFromEnv().catch((err) => console.error('[onercpt] failed:', err));
-    // Log every account's role to confirm the owner login is `owner` (ROLE_AUDIT=true).
-    const { roleAuditFromEnv } = await import('./db/roleAudit.js');
-    await roleAuditFromEnv().catch((err) => console.error('[role-audit] failed:', err));
-    // READ-ONLY customer + supplier reconciliation report (CUSTOMER_SUPPLIER_RECON=true).
-    const { customerSupplierReconFromEnv } = await import('./db/customerSupplierRecon.js');
-    await customerSupplierReconFromEnv().catch((err) => console.error('[recon] failed:', err));
     // Seed the owner's first manual tasks for Marsha (SEED_MARSHA_TASKS=true).
     const { seedMarshaTasksFromEnv } = await import('./db/seedMarshaTasks.js');
     await seedMarshaTasksFromEnv().catch((err) => console.error('[seed-marsha-tasks] failed:', err));
-    // READ-ONLY: verify supplier is saved on reported missing items (MISSING_AUDIT=true).
-    const { missingItemsAuditFromEnv } = await import('./db/missingItemsAudit.js');
-    await missingItemsAuditFromEnv().catch((err) => console.error('[missing-audit] failed:', err));
     // READ-ONLY: log every WhatsApp template's Meta approval status (WA_STATUS=true).
     const { waTemplateStatusFromEnv } = await import('./db/waTemplateStatus.js');
     await waTemplateStatusFromEnv().catch((err) => console.error('[wa-status] failed:', err));
@@ -735,12 +502,6 @@ async function main() {
   const shanKey = String(process.env.SET_SHAN_LEADER ?? '').trim();
   const auditVal = String(process.env.RUN_DAILY_AUDIT ?? '').trim()
     || (shanKey.startsWith('audit:') ? shanKey.slice(6) : '');
-  // Read-only provider check of one order's payment(s): SET_SHAN_LEADER=paychk:<orderId>.
-  // Logs the provider's own status / captured / refunded amounts. Changes nothing.
-  if (shanKey === 'prices') {
-    void import('./db/dumpPrices.js').then(({ dumpPricesFromEnv }) => dumpPricesFromEnv())
-      .catch((e) => console.error('[prices] failed:', (e as Error).message));
-  }
   // Subscribing the app to the WABA is idempotent; do it on every boot when the
   // WABA id is known so customers' messages keep reaching the webhook.
   if (shanKey === 'wahook' || shanKey.startsWith('wahook:') || process.env.WHATSAPP_WABA_ID) {
@@ -751,16 +512,8 @@ async function main() {
     void import('./db/stripeApplePay.js').then(({ stripeApplePayFromEnv }) => stripeApplePayFromEnv())
       .catch((e) => console.error('[applepay] failed:', (e as Error).message));
   }
-  if (shanKey === 'fixlatifa') {
-    void import('./db/fixLatifa2125.js').then(({ fixLatifa2125 }) => fixLatifa2125())
-      .catch((e) => console.error('[fixlatifa] failed:', (e as Error).message));
-  }
-  // Owner's read-only name search: SET_SHAN_LEADER=find:<regex>.
-  if (shanKey.startsWith('find:')) {
-    void import('./db/findName.js')
-      .then(({ findNameFromEnv }) => findNameFromEnv(shanKey.slice(5)))
-      .catch((e) => console.error('[find] failed:', (e as Error).message));
-  }
+  // Read-only provider check of one order's payment(s): SET_SHAN_LEADER=paychk:<orderId>.
+  // Logs the provider's own status / captured / refunded amounts. Changes nothing.
   if (shanKey.startsWith('paychk:')) {
     const oid = shanKey.slice(7).trim();
     void (async () => {
@@ -828,75 +581,7 @@ async function main() {
       .catch((e) => console.error('[daily-audit] on-demand run failed:', (e as Error).message));
   }
 
-  // One-time fix (2026-11-05): postponed (date TBD) events were auto-completed
-  // on their old date, which also counted part-timer and driver pay. Reopen them
-  // and cancel any feedback request not yet sent. Guarded by app_kv: runs once.
-  try {
-    const g = await pool.query(`SELECT 1 FROM app_kv WHERE k = 'tbd_reopen_20261105'`);
-    if (!g.rowCount) {
-      const r = await pool.query<{ id: string }>(
-        `UPDATE events SET phase = 'Booking Confirmed'
-          WHERE COALESCE(date_tbd, false) AND phase = 'Event Completed' AND cancelled_at IS NULL
-          RETURNING id`,
-      );
-      const ids = r.rows.map((x) => x.id);
-      if (ids.length) {
-        await pool.query(
-          `UPDATE notifications SET cancelled_at = now()
-            WHERE event_id = ANY($1::text[]) AND template = 'feedback_request'
-              AND sent_at IS NULL AND whatsapp_sent_at IS NULL AND cancelled_at IS NULL`,
-          [ids],
-        );
-      }
-      console.log(`[tbd-reopen] reopened ${ids.length} postponed event(s): ${ids.join(', ') || '-'}`);
-      await pool.query(`INSERT INTO app_kv (k, v) VALUES ('tbd_reopen_20261105', now()) ON CONFLICT (k) DO UPDATE SET v = now()`);
-    }
-  } catch (err) {
-    console.error('[tbd-reopen] failed:', (err as Error).message);
-  }
-
   startReconciliation();
-
-  // One-shot: test whether the configured Meta token can READ ad performance
-  // (ads_read) on the ad account. Set META_ADS_TEST=true for one deploy to log the
-  // result, then unset. Tells us if the existing CAPI token works or a dedicated
-  // ads_read token is needed — without exposing the token.
-  if (String(process.env.META_ADS_TEST ?? '').toLowerCase() === 'true') {
-    (async () => {
-      try {
-        const { metaAdsEnabled, fetchAdSummary } = await import('./integrations/metaAds.js');
-        if (!metaAdsEnabled()) { console.log('[meta-ads] TEST: no token/account configured'); return; }
-        const s = await fetchAdSummary('this_month');
-        if (!s) { console.log('[meta-ads] TEST: FAILED — token likely lacks ads_read (see the error line above)'); return; }
-        console.log(`[meta-ads] TEST OK: ${s.ads} ads, spend AED ${s.spendAed}, ${s.conversations} conversations; top: ${s.top.map((a) => `${a.ad}=AED${a.spendAed}/${a.conversations}`).join(' · ')}`);
-      } catch (e) { console.error('[meta-ads] TEST crashed:', (e as Error).message); }
-    })();
-  }
-
-  // One-shot: list THIS YEAR's live bookings (reference, customer, EVENT date,
-  // current booked_on) so the owner can have Marsha fill in the real BOOKING date
-  // per booking. Set LIST_YEAR_BOOKINGS=true for one deploy, read the logs, unset.
-  if (String(process.env.LIST_YEAR_BOOKINGS ?? '').toLowerCase() === 'true') {
-    (async () => {
-      try {
-        const { pool } = await import('./db/pool.js');
-        const { rows } = await pool.query<{ number: string; customer_name: string; src: string | null; ev: string | null; booked: string | null }>(
-          `SELECT number, customer_name, source src,
-                  to_char(date,'YYYY-MM-DD') ev, to_char(booked_on,'YYYY-MM-DD') booked
-             FROM finance_receipts
-            WHERE date >= date_trunc('year', current_date)
-              AND source IS DISTINCT FROM 'quickbooks'
-            ORDER BY (source <> 'app'), booked_on`,
-        );
-        const needCheck = rows.filter((r) => r.src !== 'app').length;
-        console.log(`[year-bookings] ${rows.length} booking(s) this year (${needCheck} not online-checkout → booking date needs owner confirm) — ref | customer | source | event_date | booked_on | RELIABLE?`);
-        for (const r of rows) {
-          console.log(`[year-bookings] EV-${r.number} | ${r.customer_name} | ${r.src ?? '—'} | ${r.ev ?? '—'} | ${r.booked ?? '—'} | ${r.src === 'app' ? 'online✓' : 'CONFIRM'}`);
-        }
-        console.log('[year-bookings] END');
-      } catch (e) { console.error('[year-bookings] failed:', (e as Error).message); }
-    })();
-  }
 
   // One-shot: set the two entry-date-less 2023 receipts' booking day = event day
   // (owner's call), then log how booking vs event dates line up across ALL receipts.
@@ -917,25 +602,6 @@ async function main() {
         const r = rows[0];
         console.log(`[bookdate-stats] total=${r.total} | withBookingDate=${r.with_booked} | SAME day (booking=event)=${r.same_day} | booked BEFORE event=${r.before_ev} | booked AFTER event=${r.after_ev} | blank=${r.blank}`);
       } catch (e) { console.error('[bookdate-stats] failed:', (e as Error).message); }
-    })();
-  }
-
-  // One-shot: diagnose the "booked AFTER event" receipts (impossible in reality) —
-  // break them down by EVENT year + show the create-vs-update gap on a sample, to
-  // confirm they're old bulk-entry artifacts. QB_AFTER_STATS=true, then unset.
-  if (String(process.env.QB_AFTER_STATS ?? '').toLowerCase() === 'true') {
-    (async () => {
-      try {
-        const { pool } = await import('./db/pool.js');
-        const byYear = await pool.query<{ y: string; n: string }>(
-          `SELECT extract(year from date)::text y, count(*)::text n
-             FROM finance_receipts WHERE booked_on > date GROUP BY 1 ORDER BY 1`);
-        console.log('[after-stats] booked-after-event by EVENT year:');
-        for (const r of byYear.rows) console.log(`[after-stats]   ${r.y}: ${r.n}`);
-        const recent = await pool.query<{ n: string }>(
-          `SELECT count(*)::text n FROM finance_receipts WHERE booked_on > date AND date >= '2025-01-01'`);
-        console.log(`[after-stats] booked-after-event in 2025+ (should be ~0 if it's just old data): ${recent.rows[0].n}`);
-      } catch (e) { console.error('[after-stats] failed:', (e as Error).message); }
     })();
   }
 
@@ -969,31 +635,6 @@ async function main() {
         const r = await sendReport(month);
         console.log(`[finance-report] ${month} → recipients=${r.recipients} sent=${r.sent}`);
       } catch (e) { console.error('[finance-report] send failed:', (e as Error).message); }
-    })();
-  }
-
-  // One-shot: dump a month's receipts both ways (booking basis vs event basis) so
-  // the owner can verify the total + count. Set MONTH_STATS=YYYY-MM, then unset.
-  if (/^\d{4}-\d{2}$/.test(String(process.env.MONTH_STATS ?? ''))) {
-    (async () => {
-      try {
-        const m = String(process.env.MONTH_STATS);
-        const { pool } = await import('./db/pool.js');
-        const start = `${m}-01`;
-        const end = (() => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 10); })();
-        const agg = await pool.query<{ k: string; n: string; v: string }>(
-          `SELECT 'booking' k, count(*)::text n, COALESCE(SUM(total_fils),0)::text v FROM finance_receipts WHERE COALESCE(booked_on,date) >= $1 AND COALESCE(booked_on,date) < $2
-           UNION ALL
-           SELECT 'event' k, count(*)::text, COALESCE(SUM(total_fils),0)::text FROM finance_receipts WHERE date >= $1 AND date < $2`,
-          [start, end]);
-        for (const r of agg.rows) console.log(`[month-stats ${m}] basis=${r.k}: orders=${r.n} total=AED ${(Number(r.v)/100).toLocaleString('en-US')}`);
-        const list = await pool.query<{ number: string; cust: string; v: string; ev: string | null; bk: string | null }>(
-          `SELECT number, customer_name cust, total_fils v, to_char(date,'YYYY-MM-DD') ev, to_char(booked_on,'YYYY-MM-DD') bk
-             FROM finance_receipts WHERE COALESCE(booked_on,date) >= $1 AND COALESCE(booked_on,date) < $2
-            ORDER BY booked_on`, [start, end]);
-        for (const r of list.rows) console.log(`[month-stats ${m}] EV-${r.number} | ${r.cust} | AED ${(Number(r.v)/100).toLocaleString('en-US')} | event ${r.ev ?? '—'} | booked ${r.bk ?? '—'}`);
-        console.log(`[month-stats ${m}] END (${list.rows.length} rows)`);
-      } catch (e) { console.error('[month-stats] failed:', (e as Error).message); }
     })();
   }
 
@@ -1177,81 +818,6 @@ async function main() {
     })();
   }
 
-  // One-shot: look up what an old offer/package included — its historical_orders
-  // rows (customer, date, total, memo) + any matching service with its detail.
-  // OFFER_LOOKUP="<name>".
-  if (process.env.OFFER_LOOKUP) {
-    (async () => {
-      const q = String(process.env.OFFER_LOOKUP).trim();
-      const aed = (f: any) => `AED ${(Number(f) / 100).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
-      try {
-        const { pool } = await import('./db/pool.js');
-        const ho = (await pool.query<{ cust: string; d: string; tot: string; memo: string | null }>(
-          `SELECT customer_name cust, to_char(txn_date,'YYYY-MM-DD') d, total_fils tot, memo
-             FROM historical_orders WHERE product ILIKE $1 ORDER BY txn_date`, [`%${q}%`])).rows;
-        console.log(`[offer-lookup] "${q}" historical rows: ${ho.length}`);
-        for (const r of ho) console.log(`[offer-lookup] ${r.d} | ${r.cust} | ${aed(r.tot)} | memo: ${r.memo ?? '—'}`);
-        const sv = (await pool.query<{ id: string; name: string; detail: string | null; price: string }>(
-          `SELECT id, name, detail, (price_fils/100)::text price FROM services WHERE name ILIKE $1`, [`%${q}%`])).rows;
-        console.log(`[offer-lookup] matching services: ${sv.length}`);
-        for (const s of sv) console.log(`[offer-lookup] SVC "${s.name}" AED ${s.price} | ${s.detail ?? '—'}`);
-        console.log('[offer-lookup] END');
-      } catch (e) { console.error('[offer-lookup] failed:', (e as Error).message); }
-    })();
-  }
-
-  // One-shot: scan OLD (historical/QuickBooks) orders for the Exclusive package —
-  // by name keyword and by ~3499/3500 order totals — so we see every old booking.
-  // HIST_SCAN=true.
-  if (String(process.env.HIST_SCAN ?? '').toLowerCase() === 'true') {
-    (async () => {
-      const aed = (f: any) => `AED ${(Number(f) / 100).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
-      try {
-        const { pool } = await import('./db/pool.js');
-        const byName = (await pool.query<{ product: string; n: string; tot: string }>(
-          `SELECT product, count(*)::text n, COALESCE(SUM(total_fils),0)::text tot
-             FROM historical_orders
-            WHERE product ILIKE ANY (ARRAY['%carnaval%','%carnival%','%3499%','%exclusive%','%offer%'])
-            GROUP BY product ORDER BY 2 DESC`)).rows;
-        console.log(`[hist-scan] historical products matching keywords: ${byName.length}`);
-        for (const r of byName) console.log(`[hist-scan] NAME "${r.product}" ×${r.n} | ${aed(r.tot)}`);
-        const byPrice = (await pool.query<{ product: string; n: string }>(
-          `SELECT COALESCE(product,'(no product)') product, count(*)::text n
-             FROM historical_orders
-            WHERE total_fils BETWEEN 349000 AND 350500
-            GROUP BY 1 ORDER BY 2 DESC`)).rows;
-        console.log(`[hist-scan] historical orders with total ≈3499/3500: products:`);
-        for (const r of byPrice) console.log(`[hist-scan] ~3500 product "${r.product}" ×${r.n}`);
-        console.log('[hist-scan] END');
-      } catch (e) { console.error('[hist-scan] failed:', (e as Error).message); }
-    })();
-  }
-
-  // One-shot: who booked the Eventana Exclusive Package — list + count + total.
-  // EXCL_LIST=true.
-  if (String(process.env.EXCL_LIST ?? '').toLowerCase() === 'true') {
-    (async () => {
-      const aed = (f: any) => `AED ${(Number(f) / 100).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
-      try {
-        const { pool } = await import('./db/pool.js');
-        const rows = (await pool.query<{ number: string; name: string; ev: string | null; bk: string | null; amt: string }>(
-          `SELECT r.number, r.customer_name name, to_char(r.date,'YYYY-MM-DD') ev,
-                  to_char(r.booked_on,'YYYY-MM-DD') bk,
-                  COALESCE((SELECT SUM((li->>'priceFils')::numeric * COALESCE((li->>'qty')::numeric,1))
-                            FROM jsonb_array_elements(r.line_items) li
-                           WHERE li->>'name' ILIKE 'Eventana Exclusive%'),0)::text amt
-             FROM finance_receipts r
-            WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(r.line_items) li WHERE li->>'name' ILIKE 'Eventana Exclusive%')
-            ORDER BY r.date`)).rows;
-        let total = 0;
-        console.log(`[excl-list] bookings with Eventana Exclusive Package: ${rows.length}`);
-        for (const r of rows) { total += Number(r.amt); console.log(`[excl-list] #${r.number} | ${r.name} | event ${r.ev} | booked ${r.bk ?? '—'} | ${aed(r.amt)}`); }
-        console.log(`[excl-list] TOTAL package value: ${aed(total)}`);
-        console.log('[excl-list] END');
-      } catch (e) { console.error('[excl-list] failed:', (e as Error).message); }
-    })();
-  }
-
   // One-shot: scan EVERYWHERE the "3499 Offer" / "Carnival/Carnaval Offer" package
   // appears — services.name, receipt line_items (key is 'name'), event_services.label
   // — so we rename them all to "Eventana Exclusive Package". SCAN_EXCL=true (list);
@@ -1373,37 +939,6 @@ async function main() {
     })();
   }
 
-  // One-shot report: refunds in the last 14 days (who/what/why) + last month's
-  // salary payments (recorded as expenses, category 'salaries'). REVIEW_REFUND_SALARY=true.
-  if (String(process.env.REVIEW_REFUND_SALARY ?? '').toLowerCase() === 'true') {
-    (async () => {
-      const aed = (f: any) => `AED ${(Number(f) / 100).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
-      try {
-        const { pool } = await import('./db/pool.js');
-        const rf = (await pool.query<{ when: string; oid: string; amt: string; cat: string; note: string | null; by: string | null; name: string | null }>(
-          `SELECT to_char(r.created_at AT TIME ZONE 'Asia/Dubai','YYYY-MM-DD HH24:MI') when, r.order_id oid,
-                  r.amount_fils amt, r.reason_category cat, r.reason_note note, r.created_by by,
-                  c.name
-             FROM refunds r
-             LEFT JOIN events e ON e.order_id = r.order_id
-             LEFT JOIN customers c ON c.id = e.customer_id
-            WHERE r.created_at >= now() - interval '14 days'
-            ORDER BY r.created_at DESC`)).rows;
-        console.log(`[review-rf] REFUNDS last 14 days: ${rf.length}`);
-        for (const r of rf) console.log(`[review-rf] ${r.when} | ${r.name ?? r.oid} | ${aed(r.amt)} | ${r.cat}${r.note ? ' — '+r.note : ''} | by ${r.by ?? '—'}`);
-        const sal = (await pool.query<{ d: string; desc: string; amt: string; vendor: string | null; by: string | null; pm: string | null }>(
-          `SELECT to_char(spent_on,'YYYY-MM-DD') d, description desc, amount_fils amt, vendor, recorded_by by, payment_method pm
-             FROM expenses
-            WHERE category ILIKE '%salar%' AND spent_on >= '2026-09-01' AND spent_on < '2026-10-01'
-            ORDER BY spent_on`)).rows;
-        const salTotal = sal.reduce((s, r) => s + Number(r.amt), 0);
-        console.log(`[review-rf] SALARIES recorded for September: ${sal.length} (total ${aed(salTotal)})`);
-        for (const r of sal) console.log(`[review-rf] ${r.d} | ${r.desc}${r.vendor ? ' / '+r.vendor : ''} | ${aed(r.amt)} | ${r.pm ?? '—'} | by ${r.by ?? '—'}`);
-        console.log('[review-rf] END');
-      } catch (e) { console.error('[review-rf] failed:', (e as Error).message); }
-    })();
-  }
-
   // One-shot: Dindo's leave (4–30 Sep + 2–6 Oct 2026) + pay him as a PART-TIME
   // balloon artist (AED 350) for the 3 events he worked during that leave
   // (4/12/26 Sep). DINDO_FIX=true.
@@ -1452,48 +987,6 @@ async function main() {
         }
         console.log('[set-booked] END');
       } catch (e) { console.error('[set-booked] failed:', (e as Error).message); }
-    })();
-  }
-
-  // One-shot VERIFY: after setting the season booking dates, cross-check the
-  // Oct–Dec 2026 bookings — list each with its final booked_on, show how the money
-  // distributes by BOOKING month, the per-month report view, and flag anything
-  // still unset/suspicious. VERIFY_SEASON=true.
-  if (String(process.env.VERIFY_SEASON ?? '').toLowerCase() === 'true') {
-    (async () => {
-      const aed = (fils: number) => `AED ${(Number(fils) / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
-      const from = String(process.env.REVIEW_FROM ?? '2026-10-01');
-      const to = String(process.env.REVIEW_TO ?? '2027-01-01');
-      try {
-        const { pool } = await import('./db/pool.js');
-        // A) The season receipts (events in [from,to)), final dates.
-        const rows = (await pool.query<{ evid: string | null; number: string; name: string; src: string | null; ev: string; bk: string | null; total: string }>(
-          `SELECT e.id evid, r.number, r.customer_name name, r.source src,
-                  to_char(r.date,'YYYY-MM-DD') ev, to_char(r.booked_on,'YYYY-MM-DD') bk, r.total_fils::text total
-             FROM finance_receipts r LEFT JOIN events e ON e.id = r.event_id
-            WHERE r.date >= $1::date AND r.date < $2::date ORDER BY r.booked_on NULLS FIRST, r.date`, [from, to])).rows;
-        console.log(`[verify] ${rows.length} receipts (events in [${from}, ${to})):`);
-        for (const r of rows) {
-          const flag = !r.bk ? ' ⚠️BLANK' : (r.bk === r.ev && String(r.src).toLowerCase() !== 'app' ? ' ⚠️=event-date' : '');
-          console.log(`[verify] ${r.evid ?? ('#'+r.number)} | ${r.name} | event ${r.ev} | booked ${r.bk ?? '—'} | ${aed(Number(r.total))} | ${r.src}${flag}`);
-        }
-        // B) Money distributed by BOOKING month (where it now lands).
-        const byBk = (await pool.query<{ m: string; n: string; v: string }>(
-          `SELECT to_char(booked_on,'YYYY-MM') m, count(*)::text n, COALESCE(SUM(total_fils),0)::text v
-             FROM finance_receipts WHERE date >= $1::date AND date < $2::date
-            GROUP BY 1 ORDER BY 1`, [from, to])).rows;
-        console.log('[verify] — season money by BOOKING month —');
-        for (const b of byBk) console.log(`[verify] booked ${b.m}: ${b.n} booking(s), ${aed(Number(b.v))}`);
-        // C) The report view: EVERY receipt by booking month, Sep–Dec 2026.
-        const rep = (await pool.query<{ m: string; n: string; v: string }>(
-          `SELECT to_char(COALESCE(booked_on,date),'YYYY-MM') m, count(*)::text n, COALESCE(SUM(total_fils),0)::text v
-             FROM finance_receipts
-            WHERE COALESCE(booked_on,date) >= '2026-09-01' AND COALESCE(booked_on,date) < '2027-01-01'
-            GROUP BY 1 ORDER BY 1`)).rows;
-        console.log('[verify] — REPORT (all receipts by booking month) —');
-        for (const b of rep) console.log(`[verify] ${b.m}: ${b.n} receipt(s), ${aed(Number(b.v))}`);
-        console.log('[verify] END');
-      } catch (e) { console.error('[verify] failed:', (e as Error).message); }
     })();
   }
 
@@ -1589,126 +1082,6 @@ async function main() {
     })();
   }
 
-  // One-shot diag: did a team member work on a day they were OFF? Lists that
-  // member's assigned events in a month and flags any whose date is their weekly
-  // day off OR inside an approved leave range. DIAG_WORKED_OFF=<name>
-  // DIAG_WORKED_MONTH=YYYY-MM (defaults to 2026-09).
-  if (process.env.DIAG_WORKED_OFF) {
-    (async () => {
-      const name = String(process.env.DIAG_WORKED_OFF).trim();
-      const month = String(process.env.DIAG_WORKED_MONTH ?? '2026-09').trim();
-      const WD = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-      try {
-        const { pool } = await import('./db/pool.js');
-        const m = await pool.query<{ id: string; nm: string; wdo: number | null }>(
-          `SELECT id, name nm, weekly_day_off wdo FROM team_members WHERE name ILIKE '%'||$1||'%' AND active ORDER BY name LIMIT 1`, [name]);
-        const mem = m.rows[0];
-        if (!mem) { console.log(`[worked-off] no active member matching "${name}"`); console.log('[worked-off] END'); return; }
-        console.log(`[worked-off] ${mem.nm} (id=${mem.id}) weekly day off = ${mem.wdo == null ? 'none' : WD[mem.wdo]}`);
-        const leave = await pool.query<{ s: string; e: string; st: string }>(
-          `SELECT to_char(start_date,'YYYY-MM-DD') s, to_char(end_date,'YYYY-MM-DD') e, status st
-             FROM staff_days_off WHERE member_id = $1 AND status = 'approved'
-               AND start_date <= (($2||'-01')::date + interval '1 month' - interval '1 day')
-               AND end_date >= ($2||'-01')::date ORDER BY start_date`, [mem.id, month]);
-        for (const l of leave.rows) console.log(`[worked-off] approved leave: ${l.s} → ${l.e}`);
-        // Day-off change history — tells us what the weekly day off WAS back then.
-        const changes = await pool.query<{ rd: number; st: string; sub: string; dec: string | null }>(
-          `SELECT requested_day rd, status st, to_char(submitted_at,'YYYY-MM-DD') sub, to_char(decided_at,'YYYY-MM-DD') dec
-             FROM day_off_change_requests WHERE member_id = $1 ORDER BY submitted_at`, [mem.id]);
-        console.log(`[worked-off] day-off change requests: ${changes.rowCount}`);
-        for (const ch of changes.rows) console.log(`[worked-off] change → ${WD[ch.rd]} | ${ch.st} | submitted ${ch.sub} | decided ${ch.dec ?? '-'}`);
-        const evs = await pool.query<{ id: string; d: string; wd: number; role: string; cust: string; onLeave: boolean }>(
-          `SELECT e.id, to_char(e.event_date,'YYYY-MM-DD') d, extract(dow from e.event_date)::int wd,
-                  es.role, c.name cust,
-                  EXISTS (SELECT 1 FROM staff_days_off o WHERE o.member_id = $1 AND o.status='approved'
-                            AND o.start_date <= e.event_date AND o.end_date >= e.event_date) AS "onLeave"
-             FROM event_staff es JOIN events e ON e.id = es.event_id
-             JOIN customers c ON c.id = e.customer_id
-            WHERE es.assignee_id = $1 AND e.phase <> 'Cancelled'
-              AND to_char(e.event_date,'YYYY-MM') = $2
-            ORDER BY e.event_date`, [mem.id, month]);
-        console.log(`[worked-off] ${mem.nm} assigned to ${evs.rowCount} event(s) in ${month}:`);
-        for (const e of evs.rows) {
-          const isWeeklyOff = mem.wdo != null && e.wd === mem.wdo;
-          const flag = e.onLeave ? '⚠️ ON APPROVED LEAVE' : isWeeklyOff ? '⚠️ WEEKLY DAY OFF' : 'ok';
-          console.log(`[worked-off] ${e.d} (${WD[e.wd]}) | ${e.id} | ${e.cust} | role=${e.role} | ${flag}`);
-        }
-        console.log('[worked-off] END');
-      } catch (e) { console.error('[worked-off] failed:', (e as Error).message); }
-    })();
-  }
-
-  // One-shot diag: inspect an event booked under the wrong customer. Dumps the
-  // matching events (by customer name) with the customer id/phone/email, how many
-  // events + receipts that customer row owns (so we know if a rename is safe or a
-  // repoint is needed), and any candidate correct customer by name/phone.
-  // DIAG_EVENT_NAME=<wrong name>  DIAG_EVENT_FIND=<correct name or phone digits>.
-  if (process.env.DIAG_EVENT_NAME) {
-    (async () => {
-      const wrong = String(process.env.DIAG_EVENT_NAME);
-      const find = String(process.env.DIAG_EVENT_FIND ?? '').trim();
-      try {
-        const { pool } = await import('./db/pool.js');
-        const evs = await pool.query<{ id: string; cid: string; name: string; phone: string | null; email: string | null; d: string; ct: string }>(
-          `SELECT e.id, e.customer_id cid, c.name, c.phone, c.email,
-                  to_char(e.event_date,'YYYY-MM-DD') d, e.celebration_type ct
-             FROM events e JOIN customers c ON c.id = e.customer_id
-            WHERE c.name ILIKE '%' || $1 || '%' ORDER BY e.event_date`, [wrong]);
-        console.log(`[diag-event] events under "${wrong}": ${evs.rowCount}`);
-        for (const e of evs.rows) {
-          // NB: events.customer_id is TEXT (customers.id); finance_receipts.customer_id
-          // is BIGINT (historical_customers.id) — can't compare the two, so count
-          // this customer's events by id and their receipts by matching name.
-          const cnt = await pool.query<{ ev: string; rc: string }>(
-            `SELECT (SELECT count(*) FROM events WHERE customer_id = $1)::text ev,
-                    (SELECT count(*) FROM finance_receipts WHERE customer_name ILIKE $2)::text rc`, [e.cid, e.name]);
-          console.log(`[diag-event] ${e.id} | cust=${e.cid} ${e.name} | phone=${e.phone ?? '—'} | email=${e.email ?? '—'} | event=${e.d} | type=${e.ct} | custHas ${cnt.rows[0]?.ev} events, ${cnt.rows[0]?.rc} receipts(by name)`);
-        }
-        if (find) {
-          const digits = find.replace(/\D/g, '');
-          const cand = await pool.query<{ id: string; name: string; phone: string | null; email: string | null; ev: string }>(
-            `SELECT c.id, c.name, c.phone, c.email,
-                    (SELECT count(*) FROM events WHERE customer_id = c.id)::text ev
-               FROM customers c
-              WHERE c.name ILIKE '%' || $1 || '%'
-                 OR ($2 <> '' AND replace(c.phone,' ','') LIKE '%' || $2 || '%')
-              ORDER BY c.name LIMIT 10`, [find, digits]);
-          console.log(`[diag-event] candidate "${find}": ${cand.rowCount}`);
-          for (const c of cand.rows) console.log(`[diag-event] CAND cust=${c.id} ${c.name} | phone=${c.phone ?? '—'} | email=${c.email ?? '—'} | ${c.ev} events`);
-        }
-        console.log('[diag-event] END');
-      } catch (e) { console.error('[diag-event] failed:', (e as Error).message); }
-    })();
-  }
-
-  // One-shot diag: the "Booked by" name on an event comes from customers.name
-  // (TEXT CUST-… table), but the Customers/CRM tab edits historical_customers
-  // (BIGINT). Dump both for a given phone/name so we can see the stale event name
-  // vs the corrected CRM name. DIAG_BOOKEDBY=<phone digits or name>.
-  if (process.env.DIAG_BOOKEDBY) {
-    (async () => {
-      const q = String(process.env.DIAG_BOOKEDBY).trim();
-      const digits = q.replace(/\D/g, '');
-      try {
-        const { pool } = await import('./db/pool.js');
-        const evs = await pool.query<{ id: string; cid: string; nm: string; ph: string | null; d: string }>(
-          `SELECT e.id, e.customer_id cid, c.name nm, c.phone ph, to_char(e.event_date,'YYYY-MM-DD') d
-             FROM events e JOIN customers c ON c.id = e.customer_id
-            WHERE ($2 <> '' AND regexp_replace(COALESCE(c.phone,''),'\\D','','g') LIKE '%'||$2||'%')
-               OR c.name ILIKE '%'||$1||'%' ORDER BY e.event_date`, [q, digits]);
-        console.log(`[diag-bookedby] events (customers table): ${evs.rowCount}`);
-        for (const e of evs.rows) console.log(`[diag-bookedby] EVENT ${e.id} | custRow=${e.cid} name="${e.nm}" phone=${e.ph ?? '—'} | date=${e.d}`);
-        const hc = await pool.query<{ id: string; fn: string; ph: string | null; alt: string | null; em: string | null }>(
-          `SELECT id::text, full_name fn, phone ph, phone_alt alt, email em FROM historical_customers
-            WHERE ($2 <> '' AND regexp_replace(COALESCE(phone,''),'\\D','','g') LIKE '%'||$2||'%')
-               OR full_name ILIKE '%'||$1||'%' ORDER BY id LIMIT 10`, [q, digits]);
-        console.log(`[diag-bookedby] CRM rows (historical_customers): ${hc.rowCount}`);
-        for (const h of hc.rows) console.log(`[diag-bookedby] CRM hc=${h.id} full_name="${h.fn}" phone=${h.ph ?? '—'} alt=${h.alt ?? '—'} email=${h.em ?? '—'}`);
-        console.log('[diag-bookedby] END');
-      } catch (e) { console.error('[diag-bookedby] failed:', (e as Error).message); }
-    })();
-  }
-
   // One-shot: correct an event booked under the wrong customer. Renames that
   // event's customer row (name + phone) and updates the matching receipt's
   // denormalised name, so the event, its title and the WhatsApp/feedback number
@@ -1775,40 +1148,6 @@ async function main() {
         console.log(`[replan-upcoming] mode=${mode} — re-planned ${ok}/${rows.length} upcoming event(s)`);
         console.log('[replan-upcoming] END');
       } catch (e) { console.error('[replan-upcoming] failed:', (e as Error).message); }
-    })();
-  }
-
-  // One-shot diag: why a customer got the feedback EMAIL but not the WhatsApp.
-  // Dumps their customer record (email/phone) + every feedback_request row with
-  // its sent_at / whatsapp_sent_at / cancelled_at. DIAG_FEEDBACK_NAME=<name>.
-  if (process.env.DIAG_FEEDBACK_NAME) {
-    (async () => {
-      const q = String(process.env.DIAG_FEEDBACK_NAME);
-      try {
-        const { pool } = await import('./db/pool.js');
-        const rows = await pool.query<{
-          event_id: string; name: string; email: string | null; phone: string | null;
-          event_date: string | null; template: string | null; channel: string | null;
-          scheduled_for: string | null; sent_at: string | null; wa_at: string | null; canc: string | null;
-        }>(
-          `SELECT e.id AS event_id, c.name, c.email, c.phone,
-                  to_char(e.event_date,'YYYY-MM-DD') AS event_date,
-                  n.template, n.channel,
-                  to_char(n.scheduled_for,'YYYY-MM-DD HH24:MI') AS scheduled_for,
-                  to_char(n.sent_at,'YYYY-MM-DD HH24:MI') AS sent_at,
-                  to_char(n.whatsapp_sent_at,'YYYY-MM-DD HH24:MI') AS wa_at,
-                  to_char(n.cancelled_at,'YYYY-MM-DD HH24:MI') AS canc
-             FROM events e
-             JOIN customers c ON c.id = e.customer_id
-             LEFT JOIN notifications n ON n.event_id = e.id AND n.template = 'feedback_request'
-            WHERE c.name ILIKE '%' || $1 || '%'
-            ORDER BY e.event_date`, [q]);
-        console.log(`[diag-feedback] "${q}" → ${rows.rowCount} row(s)`);
-        for (const r of rows.rows) {
-          console.log(`[diag-feedback] ${r.event_id} | ${r.name} | email=${r.email ?? '—'} | phone=${r.phone ?? '—'} | event=${r.event_date} | tpl=${r.template ?? 'NONE'} ch=${r.channel ?? '-'} | sched=${r.scheduled_for ?? '-'} | emailSent=${r.sent_at ?? '-'} | waSent=${r.wa_at ?? '-'} | cancelled=${r.canc ?? '-'}`);
-        }
-        console.log('[diag-feedback] END');
-      } catch (e) { console.error('[diag-feedback] failed:', (e as Error).message); }
     })();
   }
 
@@ -1917,168 +1256,6 @@ async function main() {
         console.log(`[redo-refund] ${oid}: ${JSON.stringify(r)}; suppressed ${supp.rowCount} auto email(s)`);
       } catch (e) {
         console.error('[redo-refund] failed:', (e as Error).message);
-      }
-    })();
-  }
-
-  // One-shot READ-ONLY diagnostic: why does an event's "Booked services" sum differ
-  // from the order/receipt total? Logs the event_services lines + the order total +
-  // the receipt breakdown. Set DIAG_ORDER=<order id> for one deploy, then unset.
-  if (process.env.DIAG_ORDER && String(process.env.DIAG_ORDER).toLowerCase() !== 'tbd') {
-    (async () => {
-      const oid = String(process.env.DIAG_ORDER);
-      try {
-        const { pool } = await import('./db/pool.js');
-        const ord = (await pool.query(`SELECT id, status, total_fils, event_id FROM orders WHERE id = $1`, [oid])).rows[0];
-        const evId = ord?.event_id ?? (await pool.query(`SELECT id FROM events WHERE order_id = $1`, [oid])).rows[0]?.id ?? null;
-        const svc = evId ? (await pool.query(`SELECT label, quantity, amount_fils, source, service_id FROM event_services WHERE event_id = $1 ORDER BY id`, [evId])).rows : [];
-        const rc = (await pool.query(`SELECT number, subtotal_fils, discount_fils, shipping_fils, total_fils, refunded_fils, line_items FROM finance_receipts WHERE order_id = $1`, [oid])).rows[0];
-        const svcSum = svc.reduce((s: number, r: any) => s + Number(r.amount_fils || 0), 0);
-        console.log(`[diag-order] ${oid}: order.total=${ord?.total_fils} status=${ord?.status} event=${evId}`);
-        console.log(`[diag-order] ${oid}: event_services (sum=${svcSum}) =`, JSON.stringify(svc));
-        console.log(`[diag-order] ${oid}: receipt ${rc?.number} subtotal=${rc?.subtotal_fils} discount=${rc?.discount_fils} shipping=${rc?.shipping_fils} total=${rc?.total_fils} refunded=${rc?.refunded_fils}`);
-        console.log(`[diag-order] ${oid}: receipt.line_items =`, JSON.stringify(rc?.line_items));
-      } catch (e) {
-        console.error('[diag-order] failed:', (e as Error).message);
-      }
-    })();
-  }
-
-  // One-shot READ-ONLY diagnostic (#22 + #27). TBD events (no confirmed date) and
-  // the booking/money date set on each, plus the real campaign status spread so we
-  // can see how many were actually SENT. Reuses the existing DIAG_ORDER key with the
-  // value "tbd" (the env has hit its 300-var cap, so no NEW keys). Unset after.
-  if (String(process.env.DIAG_ORDER ?? '').toLowerCase() === 'tbd') {
-    (async () => {
-      try {
-        const { pool } = await import('./db/pool.js');
-        // #27 — campaign statuses across ALL campaigns, and the latest tried sends.
-        const cs = await pool.query(`SELECT status, COUNT(*)::int c FROM email_campaigns GROUP BY status ORDER BY c DESC`);
-        console.log(`[diag-tbd] campaign statuses: ${(cs.rows as any[]).map((r) => `${r.status}=${r.c}`).join(', ') || '(none)'}`);
-        const sent = await pool.query(`SELECT to_char(COALESCE(sent_at,created_at),'YYYY-MM-DD') d, status, COALESCE(sent_count,0) sc, subject
-                                         FROM email_campaigns WHERE status IN ('sent','sending','failed')
-                                        ORDER BY COALESCE(sent_at,created_at) DESC LIMIT 10`);
-        for (const r of sent.rows as any[]) console.log(`[diag-tbd]   campaign ${r.d} · ${r.status} · sent=${r.sc} · "${String(r.subject).slice(0, 44)}"`);
-        // #22 — TBD events + the booking (money) date on their receipt.
-        const tbd = await pool.query(
-          `SELECT e.id, e.date_tbd, to_char(e.event_date,'YYYY-MM-DD') ed, e.phase,
-                  to_char(e.created_at,'YYYY-MM-DD') created,
-                  fr.number, to_char(fr.booked_on,'YYYY-MM-DD') booked_on, to_char(fr.date,'YYYY-MM-DD') rdate
-             FROM events e
-             LEFT JOIN finance_receipts fr ON fr.event_id = e.id
-            WHERE COALESCE(e.date_tbd,false) = true OR e.event_date IS NULL
-            ORDER BY e.created_at DESC`);
-        console.log(`[diag-tbd] TBD events: ${tbd.rowCount}`);
-        for (const r of tbd.rows as any[]) console.log(`[diag-tbd]   ${r.id} phase=${r.phase} tbd=${r.date_tbd} eventDate=${r.ed ?? '—'} created=${r.created} · EV-${r.number ?? '—'} booked_on=${r.booked_on ?? '—'} receiptDate=${r.rdate ?? '—'}`);
-      } catch (e) {
-        console.error('[diag-tbd] failed:', (e as Error).message);
-      }
-    })();
-  }
-
-  // One-shot READ-ONLY diagnostic: which events count as "Event Completed" THIS
-  // month (the points source) and who worked them. Set DIAG_COMPLETED=true for one
-  // deploy, then unset. Explains why the competition board shows points so early.
-  if (String(process.env.DIAG_COMPLETED ?? '').toLowerCase() === 'true') {
-    (async () => {
-      try {
-        const { pool } = await import('./db/pool.js');
-        const r = await pool.query(
-          `SELECT e.id, to_char(e.event_date,'YYYY-MM-DD') AS d, e.phase, e.source AS src,
-                  MAX(COALESCE(NULLIF(btrim(initcap(o.cart->>'eventFor')),''), c.name)) AS evname,
-                  COALESCE(array_agg(DISTINCT tm.name) FILTER (WHERE tm.name IS NOT NULL), '{}') AS crew
-             FROM events e
-             LEFT JOIN orders o ON o.id = e.order_id
-             LEFT JOIN customers c ON c.id = e.customer_id
-             LEFT JOIN event_staff es ON es.event_id = e.id AND es.assignee_id IS NOT NULL
-             LEFT JOIN team_members tm ON tm.id = es.assignee_id
-            WHERE e.phase = 'Event Completed'
-              AND e.event_date >= date_trunc('month', CURRENT_DATE)
-              AND e.event_date <  date_trunc('month', CURRENT_DATE) + interval '1 month'
-            GROUP BY e.id, e.event_date, e.phase, e.source
-            ORDER BY e.event_date`,
-        );
-        console.log(`[diag-completed] this month: ${r.rowCount} completed event(s)`);
-        for (const row of r.rows as any[]) {
-          console.log(`[diag-completed] ${row.d} · ${row.id} · src=${row.src} · "${row.evname}" · crew: ${(row.crew || []).join(', ')}`);
-        }
-      } catch (e) {
-        console.error('[diag-completed] failed:', (e as Error).message);
-      }
-    })();
-  }
-
-  // One-shot READ-ONLY diagnostic: the real state of refunds (why the dashboard
-  // "Total refunded" shows 0 and whether a given order has a refund). Set
-  // DIAG_REFUNDS=true for one deploy, then unset.
-  if (String(process.env.DIAG_REFUNDS ?? '').toLowerCase() === 'true') {
-    (async () => {
-      try {
-        const { pool } = await import('./db/pool.js');
-        const aed = (f: number) => `AED ${(Number(f) / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
-        // #16 — every refund in the last 14 days: who (customer), what (amount +
-        // item), why (reason + note), and WHO DID IT (created_by: staff name /
-        // 'customer' / 'system'). Newest first.
-        const twoW = await pool.query(
-          `SELECT to_char(r.created_at,'YYYY-MM-DD HH24:MI') AS at,
-                  COALESCE(c.name, r.customer_id, '—') AS customer, r.customer_id,
-                  r.amount_fils, r.reason_category, COALESCE(r.reason_note,'') AS note,
-                  COALESCE(NULLIF(btrim(r.item_label),''),'(whole amount)') AS item,
-                  COALESCE(NULLIF(btrim(r.created_by),''),'—') AS by,
-                  r.order_id, r.event_id, r.event_cancelled
-             FROM refunds r
-             LEFT JOIN customers c ON c.id = r.customer_id
-            WHERE r.created_at >= now() - interval '14 days'
-            ORDER BY r.created_at DESC`);
-        const sum = (twoW.rows as any[]).reduce((a, r) => a + Number(r.amount_fils), 0);
-        console.log(`[diag-refunds] ===== LAST 14 DAYS: ${twoW.rowCount} refund(s), total ${aed(sum)} =====`);
-        for (const r of twoW.rows as any[]) {
-          console.log(`[diag-refunds] ${r.at} · ${r.customer} · ${aed(r.amount_fils)} · ${r.reason_category}${r.note ? ` ("${r.note}")` : ''} · item: ${r.item} · BY: ${r.by}${r.event_cancelled ? ' · EVENT CANCELLED' : ''} · order=${r.order_id} event=${r.event_id ?? '—'}`);
-          // Did the refund REFLECT on a sales receipt? Check by order_id, then by
-          // customer (imported orders often have no receipt linked by order_id).
-          const byOrder = await pool.query(
-            `SELECT number, total_fils, COALESCE(refunded_fils,0) AS refunded_fils,
-                    jsonb_array_length(COALESCE(refunded_items,'[]'::jsonb)) AS nitems
-               FROM finance_receipts WHERE order_id = $1`, [r.order_id]);
-          if (byOrder.rowCount) {
-            const fr = byOrder.rows[0] as any;
-            console.log(`[diag-refunds]   ↳ receipt (by order) EV-${fr.number}: total ${aed(fr.total_fils)}, refunded ${aed(fr.refunded_fils)}, net ${aed(Number(fr.total_fils) - Number(fr.refunded_fils))}, refunded-items=${fr.nitems}`);
-          } else {
-            const ord = await pool.query(`SELECT event_id, source, status FROM orders WHERE id = $1`, [r.order_id]);
-            const o = ord.rows[0] as any;
-            console.log(`[diag-refunds]   ↳ NO receipt by order_id=${r.order_id}. order.event_id=${o?.event_id ?? '—'} source=${o?.source ?? '—'} status=${o?.status ?? '—'}`);
-            if (o?.event_id) {
-              const byEv = await pool.query(
-                `SELECT number, order_id, total_fils, COALESCE(refunded_fils,0) AS refunded_fils,
-                        jsonb_array_length(COALESCE(refunded_items,'[]'::jsonb)) AS nitems
-                   FROM finance_receipts WHERE event_id = $1`, [o.event_id]);
-              for (const fr of byEv.rows as any[]) console.log(`[diag-refunds]     (by event_id) EV-${fr.number}: order_id=${fr.order_id ?? '—'}, total ${aed(fr.total_fils)}, refunded ${aed(fr.refunded_fils)}, items=${fr.nitems}`);
-              if (!byEv.rowCount) console.log(`[diag-refunds]     (by event_id) none`);
-            }
-            const byCust = await pool.query(
-              `SELECT number, order_id, event_id, total_fils, COALESCE(refunded_fils,0) AS refunded_fils,
-                      jsonb_array_length(COALESCE(refunded_items,'[]'::jsonb)) AS nitems, customer_name
-                 FROM finance_receipts WHERE lower(customer_name) = lower($1)
-                 ORDER BY id DESC LIMIT 5`, [r.customer]);
-            for (const fr of byCust.rows as any[]) console.log(`[diag-refunds]     (by name) EV-${fr.number} (${fr.customer_name}): order_id=${fr.order_id ?? '—'} event_id=${fr.event_id ?? '—'} total ${aed(fr.total_fils)}, refunded ${aed(fr.refunded_fils)}, items=${fr.nitems}`);
-            // Resolve the event that THIS order created (events.order_id), then the
-            // receipt by that event_id — the real join for converted/imported orders.
-            const ev = await pool.query(`SELECT id, order_id FROM events WHERE order_id = $1`, [r.order_id]);
-            for (const e of ev.rows as any[]) {
-              const frByEv = await pool.query(`SELECT number, COALESCE(refunded_fils,0) AS rf FROM finance_receipts WHERE event_id = $1`, [e.id]);
-              console.log(`[diag-refunds]     RESOLVE: order→event ${e.id}; receipt-by-that-event: ${(frByEv.rows as any[]).map((x) => `EV-${x.number}(refunded ${aed(x.rf)})`).join(', ') || 'none'}`);
-            }
-            if (!ev.rowCount) console.log(`[diag-refunds]     RESOLVE: no event has order_id=${r.order_id}`);
-          }
-        }
-        // Who-did-it tally for the window.
-        const byWho = await pool.query(
-          `SELECT COALESCE(NULLIF(btrim(created_by),''),'—') AS by, COUNT(*)::int c, COALESCE(SUM(amount_fils),0)::bigint s
-             FROM refunds WHERE created_at >= now() - interval '14 days'
-            GROUP BY 1 ORDER BY s DESC`);
-        for (const w of byWho.rows as any[]) console.log(`[diag-refunds] by ${w.by}: ${w.c} refund(s), ${aed(w.s)}`);
-      } catch (e) {
-        console.error('[diag-refunds] failed:', (e as Error).message);
       }
     })();
   }
@@ -2239,30 +1416,6 @@ async function main() {
     })();
   }
 
-  // One-shot READ-ONLY diagnostic: the receipt↔order linkage gap. How many sales
-  // receipts have no/for a non-existent order_id, and how many of those can be
-  // SAFELY matched to exactly one order (same customer + same total). Set
-  // DIAG_LINK=true for one deploy, then unset.
-  if (String(process.env.DIAG_LINK ?? '').toLowerCase() === 'true') {
-    (async () => {
-      try {
-        const { pool } = await import('./db/pool.js');
-        const tot = await pool.query(`SELECT COUNT(*)::int c FROM finance_receipts`);
-        const nullo = await pool.query(`SELECT COUNT(*)::int c FROM finance_receipts WHERE order_id IS NULL OR order_id = ''`);
-        const orphan = await pool.query(`SELECT COUNT(*)::int c FROM finance_receipts r WHERE r.order_id IS NOT NULL AND r.order_id <> '' AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.id = r.order_id)`);
-        // Of the unlinked receipts, how many match EXACTLY ONE order by customer+total?
-        const matchable = await pool.query(
-          `SELECT COUNT(*)::int c FROM finance_receipts r
-            WHERE (r.order_id IS NULL OR r.order_id = '' OR NOT EXISTS (SELECT 1 FROM orders o WHERE o.id = r.order_id))
-              AND r.customer_id IS NOT NULL
-              AND (SELECT COUNT(*) FROM orders o WHERE o.customer_id = r.customer_id AND o.total_fils = r.total_fils) = 1`);
-        console.log(`[diag-link] receipts total=${tot.rows[0].c}; unlinked(null)=${nullo.rows[0].c}; orphan(order gone)=${orphan.rows[0].c}; safely-matchable(1 order by customer+total)=${matchable.rows[0].c}`);
-      } catch (e) {
-        console.error('[diag-link] failed:', (e as Error).message);
-      }
-    })();
-  }
-
   // One-shot: link imported sales receipts to their order so EVERYTHING attaches
   // (refund, add-on, edit, receipt reflection), not just refunds. Matches a
   // receipt that has no valid order_id to EXACTLY ONE order with the same customer
@@ -2291,40 +1444,6 @@ async function main() {
         }
         console.log(`[link-receipts] ${apply ? 'APPLIED' : 'DRY'}: ${cand.rowCount} unlinked receipts → ${linked} ${apply ? 'linked' : 'matchable'}, ${ambiguous} ambiguous (skipped), ${none} no-match`);
       } catch (e) { console.error('[link-receipts] failed:', (e as Error).message); }
-    })();
-  }
-
-  // One-shot READ-ONLY diagnostic: how many customer records are duplicates of
-  // the SAME person (the phone-format split), so a merge can be sized before any
-  // write. Set DIAG_MERGE=true for one deploy, then unset.
-  if (String(process.env.DIAG_MERGE ?? '').toLowerCase() === 'true') {
-    (async () => {
-      try {
-        const { pool } = await import('./db/pool.js');
-        // Canonical phone = last 9 digits (drops 0/+971 prefixes). Group historical
-        // customers by it; any group of >1 is the same person split into dupes.
-        const byPhone = await pool.query<{ groups: string; extra: string }>(
-          `WITH g AS (
-             SELECT right(regexp_replace(COALESCE(phone,''),'[^0-9]','','g'),9) AS k, count(*) n
-               FROM historical_customers
-              WHERE COALESCE(phone,'') <> '' AND length(regexp_replace(COALESCE(phone,''),'[^0-9]','','g')) >= 9
-              GROUP BY 1 HAVING count(*) > 1)
-           SELECT count(*)::text groups, COALESCE(sum(n-1),0)::text extra FROM g`);
-        const byEmail = await pool.query<{ groups: string; extra: string }>(
-          `WITH g AS (
-             SELECT lower(btrim(email)) AS k, count(*) n FROM historical_customers
-              WHERE COALESCE(btrim(email),'') <> '' GROUP BY 1 HAVING count(*) > 1)
-           SELECT count(*)::text groups, COALESCE(sum(n-1),0)::text extra FROM g`);
-        const tot = await pool.query<{ c: string }>(`SELECT count(*)::text c FROM historical_customers`);
-        console.log(`[diag-merge] historical_customers total=${tot.rows[0].c}; phone-dupe groups=${byPhone.rows[0].groups} (extra rows=${byPhone.rows[0].extra}); email-dupe groups=${byEmail.rows[0].groups} (extra=${byEmail.rows[0].extra})`);
-        const sample = await pool.query<{ k: string; names: string[] }>(
-          `SELECT right(regexp_replace(COALESCE(phone,''),'[^0-9]','','g'),9) AS k,
-                  array_agg(DISTINCT full_name) AS names
-             FROM historical_customers
-            WHERE COALESCE(phone,'') <> '' AND length(regexp_replace(COALESCE(phone,''),'[^0-9]','','g')) >= 9
-            GROUP BY 1 HAVING count(*) > 1 LIMIT 8`);
-        for (const r of sample.rows) console.log(`[diag-merge] sample phone ...${r.k}: ${JSON.stringify(r.names)}`);
-      } catch (e) { console.error('[diag-merge] failed:', (e as Error).message); }
     })();
   }
 
