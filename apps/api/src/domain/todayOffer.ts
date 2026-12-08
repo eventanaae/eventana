@@ -123,7 +123,7 @@ export async function todayOfferAudience(): Promise<Array<{ phone: string; p9: s
       SELECT right(regexp_replace(phone,'\\D','','g'),9) p9, max(phone) phone,
              (array_agg(direction ORDER BY created_at))[1] first_dir,
              bool_or(direction = 'in') has_in,
-             bool_or(direction = 'in' AND body ~ '[\\u0600-\\u06FF]') ar
+             bool_or(direction = 'in' AND body ~ '[\\u0621-\\u064A]') ar
         FROM whatsapp_messages
        WHERE COALESCE(body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%'
        GROUP BY 1),
@@ -155,7 +155,7 @@ export async function pastCustomersAudience(): Promise<Array<{ phone: string; p9
   await ensure();
   const r = await pool.query<{ p9: string; ar: boolean }>(`
     WITH hist AS (
-      SELECT right(regexp_replace(COALESCE(h.phone,''),'\\D','','g'),9) p9, max(r.date)::date last_d, bool_or(h.full_name ~ '[\\u0600-\\u06FF]') ar
+      SELECT right(regexp_replace(COALESCE(h.phone,''),'\\D','','g'),9) p9, max(r.date)::date last_d, bool_or(h.full_name ~ '[\\u0621-\\u064A]') ar
         FROM historical_customers h JOIN finance_receipts r ON r.customer_id = h.id GROUP BY 1
       UNION ALL
       SELECT right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9), max(e.event_date), false
@@ -185,7 +185,7 @@ export async function pastCustomersAudience(): Promise<Array<{ phone: string; p9
   // Language: Arabic if they ever wrote to us in Arabic, or their name is in Arabic; else Arabic too
   // unless they wrote to us only in English.
   const en = await pool.query<{ p9: string }>(`SELECT right(regexp_replace(phone,'\\D','','g'),9) p9 FROM whatsapp_messages WHERE direction = 'in'
-      GROUP BY 1 HAVING bool_or(body ~ '[a-zA-Z]{3}') AND NOT bool_or(body ~ '[\\u0600-\\u06FF]')`);
+      GROUP BY 1 HAVING bool_or(body ~ '[a-zA-Z]{3}') AND NOT bool_or(body ~ '[\\u0621-\\u064A]')`);
   const enSet = new Set(en.rows.map((x) => x.p9));
   return r.rows.map((x) => ({ phone: `971${x.p9}`, p9: x.p9, lang: enSet.has(x.p9) && !x.ar ? 'en' : 'ar' }));
 }

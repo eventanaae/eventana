@@ -60,9 +60,9 @@ export async function sweepShammaMorning(): Promise<void> {
   const text = await shammaMorningText();
   const { sendWhatsAppText, sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
   const { OWNER_PHONE } = await import('./owner.js');
-  const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = '566069616'
-      AND created_at > now() - interval '23 hours' LIMIT 1`).catch(() => ({ rows: [] as unknown[] }));
-  const r = open24.rows.length
+  // Night sweep 8 Dec: only the 4077 line's window counts (she chats on 0777, so the old check sent a text that 131047 dropped).
+  const { mainLineWindowOpen } = await import('./ownerWindow.js');
+  const r = (await mainLineWindowOpen(OWNER_PHONE))
     ? await sendWhatsAppText({ to: OWNER_PHONE, body: text, fromStaff: true })
     : await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['شيم', '☀️ صباح الخير', text.split('\n').slice(2).filter(Boolean).join(' • ')], fromStaff: true });
   if (r.ok) {

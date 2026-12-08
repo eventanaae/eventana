@@ -83,11 +83,16 @@ export function MapPicker({
   value,
   onChange,
   lang = 'ar',
+  onUnavailable,
 }: {
   mapsKey: string | null;
   value: Pin | null;
   onChange: (pin: Pin, address?: string) => void;
   lang?: 'ar' | 'en';
+  /** When the map cannot load, the caller's own "pin it later" path. With it,
+   *  the fallback never invents a pin; without it (PayLink) the old one-tap
+   *  centre pin is kept. */
+  onUnavailable?: () => void;
 }) {
   const ar = lang === 'ar';
   const boxRef = useRef<HTMLDivElement>(null);
@@ -290,6 +295,28 @@ export function MapPicker({
   // No key configured, or the SDK failed to load — fall back to a manual pin so
   // the customer can still book. Their emirate + address text still reach the team.
   if (status === 'nokey' || status === 'error') {
+    // A booking that offers "pin later": say plainly the map is down and use
+    // that path. The old fallback stored the Dubai centre point as the event
+    // location on one tap, so a customer in Abu Dhabi or Sharjah could book
+    // with a Downtown Dubai pin and the team would drive to the wrong place.
+    if (onUnavailable && !value) {
+      return (
+        <div style={{ border: `1.5px dashed ${C.pinkDash}`, background: '#fff', borderRadius: 14, padding: '14px 14px 12px' }}>
+          <div style={{ fontSize: 12.5, fontWeight: 700, color: C.ink, lineHeight: 1.5 }}>
+            {ar
+              ? 'الخريطة ما تشتغل الحين. اكتبي المنطقة ورقم الفيلا أو البناية فوق، وبنأكد معاج الموقع بالضبط على الواتساب قبل الحفلة.'
+              : "The map isn't loading right now. Type the area and villa or building above, and we'll confirm the exact spot with you on WhatsApp before the party."}
+          </div>
+          <button
+            type="button"
+            onClick={onUnavailable}
+            style={{ marginTop: 10, width: '100%', border: 'none', background: C.pink, color: '#fff', borderRadius: 12, padding: '11px 12px', fontWeight: 800, fontSize: 13, cursor: 'pointer' }}
+          >
+            {ar ? 'تمام، أكمل بدون الخريطة' : 'OK, continue without the map'}
+          </button>
+        </div>
+      );
+    }
     const set = value ?? UAE_CENTER;
     return (
       <button

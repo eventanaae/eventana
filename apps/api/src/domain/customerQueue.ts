@@ -45,6 +45,17 @@ export async function queueCustomer(phone: string, name: string, text: string, d
     [p, name || null, body, due, template]);
 }
 
+/**
+ * The words of a follow-up template (night review 9 Dec): written by the team chat, by Sheem's answers or
+ * resent after WhatsApp's 24 hours, they never went through Sheikha's reply checks. 8 Dec 11:47 four customers
+ * got «متى تاريخ الحفلة وكم طفل تقريباً؟». The owner's rule (8 Dec): never the kids count, age or boy/girl.
+ */
+export async function followUpWords(message: string): Promise<string> {
+  const { noKidsCount } = await import('./sheikhaCustomer.js');
+  const { cleanFollowUpMessage } = await import('../integrations/d360.js');
+  return noKidsCount(cleanFollowUpMessage(message));
+}
+
 /** Every few minutes: send what is due, then tell Marsha the real result in one short message. */
 let queueBusy = false;
 export async function sweepCustomerQueue(): Promise<void> {
@@ -71,7 +82,7 @@ async function sweepCustomerQueueOnce(): Promise<void> {
     // Owner, 2 Dec: outside the 24-hour window WhatsApp drops normal messages/photos. Don't pretend — fail now, say why.
     // Owner, 8 Dec («لازم يطرش بالتمبلت»): a plain text past the 24 hours goes as the approved follow-up template instead.
     if (!m.template && !m.text.startsWith('{"photos"') && m.text.trim() && !(await (await import('../integrations/d360.js')).inWindow24h(m.phone))) {
-      const lang = /[\u0600-\u06FF]/.test(m.text) ? 'ar' : 'en';
+      const lang = /[\u0621-\u064A]/.test(m.text) ? 'ar' : 'en';
       const first = String(m.name ?? '').trim().split(/\s+/)[0] ?? '';
       m.text = JSON.stringify({ kind: 'follow_up', lang, name: /^[\p{L}]{2,20}$/u.test(first) ? first : '', message: m.text.replace(/\s+/g, ' ').trim().slice(0, 900) });
       m.template = true;
@@ -108,7 +119,7 @@ async function sweepCustomerQueueOnce(): Promise<void> {
         const t = JSON.parse(m.text) as { kind?: string; lang: 'en' | 'ar'; name: string; offer: string; date?: string; question?: string; message?: string };
         if (t.kind === 'follow_up') {
           const { sendFollowUp0777 } = await import('../integrations/d360.js');
-          const o = await sendFollowUp0777(m.phone, t.lang, t.name, String(t.message ?? '')); r = o; body = o.text;
+          const o = await sendFollowUp0777(m.phone, t.lang, t.name, await followUpWords(String(t.message ?? ''))); r = o; body = o.text;
         } else if (t.kind === 'booking_q') {
           const { sendBookingQuestion0777 } = await import('../integrations/d360.js');
           const o = await sendBookingQuestion0777(m.phone, t.lang, t.name, String(t.date ?? ''), String(t.question ?? '')); r = o; body = o.text;

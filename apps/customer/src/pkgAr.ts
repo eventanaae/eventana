@@ -82,7 +82,56 @@ export const PKG_ITEM_AR: Record<string, string> = {
   'tables & chairs for 20 guests': 'طاولات وكراسي لـ٢٠ ضيف',
   'baby onesie painting activity': 'فقرة رسم أوفارول البيبي',
   'interactive games & activities': 'ألعاب وأنشطة تفاعلية',
+  // Birthday, Spa, Summer and Movie Night package items (live catalogue, 8 Dec).
+  '3 clowns': '3 مهرجين',
+  '2 clowns': 'مهرجين اثنين',
+  'bouncy castle 4x4m': 'نطاطية القلعة 4×4 متر',
+  'bubbles house 4x4m': 'بابلز هاوس 4×4 متر',
+  'ball pool slide 4x4m': 'زحليقة مع مسبح كرات 4×4 متر',
+  'face painting (40 kids)': 'رسم على الوجه (40 طفل)',
+  'cotton candy (40 kids)': 'كوتن كاندي (40 طفل)',
+  'cotton candy (20 kids)': 'كوتن كاندي (20 طفل)',
+  'popcorn (40 kids)': 'بوب كورن (40 طفل)',
+  'popcorn (20 kids)': 'بوب كورن (20 طفل)',
+  'ice cream (40 kids)': 'آيس كريم (40 طفل)',
+  'hot chocolate (40 kids)': 'هوت شوكليت (40 طفل)',
+  'welcoming stand': 'ستاند الترحيب',
+  'main balloon backdrop': 'ستاند البالونات الرئيسي',
+  'themed tables & chairs for 20 kids': 'طاولات وكراسي بالثيم لـ20 طفل',
+  'tables & chairs for 15 kids': 'طاولات وكراسي لـ15 طفل',
+  '10 giveaways': '10 توزيعات',
+  '10 game prizes': '10 جوائز للألعاب',
+  'music speaker': 'سماعة موسيقى',
+  '1 cake stand': 'ستاند كيك واحد',
+  '2 cake stands': 'ستاندين كيك',
+  '15 pink robes with stand': '15 روب وردي مع ستاند',
+  'kids manicure': 'مناكير للأطفال',
+  'kids pedicure': 'بديكير للأطفال',
+  'braid corner': 'ركن الضفائر',
+  'spa tables & essentials': 'طاولات السبا ومستلزماتها',
+  'foam machine': 'جهاز الفوم',
+  'instant photography (10 prints)': 'تصوير فوري (10 صور مطبوعة)',
+  'inflatable movie screen 3x4m': 'شاشة سينما قابلة للنفخ 3×4 متر',
+  'projector + speaker': 'بروجكتر + سماعة',
+  '10 bean bags + tables + lights': '10 بين باغ + طاولات + إضاءة',
 };
+
+/** Arabic labels for the Themes filter chips (catalogue themeTags are English). */
+export const THEME_TAG_AR: Record<string, string> = {
+  All: 'الكل',
+  Princess: 'أميرات',
+  Characters: 'شخصيات',
+  Sports: 'رياضة',
+  Cars: 'سيارات',
+  Animals: 'حيوانات',
+  Fantasy: 'خيال',
+  Cute: 'كيوت',
+  Adventure: 'مغامرات',
+  Girls: 'بنات',
+  Boys: 'أولاد',
+  Neutral: 'للجميع',
+};
+export const themeTagName = (en: string, ar: boolean): string => (ar ? (THEME_TAG_AR[en] ?? en) : en);
 export const itemNameAr = (en: string, ar: boolean): string =>
   (ar ? (PKG_ITEM_AR[String(en ?? '').trim().toLowerCase()] ?? en) : en);
 
