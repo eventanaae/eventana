@@ -113,3 +113,28 @@ export const HOME_SEO: Record<Lang, { title: string; description: string }> = {
 export function landingCopy(route: LandingRoute, lang: Lang): LandingCopy {
   return lang === 'ar' ? route.ar : route.en;
 }
+
+/**
+ * Query parameters that make any URL an app deep link (payment return, pay
+ * link, booking/feedback link, offer, password reset, terms, privacy, QA).
+ * Mirrors the routing effect in App.tsx; a URL carrying one is never a 404.
+ */
+const DEEP_LINK_PARAMS = ['order', 'pay', 'event', 'offer', 'reset', 'terms', 'privacy', 'qa', 'fb'];
+
+/**
+ * True when the URL is not a page this site has: not the home page (/ or
+ * /ar/), not a landing page, not an app route (/pay/…, /tv/1234) and not a
+ * deep link. The static host answers every unknown path with the home
+ * document (HTTP 200), so the app shows a "page not found" screen with
+ * noindex instead of passing the home page off under a stray address.
+ */
+export function isUnknownPath(pathname = window.location.pathname, search = window.location.search): boolean {
+  try {
+    const params = new URLSearchParams(search);
+    if (DEEP_LINK_PARAMS.some((k) => params.has(k))) return false;
+  } catch { /* ignore */ }
+  const p = pathname.toLowerCase().replace(/\/index\.html$/, '/').replace(/\/{2,}/g, '/');
+  if (p === '' || p === '/' || p === '/ar' || p === '/ar/') return false;
+  if (/^\/pay(\/|$)/.test(p) || /^\/tv\/\d{4}\/?$/.test(p)) return false;
+  return landingFromPath(p) === null;
+}
