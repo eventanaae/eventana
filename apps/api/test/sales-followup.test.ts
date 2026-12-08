@@ -7,6 +7,7 @@ test('sales follow-up: 10 AM to 9 PM Dubai, no offers, no kids count (owner, 8 D
   expect(isFollowUpHours(new Date('2026-12-08T17:00:00Z'))).toBe(false); // 9 PM
   expect(isFollowUpHours(new Date('2026-12-08T05:59:00Z'))).toBe(false); // 9:59 AM
   expect(await sweepSalesFollowUps(new Date('2026-12-08T20:00:00Z'))).toBe(0);
-  expect(FOLLOWUP_HINT).toMatch(/No discount or offer/);
+  expect(FOLLOWUP_HINT).toMatch(/no discount or offer, no link/);
+  expect(FOLLOWUP_HINT).toMatch(/ONE short line/);
   expect(FOLLOWUP_HINT).toMatch(/never ask how many kids/);
 });
