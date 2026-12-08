@@ -16,8 +16,6 @@ import { generateWithTools } from '../integrations/anthropic.js';
 import type { InboundMessage } from '../integrations/whatsapp.js';
 import { SHEIKHA_CUSTOMER_PROMPT } from './prompts/sheikhaCustomer.js';
 import { OPS_GUIDE } from './prompts/opsGuide.js';
-/** Same text as AD_ENQUIRY in integrations/whatsapp.ts (kept literal: that module is loaded lazily here). */
-const AD_ENQUIRY_TEXT = '[ad enquiry: more info on this]';
 
 let ready = false;
 async function ensure(): Promise<void> {
@@ -747,17 +745,13 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
   const ad = (await pool.query<{ h: string | null }>(`SELECT source_headline h FROM whatsapp_leads WHERE right(phone,9) = $1 AND source_headline IS NOT NULL
       ORDER BY updated_at DESC NULLS LAST LIMIT 1`, [p9]).catch(() => ({ rows: [] as { h: string | null }[] }))).rows[0]?.h ?? '';
   const adTheme = asked ?? adThemeName(ad);
-  // Owner, 9 Dec (+971 52 777 7397): WhatsApp hid her ad message (error 131060), so we don't know the ad,
-  // the theme or her language. She wrote «How much is the Bow Theme party» and got Arabic + all 30 themes.
-  // When we can't read it: both languages, and ask which theme instead of the long list.
-  const blind = msg.text === AD_ENQUIRY_TEXT && !adTheme && !c.ar;
+// Owner, 9 Dec: when WhatsApp hides her first message (no text, no ad), the general reply goes out as usual
+  // (the 3 packages + the theme list); the list is left out only when she asked about one theme.
   const { sendFrom0777, sendImage0777 } = await import('../integrations/d360.js');
   const log = async (mid: string | undefined, body: string, tag: string) => pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
     [msg.phone, mid ?? `sheikha-${id}-${tag}`, body]).catch(() => {});
   // Owner, 8 Dec: «أكيد نقدم لكم 3 باقات مختلفة», the 3 cards, «ونسوي لكم أي ثيم… على الباقة اللي تختارونها», the theme list.
-  const intro = blind
-    ? 'هلا يا قلبي 💕 أكيد، نقدم لكم 3 باقات مختلفة\nHi dear 💕 Of course, we have 3 different packages'
-    : adTheme
+  const intro = adTheme
     ? (ar ? `هلا يا قلبي 💕 أكيد نقدر نسوي لج ${adTheme.ar} على الباقة اللي تختارينها، وهذي باقاتنا:` : `Hi dear 💕 Of course, we can do the ${adTheme.en} on the package you choose. Here are our packages:`)
     : (ar ? 'هلا يا قلبي 💕 أكيد، نقدم لكم 3 باقات مختلفة' : 'Hi dear 💕 Of course, we have 3 different packages');
   const i0 = await sendFrom0777(msg.phone, intro);
@@ -768,16 +762,14 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
     if (im.ok) { await log(im.messageId, '[photo]', url.slice(-10)); shot.push(im.messageId); }
   }
   await waitPhotos(shot);
-  const line = blind
-    ? 'ونسوي أي ثيم تحبونه على الباقة اللي تختارونها، شو الثيم اللي في بالكم؟ ✨\nAnd we can do any theme you like on the package you choose. Which theme do you have in mind? ✨'
-    : adTheme
+  const line = adTheme
     ? (ar ? 'وعندنا ثيمات ثانية بعد إذا حابة تختارين منهم ✨\nإذا عجبتج أي باقة خبريني، أو إذا عندج أي سؤال قولي لي 💕'
       : 'We have other themes too if you would like to choose one ✨\nIf you like any package let me know, or if you have any question just tell me 💕')
     : (ar ? 'ونسوي لكم أي ثيم تحبونه على الباقة اللي تختارونها، وهذي لستة الثيمات:'
       : 'And we can do any theme you like on the package you choose. Here is the list of themes:');
   const a = await sendFrom0777(msg.phone, line);
   if (a.ok) await log(a.messageId, line, 'line');
-  if (!adTheme && !blind) {
+  if (!adTheme) {
     const list = ar ? THEME_LIST_AR : THEME_LIST_EN;
     const t = await sendFrom0777(msg.phone, list);
     if (t.ok) await log(t.messageId, list, 'themes');
