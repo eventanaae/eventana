@@ -145,6 +145,7 @@ export async function reportBookingPurchase(args: {
       customer: args.customer,
       attribution,
       wabaId,
+      occurredAt: args.bookedAt,
     });
   } catch (err) {
     result = { ok: false, error: (err as Error).message.slice(0, 300) };
@@ -193,4 +194,37 @@ export async function reportReceiptPurchase(receiptId: number): Promise<Purchase
     bookedAt: new Date(r.created_at),
     requireLead: true,
   });
+}
+
+/**
+ * Owner, 8 Dec: send the bookings that are still young enough (Meta takes events up to
+ * 7 days old) so the account reaches 10 purchases sooner. Only bookings whose customer
+ * came from a WhatsApp chat; each one once (meta_purchase_reports).
+ */
+export async function backfillRecentPurchases(days = 7): Promise<Array<{ key: string; outcome: PurchaseOutcome }>> {
+  const d = Math.min(Math.max(1, Math.floor(days)), 7);
+  const { rows } = await pool.query(
+    `SELECT r.id, r.order_id, r.event_id, r.total_fils, r.refunded_fils, r.customer_name, r.created_at, hc.phone, hc.email
+       FROM finance_receipts r
+       LEFT JOIN historical_customers hc
+         ON hc.id = r.customer_id OR (r.customer_id IS NULL AND lower(hc.full_name) = lower(r.customer_name))
+      WHERE r.created_at > now() - ($1 || ' days')::interval + interval '1 hour'
+        AND COALESCE(r.source,'') <> 'quickbooks'
+        AND r.total_fils - COALESCE(r.refunded_fils,0) > 0
+      ORDER BY r.created_at`, [String(d)]);
+  const seen = new Set<string>();
+  const out: Array<{ key: string; outcome: PurchaseOutcome }> = [];
+  for (const r of rows) {
+    const key = r.order_id ? String(r.order_id) : `receipt-${r.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const outcome = await reportBookingPurchase({
+      bookingKey: key, orderId: r.order_id ? String(r.order_id) : null, receiptId: r.order_id ? null : Number(r.id),
+      valueFils: Number(r.total_fils) - Number(r.refunded_fils ?? 0),
+      customer: { name: r.customer_name, phone: r.phone, email: r.email },
+      kind: 'booking', bookedAt: new Date(r.created_at), requireLead: true,
+    });
+    out.push({ key, outcome });
+  }
+  return out;
 }
