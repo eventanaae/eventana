@@ -60,6 +60,21 @@ export async function notifyMissingAssigned(memberId: string, itemIds: string[])
   await track(memberId, 'missing_assign', null, itemIds);
 }
 
+/**
+ * Owner, 9 Dec («خلها تتواصل مع جين… وتاخذ رايها في أي شيء يخص السبلاير أو أي شيء ناقص»): a supplier asks
+ * something Sheikha can't answer (e.g. «we only have 2 pieces, can you fix it?») → Sheikha asks Jane, and
+ * Jane's reply goes back into that supplier's chat.
+ */
+export async function askJaneAboutSupplier(supplierPhone: string, supplierName: string, need: string, question: string): Promise<boolean> {
+  const { BUYER_SQL } = await import('./buyer.js');
+  const jane = (await pool.query<{ id: string; name: string }>(BUYER_SQL)).rows[0];
+  if (!jane) return false;
+  const nick = /^jane$/i.test(jane.name.split(/\s+/)[0] ?? '') ? 'Jenjen' : jane.name.split(/\s+/)[0];
+  await staffWhatsApp(`🛒 Supplier question for you`, `Hi ${nick} 👋 I'm Sheikha, Marsha's virtual assistant. I need your help to answer a supplier.\n\n🔸 Supplier: ${supplierName}\n🔸 We asked for: ${need.slice(0, 200)}\n🔸 They said / asked: ${question.slice(0, 400)}\n\nWhat should I tell them? Reply here and I'll answer the supplier. — Sheikha`, jane.id, { force: true });
+  await track(jane.id, 'supplier_q', String(supplierPhone).replace(/\D/g, ''), null);
+  return true;
+}
+
 /** Monday 10:00–11:59 Dubai: ask everyone what's missing for Tuesday's shopping. */
 export async function sweepMondayShopping(): Promise<number> {
   const { rows: t } = await pool.query<{ dow: number; hr: number; day: string }>(
@@ -109,6 +124,17 @@ export async function staffRelayInbound(msg: InboundMessage): Promise<boolean> {
     if (ev.rows[0]) { const { pushToOwner } = await import('../integrations/push.js'); void pushToOwner('customer', ev.rows[0].customer_id, 'Eventana', msg.text.slice(0, 90), { eventId: x.ref }); }
     await done(msg.text);
     await say(msg.phone, 'Sent ✅ The customer can see your reply in the app.');
+    return true;
+  }
+
+  if (x.kind === 'supplier_q' && x.ref) {
+    await pool.query(`UPDATE ai_suppliers SET brief = concat_ws(E'\n', NULLIF(brief, ''), $2::text) WHERE right(phone, 9) = right($1, 9) AND closed_at IS NULL`,
+      [x.ref, `Jane (our team) answered your question: «${msg.text.slice(0, 600)}». Use it in your next message to the supplier.`]);
+    await done(msg.text);
+    await say(msg.phone, 'Thank you! I\'ll answer the supplier now ✅');
+    const sup = await pool.query<{ name: string }>(`SELECT name FROM ai_suppliers WHERE right(phone, 9) = right($1, 9) LIMIT 1`, [x.ref]).catch(() => ({ rows: [] as { name: string }[] }));
+    const { replySupplierNow } = await import('./supplierAgent.js');
+    void replySupplierNow(x.ref, sup.rows[0]?.name ?? 'Supplier');
     return true;
   }
 

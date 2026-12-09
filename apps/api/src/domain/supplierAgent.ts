@@ -102,7 +102,12 @@ export async function decideSupplierReply(name: string, need: string, brief: str
 
 const busy = new Set<string>();
 /** A supplier wrote: answer them (same line), remember the quote. Never throws. Waits ~20 s for a burst. */
-export async function handleSupplierMessage(phone: string, name: string): Promise<void> {
+/** Jane answered: write to the supplier now with her answer (it is in the brief). */
+export async function replySupplierNow(phone: string, name: string): Promise<void> {
+  return handleSupplierMessage(phone, name, { afterTeam: true });
+}
+
+export async function handleSupplierMessage(phone: string, name: string, opts: { afterTeam?: boolean } = {}): Promise<void> {
   const k = digits(phone).slice(-9);
   if (busy.has(k)) return;
   busy.add(k);
@@ -134,7 +139,8 @@ export async function handleSupplierMessage(phone: string, name: string): Promis
       }
       return;
     }
-    const turn = await decideSupplierReply(name, row.need, brief, await thread(row.phone));
+    const turn = await decideSupplierReply(name, row.need, brief, await thread(row.phone),
+      opts.afterTeam ? 'Our team just answered the open question (see the last line of the brief). Write your next message to this supplier with that answer now.' : undefined);
     if (!turn) return;
     // Owner, 8 Dec («قبل لا شيخة ترد… تشوف ردي إذا نحن ردينا»): a staff reply after their last message → stay out.
     const answered = await pool.query(`SELECT 1 FROM whatsapp_messages o WHERE right(o.phone, 9) = $1 AND o.direction = 'out' AND o.sent_by = 'staff'
@@ -153,7 +159,11 @@ export async function handleSupplierMessage(phone: string, name: string): Promis
     }
     const facts = [turn.price && `price ${turn.price}`, turn.availability, turn.lead_time && `lead time ${turn.lead_time}`].filter(Boolean).join(' · ');
     if (facts) await pool.query(`INSERT INTO ai_supplier_notes (phone, name, kind, text) VALUES ($1,$2,'quote',$3)`, [row.phone, name, facts]);
-    if (turn.ask_marsha) await pool.query(`INSERT INTO ai_supplier_notes (phone, name, kind, text) VALUES ($1,$2,'question',$3)`, [row.phone, name, turn.ask_marsha]);
+    if (turn.ask_marsha) {
+      await pool.query(`INSERT INTO ai_supplier_notes (phone, name, kind, text) VALUES ($1,$2,'question',$3)`, [row.phone, name, turn.ask_marsha]);
+      // Owner, 9 Dec: Jane gives her opinion on supplier questions right away (not only in the 4 PM update).
+      await (await import('./staffRelay.js')).askJaneAboutSupplier(row.phone, name, row.need, turn.ask_marsha).catch((e) => console.error('[supplier-agent] ask Jane failed:', (e as Error).message));
+    }
     await pool.query(`INSERT INTO ai_supplier_notes (phone, name, kind, text) VALUES ($1,$2,'status',$3)`, [row.phone, name, turn.status]);
   } catch (err) {
     console.error('[supplier-agent] failed:', (err as Error).message);
