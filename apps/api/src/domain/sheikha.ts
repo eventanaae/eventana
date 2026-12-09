@@ -222,13 +222,33 @@ export async function logAction(who: string, type: string, input: unknown, ok: b
 }
 
 /** Send one of Sheikha's daily briefs to Marsha (text in the 24h window, else the staff template). */
+/** Owner, 9 Dec: briefs held while the 24-hour window was closed go out, with their lines, once Marsha writes. */
+export async function flushHeldBriefs(): Promise<number> {
+  const r = await pool.query<{ id: string; text: string }>(`SELECT id::text, text FROM ai_held_briefs WHERE sent_at IS NULL AND created_at > now() - interval '3 days' ORDER BY id`).catch(() => ({ rows: [] as { id: string; text: string }[] }));
+  let n = 0;
+  for (const b of r.rows) {
+    const claim = await pool.query(`UPDATE ai_held_briefs SET sent_at = now() WHERE id = $1 AND sent_at IS NULL`, [b.id]).catch(() => ({ rowCount: 0 }));
+    if (!claim.rowCount) continue;
+    const res = await sendWhatsAppText({ to: COMPANY, body: b.text, fromStaff: true, allowCompanyPhone: true });
+    if (res.ok) { n++; await recordOutboundMessage({ phone: COMPANY, body: b.text, messageId: res.messageId ?? null, sentBy: 'agent' }).catch(() => {}); }
+  }
+  return n;
+}
+
 export async function sendBrief(text: string, title: string): Promise<boolean> {
   const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = '564500777'
       AND created_at > now() - interval '23 hours' LIMIT 1`);
   const { sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
+  // Owner, 9 Dec («الباراجرافات وايد طويلة، لا فيها سبيس»): outside the 24-hour window WhatsApp only takes the
+  // template, which squeezes everything into one line. Then the template carries the title and a short hint, and
+  // the full message (with its lines) is held and sent the moment Marsha writes.
+  if (!open24.rows.length) {
+    await pool.query(`CREATE TABLE IF NOT EXISTS ai_held_briefs (id BIGSERIAL PRIMARY KEY, text TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), sent_at TIMESTAMPTZ)`).catch(() => {});
+    await pool.query(`INSERT INTO ai_held_briefs (text) VALUES ($1)`, [text.slice(0, 1500)]).catch(() => {});
+  }
   const res = open24.rows.length
     ? await sendWhatsAppText({ to: COMPANY, body: text, fromStaff: true, allowCompanyPhone: true })
-    : await sendWhatsAppTemplate({ to: COMPANY, name: 'staff_notify', language: 'en', params: ['Marsha', title, text.replace(/^Hi Marsha \S+ /, '').replace(/\s*\n+\s*/g, ' 🔸 ').slice(0, 900)], fromStaff: true, allowCompanyPhone: true });
+    : await sendWhatsAppTemplate({ to: COMPANY, name: 'staff_notify', language: 'en', params: ['Marsha', title, 'Reply with any word and I will send you the details 💬'], fromStaff: true, allowCompanyPhone: true });
   if (res.ok) await recordOutboundMessage({ phone: COMPANY, body: text, messageId: res.messageId ?? null, sentBy: 'agent' }).catch(() => {});
   else console.error(`[sheikha] ${title} failed:`, res.error ?? 'unknown');
   return res.ok;
@@ -726,6 +746,8 @@ export async function newerFromMarsha(messageId: string): Promise<boolean> {
 async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: SheikhaDry): Promise<void> {
   try {
     if (!isCompanyPhone(msg.phone) || !msg.text.trim() || !anthropicEnabled()) return;
+    // Owner, 9 Dec: Marsha wrote, so the window is open: first the held briefs, with their lines.
+    if (!dry && !String(msg.messageId).startsWith('wake-')) await flushHeldBriefs().catch(() => 0);
     // Owner, 30 Nov: Marsha sent 4 photos and got 5 replies. Owner, 2 Dec: same with a forwarded
     // pin + "Villa 17" (two answers). Any message is answered only if nothing else from her arrives
     // within a few seconds; the LAST message of the burst gets the one reply, and it sees them all.
@@ -1056,6 +1078,9 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
       reply = `${reply}\n\n⚠️ Correction: nothing has been sent to any customer yet. Say "go" and I'll send it.`;
     }
     if (!reply) return;
+    // Owner, 9 Dec («الكلام اللي طرشته شيخة لمارشا وايد… Sent كذا كذا، كلها أشياء مو مهمة»): a system wake-up (a
+    // customer answered, a task from the team) tells Marsha nothing unless something went wrong or needs her.
+    if (String(msg.messageId).startsWith('wake-') && !/⚠️|❌|🚫|complain|cancel|refund|angry|upset|problem|need you|please (reply|answer|call|check)/i.test(reply)) return;
     reply = await shortenForMarsha(reply);
     reply = (await import('./staffDays.js')).to12h(reply); // owner, 7 Dec: 12-hour times
     if (dry) { dry.reply = reply; dry.team = team; return; }

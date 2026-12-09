@@ -65,13 +65,18 @@ export async function notifyMissingAssigned(memberId: string, itemIds: string[])
  * something Sheikha can't answer (e.g. «we only have 2 pieces, can you fix it?») → Sheikha asks Jane, and
  * Jane's reply goes back into that supplier's chat.
  */
-export async function askJaneAboutSupplier(supplierPhone: string, supplierName: string, need: string, question: string): Promise<boolean> {
+export async function askJaneAboutSupplier(supplierPhone: string, supplierName: string, need: string, question: string, photos: string[] = []): Promise<boolean> {
   const { BUYER_SQL } = await import('./buyer.js');
   const jane = (await pool.query<{ id: string; name: string }>(BUYER_SQL)).rows[0];
   if (!jane) return false;
   const nick = /^jane$/i.test(jane.name.split(/\s+/)[0] ?? '') ? 'Jenjen' : jane.name.split(/\s+/)[0];
-  await staffWhatsApp(`🛒 Supplier question for you`, `Hi ${nick} 👋 I'm Sheikha, Marsha's virtual assistant. I need your help to answer a supplier.\n\n🔸 Supplier: ${supplierName}\n🔸 We asked for: ${need.slice(0, 200)}\n🔸 They said / asked: ${question.slice(0, 400)}\n\nWhat should I tell them? Reply here and I'll answer the supplier. — Sheikha`, jane.id, { force: true });
+  await staffWhatsApp(`🛒 Supplier question for you`, `Hi ${nick} 👋 I'm Sheikha, Marsha's virtual assistant. I need your help to answer a supplier.\n\n🔸 Supplier: ${supplierName}\n🔸 We asked for: ${need.slice(0, 200)}\n🔸 They said / asked:\n${question.slice(0, 600)}\n\nWhat should I tell them? Reply here and I'll answer the supplier. — Sheikha`, jane.id, { force: true });
   await track(jane.id, 'supplier_q', String(supplierPhone).replace(/\D/g, ''), null);
+  // The supplier's photos, so she sees what they found (best effort: WhatsApp takes them only inside her 24-hour window).
+  const m = await member(jane.id);
+  for (const url of photos.slice(0, 3)) {
+    if (m?.phone) await (await import('../integrations/whatsapp.js')).sendWhatsAppImage({ to: m.phone, link: url, caption: supplierName, fromStaff: true } as any).catch(() => null);
+  }
   return true;
 }
 

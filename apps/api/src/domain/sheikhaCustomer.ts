@@ -937,7 +937,8 @@ export function packagesRepeated(text: string): boolean {
   return ['3599', '4799', '5999', '3399', '4599', '5899'].filter((p) => t.includes(p)).length >= 2;
 }
 /** A custom event (school, centre, company, sports day, a big group, several days): Marsha prepares a proposal. */
-export const PROPOSAL_RE = /يوم رياضي|يوم مفتوح|فعالي[ةه]|مدرس[ةه]|مركز|شرك[ةه]|جمعي[ةه]|نادي|مؤسس[ةه]|بروبوزل|عرض سعر|يومين|ايام|أيام|\b\d{3,}\s*(بنت|ولد|طفل|طالب|طالبة|شخص|ضيف|kids|children|students|guests|pax|people)|sports? day|fun day|school|nursery|company|corporate|community|proposal|quotation|several days/i;
+// Owner, 9 Dec: «ايام» matched «هالايام» (+971 52 644 9090 about Ramadan) and went to Marsha as a proposal.
+export const PROPOSAL_RE = /يوم رياضي|يوم مفتوح|فعالي[ةه]|مدرس[ةه]|مركز|شرك[ةه]|جمعي[ةه]|نادي|مؤسس[ةه]|بروبوزل|عرض سعر|يومين|\b\d{3,}\s*(بنت|ولد|طفل|طالب|طالبة|شخص|ضيف|kids|children|students|guests|pax|people)|sports? day|fun day|school|nursery|company|corporate|community|proposal|quotation|several days/i;
 /** Our message offered or asked something, so her «yes / ok» is an answer to act on. */
 export const OFFER_RE = /[?؟]|\b(i can|i could|shall i|should i|do you want|would you like|want me to)\b|تبين|تبغين|تحبين|حابة|أطرش لج|اطرش لج|أرسل لج|ارسل لج/i;
 /** A direct question from the customer (price, what is included, how, when…). */

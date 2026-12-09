@@ -66,6 +66,7 @@ export async function decideSupplierReply(name: string, need: string, brief: str
     'Marsha (operations manager) gave you the brief below and asked you to handle the conversation to the end and only report the result. The owner confirmed this.',
     'RULES:',
     '- Answer the supplier\'s questions using ONLY facts in the brief (machine model, size, power, parts, photos already sent, what we want to know). Never invent a model, size, quantity, budget or address.',
+    '- Owner, 9 Dec: if they cannot deliver, or we do not know where they are, ask politely for their location: «ما عليك أمر، ممكن اللوكيشن؟» / "No problem, could you please share your location?" (in their language). Never agree to buy: Jane decides.',
     '- If they ask something the brief does not answer (our exact address, a budget, a quantity not given, a decision), say politely you will confirm and get back to them, and put the exact question in ask_marsha.',
     '- Delivery address (owner, 8 Dec): Eventana Events, Al Barsha 2, Street 9B, Dubai. Ask if they deliver there; if they ask our location, give this address.',
     '- Your goal: is it available, how much, and do they deliver to our address. Owner, 8 Dec: ask only «how much», never ask about VAT. Ask for whatever is still missing, one short message.',
@@ -159,6 +160,16 @@ export async function handleSupplierMessage(phone: string, name: string, opts: {
     }
     const facts = [turn.price && `price ${turn.price}`, turn.availability, turn.lead_time && `lead time ${turn.lead_time}`].filter(Boolean).join(' · ');
     if (facts) await pool.query(`INSERT INTO ai_supplier_notes (phone, name, kind, text) VALUES ($1,$2,'quote',$3)`, [row.phone, name, facts]);
+    // Owner, 9 Dec («تطرش لجين صورة… تقول لها حصلت هذا لج وهذا السعر، شرايج أقول له أوكي، ومنو اللي بيروح ياخذه، والإمارة»):
+    // a price from a supplier goes to Jane right away, with their photo and where they are, for her OK.
+    if (turn.price && !turn.ask_marsha) {
+      const loc = (await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' AND body LIKE '%Location pin%' ORDER BY created_at DESC LIMIT 1`, [k]).catch(() => ({ rows: [] as { b: string }[] }))).rows[0]?.b ?? '';
+      const photos = (await pool.query<{ url: string }>(`SELECT url FROM wa_media WHERE right(phone,9) = $1 AND kind = 'image' AND url IS NOT NULL AND created_at > now() - interval '3 days' ORDER BY id DESC LIMIT 3`, [k]).catch(() => ({ rows: [] as { url: string }[] }))).rows.map((r) => r.url);
+      const q = [`💰 Price: ${turn.price}`, turn.availability && `📦 ${turn.availability}`, turn.lead_time && `⏱️ ${turn.lead_time}`,
+        loc ? `📍 ${loc.replace(/^.*?Location pin:\s*/, '')}` : '📍 Location: not known yet (I asked them)',
+        'Shall I tell them OK? Who will go to collect it?'].filter(Boolean).join('\n');
+      await (await import('./staffRelay.js')).askJaneAboutSupplier(row.phone, name, row.need, q, photos).catch((e) => console.error('[supplier-agent] ask Jane failed:', (e as Error).message));
+    }
     if (turn.ask_marsha) {
       await pool.query(`INSERT INTO ai_supplier_notes (phone, name, kind, text) VALUES ($1,$2,'question',$3)`, [row.phone, name, turn.ask_marsha]);
       // Owner, 9 Dec: Jane gives her opinion on supplier questions right away (not only in the 4 PM update).
