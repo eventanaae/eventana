@@ -293,6 +293,7 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
   // the old event-anniversary campaign, at the owner's request). Dormant until
   // customer birthdays are collected; auto-sent, once per customer per year.
   await sweepCustomerBirthdays().catch((err) => console.error('[birthday] sweep failed:', err));
+  await import('./ziinaRefundReminder.js').then((m) => m.sweepZiinaRefundReminder()).catch((err) => console.error('[ziina-refund] sweep failed:', err));
 
   // Marketing calendar: auto-prepare a DRAFT campaign for each upcoming occasion
   // (National Day, Eid, Ramadan, Mother's Day, …) ~weeks ahead and alert the
