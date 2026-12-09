@@ -104,6 +104,21 @@ export async function decideSupplierReply(name: string, need: string, brief: str
 
 const busy = new Set<string>();
 /** A supplier wrote: answer them (same line), remember the quote. Never throws. Waits ~20 s for a burst. */
+/**
+ * Owner, 9 Dec («كيف تطرش لجين عن استرحام؟!»): Jane only gets questions about party supplies and equipment. The
+ * owner's own requests (typing centres, visa, fines, government, bank, legal) go to Sheem herself, privately.
+ */
+export const PRIVATE_NEED_RE = /typing|visa|فيزا|تأشير|استرحام|غرام|fine|إقام|اقام|residen|محكم|court|lawyer|محامي|legal|قانون|حكوم|government|ministry|وزار|بنك|bank|loan|قرض|personal|شخصي/i;
+export async function askAboutSupplier(phone: string, name: string, need: string, question: string, photos: string[] = []): Promise<void> {
+  if (PRIVATE_NEED_RE.test(`${need} ${name}`)) {
+    const { sendToSheem } = await import('./sheikhaCustomer.js');
+    const { tapNumber } = await import('./sheikha.js');
+    await sendToSheem(`📩 ${name} ${tapNumber(phone)} ردوا على طلبج\n🔸 طلبنا: ${need.slice(0, 200)}\n🔸 قالوا:\n${question.slice(0, 600)}\n↩️ شو أرد عليهم؟`).catch(() => false);
+    return;
+  }
+  await (await import('./staffRelay.js')).askJaneAboutSupplier(phone, name, need, question, photos).catch((e) => console.error('[supplier-agent] ask Jane failed:', (e as Error).message));
+}
+
 /** Jane answered: write to the supplier now with her answer (it is in the brief). */
 export async function replySupplierNow(phone: string, name: string): Promise<void> {
   return handleSupplierMessage(phone, name, { afterTeam: true });
@@ -169,12 +184,12 @@ export async function handleSupplierMessage(phone: string, name: string, opts: {
       const q = [`💰 Price: ${turn.price}`, turn.availability && `📦 ${turn.availability}`, turn.lead_time && `⏱️ ${turn.lead_time}`,
         loc ? `📍 ${loc.replace(/^.*?Location pin:\s*/, '')}` : '📍 Location: not known yet (I asked them)',
         'Shall I tell them OK? Who will go to collect it?'].filter(Boolean).join('\n');
-      await (await import('./staffRelay.js')).askJaneAboutSupplier(row.phone, name, row.need, q, photos).catch((e) => console.error('[supplier-agent] ask Jane failed:', (e as Error).message));
+      await askAboutSupplier(row.phone, name, row.need, q, photos);
     }
     if (turn.ask_marsha) {
       await pool.query(`INSERT INTO ai_supplier_notes (phone, name, kind, text) VALUES ($1,$2,'question',$3)`, [row.phone, name, turn.ask_marsha]);
       // Owner, 9 Dec: Jane gives her opinion on supplier questions right away (not only in the 4 PM update).
-      await (await import('./staffRelay.js')).askJaneAboutSupplier(row.phone, name, row.need, turn.ask_marsha).catch((e) => console.error('[supplier-agent] ask Jane failed:', (e as Error).message));
+      await askAboutSupplier(row.phone, name, row.need, turn.ask_marsha);
     }
     await pool.query(`INSERT INTO ai_supplier_notes (phone, name, kind, text) VALUES ($1,$2,'status',$3)`, [row.phone, name, turn.status]);
   } catch (err) {

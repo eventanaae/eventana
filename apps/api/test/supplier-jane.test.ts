@@ -17,3 +17,11 @@ describe('supplier questions go to Jane (owner, 9 Dec)', () => {
     expect(String(b.rows[0]?.brief)).toContain('Yes take the 2, we can fix it');
   });
 });
+
+import { PRIVATE_NEED_RE } from '../src/domain/supplierAgent.js';
+describe('the owner\'s private requests never go to Jane (owner, 9 Dec)', () => {
+  it('spots private requests', () => {
+    expect(PRIVATE_NEED_RE.test('رسالة استرحام لغرامة فيزا دبي Bab Al Zahiah Typing Center')).toBe(true);
+    expect(PRIVATE_NEED_RE.test('Spare parts for our hot chocolate machine')).toBe(false);
+  });
+});
