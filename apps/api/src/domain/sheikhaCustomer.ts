@@ -753,6 +753,53 @@ export function askedThemeName(text: string): { ar: string; en: string } | null 
   return { ar: ar + (keys[0] === 'bow' ? ' 🎀' : ''), en: `${keys[0].replace(/\b\w/g, (c) => c.toUpperCase())} theme` };
 }
 
+/** «ثيم كيبوب» / «Kpop Demon Hunter theme»: the first Arabic word of the theme's alias. */
+export function themeDisplayName(key: string): { ar: string; en: string } {
+  const alias = THEME_ALIASES.find(([, k]) => k === key);
+  const arWord = alias ? alias[0].source.split('|').map((w) => w.replace(/[()?^$\\]/g, '')).find((w) => /^[\u0621-\u064A ]+$/.test(w)) : undefined;
+  return { ar: `ثيم ${arWord ?? key}${key === 'bow' ? ' 🎀' : ''}`, en: `${key.replace(/\b\w/g, (c) => c.toUpperCase())} theme` };
+}
+/** Owner, 9 Dec: the main stand alone (no package), Medium Main Backdrop. */
+export const MAIN_STAND_ONLY_AED = '1,650';
+export function catalogOrderTexts(theme: { ar: string; en: string } | null, ar: boolean): { intro: string; line: string } {
+  return ar
+    ? { intro: `أكيد يا قلبي نقدر نسوي لكم ${theme ? theme.ar : 'هالثيم'} على الباقة اللي تختارينها 💕 وهذي باقاتنا:`,
+        line: `ونقدر نسويه لكم بدون باقة بعد: الستاند الرئيسي بـ ${MAIN_STAND_ONLY_AED} درهم 🎈\nإذا عجبتج أي باقة خبريني 💕` }
+    : { intro: `Of course dear, we can do ${theme ? 'the ' + theme.en : 'this theme'} on the package you choose 💕 Here are our packages:`,
+        line: `We can also do it without a package: the main stand is AED ${MAIN_STAND_ONLY_AED} 🎈\nIf you like any package, just let me know 💕` };
+}
+/**
+ * Owner, 9 Dec («هذا هو الرد المعتمد»): a customer who sends a theme design (a catalogue order) gets «yes, we can
+ * do it on the package you choose», the 3 package cards, and the main stand alone at 1,650 without a package.
+ */
+async function catalogOrderFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
+  const { CATALOG_ORDER } = await import('../integrations/whatsapp.js');
+  if (!String(msg.text ?? '').startsWith(CATALOG_ORDER)) return false;
+  const p9 = tail9(msg.phone);
+  const burst = await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(regexp_replace(phone,'\\D','','g'),9) = $1 AND direction = 'in'
+      AND created_at > now() - interval '10 minutes' ORDER BY created_at DESC LIMIT 6`, [p9]).catch(() => ({ rows: [] as { b: string }[] }));
+  const all = [msg.text, ...burst.rows.map((r) => r.b ?? '')].join(' \n ').replace(/[-_]/g, ' ');
+  const key = themesNamedIn(all)[0];
+  const theme = key ? themeDisplayName(key) : null;
+  const ar = !(await readsEnglish(msg.phone, burst.rows.map((r) => r.b ?? '').join(' ').replace(/\[[^\]]*\]/g, ' ')));
+  const t = catalogOrderTexts(theme, ar);
+  const { sendFrom0777, sendImage0777 } = await import('../integrations/d360.js');
+  const log = async (mid: string | undefined, body: string, tag: string) => pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+    [msg.phone, mid ?? `sheikha-${id}-${tag}`, body]).catch(() => {});
+  const i0 = await sendFrom0777(msg.phone, t.intro);
+  if (i0.ok) await log(i0.messageId, t.intro, 'order-intro');
+  const shot: Array<string | undefined> = [];
+  for (const url of (ar ? PACKAGE_PHOTOS : PACKAGE_PHOTOS_EN)) {
+    const im = await sendImage0777(msg.phone, url).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
+    if (im.ok) { await log(im.messageId, '[photo]', `order-${url.slice(-10)}`); shot.push(im.messageId); }
+  }
+  await waitPhotos(shot);
+  const a = await sendFrom0777(msg.phone, t.line);
+  if (a.ok) await log(a.messageId, t.line, 'order-line');
+  await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, `${t.intro}\n${t.line}`, a.ok ? 'sent' : 'send_failed']);
+  return true;
+}
+
 /** A general question about the packages or their prices (incl. the ad's «more info on this»). */
 // Night review 9 Dec: «كم» / «شو» only as words of their own («عندكم الباقة الفضية يوم 12؟» is not a price list ask).
 export const PACKAGES_Q = new RegExp(`((${KAM_WORD}|سعر|اسعار|أسعار|تفاصيل|how much|price|prices|cost|details).{0,20}(باق|باك|بكج|بكيج|package))`
@@ -1224,6 +1271,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     if (mode !== 'shadow' && await themePhotosFastReply(msg, id)) return;
     // Owner, 8 Dec: «أي حد يسأل عن باقات الأطفال أو باقات بشكل عام»: the 3 package cards, «هذي الباقات المتوفرة عندنا،
     // ونقدر نسويها على الثيم اللي تحبونه», then the theme list. Fixed, so it needs no AI (works even when the credit is out).
+    if (mode !== 'shadow' && await catalogOrderFastReply(msg, id)) return;
     if (mode !== 'shadow' && await packagesFastReply(msg, id)) return;
     // A bare "ok", sticker or emoji needs no AI answer (audit 8 Dec: it spent a full top-model call).
     const { isAckOnly } = await import('./sheikhaWatch.js');
