@@ -18,7 +18,6 @@ import { config } from '../config.js';
 import { emailEnabled, sendEmail } from '../integrations/email.js';
 import { pushToStaff, pushToOwner } from '../integrations/push.js';
 import { whatsappCustomerNotifyEnabled, whatsappDriverNotifyEnabled, sendWhatsAppTemplate } from '../integrations/whatsapp.js';
-import { sendCustomerTemplate } from '../integrations/customerNotify0777.js';
 import { issueFeedbackToken } from './customerAuth.js';
 import { toValidCustomerPhone } from './maintenance.js';
 import { orderViewToken } from './orders.js';
@@ -1178,17 +1177,19 @@ async function _deliverPendingNotifications(): Promise<{ emails: number; pushes:
         await pool.query(`UPDATE notifications SET whatsapp_sent_at = now() WHERE id = $1`, [row.id]);
         continue;
       }
+      // Owner, 9 Dec («خلها توصل على الرقم القبلي… صارت لخبطة»): customer notifications go from the old
+      // notifications number again, all of them, not split between two numbers (undoes #434).
       // Arabic templates — most of our customers are Arabic. Fall back to the
       // English variant if the 'ar' template isn't approved, so a missing Arabic
       // template doesn't leave the customer with NO WhatsApp (retrying forever).
-      let res = await sendCustomerTemplate({ to, name: tpl.name, language: 'ar', params: tpl.params });
+      let res = await sendWhatsAppTemplate({ to, name: tpl.name, language: 'ar', params: tpl.params, fromStaff: true });
       // Fall back to English ONLY when the Arabic template is genuinely missing/
       // not approved (Meta 132001 "does not exist"). On a transient failure
       // (network / timeout / 429 rate limit) the Arabic message may already have
       // reached Meta — resending in English would double the WhatsApp — so leave
       // whatsapp_sent_at NULL and let the next sweep retry instead.
       if (!res.ok && isTemplateMissing(res.error)) {
-        res = await sendCustomerTemplate({ to, name: tpl.name, language: 'en', params: tpl.params });
+        res = await sendWhatsAppTemplate({ to, name: tpl.name, language: 'en', params: tpl.params, fromStaff: true });
       }
       if (res.ok) {
         await pool.query(`UPDATE notifications SET whatsapp_sent_at = now() WHERE id = $1`, [row.id]);
@@ -1247,12 +1248,12 @@ async function _deliverPendingNotifications(): Promise<{ emails: number; pushes:
         : [{ name: 'refund_processed', params: [first, orderRef, amount] }];
       let ok = false;
       for (const a of attempts) {
-        let res = await sendCustomerTemplate({ to, name: a.name, language: 'ar', params: a.params });
+        let res = await sendWhatsAppTemplate({ to, name: a.name, language: 'ar', params: a.params, fromStaff: true });
         // Same guard as the reminder sweep: only drop to English when the Arabic
         // template is missing/not approved, never on a transient error (which
         // could double-send a message that already reached Meta).
         if (!res.ok && isTemplateMissing(res.error)) {
-          res = await sendCustomerTemplate({ to, name: a.name, language: 'en', params: a.params });
+          res = await sendWhatsAppTemplate({ to, name: a.name, language: 'en', params: a.params, fromStaff: true });
         }
         if (res.ok) { ok = true; break; }
       }

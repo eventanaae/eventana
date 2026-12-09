@@ -511,8 +511,6 @@ export async function runSheikhaSweeps(
     ['supplier-followups', async () => (await import('./supplierAgent.js')).sweepSupplierFollowUps()],
     // Owner, 8 Dec: a customer who went quiet in a sales chat gets one follow-up 2 hours later.
     ['sales-followups', async () => { await (await import('./salesFollowUp.js')).sweepSalesFollowUps(); }],
-    // Owner, 8 Dec: customer notifications move to 0777; submit their templates there once.
-    ['notify-0777-templates', async () => { await (await import('../integrations/customerNotify0777.js')).ensureCustomerTemplates0777(); }],
     // Owner, 8 Dec: Sheikha's questions to Sheem (the ones from the night go at 9 AM).
     ['sheem-questions', async () => (await import('./sheemQuestions.js')).sweepSheemQuestions()],
     // Owner, 8 Dec: a booked customer who didn't answer our question gets it again 2 hours later (once).
