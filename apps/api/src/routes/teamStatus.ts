@@ -671,6 +671,18 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return r;
   });
 
+  // Owner, 9 Dec («بدفع للدرايفر عبد المجيد، كم التوتال مع التفاصيل»): the part-timer & driver pay report (read-only).
+  app.get('/api/team/staff-pay', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const { month, before } = (request.query ?? {}) as { month?: string; before?: string };
+    const m = await import('../domain/staffPayReport.js');
+    return {
+      report: await m.buildStaffPayReport(month && /^\d{4}-\d{2}-\d{2}$/.test(month) ? month : undefined),
+      outstanding: await m.buildOutstandingStaffPay(before && /^\d{4}-\d{2}$/.test(before) ? `${before}-01` : undefined),
+    };
+  });
+
   app.post('/api/team/booking/update', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
