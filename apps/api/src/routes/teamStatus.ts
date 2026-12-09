@@ -941,6 +941,17 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const r = await pool.query(`UPDATE ai_customer_queue SET status = 'cancelled' WHERE id = $1 AND status = 'pending'`, [id]);
     return { ok: (r.rowCount ?? 0) > 0 };
   });
+  // Owner, 9 Dec («رد عليها الحين»): send queued rows right now, even at night.
+  app.post('/api/team/customer-queue/send-now', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const raw = (request.body as { ids?: unknown } | undefined)?.ids;
+    const ids = (Array.isArray(raw) ? raw : []).map(Number).filter((n) => Number.isInteger(n) && n > 0).map(String);
+    if (!ids.length) return reply.code(400).send({ error: 'ids required' });
+    await (await import('../domain/customerQueue.js')).sendQueueNow(ids);
+    const r = await pool.query(`SELECT id, status, last_error FROM ai_customer_queue WHERE id = ANY($1::bigint[]) ORDER BY id`, [ids]);
+    return { ok: true, rows: r.rows };
+  });
   app.post('/api/team/customer-queue', async (request, reply) => {
     const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });

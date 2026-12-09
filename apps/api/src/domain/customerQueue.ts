@@ -64,13 +64,24 @@ export async function sweepCustomerQueue(): Promise<void> {
   try { await sweepCustomerQueueOnce(); } finally { queueBusy = false; }
 }
 
-async function sweepCustomerQueueOnce(): Promise<void> {
+/** Owner, 9 Dec («رد عليها الحين»): send these queued rows now, even in quiet hours. Only these rows. */
+export async function sendQueueNow(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  while (queueBusy) await new Promise((ok) => setTimeout(ok, 500));
+  queueBusy = true;
+  try {
+    await pool.query(`UPDATE ai_customer_queue SET due_at = now() WHERE id = ANY($1::bigint[]) AND status = 'pending'`, [ids]);
+    await sweepCustomerQueueOnce(ids);
+  } finally { queueBusy = false; }
+}
+
+async function sweepCustomerQueueOnce(onlyIds?: string[]): Promise<void> {
   // Review 3 Dec: claim the rows first (push them 10 minutes ahead) so an overlapping sweep or a
   // second server can never send the same customer message twice.
   const due = await pool.query<{ id: string; phone: string; name: string | null; text: string; tries: number; template: boolean }>(
     `UPDATE ai_customer_queue SET due_at = now() + interval '10 minutes' WHERE id IN (
-       SELECT id FROM ai_customer_queue WHERE status = 'pending' AND due_at <= now() ORDER BY due_at LIMIT 10 FOR UPDATE SKIP LOCKED)
-     RETURNING id, phone, name, text, tries, template`);
+       SELECT id FROM ai_customer_queue WHERE status = 'pending' AND due_at <= now() AND ($1::bigint[] IS NULL OR id = ANY($1::bigint[])) ORDER BY due_at LIMIT 10 FOR UPDATE SKIP LOCKED)
+     RETURNING id, phone, name, text, tries, template`, [onlyIds ?? null]);
   if (!due.rowCount) return;
   const { sendFrom0777, sendOffer0777 } = await import('../integrations/d360.js');
   const sent: string[] = [], failed: string[] = [];
