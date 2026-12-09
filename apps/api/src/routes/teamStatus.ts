@@ -683,6 +683,18 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
+  // Owner, 9 Dec («حولت له 4950»): record a part-timer / driver payment (no automatic WhatsApp unless notify).
+  app.post('/api/team/staff-pay/mark', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { kind?: unknown; name?: unknown; amountAED?: unknown; month?: unknown; notify?: unknown };
+    const kind = b.kind === 'part_timer' ? 'part_timer' : b.kind === 'driver' ? 'driver' : null;
+    const amountFils = Math.round(Number(b.amountAED) * 100);
+    if (!kind || !b.name || !(amountFils > 0)) return reply.code(400).send({ error: 'kind, name and amountAED required' });
+    const { markStaffPaid } = await import('../domain/staffPayReport.js');
+    return markStaffPaid({ kind, name: String(b.name), amountFils, month: b.month ? String(b.month) : undefined, actor: 'Sheem', notify: b.notify === true });
+  });
+
   app.post('/api/team/booking/update', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
@@ -938,7 +950,8 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     // Owner, 9 Dec (Imox, a supplier, got the package cards from the morning queue): never a supplier or a team number.
     const sup = await pool.query(`SELECT 1 FROM ai_suppliers WHERE right(phone,9) = right($1,9) LIMIT 1`, [String(b.phone).replace(/\D/g, '')]).catch(() => ({ rowCount: 0 }));
     const { isInternal } = await import('../domain/sheikhaCustomer.js');
-    if (sup.rowCount || await isInternal(String(b.phone)).catch(() => false)) return reply.code(409).send({ error: 'not a customer (supplier or team number)' });
+    // A message for a driver / part-timer the owner asked for passes with staff:true (never a supplier).
+    if (sup.rowCount || (!(b as { staff?: unknown }).staff && await isInternal(String(b.phone)).catch(() => false))) return reply.code(409).send({ error: 'not a customer (supplier or team number)' });
     const q = await import('../domain/customerQueue.js');
     // Owner, 7 Dec: a follow-up past the 24-hour window goes as the approved eventana_follow_up template.
     if (b.followUp?.message !== undefined) {
