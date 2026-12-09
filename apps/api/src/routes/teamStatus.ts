@@ -941,6 +941,15 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const r = await pool.query(`UPDATE ai_customer_queue SET status = 'cancelled' WHERE id = $1 AND status = 'pending'`, [id]);
     return { ok: (r.rowCount ?? 0) > 0 };
   });
+  // Owner, 10 Dec: a refund waiting for money in Ziina; Marsha is reminded when a customer pays through Ziina.
+  app.post('/api/team/ziina-refund-pending', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { orderId?: string; receipt?: string; name?: string; amountAED?: number };
+    if (!b.orderId || !b.name || !(Number(b.amountAED) > 0)) return reply.code(400).send({ error: 'orderId, name, amountAED required' });
+    const list = await (await import('../domain/ziinaRefundReminder.js')).addPendingZiinaRefund({ orderId: String(b.orderId), receipt: String(b.receipt ?? ''), name: String(b.name), amountAED: Number(b.amountAED) });
+    return { ok: true, pending: list };
+  });
   // Owner, 9 Dec («رد عليها الحين»): send queued rows right now, even at night.
   app.post('/api/team/customer-queue/send-now', async (request, reply) => {
     const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
