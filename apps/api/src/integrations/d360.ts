@@ -373,7 +373,18 @@ export async function sendImage0777(to: string, link: string, caption = ''): Pro
         body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: String(to).replace(/\D/g, ''), type: 'image',
           image: { link, ...(caption ? { caption: caption.slice(0, 1000) } : {}) } }),
       });
-      if (res.ok) { const j = (await res.json()) as { messages?: Array<{ id?: string }> }; return { ok: true, messageId: j.messages?.[0]?.id }; }
+      if (res.ok) {
+        const j = (await res.json()) as { messages?: Array<{ id?: string }> };
+        const id = j.messages?.[0]?.id;
+        // Owner, 9 Dec: remember which picture each sent photo was, so a reply to it («what is the price after
+        // discount?» on the Golden card) can be understood.
+        if (id) {
+          const { pool } = await import('../db/pool.js');
+          await pool.query(`CREATE TABLE IF NOT EXISTS wa_out_media (wa_message_id TEXT PRIMARY KEY, url TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
+          await pool.query(`INSERT INTO wa_out_media (wa_message_id, url) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [id, link]).catch(() => {});
+        }
+        return { ok: true, messageId: id };
+      }
       const err = `${res.status}: ${(await res.text()).slice(0, 300)}`;
       if (res.status !== 429 || attempt >= 4) return { ok: false, error: err };
     // Audit 8 Dec: a timeout may mean WhatsApp already took the photo; retrying sent it up to 5 times. Only a 429 is retried.
