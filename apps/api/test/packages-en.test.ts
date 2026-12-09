@@ -61,3 +61,11 @@ describe('a catalogue order gets the approved reply (owner, 9 Dec)', () => {
     expect(t.line).toContain('1,650');
   });
 });
+
+import { closeKind } from '../src/domain/sheikhaCustomer.js';
+describe('«الغالية» is not «expensive» (owner, 9 Dec)', () => {
+  it('reads a thank-you as no goodbye', () => {
+    expect(closeKind(['مشكورة الغالية', 'ما تقصرين'])).toBe(null);
+    expect(closeKind(['بس لا الأسعار وااايد غاليه'])).toBe('goodbye');
+  });
+});

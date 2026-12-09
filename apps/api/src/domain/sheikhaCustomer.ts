@@ -883,7 +883,8 @@ export const DECLINE_RE = /(^|[\s،,.!])(لا+ء?|لأ|no+|nope|nah|no thanks?|�
 const NEGATED_WANT_RE = /(ما|مب|مو|مش|don'?t|do not)\s*(ن|ا|أ)?(بي|بغى|حتاج|want|need)\S*/gi;
 const STILL_ASKING_RE = /[?؟]|(^|\s)(كم|بكم|متى|وين|شو|ليش|هل|كيف|ابي|أبي|ابغى|نبي|نبغى|بدال|بدل|غير|سعر|how|what|when|where|why|price|instead|want|can you|could you)(?=$|\s)/i;
 // Owner, 8 Dec (Wafaa: «أسعاركم وايد غاليه / شكرا»): she is leaving → close kindly, the door open.
-export const GOODBYE_RE = /غالي|غاليه|غالية|غاليين|expensive|pricey|(over|out of) (our|my|the) budget|ميزانيت|بنفكر|بفكر|بشاور|نشاور|we'?ll think|will think|think about it|maybe later|مرة ثانية|مره ثانيه|المرة الياية|المره اليايه|بعدين نتواصل|next time/i;
+// Owner, 9 Dec (Heba, booked: «مشكورة الغالية» got «نخدمكم في أفراحكم الياية»): «الغالية» is a term of endearment, not «expensive».
+export const GOODBYE_RE = /(^|[\s،,.!])(غالي|غاليه|غالية|غاليين|غاليه?ة?\s*وايد)(?=$|[\s،,.!?؟])|expensive|pricey|(over|out of) (our|my|the) budget|ميزانيت|بنفكر|بفكر|بشاور|نشاور|we'?ll think|will think|think about it|maybe later|مرة ثانية|مره ثانيه|المرة الياية|المره اليايه|بعدين نتواصل|next time/i;
 export function closeKind(texts: string[]): 'decline' | 'goodbye' | null {
   const all = texts.join(' \n ').trim();
   if (!all || all.split(/\s+/).length > 25) return null;
@@ -905,6 +906,13 @@ export function declineCloseText(texts: string[]): string {
   if (!ar) return 'Noted dear, thank you 💕 If you need anything else, just let me know';
   // Owner, 8 Dec: an Arabic reply is all Arabic (no «noted» in the middle).
   return `${/سلام/.test(all) ? 'وعليكم السلام حبيبتي، تمام' : 'تمام حبيبتي'}، ولا يهمج 💕 وإذا حابة أي شي ثاني خبريني`;
+}
+/** She has a booking that hasn't happened yet. */
+export async function hasUpcomingBooking(phone: string): Promise<boolean> {
+  const r = await pool.query(`SELECT 1 FROM events e JOIN customers c ON c.id = e.customer_id
+      WHERE (right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = $1 OR right(regexp_replace(COALESCE(c.backup_phone,''),'\\D','','g'),9) = $1)
+        AND e.cancelled_at IS NULL AND e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date LIMIT 1`, [tail9(phone)]).catch(() => ({ rowCount: 0 }));
+  return Boolean(r.rowCount);
 }
 /** Her messages since our last one, when our last one (automatic, last 48h) asked her something. */
 async function declineBurst(phone: string): Promise<string[] | null> {
@@ -1258,6 +1266,8 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       const newer = await pool.query(newerSql, [msg.messageId, tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
       if (newer.rowCount) { await pool.query(`UPDATE ai_customer_replies SET status='merged_into_next' WHERE id=$1`, [id]); return; }
     }
+    // Owner, 9 Dec: a customer with a booking is never told «نخدمكم في أفراحكم الياية»; her thanks needs no closing line.
+    if (declining && await hasUpcomingBooking(msg.phone)) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
     if (declining) {
       const texts = (await declineBurst(msg.phone)) ?? null;
       if (texts) {
