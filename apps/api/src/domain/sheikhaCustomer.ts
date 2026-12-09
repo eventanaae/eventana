@@ -792,6 +792,14 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
     if (im.ok) { await log(im.messageId, '[photo]', url.slice(-10)); shot.push(im.messageId); }
   }
   await waitPhotos(shot);
+  // Owner, 9 Dec (+971 55 939 0048: «They are in Arabic / I don't understand»): the cards are Arabic only, so an
+  // English customer also gets the 3 packages in English, from the catalogue.
+  if (!ar) {
+    for (const t of await packagesTextEn()) {
+      const s = await sendFrom0777(msg.phone, t);
+      if (s.ok) await log(s.messageId, t, `en-${t.slice(3, 9)}`);
+    }
+  }
   const line = adTheme
     ? (ar ? 'وعندنا ثيمات ثانية بعد إذا حابة تختارين منهم ✨\nإذا عجبتج أي باقة خبريني، أو إذا عندج أي سؤال قولي لي 💕'
       : 'We have other themes too if you would like to choose one ✨\nIf you like any package let me know, or if you have any question just tell me 💕')
@@ -850,6 +858,20 @@ async function declineBurst(phone: string): Promise<string[] | null> {
   const kind = closeKind(row.texts);
   // A «no» closes only after our question; «too expensive, thanks» closes after any recent message of ours.
   return (kind === 'decline' && row.q) || (kind === 'goodbye' && row.recent) ? row.texts : null;
+}
+
+/** The 3 birthday packages in English, from the catalogue (packages + package_items), one message each. */
+export function formatPackageEn(p: { id: string; price_fils: number; items: string[] }): string {
+  const icon = p.id === 'bronze' ? '🥉' : p.id === 'silver' ? '🥈' : '🥇';
+  const name = p.id.charAt(0).toUpperCase() + p.id.slice(1);
+  const aed = Math.round(p.price_fils / 100).toLocaleString('en-US');
+  return `${icon} ${name} package: AED ${aed} (4 hours)\n${p.items.map((i) => `✨ ${i}`).join('\n')}`;
+}
+export async function packagesTextEn(): Promise<string[]> {
+  const r = await pool.query<{ id: string; price_fils: number; items: string[] }>(`SELECT p.id, p.price_fils,
+      array_agg(i.name ORDER BY i.sort_order) items FROM packages p JOIN package_items i ON i.package_id = p.id
+      WHERE p.id IN ('bronze','silver','golden') AND p.active GROUP BY p.id, p.price_fils ORDER BY p.price_fils`).catch(() => ({ rows: [] as never[] }));
+  return r.rows.map(formatPackageEn);
 }
 
 /** A reply that spells out two or more package prices (the cards already show them). */
@@ -1257,7 +1279,12 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       const asked = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '20 hours'`, [tail9(msg.phone)]).catch(() => ({ rows: [] as { body: string }[] }));
       if (asked.rows.some((m) => CONFIRM_ASK.test(m.body ?? ''))) finalReply = dropConfirmAsk(finalReply);
     }
-    if (reply && packagesRepeated(reply)) {
+    // Owner, 9 Dec (+971 55 939 0048 got «If any of the packages caught your eye» 3 times while asking what is
+    // included, picking packages and saying «they are in Arabic»): the cards are Arabic, so an English customer
+    // keeps the real answer; and the short line never goes twice in a day.
+    const shortSent = (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '24 hours'
+        AND (body LIKE '%إذا عجبج أي شي من الباقات خبريني%' OR body ILIKE '%If any of the packages caught your eye%') LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount;
+    if (reply && arabic && !shortSent && packagesRepeated(reply)) {
       const cards = r0.photos || (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '7 days'
           AND (body = '[photo]' OR body LIKE '%باقات مختلفة%' OR body LIKE '%هذي الباقات المتوفرة%' OR body ILIKE '%different packages%') LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount;
       if (cards) finalReply = shortPackagesQuestion(arabic, /صباح الخير|good morning/i.test(reply));
