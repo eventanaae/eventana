@@ -38,6 +38,25 @@ async function say(phone: string, body: string): Promise<void> {
   if (r.ok) await recordOutboundMessage({ phone, body, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
 }
 
+/**
+ * Owner, 9 Dec («ما أشوف إنه في شيء وصل لجين»): Sheikha writes to the team on 0777, the company phone the owner
+ * reads. WhatsApp allows it only within 24 hours of their last message there; otherwise it falls back to the
+ * staff template on the other number. Every message is saved so the owner can see what went.
+ */
+export async function teamOn0777(memberId: string, headline: string, body: string): Promise<'0777' | 'template'> {
+  const m = await member(memberId);
+  if (m && last9(m.phone).length === 9) {
+    const r = await (await import('../integrations/d360.js')).sendFrom0777(m.phone, body).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
+    if (r.ok) {
+      await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+        [m.phone.replace(/\D/g, ''), r.messageId ?? `team-${memberId}-${Date.now()}`, body]).catch(() => {});
+      return '0777';
+    }
+  }
+  await staffWhatsApp(headline, body, memberId, { force: true });
+  return 'template';
+}
+
 /** A customer wrote in the app: tell the party's leader (else any crew, else Marsha). */
 export async function notifyCustomerMessage(eventId: string, body: string): Promise<void> {
   const r = await pool.query<{ id: string }>(
@@ -70,12 +89,13 @@ export async function askJaneAboutSupplier(supplierPhone: string, supplierName: 
   const jane = (await pool.query<{ id: string; name: string }>(BUYER_SQL)).rows[0];
   if (!jane) return false;
   const nick = /^jane$/i.test(jane.name.split(/\s+/)[0] ?? '') ? 'Jenjen' : jane.name.split(/\s+/)[0];
-  await staffWhatsApp(`🛒 Supplier question for you`, `Hi ${nick} 👋 I'm Sheikha, Marsha's virtual assistant. I need your help to answer a supplier.\n\n🔸 Supplier: ${supplierName}\n🔸 We asked for: ${need.slice(0, 200)}\n🔸 They said / asked:\n${question.slice(0, 600)}\n\nWhat should I tell them? Reply here and I'll answer the supplier. — Sheikha`, jane.id, { force: true });
+  const body = `Hi ${nick} 👋 I'm Sheikha, Marsha's virtual assistant. I need your help to answer a supplier.\n\n🔸 Supplier: ${supplierName}\n🔸 We asked for: ${need.slice(0, 200)}\n🔸 They said / asked:\n${question.slice(0, 600)}\n\nWhat should I tell them? Reply here and I'll answer the supplier. — Sheikha`;
+  await teamOn0777(jane.id, '🛒 Supplier question for you', body);
   await track(jane.id, 'supplier_q', String(supplierPhone).replace(/\D/g, ''), null);
   // The supplier's photos, so she sees what they found (best effort: WhatsApp takes them only inside her 24-hour window).
   const m = await member(jane.id);
   for (const url of photos.slice(0, 3)) {
-    if (m?.phone) await (await import('../integrations/whatsapp.js')).sendWhatsAppImage({ to: m.phone, link: url, caption: supplierName, fromStaff: true } as any).catch(() => null);
+    if (m?.phone) await (await import('../integrations/d360.js')).sendImage0777(m.phone, url).catch(() => null);
   }
   return true;
 }

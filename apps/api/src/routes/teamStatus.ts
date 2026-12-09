@@ -1496,8 +1496,8 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
       `SELECT count(*)::int AS n FROM ai_team_notify_log WHERE created_at > now() - interval '1 day'`);
     if ((sent.rows[0]?.n ?? 0) >= 40) return reply.code(429).send({ error: "daily limit reached" });
     await pool.query(`INSERT INTO ai_team_notify_log (to_name, headline) VALUES ($1, $2)`, [m.rows[0].name.split(' ')[0], headline]);
-    await staffWhatsApp(headline, details, m.rows[0].id, { force: true });
-    return { ok: true, to: m.rows[0].name.split(' ')[0] };
+    const via = await (await import('../domain/staffRelay.js')).teamOn0777(m.rows[0].id, headline, `${headline}\n\n${details}`);
+    return { ok: true, to: m.rows[0].name.split(' ')[0], via };
   });
 
   /**
