@@ -57,6 +57,18 @@ export async function marshaAway(now = new Date()): Promise<'day_off' | 'night' 
 /** Owner, 8 Dec: the three food-station posts (standard, Cart Station +1,000, Carnival Station +2,000). */
 export const STATION_PHOTOS = ['standard', 'cart', 'carnival'].map((k) => `https://eventanauae.com/stations/${k}.jpg`);
 export const PACKAGE_PHOTOS = ['bronze', 'silver', 'golden'].map((k) => `https://eventanauae.com/packages/${k}.jpg`);
+/** Owner, 9 Dec: English customers get the English package cards (from the English catalogue). */
+export const PACKAGE_PHOTOS_EN = ['bronze', 'silver', 'golden'].map((k) => `https://eventanauae.com/packages/${k}-en.jpg`);
+export function cardFor(url: string, english: boolean): string {
+  return english ? url.replace(/\/packages\/(bronze|silver|golden)\.jpg$/, '/packages/$1-en.jpg') : url;
+}
+/** She writes in English (her message and the last day of her chat have no Arabic). */
+export async function readsEnglish(phone: string, text: string): Promise<boolean> {
+  if (/[\u0621-\u064A]/.test(text) || !/[a-z]/i.test(text)) return false;
+  const r = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = right($1,9) AND direction = 'in' AND created_at > now() - interval '1 day'
+      AND body ~ '[\u0621-\u064A]' LIMIT 1`, [String(phone).replace(/\D/g, '')]).catch(() => ({ rowCount: 1 }));
+  return !r.rowCount;
+}
 
 /** Owner, 8 Dec: the exact answer to «تسوون بس ثيم بدون باقات؟», in parts with spaces between. */
 export const THEME_ONLY_AR = `أكيد نسوي ثيم بدون باقات، وهذي الخيارات:
@@ -254,6 +266,8 @@ export const AWAY_SALES_RULES = [
   '17. Any other question: use the team examples below for warmth and phrasing only, never for prices, discounts, deposits or policies; if the rules and the catalogue don\'t answer it, «بشيك وبرد عليج» and escalate.',
   '- Times: always 12-hour, e.g. 6:00 PM, «6 المسا». Numbers always in English digits (6, 600, 5:30), never Arabic digits.',
   '- If the team already sent the cards or the theme list in this chat, don\'t send them again; just answer.',
+  '- Owner, 9 Dec: the package cards are in Arabic. A customer who writes in English, asks for English or can\'t read the cards gets the English package cards: set sendPackagePhotos (the English cards go automatically to an English chat), never «the cards above» and never the packages typed out as text.',
+  '- Owner, 9 Dec: a «yes» / «ok» / «sure» right after YOU offered something («I can send you the details in English») means do it now; never treat it as nothing to reply.',
   '- Owner, 9 Dec: a direct question always gets a direct answer, even when she asks it again. Never answer a question with «let me know if any package caught your eye». If she picked a package («the first one», «the third»), answer about that package.',
   '- If our team is in the middle of something with her (a quote, a custom design, a complaint), don\'t change it: answer only what is safe and escalate the rest.',
   CATALOG_TEXT,
@@ -790,19 +804,11 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
   const i0 = await sendFrom0777(msg.phone, intro);
   if (i0.ok) await log(i0.messageId, intro, 'intro');
   const shot: Array<string | undefined> = [];
-  for (const url of PACKAGE_PHOTOS) {
+  for (const url of (ar ? PACKAGE_PHOTOS : PACKAGE_PHOTOS_EN)) {
     const im = await sendImage0777(msg.phone, url).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
     if (im.ok) { await log(im.messageId, '[photo]', url.slice(-10)); shot.push(im.messageId); }
   }
   await waitPhotos(shot);
-  // Owner, 9 Dec (+971 55 939 0048: «They are in Arabic / I don't understand»): the cards are Arabic only, so an
-  // English customer also gets the 3 packages in English, from the catalogue.
-  if (!ar) {
-    for (const t of await packagesTextEn()) {
-      const s = await sendFrom0777(msg.phone, t);
-      if (s.ok) await log(s.messageId, t, `en-${t.slice(3, 9)}`);
-    }
-  }
   const line = adTheme
     ? (ar ? 'وعندنا ثيمات ثانية بعد إذا حابة تختارين منهم ✨\nإذا عجبتج أي باقة خبريني، أو إذا عندج أي سؤال قولي لي 💕'
       : 'We have other themes too if you would like to choose one ✨\nIf you like any package let me know, or if you have any question just tell me 💕')
@@ -863,20 +869,6 @@ async function declineBurst(phone: string): Promise<string[] | null> {
   return (kind === 'decline' && row.q) || (kind === 'goodbye' && row.recent) ? row.texts : null;
 }
 
-/** The 3 birthday packages in English, from the catalogue (packages + package_items), one message each. */
-export function formatPackageEn(p: { id: string; price_fils: number; items: string[] }): string {
-  const icon = p.id === 'bronze' ? '🥉' : p.id === 'silver' ? '🥈' : '🥇';
-  const name = p.id.charAt(0).toUpperCase() + p.id.slice(1);
-  const aed = Math.round(p.price_fils / 100).toLocaleString('en-US');
-  return `${icon} ${name} package: AED ${aed} (4 hours)\n${p.items.map((i) => `✨ ${i}`).join('\n')}`;
-}
-export async function packagesTextEn(): Promise<string[]> {
-  const r = await pool.query<{ id: string; price_fils: number; items: string[] }>(`SELECT p.id, p.price_fils,
-      array_agg(i.name ORDER BY i.sort_order) items FROM packages p JOIN package_items i ON i.package_id = p.id
-      WHERE p.id IN ('bronze','silver','golden') AND p.active GROUP BY p.id, p.price_fils ORDER BY p.price_fils`).catch(() => ({ rows: [] as never[] }));
-  return r.rows.map(formatPackageEn);
-}
-
 /** A reply that spells out two or more package prices (the cards already show them). */
 export function packagesRepeated(text: string): boolean {
   const t = String(text ?? '').replace(/[,٬]/g, '');
@@ -884,6 +876,8 @@ export function packagesRepeated(text: string): boolean {
 }
 /** A custom event (school, centre, company, sports day, a big group, several days): Marsha prepares a proposal. */
 export const PROPOSAL_RE = /يوم رياضي|يوم مفتوح|فعالي[ةه]|مدرس[ةه]|مركز|شرك[ةه]|جمعي[ةه]|نادي|مؤسس[ةه]|بروبوزل|عرض سعر|يومين|ايام|أيام|\b\d{3,}\s*(بنت|ولد|طفل|طالب|طالبة|شخص|ضيف|kids|children|students|guests|pax|people)|sports? day|fun day|school|nursery|company|corporate|community|proposal|quotation|several days/i;
+/** Our message offered or asked something, so her «yes / ok» is an answer to act on. */
+export const OFFER_RE = /[?؟]|\b(i can|i could|shall i|should i|do you want|would you like|want me to)\b|تبين|تبغين|تحبين|حابة|أطرش لج|اطرش لج|أرسل لج|ارسل لج/i;
 /** A direct question from the customer (price, what is included, how, when…). */
 export const DIRECT_Q_RE = /[?؟]|(^|\s)(كم|بكم|شو|ايش|إيش|وش|متى|وين|كيف|هل|يشمل|تشمل|فيها|سعر|السعر|how|what|when|where|which|price|cost|include[sd]?|included)(?=$|[\s?؟,.!])/i;
 /** Owner, 9 Dec: the answer to «how much / what's included» when the cards are already in the chat. */
@@ -1233,7 +1227,11 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     if (mode !== 'shadow' && await packagesFastReply(msg, id)) return;
     // A bare "ok", sticker or emoji needs no AI answer (audit 8 Dec: it spent a full top-model call).
     const { isAckOnly } = await import('./sheikhaWatch.js');
-    if (isAckOnly(msg.text)) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
+    // Owner, 9 Dec (+971 52 777 7397: «I can send you the package details in English» → «Yes» got nothing): a yes to
+    // something we just offered or asked is an answer, not a thank-you.
+    const lastOurs = (await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND btrim(COALESCE(body,'')) NOT IN ('', '[photo]')
+        ORDER BY created_at DESC LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rows: [] as { b: string }[] }))).rows[0]?.b ?? '';
+    if (isAckOnly(msg.text) && !OFFER_RE.test(lastOurs)) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
 
     const think0 = think(msg.phone, msg.text, { cheap: mode === 'shadow', sell: mode === 'away' });
     const { who, reply, escalate, photos, themes, food, catalog, themePhotos, card } = await think0;
@@ -1268,14 +1266,15 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     // Owner's script (7 Dec): the 3 package cards first, then her theme list, then the reply.
     const r0 = await think0;
     const shot: Array<string | undefined> = [];
-    if (r0.photos) for (const url of PACKAGE_PHOTOS) {
+    const english = await readsEnglish(msg.phone, msg.text ?? '');
+    if (r0.photos) for (const url of (english ? PACKAGE_PHOTOS_EN : PACKAGE_PHOTOS)) {
       const { sendImage0777 } = await import('../integrations/d360.js');
       const im = await sendImage0777(msg.phone, url).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
       if (im.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[photo]','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
         [msg.phone, im.messageId ?? `sheikha-${id}-${url.slice(-10)}`]).catch(() => {});
       if (im.ok) shot.push(im.messageId);
     }
-    for (const url of [...(r0.card && !r0.photos ? [r0.card] : []), ...r0.themePhotos]) {
+    for (const url of [...(r0.card && !r0.photos ? [cardFor(r0.card, english)] : []), ...r0.themePhotos]) {
       const { sendImage0777 } = await import('../integrations/d360.js');
       const im = await sendImage0777(msg.phone, url).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
       if (im.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[photo]','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
@@ -1329,11 +1328,10 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       if (asked.rows.some((m) => CONFIRM_ASK.test(m.body ?? ''))) finalReply = dropConfirmAsk(finalReply);
     }
     // Owner, 9 Dec (+971 55 939 0048 got «If any of the packages caught your eye» 3 times while asking what is
-    // included, picking packages and saying «they are in Arabic»): the cards are Arabic, so an English customer
-    // keeps the real answer; and the short line never goes twice in a day.
+    // included and picking packages): the short line never goes twice in a day; a question gets a direct answer.
     const shortSent = (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '24 hours'
         AND (body LIKE '%إذا عجبج أي شي من الباقات خبريني%' OR body ILIKE '%If any of the packages caught your eye%') LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount;
-    if (reply && arabic && (!shortSent || DIRECT_Q_RE.test(msg.text ?? '')) && packagesRepeated(reply)) {
+    if (reply && (!shortSent || DIRECT_Q_RE.test(msg.text ?? '')) && packagesRepeated(reply)) {
       const cards = r0.photos || (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '7 days'
           AND (body = '[photo]' OR body LIKE '%باقات مختلفة%' OR body LIKE '%هذي الباقات المتوفرة%' OR body ILIKE '%different packages%') LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount;
       // Owner, 9 Dec («لما تسألها سؤال صريح… تجاوب، حتى لو تسأل مرة ثانية»): a direct question gets the direct
