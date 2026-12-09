@@ -36,8 +36,7 @@ export async function followupCandidates(limit = 15): Promise<Array<{ phone: str
   for (const x of r.rows) {
     if (await isInternal(x.phone).catch(() => true)) continue;
     const lang = /[؀-ۿ]/.test(x.sample ?? '') ? 'ar' : 'en';
-    const first = String(x.name ?? '').trim().split(/\s+/)[0] ?? '';
-    const name = /^[\p{L}]{2,20}$/u.test(first) ? first : null;
+    const name = (await import('../util/customerName.js')).customerFirstName(x.name) || null;
     out.push({ phone: x.phone, name, lang });
     if (out.length >= limit) break;
   }
