@@ -90,7 +90,7 @@ test.describe('Customer website — booking journey', () => {
     await page.getByRole('button', { name: /next/i }).click();
 
     // Step 4 — guest contact details.
-    await page.getByPlaceholder(/full name/i).fill(TEST.name);
+    await page.getByPlaceholder(/first and last name|full name/i).fill(TEST.name);
     await page.getByPlaceholder(/^email/i).fill(TEST.email);
     await page.getByPlaceholder(/mobile number \*/i).fill(TEST.phone);
     await page.getByRole('button', { name: /next/i }).click();
@@ -131,7 +131,7 @@ test.describe('Customer website — booking journey', () => {
     // FIX #3 — typed contact details survived the catalogue round-trip.
     await page.getByRole('button', { name: /back/i }).click(); // → step 5
     await page.getByRole('button', { name: /back/i }).click(); // → step 4
-    await expect(page.getByPlaceholder(/full name/i)).toHaveValue(TEST.name);
+    await expect(page.getByPlaceholder(/first and last name|full name/i)).toHaveValue(TEST.name);
     await expect(page.getByPlaceholder(/^email/i)).toHaveValue(TEST.email);
 
     // Hard stop: never proceed to payment.
