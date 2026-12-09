@@ -1036,7 +1036,9 @@ async function humanOnlyChat(msg: InboundMessage, id: string | number): Promise<
     if (!past.rows.some((x) => HUMAN_RE.test(x.b ?? '') || REFUND_RE.test(x.b ?? ''))) return false;
     await pool.query(`INSERT INTO ai_human_only (phone9) VALUES ($1) ON CONFLICT DO NOTHING`, [p9]).catch(() => {});
     r.rows.push({ alert: true });
-  }
+  } else r.rows[0].alert = false;
+  // Owner, 10 Dec («يقول لمارشا بس أول مرة وخلاص، عقب ما يخصه فيها إلا لو قلت لها»): Marsha is told once, the first
+  // time; her later messages raise no alert (the team sees the chat).
   await pool.query(`UPDATE ai_customer_replies SET status='human_only' WHERE id=$1`, [id]).catch(() => {});
   if (r.rows[0].alert) {
     await pool.query(`UPDATE ai_human_only SET last_alert_at = now() WHERE phone9 = $1`, [p9]).catch(() => {});
@@ -1052,9 +1054,8 @@ async function humanOnlyChat(msg: InboundMessage, id: string | number): Promise<
     const cut = (x: string) => x.replace(/\s+/g, ' ').slice(0, 120);
     const whyAr = refundMsg ? `طلبت ريفند: «${cut(refundMsg)}»` : humanMsg ? `طلبت تكلم شخص مب AI: «${cut(humanMsg)}»` : 'التيم ماسكها';
     const whyEn = refundMsg ? `she asked for a refund: «${cut(refundMsg)}»` : humanMsg ? `she asked for a person, not AI: «${cut(humanMsg)}»` : 'the team handles her';
-    let told = false;
-    if (marshaOn) told = await (await import('./sheikha.js')).sendBrief(`📞 ${who.en} wrote, please answer her\n🔸 ${tapNumber(msg.phone)}\n🔸 Why the team: ${whyEn}\n🔸 Now she wrote: «${said}»`, 'Customer wants a person 📞').catch(() => false);
-    if (!told) await sendToSheem(`📞 ${who.ar} كتبت، بليز ردي عليها\n🔸 ${tapNumber(msg.phone)}\n🔸 ليش التيم: ${whyAr}\n🔸 الحين كتبت: «${said}»`).catch(() => false);
+    void marshaOn; void whyAr;
+    await (await import('./sheikha.js')).sendBrief(`📞 ${who.en} wrote, please answer her\n🔸 ${tapNumber(msg.phone)}\n🔸 Why the team: ${whyEn}\n🔸 She wrote: «${said}»`, 'Customer wants a person 📞').catch(() => false);
   }
   return true;
 }
@@ -1062,6 +1063,7 @@ async function humanOnlyChat(msg: InboundMessage, id: string | number): Promise<
 async function humanFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
   if (!HUMAN_RE.test(msg.text ?? '')) return false;
   await ensureHumanOnly().catch(() => {});
+  const already = ((await pool.query(`SELECT 1 FROM ai_human_only WHERE phone9 = $1 AND created_at > now() - interval '14 days'`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount ?? 0) > 0;
   await pool.query(`INSERT INTO ai_human_only (phone9, last_alert_at) VALUES ($1, now()) ON CONFLICT (phone9) DO UPDATE SET created_at = now(), last_alert_at = now()`, [tail9(msg.phone)]).catch(() => {});
   const ar = /[\u0621-\u064A]/.test(msg.text ?? '');
   const text = ar ? HUMAN_REPLY.ar : HUMAN_REPLY.en;
@@ -1072,10 +1074,9 @@ async function humanFastReply(msg: InboundMessage, id: string | number): Promise
   await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, text, a.ok ? 'sent' : 'send_failed']).catch(() => {});
   const { tapNumber } = await import('./sheikha.js');
   const said = String(msg.text ?? '').replace(/\s+/g, ' ').slice(0, 160);
-  const marshaOn = (await marshaAway().catch(() => 'night')) === 'always';
-  let told = false;
-  if (marshaOn) told = await (await import('./sheikha.js')).sendBrief(`📞 A customer wants to talk to a person, please message her now\n🔸 ${tapNumber(msg.phone)}\n🔸 She wrote: «${said}»`, 'Customer wants a person 📞').catch(() => false);
-  if (!told) await sendToSheem(`📞 كستمر تبي تتكلم مع حد من التيم، بليز كلميها\n🔸 ${tapNumber(msg.phone)}\n🔸 كتبت: «${said}»\n🔸 قلت لها إن حد من التيم بيتواصل معاها خلال دقايق`).catch(() => false);
+  if (already) return true; // owner, 10 Dec: Marsha is told only the first time
+  const who = await customerLabel(msg.phone, msg.name);
+  await (await import('./sheikha.js')).sendBrief(`📞 ${who.en} wants to talk to a person, please message her\n🔸 ${tapNumber(msg.phone)}\n🔸 She wrote: «${said}»`, 'Customer wants a person 📞').catch(() => false);
   return true;
 }
 
