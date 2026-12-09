@@ -36,7 +36,9 @@ export async function customerMode(): Promise<'off' | 'shadow' | 'live' | 'away'
 /** Our WhatsApp Business auto-greeting is not a real reply from the team. */
 // Owner, 9 Dec (+971 54 717 3040 waited 3 hours): an EMPTY message from the phone (the app's own greeting, a
 // deleted message) is not a person answering; it never pauses Sheikha or counts as a reply.
-export const AUTO_GREETING_SQL = `btrim(COALESCE(o.body,'')) <> '' AND COALESCE(o.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(o.body,'') NOT ILIKE '%welcome to eventana%'`;
+// Owner, 9 Dec (+971 50 664 7889 got «ثواني ونطرش لج الباقات» from the phone and then nothing): a short «one moment»
+// promise from the phone is not an answer either; Sheikha still sends what was promised.
+export const AUTO_GREETING_SQL = `NOT (length(COALESCE(o.body,'')) < 80 AND COALESCE(o.body,'') ~* '^\\s*(ثواني|ثانيه|ثانية|لحظات|لحظة|لحظه|دقيقة|دقايق|one moment|a moment|just a (sec|moment))') AND btrim(COALESCE(o.body,'')) <> '' AND COALESCE(o.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(o.body,'') NOT ILIKE '%welcome to eventana%'`;
 
 /**
  * Owner, 7 Dec («شيخة لازم تجيب مبيعات… تشتغل في الأوقات اللي مارشا ما تكون فيها موجودة»): when Sheikha

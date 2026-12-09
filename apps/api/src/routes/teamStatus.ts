@@ -895,6 +895,10 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const b = (request.body ?? {}) as { phone?: string; name?: string; text?: string; photos?: unknown; at?: string; followUp?: { lang?: string; name?: string; message?: string } };
     const at = b.at ? new Date(b.at) : new Date();
     if (!b.phone || Number.isNaN(at.getTime())) return reply.code(400).send({ error: 'phone and a valid at required' });
+    // Owner, 9 Dec (Imox, a supplier, got the package cards from the morning queue): never a supplier or a team number.
+    const sup = await pool.query(`SELECT 1 FROM ai_suppliers WHERE right(phone,9) = right($1,9) LIMIT 1`, [String(b.phone).replace(/\D/g, '')]).catch(() => ({ rowCount: 0 }));
+    const { isInternal } = await import('../domain/sheikhaCustomer.js');
+    if (sup.rowCount || await isInternal(String(b.phone)).catch(() => false)) return reply.code(409).send({ error: 'not a customer (supplier or team number)' });
     const q = await import('../domain/customerQueue.js');
     // Owner, 7 Dec: a follow-up past the 24-hour window goes as the approved eventana_follow_up template.
     if (b.followUp?.message !== undefined) {
