@@ -252,7 +252,8 @@ export function Checkout({
   const backupOk = !reg.backupPhone.trim() || (Boolean(backupN) && backupN !== phoneN);
   // A single name is fine ("Noor", "Sara") — we don't reject real names anymore;
   // we just need something to call the customer by.
-  const nameOk = reg.name.trim().length >= 2;
+  // Owner, 9 Dec: the booking needs a two-part name (first + family name).
+  const nameOk = reg.name.trim().split(/\s+/).filter((w) => w.replace(/[^\p{L}]/gu, '').length >= 2).length >= 2;
   const nameHint = reg.name.trim().length > 0 && !nameOk;
   // Guest details needed to book: a name, a valid email and one valid UAE
   // mobile. If they opt into an account, a password is needed too.
@@ -1285,7 +1286,7 @@ export function Checkout({
                 <Field placeholder={`${t('checkout.phFullName')} *`} value={reg.name} onChange={(v) => setReg((r) => ({ ...r, name: v }))} style={{ marginBottom: nameHint ? 3 : 9 }} />
                 {nameHint && (
                   <div style={{ fontSize: 11, fontWeight: 600, color: C.red, margin: '0 0 9px 2px' }}>
-                    {lang === 'ar' ? 'اكتبي اسمج حبيبتي 💕' : 'Please enter your name'}
+                    {lang === 'ar' ? 'اكتبي اسمج الأول واسم العائلة حبيبتي 💕' : 'Please enter your first and last name'}
                   </div>
                 )}
                 <Field placeholder={`${t('checkout.phEmail')} *`} value={reg.email} onChange={(v) => setReg((r) => ({ ...r, email: v }))} style={{ marginBottom: 9 }} />
