@@ -1007,6 +1007,20 @@ export const HUMAN_REPLY = { ar: 'أكيد إن شاء الله، خلال دق�
  * a customer who asked for a person never gets Sheikha again in that chat (14 days). Each new message
  * of hers goes to the team instead (Marsha in her hours, else Sheem), at most every 20 minutes.
  */
+/** Who the customer is, for a team alert: booking name + package/date when she booked, else her WhatsApp name. */
+async function customerLabel(phone: string, waName: string | null): Promise<{ ar: string; en: string }> {
+  const b = await pool.query<{ n: string | null; d: string | null; booked: boolean }>(
+    `SELECT c.name n, to_char(e.event_date, 'DD Mon') d, (e.id IS NOT NULL) booked
+       FROM customers c LEFT JOIN LATERAL (SELECT ev.id, ev.event_date FROM events ev JOIN orders o ON o.id = ev.order_id
+            WHERE ev.customer_id = c.id AND ev.cancelled_at IS NULL AND o.status IN ('paid','partially_refunded') ORDER BY ev.event_date DESC LIMIT 1) e ON true
+      WHERE right(regexp_replace(c.phone,'\\D','','g'),9) = right($1,9) ORDER BY e.event_date DESC NULLS LAST LIMIT 1`, [phone]).catch(() => ({ rows: [] as { n: string | null; d: string | null; booked: boolean }[] }));
+  const r = b.rows[0];
+  const { customerFirstName } = await import('../util/customerName.js');
+  const name = r?.n || customerFirstName(waName) || '';
+  if (r?.booked) return { ar: `${name} (حاجزة${r.d ? `، حفلتها ${r.d}` : ''})`, en: `${name} (booked${r.d ? `, party ${r.d}` : ''})` };
+  return { ar: name ? `${name} (ما حجزت)` : 'كستمر (ما حجزت)', en: name ? `${name} (not booked)` : 'A customer (not booked)' };
+}
+
 async function ensureHumanOnly(): Promise<void> {
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_human_only (phone9 TEXT PRIMARY KEY, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_alert_at TIMESTAMPTZ)`);
 }
@@ -1029,9 +1043,18 @@ async function humanOnlyChat(msg: InboundMessage, id: string | number): Promise<
     const { tapNumber } = await import('./sheikha.js');
     const said = String(msg.text ?? '').replace(/\s+/g, ' ').slice(0, 200);
     const marshaOn = (await marshaAway().catch(() => 'night')) === 'always';
+    // Owner, 10 Dec («تقول منو الكستمر وليش»): say who she is and why the team has her (refund or a person), with her own words.
+    const who = await customerLabel(msg.phone, msg.name);
+    const why = await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in'
+        AND created_at > now() - interval '14 days' ORDER BY created_at LIMIT 80`, [p9]).catch(() => ({ rows: [] as { b: string }[] }));
+    const refundMsg = why.rows.find((x) => REFUND_RE.test(x.b ?? ''))?.b;
+    const humanMsg = why.rows.find((x) => HUMAN_RE.test(x.b ?? ''))?.b;
+    const cut = (x: string) => x.replace(/\s+/g, ' ').slice(0, 120);
+    const whyAr = refundMsg ? `طلبت ريفند: «${cut(refundMsg)}»` : humanMsg ? `طلبت تكلم شخص مب AI: «${cut(humanMsg)}»` : 'التيم ماسكها';
+    const whyEn = refundMsg ? `she asked for a refund: «${cut(refundMsg)}»` : humanMsg ? `she asked for a person, not AI: «${cut(humanMsg)}»` : 'the team handles her';
     let told = false;
-    if (marshaOn) told = await (await import('./sheikha.js')).sendBrief(`📞 A customer the team handles (a refund, or she wants a person) wrote, please answer her\n🔸 ${tapNumber(msg.phone)}\n🔸 She wrote: «${said}»`, 'Customer wants a person 📞').catch(() => false);
-    if (!told) await sendToSheem(`📞 كستمر التيم يرد عليها (ريفاند أو ما تبي AI) كتبت، بليز ردي عليها\n🔸 ${tapNumber(msg.phone)}\n🔸 كتبت: «${said}»`).catch(() => false);
+    if (marshaOn) told = await (await import('./sheikha.js')).sendBrief(`📞 ${who.en} wrote, please answer her\n🔸 ${tapNumber(msg.phone)}\n🔸 Why the team: ${whyEn}\n🔸 Now she wrote: «${said}»`, 'Customer wants a person 📞').catch(() => false);
+    if (!told) await sendToSheem(`📞 ${who.ar} كتبت، بليز ردي عليها\n🔸 ${tapNumber(msg.phone)}\n🔸 ليش التيم: ${whyAr}\n🔸 الحين كتبت: «${said}»`).catch(() => false);
   }
   return true;
 }
