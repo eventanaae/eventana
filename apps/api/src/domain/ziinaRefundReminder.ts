@@ -2,7 +2,7 @@
  * Owner, 10 Dec («عشان أسوي ريفند الـ 500 أحتاج حد يدفع، ما في شي في حساب زينة… من حد يدفع عن طريق زينة ذكّر مارشا على طول»):
  * a refund that waits for money in Ziina is kept here. The moment a customer pays through Ziina (a Ziina payment on
  * our own link, or a new receipt for a customer we sent a Ziina link to), Marsha is reminded to send the refund.
- * The reminder stops once the refund is recorded.
+ * One reminder only (one payment is enough for the refund), then it is cleared.
  */
 import { pool } from '../db/pool.js';
 
@@ -56,5 +56,8 @@ export async function sweepZiinaRefundReminder(): Promise<boolean> {
   const text = [`💳 ${p.who || 'A customer'} just paid AED ${Math.round(Number(p.fils) / 100).toLocaleString('en-US')} through Ziina, so Ziina has money now.`,
     'Please send this refund from Ziina to the customer\'s card now:', ...lines, 'Tell me when it\'s done and I\'ll record it.'].join('\n');
   const { sendBrief } = await import('./sheikha.js');
-  return sendBrief(text, 'Ziina refund 💳').catch(() => false);
+  // Owner, 10 Dec («دفع واحد يكفي»): one payment covers it, so Marsha is reminded once, then it is cleared.
+  const ok = await sendBrief(text, 'Ziina refund 💳').catch(() => false);
+  if (ok) await save([]);
+  return ok;
 }
