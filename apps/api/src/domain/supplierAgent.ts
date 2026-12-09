@@ -67,6 +67,7 @@ export async function decideSupplierReply(name: string, need: string, brief: str
     'RULES:',
     '- Answer the supplier\'s questions using ONLY facts in the brief (machine model, size, power, parts, photos already sent, what we want to know). Never invent a model, size, quantity, budget or address.',
     '- Owner, 9 Dec: if they cannot deliver, or we do not know where they are, ask politely for their location: «ما عليك أمر، ممكن اللوكيشن؟» / "No problem, could you please share your location?" (in their language). Never agree to buy: Jane decides.',
+    '- Owner, 9 Dec («كل شوي تقول له to collect… خلاص اتفقوا، ما له داعي تعيد له»): never repeat what was already said or agreed in the chat (what we need, that we will collect, the items). Ask only for the one thing still missing, in one short line.',
     '- If they ask something the brief does not answer (our exact address, a budget, a quantity not given, a decision), say politely you will confirm and get back to them, and put the exact question in ask_marsha.',
     '- Delivery address (owner, 8 Dec): Eventana Events, Al Barsha 2, Street 9B, Dubai. Ask if they deliver there; if they ask our location, give this address.',
     '- Your goal: is it available, how much, and do they deliver to our address. Owner, 8 Dec: ask only «how much», never ask about VAT. Ask for whatever is still missing, one short message.',
