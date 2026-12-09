@@ -71,6 +71,7 @@ export async function decideSupplierReply(name: string, need: string, brief: str
     '- If they ask something the brief does not answer (our exact address, a budget, a quantity not given, a decision), say politely you will confirm and get back to them, and put the exact question in ask_marsha.',
     '- Delivery address (owner, 8 Dec): Eventana Events, Al Barsha 2, Street 9B, Dubai. Ask if they deliver there; if they ask our location, give this address.',
     '- Your goal: is it available, how much, and do they deliver to our address. Owner, 8 Dec: ask only «how much», never ask about VAT. Ask for whatever is still missing, one short message.',
+    '- Owner, 9 Dec («تقول له كم آخر، عطنا برايس زين»): when they give a price, ask ONCE politely for their best final price ("What is your best final price?" / «كم آخر سعر؟ عطنا سعر زين»). If they already gave a best/final price, do not ask again.',
     '- Never confirm an order, never agree to pay, never send money details. If they push to order, say Marsha will confirm.',
     '- ONLY what the request asks for (owner, 8 Dec: «ما أبغي نيو ماشين»). For spare parts: never ask about, or for the price of, a new, compatible or replacement machine. If they say the parts are not available or offer a new machine instead, thank them warmly in one line, say we only need the spare parts, and set status not_available.',
     '- Do not reply to automatic greetings/bot messages with more than one short line; if their message needs no answer (just "ok", "thanks", a bot welcome that already got an answer), leave reply empty.',
@@ -178,13 +179,17 @@ export async function handleSupplierMessage(phone: string, name: string, opts: {
     if (facts) await pool.query(`INSERT INTO ai_supplier_notes (phone, name, kind, text) VALUES ($1,$2,'quote',$3)`, [row.phone, name, facts]);
     // Owner, 9 Dec («تطرش لجين صورة… تقول لها حصلت هذا لج وهذا السعر، شرايج أقول له أوكي، ومنو اللي بيروح ياخذه، والإمارة»):
     // a price from a supplier goes to Jane right away, with their photo and where they are, for her OK.
-    if (turn.price && !turn.ask_marsha) {
+    // A private request: wait for their answer to «best final price» before telling Sheem.
+    const askingBest = PRIVATE_NEED_RE.test(`${row.need} ${name}`) && /best|final|آخر سعر|اخر سعر/i.test(turn.reply);
+    if (turn.price && !turn.ask_marsha && !askingBest) {
       const loc = (await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' AND body LIKE '%Location pin%' ORDER BY created_at DESC LIMIT 1`, [k]).catch(() => ({ rows: [] as { b: string }[] }))).rows[0]?.b ?? '';
       const photos = (await pool.query<{ url: string }>(`SELECT url FROM wa_media WHERE right(phone,9) = $1 AND kind = 'image' AND url IS NOT NULL AND created_at > now() - interval '3 days' ORDER BY id DESC LIMIT 3`, [k]).catch(() => ({ rows: [] as { url: string }[] }))).rows.map((r) => r.url);
       const q = [`💰 Price: ${turn.price}`, turn.availability && `📦 ${turn.availability}`, turn.lead_time && `⏱️ ${turn.lead_time}`,
         loc ? `📍 ${loc.replace(/^.*?Location pin:\s*/, '')}` : '📍 Location: not known yet (I asked them)',
         'Shall I tell them OK? Who will go to collect it?'].filter(Boolean).join('\n');
-      await askAboutSupplier(row.phone, name, row.need, q, photos);
+      // Owner, 9 Dec: the owner's own requests (visa, typing…) are reported to Sheem in Arabic, without «collect».
+      const privateQ = [`💰 السعر: ${turn.price}`, turn.lead_time && `⏱️ ${turn.lead_time}`, 'أقول لهم أوكي؟'].filter(Boolean).join('\n');
+      await askAboutSupplier(row.phone, name, row.need, PRIVATE_NEED_RE.test(`${row.need} ${name}`) ? privateQ : q, photos);
     }
     if (turn.ask_marsha) {
       await pool.query(`INSERT INTO ai_supplier_notes (phone, name, kind, text) VALUES ($1,$2,'question',$3)`, [row.phone, name, turn.ask_marsha]);
