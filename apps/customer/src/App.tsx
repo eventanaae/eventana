@@ -92,6 +92,8 @@ export interface Draft {
    *  (?offer=…). Sent at checkout so the booking is tagged 'manual' and the
    *  offer is consumed on payment. */
   offerToken: string | null;
+  /** Owner, 9 Dec: the offer link is for full payment only (card / Apple Pay), never Tabby or Tamara. */
+  offerFullPaymentOnly?: boolean;
   /** The customer will pin the exact delivery location later — lets them book
    *  now without a map pin (the team follows up before the event). */
   locationTbd?: boolean;
@@ -444,6 +446,7 @@ export default function App() {
             services: Object.fromEntries((o.services ?? []).map((s: any) => [s.serviceId, Number(s.quantity) || 1])),
             themeId: o.themeId ?? null,
             offerToken: token,
+            offerFullPaymentOnly: o.fullPaymentOnly === true,
           }));
           setScreen('checkout');
         })

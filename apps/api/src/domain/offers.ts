@@ -27,6 +27,8 @@ export type CustomItem = { name: string; priceFils: number; qty: number };
 
 export interface OfferInput {
   celebrationType: string;
+  /** Owner, 9 Dec: a discounted offer is paid in full (card / Apple Pay through Ziina), never Tabby or Tamara. */
+  fullPaymentOnly?: boolean;
   packageId?: string | null;
   services?: Array<{ serviceId: string; quantity: number }>;
   themeId?: string | null;
@@ -142,8 +144,8 @@ export async function createOffer(input: OfferInput) {
   await pool.query(
     `INSERT INTO manual_offers
        (token, celebration_type, package_id, services, theme_id, subtotal_fils, created_by,
-        discount_fils, delivery_fils, custom_theme_fils, custom_items, ref_images)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        discount_fils, delivery_fils, custom_theme_fils, custom_items, ref_images, full_payment_only)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
     [
       token,
       input.celebrationType,
@@ -157,6 +159,7 @@ export async function createOffer(input: OfferInput) {
       Math.max(0, Math.round(input.customThemeFils ?? 0)),
       JSON.stringify((input.customItems ?? []).filter((c) => c.name && c.priceFils >= 0)),
       JSON.stringify((input.refImages ?? []).filter(Boolean).slice(0, 8)),
+      input.fullPaymentOnly === true,
     ],
   );
   return {
@@ -191,7 +194,14 @@ export async function getOffer(token: string) {
     deliveryAuto: priced.deliveryAuto,
     discountDisplay: formatAed(priced.discountFils),
     totalDisplay: formatAed(priced.totalFils),
+    fullPaymentOnly: o.full_payment_only === true,
   };
+}
+
+/** Owner, 9 Dec: an offer link with a discount takes full payment only (card / Apple Pay through Ziina). */
+export async function offerFullPaymentOnly(token: string): Promise<boolean> {
+  const r = await pool.query<{ f: boolean }>(`SELECT full_payment_only f FROM manual_offers WHERE token = $1`, [token]).catch(() => ({ rows: [] as { f: boolean }[] }));
+  return r.rows[0]?.f === true;
 }
 
 /** The manual pieces alone, for `applyOfferToQuote` at quote + checkout time. */

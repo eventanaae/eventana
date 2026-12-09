@@ -693,12 +693,14 @@ export async function offerLinkFor(input: any, phone = ''): Promise<{ link?: str
       const cur = await pool.query<{ price_fils: number }>(`SELECT price_fils FROM packages WHERE id = $1`, [packageId]);
       offerDiscount = Math.max(0, Number(cur.rows[0]?.price_fils ?? po.was) - po.fils); deliveryFils = 0; deliveryNote = 'free delivery (package offer)';
     }
-    const o = await createOffer({ celebrationType: String(input?.celebrationType || 'kids'), packageId, services, themeId,
+    // Owner, 9 Dec: a discounted offer (free or cheaper delivery, the package offer) is paid in full through Ziina only.
+    const fullPaymentOnly = offerDiscount > 0 || deliveryNote !== '';
+    const o = await createOffer({ fullPaymentOnly, celebrationType: String(input?.celebrationType || 'kids'), packageId, services, themeId,
       customItems: kioskUpgradeItems(input?.kioskUpgrades), discountFils: offerDiscount, deliveryFils, customThemeFils: newTheme ? NEW_THEME_FILS : (themeId ? THEME_SURCHARGE_FILS[themeId] ?? 0 : 0), refImages: [], createdBy: `Sheikha (covering for Marsha)${newTheme ? `, new theme: ${newTheme}` : ''}` } as any);
     const base = (config.publicAppUrl || '').replace(/\/$/, '');
     return { link: `${base}/?offer=${o.token}`, total: `${o.totalDisplay} (delivery ${o.deliveryAuto ? 'is added on the link from her address' : o.deliveryDisplay})`,
       items: o.items, ...(newTheme ? { newTheme: `${newTheme}: AED 800 new-theme fee included` } : {}),
-      ...(themeId && THEME_SURCHARGE_FILS[themeId] ? { themeFee: `theme fee AED ${THEME_SURCHARGE_FILS[themeId] / 100} included (big setup)` } : {}), ...(deliveryNote ? { delivery: deliveryNote } : {}) };
+      ...(themeId && THEME_SURCHARGE_FILS[themeId] ? { themeFee: `theme fee AED ${THEME_SURCHARGE_FILS[themeId] / 100} included (big setup)` } : {}), ...(deliveryNote ? { delivery: deliveryNote } : {}), ...(fullPaymentOnly ? { payment: 'full payment only, by card or Apple Pay on the link (Ziina): Tabby and Tamara are not available with this offer' } : {}) };
   } catch (e) { return { error: (e as Error).message }; }
 }
 

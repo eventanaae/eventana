@@ -212,6 +212,10 @@ export function Checkout({
   // Visual payment choice. Both Card and Apple Pay settle through the same live
   // wallet rail (Ziina), which presents the chosen method on its secure page.
   const [payChoice, setPayChoice] = useState<'card' | 'applepay' | 'tabby' | 'tamara'>('applepay');
+  // Owner, 9 Dec: a full-payment-only offer never stays on Tabby / Tamara.
+  useEffect(() => {
+    if (draft.offerFullPaymentOnly && (payChoice === 'tabby' || payChoice === 'tamara')) setPayChoice('applepay');
+  }, [draft.offerFullPaymentOnly, payChoice]);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [forgotMsg, setForgotMsg] = useState<string | null>(null);
@@ -1491,8 +1495,11 @@ export function Checkout({
           return [
             { key: 'card', label: t('checkout.pmCard'), logos: <CardLogos />, disabled: false, desc: null as string | null },
             { key: 'applepay', label: 'Apple Pay', logos: <ApplePayMark />, disabled: false, desc: null },
-            { key: 'tabby', label: t('checkout.pmTabby'), logos: <TabbyMark />, disabled: !live('tabby'), desc: each },
-            { key: 'tamara', label: t('checkout.pmTamara'), logos: <TamaraMark />, disabled: !live('tamara'), desc: each },
+            // Owner, 9 Dec: an offer with a discount is full payment only (card / Apple Pay), no Tabby or Tamara.
+            ...(draft.offerFullPaymentOnly ? [] : [
+              { key: 'tabby', label: t('checkout.pmTabby'), logos: <TabbyMark />, disabled: !live('tabby'), desc: each },
+              { key: 'tamara', label: t('checkout.pmTamara'), logos: <TamaraMark />, disabled: !live('tamara'), desc: each },
+            ]),
           ];
         })().map((row, i) => {
           const selected = !row.disabled && payChoice === row.key;
