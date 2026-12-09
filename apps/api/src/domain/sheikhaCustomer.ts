@@ -252,6 +252,7 @@ export const AWAY_SALES_RULES = [
   '17. Any other question: use the team examples below for warmth and phrasing only, never for prices, discounts, deposits or policies; if the rules and the catalogue don\'t answer it, «بشيك وبرد عليج» and escalate.',
   '- Times: always 12-hour, e.g. 6:00 PM, «6 المسا». Numbers always in English digits (6, 600, 5:30), never Arabic digits.',
   '- If the team already sent the cards or the theme list in this chat, don\'t send them again; just answer.',
+  '- Owner, 9 Dec: a direct question always gets a direct answer, even when she asks it again. Never answer a question with «let me know if any package caught your eye». If she picked a package («the first one», «the third»), answer about that package.',
   '- If our team is in the middle of something with her (a quote, a custom design, a complaint), don\'t change it: answer only what is safe and escalate the rest.',
   CATALOG_TEXT,
 ].join('\n');
@@ -792,6 +793,14 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
     if (im.ok) { await log(im.messageId, '[photo]', url.slice(-10)); shot.push(im.messageId); }
   }
   await waitPhotos(shot);
+  // Owner, 9 Dec (+971 55 939 0048: «They are in Arabic / I don't understand»): the cards are Arabic only, so an
+  // English customer also gets the 3 packages in English, from the catalogue.
+  if (!ar) {
+    for (const t of await packagesTextEn()) {
+      const s = await sendFrom0777(msg.phone, t);
+      if (s.ok) await log(s.messageId, t, `en-${t.slice(3, 9)}`);
+    }
+  }
   const line = adTheme
     ? (ar ? 'وعندنا ثيمات ثانية بعد إذا حابة تختارين منهم ✨\nإذا عجبتج أي باقة خبريني، أو إذا عندج أي سؤال قولي لي 💕'
       : 'We have other themes too if you would like to choose one ✨\nIf you like any package let me know, or if you have any question just tell me 💕')
@@ -852,10 +861,31 @@ async function declineBurst(phone: string): Promise<string[] | null> {
   return (kind === 'decline' && row.q) || (kind === 'goodbye' && row.recent) ? row.texts : null;
 }
 
+/** The 3 birthday packages in English, from the catalogue (packages + package_items), one message each. */
+export function formatPackageEn(p: { id: string; price_fils: number; items: string[] }): string {
+  const icon = p.id === 'bronze' ? '🥉' : p.id === 'silver' ? '🥈' : '🥇';
+  const name = p.id.charAt(0).toUpperCase() + p.id.slice(1);
+  const aed = Math.round(p.price_fils / 100).toLocaleString('en-US');
+  return `${icon} ${name} package: AED ${aed} (4 hours)\n${p.items.map((i) => `✨ ${i}`).join('\n')}`;
+}
+export async function packagesTextEn(): Promise<string[]> {
+  const r = await pool.query<{ id: string; price_fils: number; items: string[] }>(`SELECT p.id, p.price_fils,
+      array_agg(i.name ORDER BY i.sort_order) items FROM packages p JOIN package_items i ON i.package_id = p.id
+      WHERE p.id IN ('bronze','silver','golden') AND p.active GROUP BY p.id, p.price_fils ORDER BY p.price_fils`).catch(() => ({ rows: [] as never[] }));
+  return r.rows.map(formatPackageEn);
+}
+
 /** A reply that spells out two or more package prices (the cards already show them). */
 export function packagesRepeated(text: string): boolean {
   const t = String(text ?? '').replace(/[,٬]/g, '');
   return ['3599', '4799', '5999', '3399', '4599', '5899'].filter((p) => t.includes(p)).length >= 2;
+}
+/** A direct question from the customer (price, what is included, how, when…). */
+export const DIRECT_Q_RE = /[?؟]|(^|\s)(كم|بكم|شو|ايش|إيش|وش|متى|وين|كيف|هل|يشمل|تشمل|فيها|سعر|السعر|how|what|when|where|which|price|cost|include[sd]?|included)(?=$|[\s?؟,.!])/i;
+/** Owner, 9 Dec: the answer to «how much / what's included» when the cards are already in the chat. */
+export function priceDependsAnswer(arabic: boolean): string {
+  return arabic ? 'السعر يعتمد على الباقة اللي تختارونها، وعندنا 3 باقات، هي اللي طرشتها لج فوق 💕 كل باقة مكتوب فيها سعرها وشو تشمل.'
+    : 'The price depends on the package you choose, dear 💕 We have 3 packages, the ones I sent above, and each card shows its price and everything included.';
 }
 export function shortPackagesQuestion(arabic: boolean, morning: boolean, _ask = true): string {
   // Owner, 8 Dec: no questions after every message, an open line instead.
@@ -1257,10 +1287,17 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       const asked = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '20 hours'`, [tail9(msg.phone)]).catch(() => ({ rows: [] as { body: string }[] }));
       if (asked.rows.some((m) => CONFIRM_ASK.test(m.body ?? ''))) finalReply = dropConfirmAsk(finalReply);
     }
-    if (reply && packagesRepeated(reply)) {
+    // Owner, 9 Dec (+971 55 939 0048 got «If any of the packages caught your eye» 3 times while asking what is
+    // included, picking packages and saying «they are in Arabic»): the cards are Arabic, so an English customer
+    // keeps the real answer; and the short line never goes twice in a day.
+    const shortSent = (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '24 hours'
+        AND (body LIKE '%إذا عجبج أي شي من الباقات خبريني%' OR body ILIKE '%If any of the packages caught your eye%') LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount;
+    if (reply && arabic && (!shortSent || DIRECT_Q_RE.test(msg.text ?? '')) && packagesRepeated(reply)) {
       const cards = r0.photos || (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '7 days'
           AND (body = '[photo]' OR body LIKE '%باقات مختلفة%' OR body LIKE '%هذي الباقات المتوفرة%' OR body ILIKE '%different packages%') LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount;
-      if (cards) finalReply = shortPackagesQuestion(arabic, /صباح الخير|good morning/i.test(reply));
+      // Owner, 9 Dec («لما تسألها سؤال صريح… تجاوب، حتى لو تسأل مرة ثانية»): a direct question gets the direct
+      // answer (the price depends on the package, the 3 cards above), every time; only a non-question gets the open line.
+      if (cards) finalReply = DIRECT_Q_RE.test(msg.text ?? '') ? priceDependsAnswer(arabic) : shortPackagesQuestion(arabic, /صباح الخير|good morning/i.test(reply));
     }
     if (finalReply) {
       // Owner, 8 Dec: a long message goes as two or three short ones.
