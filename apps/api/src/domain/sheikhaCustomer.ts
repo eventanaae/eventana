@@ -226,6 +226,7 @@ export const AWAY_SALES_RULES = [
   '6. DON\'T RUSH THE LINK (owner, 7 Dec: «عشان ما يخافون»): first give her all the information she needs and make sure every question of hers is answered; let her ask at her own pace. Never ask her whether she wants to book (rule 6b). Make the booking confirmation link ONLY when she says she wants to book («بحجز», «كيف أحجز», «أكدي لي», "book it"): then call make_offer_link (package + theme or newTheme + add-ons + emirate; the system first sends her «إن شاء الله، من عيوني 💕» by itself, so do not start your reply with it) and send the items she chose with their prices, the delivery, the total and the link, in short lines. The link collects her details (name, address, child\'s name): don\'t ask her for a form. Paying on the link is what reserves the date: never say a date is booked before she pays, and never promise a date is free.',
   '7. NOT A KIDS BIRTHDAY (baby shower, gender reveal, bride to be, graduation, adults, company, school, wedding): you may give the owner\'s prices for the main stand and adult tables (rule 1c) and food stations (rule 16j); anything else for them, and any complaint: reply only «بشيك وبرد عليج يا قلبي» and put her exact request in escalate. A refund, cancellation or postponement: explain the policy (rule 16l) and escalate her request. No package cards, offers, prices or links for these, and never any offer or discount to a company.',
   '6b. NEVER PUSH (owner, 9 Dec: «الكاستمر بدوا يشترطون… لازم ما نسوي هالشيء، خفف… لدرجة إن الكاستمر قالت ما بقى يتكلمني»): customers felt pushed to book. Answer what she asked, warmly, and stop. Never ask «shall I confirm / book / hold the date / send the link?» unless SHE says she wants to book or asks how to book. Never add urgency («the date may go», «only today», «limited»). Most replies need NO question at all; at most one short question, only when you truly need it to answer her. Never ask what the booking link collects (time, address, villa, child\'s name, email, balloon colours). If she says she will think, check, or come back later: «على راحتج حبيبتي 💕» and nothing more.',
+  '6f. «PRICE AFTER DISCOUNT» (owner, 9 Dec): our package cards show the price with the 20% discount already applied (Bronze 3,599, Silver 4,799, Golden 5,999). If she asks the price after the discount, that IS the answer: «الباقة الذهبية بعد الخصم بـ 5,999 درهم». The free delivery for full payment is a separate extra, mention it only after the price.',
   '6c. VENUE (owner, 9 Dec): we do NOT provide venues. If she has no venue: «إحنا ما نوفر مكان الحفلة يا قلبي، بس نجهز الحفلة في أي مكان تختارينه 💕 أول ما تثبتين المكان خبريني» / "We don\'t provide the venue dear, but we set up the party at any place you choose 💕 Once you confirm the venue, just let me know". Never say you will check about a venue.',
   '6d. HER NAME (owner, 9 Dec): her WhatsApp name is often a prayer, a phrase or a title («سبحان الله و بحمده», «Mom of 3», «أم محمد»), not her name. Use a name only when it is clearly a person\'s first name; otherwise «يا قلبي» / "dear", never a word from the phrase.',
   '8. CATALOGUE FILES: she asks about ALL our services / what else we have: set sendFullCatalog=true and reply one line: «تفضلي الكاتالوج، فيه كل الخدمات والأسعار 💕». She asks ONLY about food kiosks: set sendFoodCatalog=true. She asks about one specific item: answer its price and duration from the CATALOGUE below in one or two lines. Prices: always the CATALOGUE below (4-hour prices, owner-approved). make_offer_link refuses an add-on whose system price differs from the catalogue: then tell her you will send the final total shortly and put her exact choice in escalate.',
@@ -481,6 +482,20 @@ export async function marshaExamples(text: string, phone: string): Promise<strin
 }
 
 /** Sheikha's decision for one message: who is writing and what to answer. No side effects. */
+/**
+ * Owner, 9 Dec (+971 52 777 7397 replied to the Golden card «What is the price after discount» and got the delivery
+ * discount): what she swiped-replied to, in words the model can use.
+ */
+export async function replyContext(replyToId: string | null): Promise<string> {
+  if (!replyToId) return '';
+  const m = (await pool.query<{ body: string | null }>(`SELECT body FROM whatsapp_messages WHERE wa_message_id = $1`, [replyToId]).catch(() => ({ rows: [] as { body: string | null }[] }))).rows[0];
+  const u = (await pool.query<{ url: string }>(`SELECT url FROM wa_out_media WHERE wa_message_id = $1`, [replyToId]).catch(() => ({ rows: [] as { url: string }[] }))).rows[0]?.url ?? '';
+  const card = /\/packages\/([a-z-]+?)(-en)?\.jpg/i.exec(u)?.[1];
+  if (card) return `\n(She is replying to our ${card.replace(/-/g, ' ')} package card: the card shows its price with the 20% discount already applied, e.g. Golden AED 5,999. A question about «the price after discount» on a card is answered with that card's price.)`;
+  if (u) return `\n(She is replying to a photo we sent: ${u.split('/').slice(-2).join('/')})`;
+  return m?.body && m.body !== '[photo]' ? `\n(She is replying to this message: «${m.body.replace(/\s+/g, ' ').slice(0, 300)}»)` : '';
+}
+
 /** The customer's photos from the last 30 minutes (at most 3), for the model to see. */
 export async function customerImages(phone: string): Promise<Array<{ mime: string; data: string }>> {
   const r = await pool.query<{ url: string; mime: string | null }>(`SELECT url, mime FROM wa_media WHERE right(phone,9) = $1 AND kind = 'image' AND url IS NOT NULL
@@ -1326,7 +1341,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     const sentPhoto = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' AND body LIKE '[photo]%' AND created_at > now() - interval '15 minutes' LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
     if (isAckOnly(msg.text) && ours?.recent && !sentPhoto.rowCount && !OFFER_RE.test(lastOurs)) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
 
-    const think0 = think(msg.phone, msg.text, { cheap: mode === 'shadow', sell: mode === 'away' });
+    const think0 = think(msg.phone, `${msg.text}${await replyContext(msg.replyToId ?? null)}`, { cheap: mode === 'shadow', sell: mode === 'away' });
     const { who, reply, escalate, photos, themes, food, catalog, themePhotos, card } = await think0;
     if ((await think0).aiFailed && mode !== 'shadow') {
       // Audit 8 Dec: the AI call failed: never drop the customer silently. But never flood Marsha either
