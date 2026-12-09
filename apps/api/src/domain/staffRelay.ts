@@ -132,14 +132,14 @@ async function findMember(text: string, exceptId: string): Promise<{ id: string;
 }
 
 /** A team member replying to one of Sheikha's asks above. True when handled here. */
-export async function staffRelayInbound(msg: InboundMessage): Promise<boolean> {
+export async function staffRelayInbound(msg: InboundMessage, kinds?: string[]): Promise<boolean> {
   const p9 = last9(msg.phone);
   if (p9.length !== 9 || !msg.text.trim()) return false;
   await ensure().catch(() => {});
   const r = await pool.query<{ id: string; member_id: string; kind: string; ref: string | null; item_ids: string[] | null }>(
     `SELECT id::text, member_id, kind, ref, item_ids::text[] AS item_ids FROM ai_staff_relays
-      WHERE phone9 = $1 AND answered_at IS NULL AND sent_at > now() - interval '30 hours'
-      ORDER BY sent_at DESC LIMIT 1`, [p9]).catch(() => ({ rows: [] as any[] }));
+      WHERE phone9 = $1 AND answered_at IS NULL AND sent_at > now() - interval '30 hours' AND ($2::text[] IS NULL OR kind = ANY($2::text[]))
+      ORDER BY sent_at DESC LIMIT 1`, [p9, kinds ?? null]).catch(() => ({ rows: [] as any[] }));
   const x = r.rows[0];
   if (!x) return false;
   const me = await member(x.member_id);
