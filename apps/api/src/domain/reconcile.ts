@@ -507,7 +507,8 @@ export async function runSheikhaSweeps(
     // Owner, 7 Dec: supplier messages Marsha scheduled (or that waited for the morning / the daily limit).
     ['supplier-queue', async () => (await import('./suppliers.js')).sweepSupplierQueue()],
     // Owner, 7 Dec: one supplier update at 4 PM (prices, who replied, questions only Marsha can answer).
-    ['supplier-update', async () => (await import('./supplierAgent.js')).sweepSupplierUpdate()],
+    // Owner, 9 Dec («أبديت السبلاير ما له داعي»): the 4 PM supplier update to Marsha is stopped; a supplier's price or
+    // question goes to Jane (or to Sheem for her private requests) the moment it comes.
     ['supplier-followups', async () => (await import('./supplierAgent.js')).sweepSupplierFollowUps()],
     // Owner, 9 Dec («ما له داعي تطرش بعد شيء زيادة… الكلام يصير وايد»): the 2-hour follow-up to a customer who
     // didn't answer is stopped (was: owner, 8 Dec, one follow-up 2 hours later).

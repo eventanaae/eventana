@@ -323,8 +323,11 @@ export async function sendPendingPhotos(phone: string, name: string): Promise<vo
     const body = left.length
       ? `📸 ${done ? `Sent ${done} of your ${photos.length} photos to ${name}` : `The photos didn't go through to ${name} yet`}; I'll send ${done ? 'the rest' : 'them'} when they write again.`
       : `📸 Sent your ${photos.length} photo${photos.length > 1 ? 's' : ''} to ${name}.`;
-    const s = await sendWhatsAppText({ to: '971564500777', body, fromStaff: true, allowCompanyPhone: true });
-    if (s.ok) await recordOutboundMessage({ phone: '971564500777', body, messageId: s.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+    // Owner, 9 Dec («وقفها كلياً مثل سنت وأبديت السبلاير»): Marsha is told only when photos did NOT go.
+    if (left.length) {
+      const s = await sendWhatsAppText({ to: '971564500777', body, fromStaff: true, allowCompanyPhone: true });
+      if (s.ok) await recordOutboundMessage({ phone: '971564500777', body, messageId: s.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+    }
   } catch (err) {
     console.error('[suppliers] pending photos failed:', (err as Error).message);
   }
@@ -340,6 +343,10 @@ export async function supplierName(phone: string): Promise<string | null> {
 export async function forwardSupplierReply(msg: InboundMessage, name: string): Promise<void> {
   try {
     if (!msg.text.trim()) { await sendPendingPhotos(msg.phone, name); return; }
+    // Owner, 9 Dec («أبديت السبلاير ما له داعي»): a supplier's reply is not forwarded to Marsha any more; the supplier
+    // agent answers it and sends prices / questions to Jane (or Sheem for her own requests).
+    const { supplierAutoOn } = await import('./supplierAgent.js');
+    if (await supplierAutoOn().catch(() => true)) { void (await import('./supplierAgent.js')).handleSupplierMessage(msg.phone, name); return; }
     const body = `📩 ${name} (${(await import('./sheikha.js')).tapNumber(digits(msg.phone))}) replied:\n${msg.text.slice(0, 1200)}`;
     let r = await sendWhatsAppText({ to: '971564500777', body, fromStaff: true, allowCompanyPhone: true });
     if (!r.ok) r = await sendWhatsAppTemplate({ to: '971564500777', name: 'staff_notify', language: 'en', allowCompanyPhone: true, fromStaff: true,
