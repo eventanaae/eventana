@@ -20,3 +20,13 @@ describe('a direct question gets a direct answer (owner, 9 Dec)', () => {
     expect(priceDependsAnswer(false)).toContain('The price depends on the package');
   });
 });
+
+import { PROPOSAL_RE } from '../src/domain/sheikhaCustomer.js';
+describe('custom events go to Marsha for a proposal (owner, 9 Dec)', () => {
+  it('spots a custom event request', () => {
+    expect(PROPOSAL_RE.test('الغالية نحن عدنا يوم رياضي للبنات … تقريبا 200 بنت في اليوم الواحد')).toBe(true);
+    expect(PROPOSAL_RE.test('We need a fun day for our school')).toBe(true);
+    expect(PROPOSAL_RE.test('How much is the Bow Theme party')).toBe(false);
+    expect(PROPOSAL_RE.test('عندكم الباقة الفضية يوم 12؟')).toBe(false);
+  });
+});
