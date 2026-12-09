@@ -760,6 +760,8 @@ export function themeDisplayName(key: string): { ar: string; en: string } {
   const arWord = alias ? alias[0].source.split('|').map((w) => w.replace(/[()?^$\\]/g, '')).find((w) => /^[\u0621-\u064A ]+$/.test(w)) : undefined;
   return { ar: `ثيم ${arWord ?? key}${key === 'bow' ? ' 🎀' : ''}`, en: `${key.replace(/\b\w/g, (c) => c.toUpperCase())} theme` };
 }
+/** Owner, 9 Dec: a customer writing about a refund (Sheikha never answers these). */
+export const REFUND_RE = /refund|money back|charge ?back|reimburse|ريفاند|ريفند|رفاند|استرجاع|استرداد|ترجعون (لي|لنا)? ?(الفلوس|المبلغ)|رجعوا (لي|لنا)? ?(الفلوس|المبلغ)|إرجاع المبلغ|ارجاع المبلغ|رجعولي|ترجعولي/i;
 /** Owner, 9 Dec: the main stand alone (no package), Medium Main Backdrop. */
 export const MAIN_STAND_ONLY_AED = '1,650';
 export function catalogOrderTexts(theme: { ar: string; en: string } | null, ar: boolean): { intro: string; line: string } {
@@ -991,8 +993,8 @@ async function humanOnlyChat(msg: InboundMessage, id: string | number): Promise<
     const said = String(msg.text ?? '').replace(/\s+/g, ' ').slice(0, 200);
     const marshaOn = (await marshaAway().catch(() => 'night')) === 'always';
     let told = false;
-    if (marshaOn) told = await (await import('./sheikha.js')).sendBrief(`📞 A customer who wants a person (not me) wrote again, please answer her\n🔸 ${tapNumber(msg.phone)}\n🔸 She wrote: «${said}»`, 'Customer wants a person 📞').catch(() => false);
-    if (!told) await sendToSheem(`📞 الكستمر اللي ما تبي AI كتبت مرة ثانية، بليز ردي عليها\n🔸 ${tapNumber(msg.phone)}\n🔸 كتبت: «${said}»`).catch(() => false);
+    if (marshaOn) told = await (await import('./sheikha.js')).sendBrief(`📞 A customer the team handles (a refund, or she wants a person) wrote, please answer her\n🔸 ${tapNumber(msg.phone)}\n🔸 She wrote: «${said}»`, 'Customer wants a person 📞').catch(() => false);
+    if (!told) await sendToSheem(`📞 كستمر التيم يرد عليها (ريفاند أو ما تبي AI) كتبت، بليز ردي عليها\n🔸 ${tapNumber(msg.phone)}\n🔸 كتبت: «${said}»`).catch(() => false);
   }
   return true;
 }
@@ -1275,6 +1277,12 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
         await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, close, a.ok ? 'sent' : 'send_failed']);
         return;
       }
+    }
+    // Owner, 9 Dec («لازم شيخة ما ترد على أي شيء في ريفند»): a refund message is never answered by Sheikha; the chat
+    // goes to the team (it joins the «person only» chats, so the follow-ups without the word refund stay with them too).
+    if (mode !== 'shadow' && REFUND_RE.test(msg.text ?? '')) {
+      await ensureHumanOnly().catch(() => {});
+      await pool.query(`INSERT INTO ai_human_only (phone9) VALUES ($1) ON CONFLICT (phone9) DO UPDATE SET created_at = now()`, [tail9(msg.phone)]).catch(() => {});
     }
     if (mode !== 'shadow' && await humanOnlyChat(msg, id)) return;
     if (mode !== 'shadow' && await humanFastReply(msg, id)) return;
