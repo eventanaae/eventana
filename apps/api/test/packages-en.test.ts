@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { formatPackageEn } from '../src/domain/sheikhaCustomer.js';
+import { cardFor } from '../src/domain/sheikhaCustomer.js';
 
-describe('English package text (owner, 9 Dec: the cards are Arabic only)', () => {
-  it('formats a package from the catalogue', () => {
-    const t = formatPackageEn({ id: 'bronze', price_fils: 359900, items: ['2 Clowns', 'Main Balloon Backdrop'] });
-    expect(t).toBe('🥉 Bronze package: AED 3,599 (4 hours)\n✨ 2 Clowns\n✨ Main Balloon Backdrop');
-    expect(formatPackageEn({ id: 'golden', price_fils: 599900, items: [] }).startsWith('🥇 Golden package: AED 5,999')).toBe(true);
+describe('English package cards (owner, 9 Dec)', () => {
+  it('swaps a package card for its English version', () => {
+    expect(cardFor('https://eventanauae.com/packages/bronze.jpg', true)).toBe('https://eventanauae.com/packages/bronze-en.jpg');
+    expect(cardFor('https://eventanauae.com/packages/bronze.jpg', false)).toBe('https://eventanauae.com/packages/bronze.jpg');
+    expect(cardFor('https://eventanauae.com/packages/spa.jpg', true)).toBe('https://eventanauae.com/packages/spa.jpg');
   });
 });
 
@@ -36,5 +36,13 @@ describe('a customer afraid of AI (owner, 9 Dec)', () => {
   it('is spotted in Arabic too', () => {
     for (const t of ['انتي مب AI?', 'لان هذا موضوع ال AI يخوفني']) expect(HUMAN_RE.test(t)).toBe(true);
     for (const t of ['Bow theme please', 'عندكم باب الهاوس؟', 'said it to Aisha']) expect(HUMAN_RE.test(t)).toBe(false);
+  });
+});
+
+import { OFFER_RE } from '../src/domain/sheikhaCustomer.js';
+describe('a yes to our offer is answered (owner, 9 Dec)', () => {
+  it('spots an offer', () => {
+    expect(OFFER_RE.test("Dear, I can send you all the package details in English if that's easier 💕")).toBe(true);
+    expect(OFFER_RE.test('Thank you dear 💕')).toBe(false);
   });
 });
