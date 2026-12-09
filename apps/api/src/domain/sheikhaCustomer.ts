@@ -906,14 +906,50 @@ export function noTeamCheck(text: string): string {
 }
 
 /** Owner, 8 Dec: «Can I speak to a person, not AI chatbot». */
-export const HUMAN_RE = /((speak|talk|chat) (to|with) (a |an |the |your )?(real )?(person|human|someone|agent|staff|manager|team|owner))|real person|not (an? )?(ai|bot|chat ?bot)|are you (an? )?(bot|ai|robot|real)|chat ?bot|\bbot\b|موظف|موظفة|شخص حقيقي|انسان|إنسان|(ابي|ابا|أبي|أبا|ابغى|أبغى|ابغي|ودي) (اكلم|أكلم|اتكلم|أتكلم|احاكي)|بوت|ذكاء اصطناعي|روبوت/i;
+export const HUMAN_RE = /((speak|talk|chat) (to|with) (a |an |the |your )?(real )?(person|human|someone|agent|staff|manager|team|owner))|real person|not (an? )?(ai|bot|chat ?bot)|are you (an? )?(bot|ai|robot|real)|chat ?bot|\bbot\b|موظف|موظفة|شخص حقيقي|انسان|إنسان|(ابي|ابا|أبي|أبا|ابغى|أبغى|ابغي|ودي) (اكلم|أكلم|اتكلم|أتكلم|احاكي)|بوت|ذكاء اصطناعي|روبوت|(^|\s)(مب|مو|مش|انتي|انتِ|إنتي|انت|ال)\s*ai(?![a-z])|(?<![a-z])ai(?![a-z]).{0,12}(يخوف|خايف|خايفة|ما ابي|ما أبي|ما ابغى)/i;
 export const HUMAN_REPLY = { ar: 'أكيد إن شاء الله، خلال دقايق بيتواصل معاج حد من التيم 💕', en: 'Of course dear, someone from our team will reach out to you here within a few minutes 💕' };
 /**
  * Owner, 8 Dec: a customer who asks for a person gets «خلال دقايق بيتواصل معاج حد من التيم» (no apology, no
  * «I'm an AI»), and Marsha (when she is working) or Sheem is told straight away to message her.
  */
+/**
+ * Owner, 9 Dec (Afra +971 50 130 8866: «Can I speak to a person not AI chatbot», then «موضوع ال AI يخوفني»):
+ * a customer who asked for a person never gets Sheikha again in that chat (14 days). Each new message
+ * of hers goes to the team instead (Marsha in her hours, else Sheem), at most every 20 minutes.
+ */
+async function ensureHumanOnly(): Promise<void> {
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_human_only (phone9 TEXT PRIMARY KEY, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_alert_at TIMESTAMPTZ)`);
+}
+async function humanOnlyChat(msg: InboundMessage, id: string | number): Promise<boolean> {
+  await ensureHumanOnly().catch(() => {});
+  const p9 = tail9(msg.phone);
+  const r = await pool.query<{ alert: boolean }>(`SELECT (last_alert_at IS NULL OR last_alert_at < now() - interval '20 minutes') alert FROM ai_human_only
+      WHERE phone9 = $1 AND created_at > now() - interval '14 days'`, [p9]).catch(() => ({ rows: [] as { alert: boolean }[] }));
+  if (!r.rows[0]) {
+    // She asked for a person before this rule (or the flag was missed): her own earlier messages decide.
+    const past = await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in'
+        AND created_at > now() - interval '14 days' AND wa_message_id IS DISTINCT FROM $2 ORDER BY created_at DESC LIMIT 60`, [p9, msg.messageId]).catch(() => ({ rows: [] as { b: string }[] }));
+    if (!past.rows.some((x) => HUMAN_RE.test(x.b ?? ''))) return false;
+    await pool.query(`INSERT INTO ai_human_only (phone9) VALUES ($1) ON CONFLICT DO NOTHING`, [p9]).catch(() => {});
+    r.rows.push({ alert: true });
+  }
+  await pool.query(`UPDATE ai_customer_replies SET status='human_only' WHERE id=$1`, [id]).catch(() => {});
+  if (r.rows[0].alert) {
+    await pool.query(`UPDATE ai_human_only SET last_alert_at = now() WHERE phone9 = $1`, [p9]).catch(() => {});
+    const { tapNumber } = await import('./sheikha.js');
+    const said = String(msg.text ?? '').replace(/\s+/g, ' ').slice(0, 200);
+    const marshaOn = (await marshaAway().catch(() => 'night')) === 'always';
+    let told = false;
+    if (marshaOn) told = await (await import('./sheikha.js')).sendBrief(`📞 A customer who wants a person (not me) wrote again, please answer her\n🔸 ${tapNumber(msg.phone)}\n🔸 She wrote: «${said}»`, 'Customer wants a person 📞').catch(() => false);
+    if (!told) await sendToSheem(`📞 الكستمر اللي ما تبي AI كتبت مرة ثانية، بليز ردي عليها\n🔸 ${tapNumber(msg.phone)}\n🔸 كتبت: «${said}»`).catch(() => false);
+  }
+  return true;
+}
+
 async function humanFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
   if (!HUMAN_RE.test(msg.text ?? '')) return false;
+  await ensureHumanOnly().catch(() => {});
+  await pool.query(`INSERT INTO ai_human_only (phone9, last_alert_at) VALUES ($1, now()) ON CONFLICT (phone9) DO UPDATE SET created_at = now(), last_alert_at = now()`, [tail9(msg.phone)]).catch(() => {});
   const ar = /[\u0621-\u064A]/.test(msg.text ?? '');
   const text = ar ? HUMAN_REPLY.ar : HUMAN_REPLY.en;
   const { sendFrom0777 } = await import('../integrations/d360.js');
@@ -1187,6 +1223,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
         return;
       }
     }
+    if (mode !== 'shadow' && await humanOnlyChat(msg, id)) return;
     if (mode !== 'shadow' && await humanFastReply(msg, id)) return;
     if (mode !== 'shadow' && await locationFastReply(msg, id)) return;
     if (mode !== 'shadow' && await themeOnlyFastReply(msg, id)) return;
