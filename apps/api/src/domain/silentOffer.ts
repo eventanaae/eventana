@@ -33,7 +33,7 @@ export function packageOfferText(lang: 'ar' | 'en', name: string, pkg: keyof typ
       '🚨 A booking is confirmed only after full payment, and the offer is not available with Tabby or Tamara',
       '⏳ The offer is valid for 24 hours only',
       '',
-      'Shall I book the date for you? 💕',
+      'If you would like to book, just let me know 💕',
     ].join('\n');
   }
   return [
@@ -45,7 +45,7 @@ export function packageOfferText(lang: 'ar' | 'en', name: string, pkg: keyof typ
     '🚨 الحجز يتأكد بعد الدفع الكامل، والعرض ما يشمل تابي أو تمارا',
     '⏳ العرض ساري 24 ساعة بس',
     '',
-    'تبين أحجز لج التاريخ؟ 💕',
+    'وإذا حابة تحجزين خبريني 💕',
   ].join('\n');
 }
 
@@ -60,7 +60,7 @@ export function askedPackage(texts: string[]): keyof typeof PACKAGE_OFFER | 'oth
   return found;
 }
 
-/** Owner, 8 Dec: the approved wording, short and in parts. */
+/** Owner, 8 Dec: the approved wording, short and in parts. Owner, 9 Dec: no «shall I book the date?» at the end (no pushing). */
 export function silentOfferText(lang: 'ar' | 'en', name: string): string {
   if (lang === 'en') {
     return [
@@ -78,7 +78,7 @@ export function silentOfferText(lang: 'ar' | 'en', name: string): string {
       '',
       '🚚 Free delivery to Dubai, Sharjah and Ajman',
       '⏳ The offer is valid until tomorrow only',
-      'Shall I hold the date for you? 💕',
+      'If you would like to book, just let me know 💕',
     ].join('\n');
   }
   return [
@@ -96,7 +96,7 @@ export function silentOfferText(lang: 'ar' | 'en', name: string): string {
     '',
     '🚚 التوصيل مجاني لدبي والشارقة وعجمان',
     '⏳ العرض لين باجر بس',
-    'تبين أثبت لج التاريخ؟ 💕',
+    'وإذا حابة تحجزين خبريني 💕',
   ].join('\n');
 }
 
