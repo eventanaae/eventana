@@ -252,6 +252,7 @@ export const AWAY_SALES_RULES = [
   '17. Any other question: use the team examples below for warmth and phrasing only, never for prices, discounts, deposits or policies; if the rules and the catalogue don\'t answer it, «بشيك وبرد عليج» and escalate.',
   '- Times: always 12-hour, e.g. 6:00 PM, «6 المسا». Numbers always in English digits (6, 600, 5:30), never Arabic digits.',
   '- If the team already sent the cards or the theme list in this chat, don\'t send them again; just answer.',
+  '- Owner, 9 Dec: a direct question always gets a direct answer, even when she asks it again. Never answer a question with «let me know if any package caught your eye». If she picked a package («the first one», «the third»), answer about that package.',
   '- If our team is in the middle of something with her (a quote, a custom design, a complaint), don\'t change it: answer only what is safe and escalate the rest.',
   CATALOG_TEXT,
 ].join('\n');
@@ -879,6 +880,13 @@ export function packagesRepeated(text: string): boolean {
   const t = String(text ?? '').replace(/[,٬]/g, '');
   return ['3599', '4799', '5999', '3399', '4599', '5899'].filter((p) => t.includes(p)).length >= 2;
 }
+/** A direct question from the customer (price, what is included, how, when…). */
+export const DIRECT_Q_RE = /[?؟]|(^|\s)(كم|بكم|شو|ايش|إيش|وش|متى|وين|كيف|هل|يشمل|تشمل|فيها|سعر|السعر|how|what|when|where|which|price|cost|include[sd]?|included)(?=$|[\s?؟,.!])/i;
+/** Owner, 9 Dec: the answer to «how much / what's included» when the cards are already in the chat. */
+export function priceDependsAnswer(arabic: boolean): string {
+  return arabic ? 'السعر يعتمد على الباقة اللي تختارونها، وعندنا 3 باقات، هي اللي طرشتها لج فوق 💕 كل باقة مكتوب فيها سعرها وشو تشمل.'
+    : 'The price depends on the package you choose, dear 💕 We have 3 packages, the ones I sent above, and each card shows its price and everything included.';
+}
 export function shortPackagesQuestion(arabic: boolean, morning: boolean, _ask = true): string {
   // Owner, 8 Dec: no questions after every message, an open line instead.
   return arabic ? `${morning ? 'صباح الخير يا قلبي 🤍 ' : ''}إذا عجبج أي شي من الباقات خبريني 💕`
@@ -1284,10 +1292,12 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     // keeps the real answer; and the short line never goes twice in a day.
     const shortSent = (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '24 hours'
         AND (body LIKE '%إذا عجبج أي شي من الباقات خبريني%' OR body ILIKE '%If any of the packages caught your eye%') LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount;
-    if (reply && arabic && !shortSent && packagesRepeated(reply)) {
+    if (reply && arabic && (!shortSent || DIRECT_Q_RE.test(msg.text ?? '')) && packagesRepeated(reply)) {
       const cards = r0.photos || (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '7 days'
           AND (body = '[photo]' OR body LIKE '%باقات مختلفة%' OR body LIKE '%هذي الباقات المتوفرة%' OR body ILIKE '%different packages%') LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount;
-      if (cards) finalReply = shortPackagesQuestion(arabic, /صباح الخير|good morning/i.test(reply));
+      // Owner, 9 Dec («لما تسألها سؤال صريح… تجاوب، حتى لو تسأل مرة ثانية»): a direct question gets the direct
+      // answer (the price depends on the package, the 3 cards above), every time; only a non-question gets the open line.
+      if (cards) finalReply = DIRECT_Q_RE.test(msg.text ?? '') ? priceDependsAnswer(arabic) : shortPackagesQuestion(arabic, /صباح الخير|good morning/i.test(reply));
     }
     if (finalReply) {
       // Owner, 8 Dec: a long message goes as two or three short ones.
