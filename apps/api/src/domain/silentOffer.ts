@@ -165,8 +165,7 @@ export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9
     // Our last word was a promise («بشيك وبرد عليج»): she is waiting for us, not silent. No offer on top of an open promise.
     if (x.last_dir === 'out' && PROMISE.test(String(x.last_body ?? ''))) continue;
     if (COMPANY_NAME.test(String(x.lead_name ?? ''))) continue;
-    const first = String(x.lead_name ?? '').replace(/[‎‏]/g, '').trim().split(/\s+/)[0] ?? '';
-    const name = /^[\p{L}]{2,20}$/u.test(first) ? first : '';
+    const name = (await import('../util/customerName.js')).customerFirstName(x.lead_name);
     out.push({ phone: x.phone.replace(/\D/g, ''), p9: x.p9, name, lang: offerLang(x.ar, x.ins ?? [], x.lead_name ?? ''), lastIn: x.last_in_at, pkg: askedPackage(x.ins ?? []) });
   }
   return out;
