@@ -880,6 +880,8 @@ export function packagesRepeated(text: string): boolean {
   const t = String(text ?? '').replace(/[,٬]/g, '');
   return ['3599', '4799', '5999', '3399', '4599', '5899'].filter((p) => t.includes(p)).length >= 2;
 }
+/** A custom event (school, centre, company, sports day, a big group, several days): Marsha prepares a proposal. */
+export const PROPOSAL_RE = /يوم رياضي|يوم مفتوح|فعالي[ةه]|مدرس[ةه]|مركز|شرك[ةه]|جمعي[ةه]|نادي|مؤسس[ةه]|بروبوزل|عرض سعر|يومين|ايام|أيام|\b\d{3,}\s*(بنت|ولد|طفل|طالب|طالبة|شخص|ضيف|kids|children|students|guests|pax|people)|sports? day|fun day|school|nursery|company|corporate|community|proposal|quotation|several days/i;
 /** A direct question from the customer (price, what is included, how, when…). */
 export const DIRECT_Q_RE = /[?؟]|(^|\s)(كم|بكم|شو|ايش|إيش|وش|متى|وين|كيف|هل|يشمل|تشمل|فيها|سعر|السعر|how|what|when|where|which|price|cost|include[sd]?|included)(?=$|[\s?؟,.!])/i;
 /** Owner, 9 Dec: the answer to «how much / what's included» when the cards are already in the chat. */
@@ -1311,7 +1313,14 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
         } else { status = 'send_failed'; error = r.error ?? 'failed'; break; }
       }
     }
-    if (escalate) {
+    if (escalate && PROPOSAL_RE.test(`${msg.text} ${escalate}`) && (await marshaAway().catch(() => 'night')) === 'always') {
+      // Owner, 9 Dec (+971 52 800 9080, a girls sports day for 200 a day over 2 days): a custom event goes to Marsha
+      // to prepare a proposal; she sends it to Sheikha, and Sheikha sends it to the customer.
+      const sh = await import('./sheikha.js');
+      const said = String(msg.text ?? '').replace(/\s+/g, ' ').slice(0, 400);
+      const told = await sh.sendBrief(`📝 Please prepare a proposal for this customer\n🔸 ${sh.tapNumber(String(msg.phone))}\n🔸 She wrote: «${said}»\n🔸 What fits (setup, activities, staff, snacks) and the price, then send it to me and I'll send it to her`, 'Proposal needed 📝').catch(() => false);
+      if (!told) await (await import('./sheemQuestions.js')).askSheem(String(msg.phone), msg.text, escalate).catch((e) => console.error('[sheikha-customer] ask Sheem failed:', (e as Error).message));
+    } else if (escalate) {
       // Owner, 8 Dec: «أي شيء ما عرفت ترد عليه تكتب لي أنا… تقول إن الكاستمر سألتني كذا… شو أرد»: to Sheem,
       // in short lines; at night it waits for 9 AM. Her answer comes back to the customer and is learned.
       await (await import('./sheemQuestions.js')).askSheem(String(msg.phone), msg.text, escalate).catch((e) => console.error('[sheikha-customer] ask Sheem failed:', (e as Error).message));
