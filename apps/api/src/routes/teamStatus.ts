@@ -652,6 +652,25 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true, done, now: after.rows[0] };
   });
 
+  // Owner, 9 Dec («لازم شيخة تروح تسويه في السيستم… ينقص من الريسيت، ويوصل لها إيميل، وتحط الريزن»): record a refund
+  // the owner already paid by hand (Ziina / bank). Same path as Ops' Refund button: the refund row, the receipt's
+  // «Refunded» line, the money report and the customer's email. Never touches the payment provider.
+  app.post('/api/team/refund-record', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { orderId?: unknown; amountFils?: unknown; reasonCategory?: unknown; itemLabel?: unknown; reason?: unknown };
+    const amountFils = Math.round(Number(b.amountFils));
+    const cat = String(b.reasonCategory ?? 'other');
+    if (!b.orderId || !(amountFils > 0) || !['customer_cancellation', 'quality_issue', 'missing_item', 'other'].includes(cat)) return reply.code(400).send({ error: 'orderId, amountFils > 0 and a valid reasonCategory required' });
+    const label = ({ customer_cancellation: 'Customer requested cancellation', quality_issue: 'Quality issue', missing_item: 'Missing item or service', other: 'Other' } as Record<string, string>)[cat];
+    const itemLabel = b.itemLabel ? String(b.itemLabel).slice(0, 200) : null;
+    const reasonText = [itemLabel ? `${label} — ${itemLabel}` : label, b.reason ? String(b.reason).slice(0, 300) : ''].filter(Boolean).join(' — ');
+    const { refundOrderMoney } = await import('../domain/refund.js');
+    const r = await refundOrderMoney({ orderId: String(b.orderId), amountFils, reason: reasonText, reasonCategory: cat as any, cancelEvent: false, itemLabel,
+      cancellationChargeFils: null, createdBy: 'Sheem (via the team API)', recordOnly: true } as any);
+    return r;
+  });
+
   app.post('/api/team/booking/update', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
