@@ -481,6 +481,24 @@ export async function marshaExamples(text: string, phone: string): Promise<strin
 }
 
 /** Sheikha's decision for one message: who is writing and what to answer. No side effects. */
+/** The customer's photos from the last 30 minutes (at most 3), for the model to see. */
+export async function customerImages(phone: string): Promise<Array<{ mime: string; data: string }>> {
+  const r = await pool.query<{ url: string; mime: string | null }>(`SELECT url, mime FROM wa_media WHERE right(phone,9) = $1 AND kind = 'image' AND url IS NOT NULL
+      AND created_at > now() - interval '30 minutes' ORDER BY id DESC LIMIT 3`, [tail9(phone)]).catch(() => ({ rows: [] as { url: string; mime: string | null }[] }));
+  const { visionMime } = await import('../integrations/waMedia.js');
+  const out: Array<{ mime: string; data: string }> = [];
+  for (const x of r.rows.reverse()) {
+    try {
+      const res = await fetch(x.url, { signal: AbortSignal.timeout(15000) });
+      if (!res.ok) continue;
+      const bytes = Buffer.from(await res.arrayBuffer());
+      const vm = visionMime(x.mime ?? res.headers.get('content-type'));
+      if (vm && bytes.length < 4_500_000) out.push({ mime: vm, data: bytes.toString('base64') });
+    } catch { /* a photo we can't fetch is skipped */ }
+  }
+  return out;
+}
+
 export async function think(phone: string, text: string, opts: { cheap?: boolean; sell?: boolean } = {}): Promise<{ who: string; reply: string; escalate: string; links: string[]; photos: boolean; themes: boolean; food: boolean; catalog: boolean; themePhotos: string[]; card: string; aiFailed?: boolean }> {
     const { teamRules } = await import('./sheikha.js');
     const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
@@ -517,9 +535,12 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       AWAY_SALES_RULES,
     ].join('\n');
     const links: string[] = [];
+    // Owner, 9 Dec («لازم تشوف صور الكاستمر»): the photos she sent in the last 30 minutes are shown to Sheikha.
+    const images = await customerImages(phone).catch(() => [] as Array<{ mime: string; data: string }>);
     const out = await generateWithTools({
       priority: 'essential',
-      system, prompt: `The latest message in this chat: ${text.slice(0, 1500)}`, maxTokens: 6000, maxSteps: 5,
+      system, prompt: `The latest message in this chat: ${text.slice(0, 1500)}${images.length ? `\n(She sent ${images.length} photo(s), shown above. Look at them: if it is a party design, name its theme. If the theme is one of ours (the themes table, the theme list or the photo library), it is a theme question: we can do it on the package she chooses (send the package cards, and our photos of that theme). If it is not ours, say we can design it as a new theme.)` : ''}`,
+      images, maxTokens: 6000, maxSteps: 5,
       // Shadow drafts (nobody reads them live) stay on the cheap model; real sends use Sheikha's top model (owner, 7 Dec).
       model: opts.cheap ? config.anthropic.assistantModel : config.anthropic.sheikhaModel,
       tools: [{ name: 'query_db', description: 'Run ONE read-only PostgreSQL SELECT on the catalogue tables only: packages, package_items, services, themes, delivery_zones (max 200 rows, JSON). Other customers and bookings are not available.',
@@ -1297,9 +1318,13 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     const { isAckOnly } = await import('./sheikhaWatch.js');
     // Owner, 9 Dec (+971 52 777 7397: «I can send you the package details in English» → «Yes» got nothing): a yes to
     // something we just offered or asked is an answer, not a thank-you.
-    const lastOurs = (await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND btrim(COALESCE(body,'')) NOT IN ('', '[photo]')
-        ORDER BY created_at DESC LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rows: [] as { b: string }[] }))).rows[0]?.b ?? '';
-    if (isAckOnly(msg.text) && !OFFER_RE.test(lastOurs)) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
+    const ours = (await pool.query<{ b: string; recent: boolean }>(`SELECT body b, created_at > now() - interval '6 hours' recent FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND btrim(COALESCE(body,'')) NOT IN ('', '[photo]')
+        AND COALESCE(body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' ORDER BY created_at DESC LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rows: [] as { b: string; recent: boolean }[] }))).rows[0];
+    const lastOurs = ours?.b ?? '';
+    // Owner, 9 Dec (+971 50 777 4844: a photo + «مرحبا» got nothing): a greeting or a photo that opens a chat is
+    // answered; only an «ok / thanks» after our own recent message needs no reply.
+    const sentPhoto = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' AND body LIKE '[photo]%' AND created_at > now() - interval '15 minutes' LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
+    if (isAckOnly(msg.text) && ours?.recent && !sentPhoto.rowCount && !OFFER_RE.test(lastOurs)) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
 
     const think0 = think(msg.phone, msg.text, { cheap: mode === 'shadow', sell: mode === 'away' });
     const { who, reply, escalate, photos, themes, food, catalog, themePhotos, card } = await think0;
