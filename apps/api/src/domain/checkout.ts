@@ -392,6 +392,9 @@ export async function startCheckout(req: CheckoutRequest): Promise<CheckoutResul
   // discount, a fixed delivery, a custom-theme charge) on top of the engine
   // price — identically to the live quote, so the charge matches what was shown.
   // Reference images ride onto the booking so the design team sees them.
+  if (offerToken && isBnplProvider(req.provider) && await (await import('./offers.js')).offerFullPaymentOnly(offerToken)) {
+    throw new CheckoutError('This offer is for full payment only (card or Apple Pay). It does not work with Tabby or Tamara.', 'full_payment_only');
+  }
   if (offerToken) {
     const adj = await getOfferAdjustments(offerToken);
     if (adj) {

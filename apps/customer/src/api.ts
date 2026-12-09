@@ -246,6 +246,8 @@ export const api = {
       themeId: string | null;
       items: Array<{ label: string; quantity: number; amountDisplay: string }>;
       subtotalDisplay: string;
+      /** Owner, 9 Dec: a discounted offer takes full payment only (card / Apple Pay), no Tabby or Tamara. */
+      fullPaymentOnly?: boolean;
     }>(`/api/offer/${encodeURIComponent(token)}`),
 
   startTimes: (hours?: number) =>

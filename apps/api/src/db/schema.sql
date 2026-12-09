@@ -2252,3 +2252,6 @@ ALTER TABLE hr_candidates ALTER COLUMN owner SET DEFAULT 'مريم';
 -- it lazily on first use, so a fresh database (tests, a restore) had no table and
 -- /api/admin/marsha-kpis answered 500. Same definition as the lazy CREATEs.
 CREATE TABLE IF NOT EXISTS ai_contact_kind (phone9 TEXT PRIMARY KEY, kind TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+
+-- Owner, 9 Dec: an offer with a discount (free delivery, package offer) is paid in full by card / Apple Pay (Ziina), never Tabby or Tamara.
+ALTER TABLE manual_offers ADD COLUMN IF NOT EXISTS full_payment_only BOOLEAN NOT NULL DEFAULT false;
