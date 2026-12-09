@@ -1065,7 +1065,8 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
     }
     if (reply.trim().startsWith('{')) reply = '';
     // Owner, 7 Dec: after contacting suppliers, one short warm line of what WILL happen, from the real results.
-    if (supplierResults.length) reply = [reply, (await import('./suppliers.js')).supplierSummary(supplierResults)].filter(Boolean).join('\n\n');
+    // Owner, 9 Dec: after contacting suppliers, a line only when something failed (no routine «sent to N suppliers»).
+    if (supplierResults.length && supplierResults.some((x: any) => x && x.ok === false)) reply = [reply, (await import('./suppliers.js')).supplierSummary(supplierResults)].filter(Boolean).join('\n\n');
     // Owner, 29 Nov: Sheikha said "sent ✅" for 3 customers when only 1 went out. When she
     // messaged customers, the AI's own sent/not-sent claims are replaced by the real result.
     if (sendResults.length) {
@@ -1075,7 +1076,7 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
       reply = [
         intro.trim(),
         // Owner, 8 Dec: one short line, not a list of every customer.
-        okL.length ? `✅ Sent (${okL.length})` : '',
+        // Owner, 9 Dec: no «✅ Sent (n)» lines; Marsha hears only what didn't go.
         later.length ? `⏰ Not sent yet (${later.length}), scheduled. I'll tell you when it goes:\n${later.map((x) => `🔸 ${x.name ? x.name + ' ' : ''}${link(x.phone)}: ${x.queuedAt}`).join('\n')}` : '',
         no24.length ? `🚫 Not sent (${no24.length}): they haven't written to us in the last 24 hours, so WhatsApp blocks a normal message:\n${no24.map((x) => `🔸 ${x.name ? x.name + ' ' : ''}${link(x.phone)}`).join('\n')}\nPlease message them yourself from the phone (owner rule: we don't phone customers).` : '',
         bad.length ? `❌ Not sent (${bad.length}), WhatsApp blocked it for a moment:\n${bad.map((x) => `🔸 ${x.name ? x.name + ' ' : ''}${link(x.phone)}`).join('\n')}\nSay "send again" and I'll retry.` : '',
