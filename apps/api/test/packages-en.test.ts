@@ -69,3 +69,11 @@ describe('«الغالية» is not «expensive» (owner, 9 Dec)', () => {
     expect(closeKind(['بس لا الأسعار وااايد غاليه'])).toBe('goodbye');
   });
 });
+
+import { REFUND_RE } from '../src/domain/sheikhaCustomer.js';
+describe('refund messages go to the team (owner, 9 Dec)', () => {
+  it('spots refund messages', () => {
+    for (const t of ['I need the refund receipt', 'Regarding the face painting you will refund the amount ?', 'متى الريفاند؟', 'بغيت استرجاع المبلغ']) expect(REFUND_RE.test(t)).toBe(true);
+    for (const t of ['How much is the Bow theme', 'عندكم الباقة الفضية؟']) expect(REFUND_RE.test(t)).toBe(false);
+  });
+});
