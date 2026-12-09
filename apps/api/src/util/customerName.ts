@@ -11,5 +11,7 @@ export function customerFirstName(raw: string | null | undefined): string {
   if (!name || PHRASE.test(name)) return '';
   const first = name.split(/\s+/)[0] ?? '';
   if (!/^[\p{L}]{2,20}$/u.test(first) || NOT_A_NAME.has(first.toLowerCase())) return '';
+  // «FRH» (9 Dec): initials in capitals, or Latin letters with no vowel, are not a name.
+  if (/^[A-Z]{2,4}$/.test(first) || (/^[a-z]+$/i.test(first) && !/[aeiouy]/i.test(first))) return '';
   return first;
 }
