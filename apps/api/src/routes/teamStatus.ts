@@ -908,6 +908,15 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return reply.header('cache-control', 'no-store').send({ ...(await m.boardData()), v: BOARD_VERSION });
   });
   // Schedule a customer message / Marsha's photos from 0777 for a set time (what Marsha asked Sheikha).
+  // Owner, 9 Dec: a queued customer message the owner doesn't want can be cancelled before it goes.
+  app.post('/api/team/customer-queue/cancel', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const id = Number((request.body as { id?: unknown } | undefined)?.id);
+    if (!Number.isInteger(id) || id <= 0) return reply.code(400).send({ error: 'id required' });
+    const r = await pool.query(`UPDATE ai_customer_queue SET status = 'cancelled' WHERE id = $1 AND status = 'pending'`, [id]);
+    return { ok: (r.rowCount ?? 0) > 0 };
+  });
   app.post('/api/team/customer-queue', async (request, reply) => {
     const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
