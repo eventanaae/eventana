@@ -509,8 +509,8 @@ export async function runSheikhaSweeps(
     // Owner, 7 Dec: one supplier update at 4 PM (prices, who replied, questions only Marsha can answer).
     ['supplier-update', async () => (await import('./supplierAgent.js')).sweepSupplierUpdate()],
     ['supplier-followups', async () => (await import('./supplierAgent.js')).sweepSupplierFollowUps()],
-    // Owner, 8 Dec: a customer who went quiet in a sales chat gets one follow-up 2 hours later.
-    ['sales-followups', async () => { await (await import('./salesFollowUp.js')).sweepSalesFollowUps(); }],
+    // Owner, 9 Dec («ما له داعي تطرش بعد شيء زيادة… الكلام يصير وايد»): the 2-hour follow-up to a customer who
+    // didn't answer is stopped (was: owner, 8 Dec, one follow-up 2 hours later).
     // Owner, 8 Dec: Sheikha's questions to Sheem (the ones from the night go at 9 AM).
     ['sheem-questions', async () => (await import('./sheemQuestions.js')).sweepSheemQuestions()],
     // Owner, 8 Dec: a booked customer who didn't answer our question gets it again 2 hours later (once).
