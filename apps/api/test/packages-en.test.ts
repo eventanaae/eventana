@@ -46,3 +46,18 @@ describe('a yes to our offer is answered (owner, 9 Dec)', () => {
     expect(OFFER_RE.test('Thank you dear 💕')).toBe(false);
   });
 });
+
+import { themeDisplayName, catalogOrderTexts } from '../src/domain/sheikhaCustomer.js';
+import { parseInbound, CATALOG_ORDER } from '../src/integrations/whatsapp.js';
+describe('a catalogue order gets the approved reply (owner, 9 Dec)', () => {
+  it('reads a catalogue order', () => {
+    const body = { entry: [{ changes: [{ value: { contacts: [], messages: [{ from: '971566433000', id: 'w1', type: 'order', order: { catalog_id: 'c', product_items: [{ product_retailer_id: 'kpop-demon-hunter', quantity: 1 }] } }] } }] }] };
+    expect(parseInbound(body)[0].text).toBe(`${CATALOG_ORDER} kpop-demon-hunter`);
+  });
+  it('names the theme and offers the stand alone', () => {
+    expect(themeDisplayName('kpop demon hunter').ar).toBe('ثيم كيبوب');
+    const t = catalogOrderTexts(themeDisplayName('kpop demon hunter'), true);
+    expect(t.intro).toContain('نقدر نسوي لكم ثيم كيبوب على الباقة اللي تختارينها');
+    expect(t.line).toContain('1,650');
+  });
+});

@@ -152,6 +152,8 @@ export interface InboundMessage {
 /** Owner, 8 Dec: markers for an ad enquiry without words, and a message WhatsApp couldn't show us. */
 export const AD_ENQUIRY = '[ad enquiry: more info on this]';
 export const UNREADABLE_MSG = '[message WhatsApp could not show us: open it on the phone]';
+/** Owner, 9 Dec (+971 56 643 3000 ordered a K-pop design from the WhatsApp catalogue): a catalogue order. */
+export const CATALOG_ORDER = '[catalog order]';
 
 export function parseInbound(body: unknown): InboundMessage[] {
   const out: InboundMessage[] = [];
@@ -187,6 +189,10 @@ export function parseInbound(body: unknown): InboundMessage[] {
         // A message WhatsApp can't show the API (type "unsupported") gets a marker instead of an empty body.
         const KNOWN = ['text', 'button', 'interactive', 'location', 'image', 'video', 'audio', 'document', 'sticker', 'reaction', 'system', 'ephemeral'];
         let shown: string = String(text);
+        if (!shown.trim() && m.type === 'order' && m.order) {
+          const ids = (Array.isArray(m.order.product_items) ? m.order.product_items : []).map((x: any) => String(x?.product_retailer_id ?? '')).filter(Boolean).join(', ');
+          shown = `${CATALOG_ORDER}${ids ? ' ' + ids : ''}${m.order.text ? ' ' + String(m.order.text) : ''}`;
+        }
         if (!shown.trim() && !m.reaction) {
           const ref = m.referral as Record<string, any> | undefined;
           if (ref?.headline || ref?.body) shown = AD_ENQUIRY;
