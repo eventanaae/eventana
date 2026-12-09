@@ -1286,7 +1286,7 @@ export function Checkout({
                 <Field placeholder={`${t('checkout.phFullName')} *`} value={reg.name} onChange={(v) => setReg((r) => ({ ...r, name: v }))} style={{ marginBottom: nameHint ? 3 : 9 }} />
                 {nameHint && (
                   <div style={{ fontSize: 11, fontWeight: 600, color: C.red, margin: '0 0 9px 2px' }}>
-                    {lang === 'ar' ? 'اكتبي اسمج الأول واسم العائلة حبيبتي 💕' : 'Please enter your first and last name'}
+                    {lang === 'ar' ? 'ممكن الاسم الثنائي حبيبتي؟ ما عليج أمر 💕' : 'Could you write your first and last name please? 💕'}
                   </div>
                 )}
                 <Field placeholder={`${t('checkout.phEmail')} *`} value={reg.email} onChange={(v) => setReg((r) => ({ ...r, email: v }))} style={{ marginBottom: 9 }} />
