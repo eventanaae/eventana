@@ -982,7 +982,7 @@ async function humanOnlyChat(msg: InboundMessage, id: string | number): Promise<
     // She asked for a person before this rule (or the flag was missed): her own earlier messages decide.
     const past = await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in'
         AND created_at > now() - interval '14 days' AND wa_message_id IS DISTINCT FROM $2 ORDER BY created_at DESC LIMIT 60`, [p9, msg.messageId]).catch(() => ({ rows: [] as { b: string }[] }));
-    if (!past.rows.some((x) => HUMAN_RE.test(x.b ?? ''))) return false;
+    if (!past.rows.some((x) => HUMAN_RE.test(x.b ?? '') || REFUND_RE.test(x.b ?? ''))) return false;
     await pool.query(`INSERT INTO ai_human_only (phone9) VALUES ($1) ON CONFLICT DO NOTHING`, [p9]).catch(() => {});
     r.rows.push({ alert: true });
   }
