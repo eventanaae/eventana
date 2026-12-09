@@ -423,7 +423,7 @@ export async function buildUpcomingStaff(): Promise<UpcomingStaff> {
  * needs a document-header template (flagged) — not sent here yet.
  */
 export async function markStaffPaid(opts: {
-  kind: 'part_timer' | 'driver'; name: string; amountFils: number; receiptUrl?: string | null; month?: string; actor?: string;
+  kind: 'part_timer' | 'driver'; name: string; amountFils: number; receiptUrl?: string | null; month?: string; actor?: string; notify?: boolean;
 }): Promise<{ ok: boolean; summary: string; whatsappSent: boolean }> {
   const monthStr = (opts.month && /^\d{4}-\d{2}$/.test(opts.month)) ? opts.month : dubaiToday().slice(0, 7);
   const name = cleanName(opts.name);
@@ -465,6 +465,8 @@ export async function markStaffPaid(opts: {
   // Try WhatsApp via the staff template (English). No-op/logged if the flag is off,
   // the template isn't approved, or we have no phone for this person.
   let whatsappSent = false;
+  // Owner, 9 Dec: the owner can record a payment without the automatic WhatsApp (she writes to him herself).
+  if (opts.notify === false) return { ok: true, summary, whatsappSent };
   try {
     const { config } = await import('../config.js');
     const { whatsappEnabled, sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
