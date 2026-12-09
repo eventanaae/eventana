@@ -30,3 +30,11 @@ describe('custom events go to Marsha for a proposal (owner, 9 Dec)', () => {
     expect(PROPOSAL_RE.test('عندكم الباقة الفضية يوم 12؟')).toBe(false);
   });
 });
+
+import { HUMAN_RE } from '../src/domain/sheikhaCustomer.js';
+describe('a customer afraid of AI (owner, 9 Dec)', () => {
+  it('is spotted in Arabic too', () => {
+    for (const t of ['انتي مب AI?', 'لان هذا موضوع ال AI يخوفني']) expect(HUMAN_RE.test(t)).toBe(true);
+    for (const t of ['Bow theme please', 'عندكم باب الهاوس؟', 'said it to Aisha']) expect(HUMAN_RE.test(t)).toBe(false);
+  });
+});
