@@ -919,7 +919,9 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
   const chk = await pool.query<{ nonkids: boolean; sent: boolean; ar: boolean }>(`SELECT
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}') nonkids,
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'out' AND x.created_at > now() - interval '7 days'
-                AND (x.body LIKE 'عندنا أكثر من 30 ثيم%' OR x.body ILIKE 'We have 30+%' OR x.body LIKE '%هذي الباقات المتوفرة عندنا%' OR x.body LIKE '%نقدم لكم 3 باقات مختلفة%')) sent,
+                AND (x.body LIKE 'عندنا أكثر من 30 ثيم%' OR x.body ILIKE 'We have 30+%' OR x.body LIKE '%هذي الباقات المتوفرة عندنا%' OR x.body LIKE '%نقدم لكم 3 باقات مختلفة%'
+                     -- Owner, 10 Dec (+971 50 828 2390 got the 3 cards twice, 7 minutes apart): the ad-theme intro counts too.
+                     OR x.body LIKE '%وهذي باقاتنا%' OR x.body ILIKE '%Here are our packages%' OR x.body ILIKE '%we have 3 different packages%')) sent,
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.created_at > now() - interval '1 day' AND x.body ~ '${ARABIC_LETTER_SQL}') ar`, [p9]);
   const c = chk.rows[0];
   // Another kind of party, or she already has the cards and the list: the normal answer handles it.
