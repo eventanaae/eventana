@@ -159,7 +159,7 @@ const organisation = {
   sameAs: business.sameAs,
   knowsLanguage: ['ar', 'en'],
   description:
-    'Eventana Events plans and sets up celebrations across the United Arab Emirates: kids birthday parties, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays, corporate family days and school events. Themed balloon decor and custom backdrops, food stations operated by our own staff, inflatables, entertainers and full styling, delivered, installed and taken down by the Eventana team. Packages start at AED 2,199 and are booked and paid online.',
+    'Eventana Events plans and sets up celebrations across the United Arab Emirates: kids birthday parties, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays, corporate family days and school events. Themed balloon decor and custom backdrops, food stations operated by our own staff, inflatables, entertainers and full styling, delivered, installed and taken down by the Eventana team. Packages start at AED 1,999 and are booked and paid online.',
   makesOffer: packages.map((p) => ({
     '@type': 'Offer',
     name: p.name,
