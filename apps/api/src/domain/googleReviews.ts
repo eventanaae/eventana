@@ -127,6 +127,9 @@ async function saveTokens(t: TokenResponse, connectedBy?: string): Promise<void>
        updated_at=now()`,
     [t.access_token, t.refresh_token ?? '', expiresAt, t.scope ?? null, connectedBy ?? null],
   );
+  // Owner, 11 Dec: pick the Eventana listing right after she connects (no «Listing not selected yet»).
+  const conn = await pool.query(`SELECT location_name FROM google_oauth_connection WHERE id = 1`).catch(() => ({ rows: [] as Array<{ location_name: string | null }> }));
+  if (!conn.rows[0]?.location_name) void pickEventanaLocation().catch(() => {});
 }
 
 type Connection = { access_token: string; refresh_token: string; expires_at: string; location_name: string | null };
