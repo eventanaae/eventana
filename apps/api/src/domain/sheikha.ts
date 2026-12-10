@@ -703,7 +703,12 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
     if (guessed.length) missing.push(`please confirm I picked the right add-on: ${guessed.join(', ')}`);
     if (emirate && zoneFee == null && !freeDelivery) missing.push('the delivery fee');
 
-    const extra = [lines.join('\n'), done.summary, missing.length ? `❓ Still need: ${missing.join(', ')}. Send them and I'll add them.` : ''].filter(Boolean).join('\n');
+    // Owner, 10 Dec («تطرش لها هي خذت هالحجز وسويت الفاتورة، بليز عدلي الاسم والليبل، ما أقدر أعدله»): the chat name and
+    // label live only on the 0777 phone, so Marsha gets them ready to copy.
+    const [yy, mm, dd] = date.split('-');
+    const chatName = [`${dd}/${mm}/${yy}`, a?.theme ? String(a.theme).trim() : '', name.split(/\s+/)[0]].filter(Boolean).join(' ');
+    const label = `📱 I took this booking and made receipt ${rec?.number ?? ''}. Please change the chat on the 0777 phone, I can't change it from my side:\n✏️ Name: ${chatName}\n🏷️ Label: Confirmed`;
+    const extra = [lines.join('\n'), done.summary, missing.length ? `❓ Still need: ${missing.join(', ')}. Send them and I'll add them.` : '', label].filter(Boolean).join('\n');
     return { ok: true, number: String(rec?.number ?? ''), total: aed(subtotal - discountFils + shippingFils), extra, eventId: done.eventId };
   } catch (err) {
     return { ok: false, error: (err as Error).message.slice(0, 200) };
