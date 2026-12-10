@@ -60,6 +60,8 @@ export async function sweepPromiseFollowups(): Promise<number> {
     SELECT w.wa_message_id id, w.phone, w.body, w.created_at at FROM whatsapp_messages w
      WHERE w.direction = 'in' AND w.created_at > now() - interval '24 hours' AND COALESCE(w.line,'0777') = '0777' AND w.wa_message_id IS NOT NULL
        AND NOT EXISTS (SELECT 1 FROM ai_promise_followups p WHERE p.msg_id = w.wa_message_id)
+       -- Night check 10 Dec: the owner's and the system numbers got promise rows.
+       AND right(w.phone,9) NOT IN ('564500777','566069616','564534077')
        AND NOT EXISTS (SELECT 1 FROM ai_suppliers s WHERE right(s.phone,9) = right(w.phone,9))
        AND NOT EXISTS (SELECT 1 FROM team_members t WHERE right(regexp_replace(t.phone,'\\D','','g'),9) = right(w.phone,9))`).catch(() => ({ rows: [] as { id: string; phone: string; body: string; at: Date }[] }));
   for (const m of fresh.rows) {

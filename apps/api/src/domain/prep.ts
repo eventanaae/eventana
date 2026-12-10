@@ -67,6 +67,9 @@ const TEMPLATES: Template[] = [
   { key: 'design_water_labels', title: 'Water Labels', category: 'design', skill: 'design', people: 1, checklist: DESIGN_STEPS, when: (c) => c.isDesignPackage && c.packageKey !== 'spa' },
   { key: 'design_entrance_stand', title: 'Entrance Stand Design', category: 'design', skill: 'design', people: 1, checklist: DESIGN_STEPS, when: (c) => (c.isDesignPackage || c.has('entrance')) && !c.noEntranceStand },
   { key: 'design_new_backdrop', title: 'New Backdrop Design (New Theme)', category: 'design', skill: 'design', people: 1, checklist: DESIGN_STEPS, when: (c) => c.customTheme },
+  // Owner, 10 Dec: every party with popcorn (the popcorn kiosk, or a package that includes popcorn) needs popcorn stickers.
+  { key: 'design_popcorn_stickers', title: 'Popcorn Stickers', category: 'design', skill: 'design', people: 1, checklist: DESIGN_STEPS,
+    when: (c) => c.has('popcorn') || ['gold', 'silver', 'bronze', 'spa', 'offer'].includes(c.packageKey ?? '') },
   { key: 'design_giveaways', title: 'Giveaways Design + print', category: 'design', skill: 'design', people: 1, checklist: DESIGN_STEPS, when: (c) => c.cat('giveaways') },
 
   // ── Physical preparation ──
