@@ -1157,9 +1157,15 @@ const ASK_WHICH_THEME_EN = 'Of course dear 💕 Which theme would you like to se
 async function themePhotosFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
   const text = msg.text ?? '';
   if (/باق|بكج|package/i.test(text)) return false;
-  const named = themesNamedIn(text);
+  let named = themesNamedIn(text);
   const asked = asksForPhotos(text);
   const p9 = tail9(msg.phone);
+  // Owner, 10 Dec («قالت أبا باليرينا، وردت تسألها أي ثيم»): «عندج صور؟» right after she named a theme is about THAT theme.
+  if (asked && !named.length) {
+    const prev = await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(regexp_replace(phone,'\\D','','g'),9) = $1 AND direction = 'in'
+        AND created_at > now() - interval '30 minutes' AND wa_message_id IS DISTINCT FROM $2 ORDER BY created_at DESC LIMIT 4`, [p9, msg.messageId]).catch(() => ({ rows: [] as { b: string }[] }));
+    for (const r of prev.rows) { const t = themesNamedIn(r.b ?? ''); if (t.length) { named = t; break; } }
+  }
   const ctx = await pool.query<{ askedwhich: boolean; ar: boolean }>(`SELECT
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'out' AND x.created_at > now() - interval '24 hours'
         AND (x.body LIKE '%أي ثيم حابة تشوفين صوره%' OR x.body LIKE '%Which theme would you like to see%')) askedwhich,
