@@ -113,6 +113,10 @@ export async function sweepPromiseFollowups(): Promise<number> {
     // The team wrote to her since the promise: they are on it.
     const team = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = right($1,9) AND direction = 'out' AND sent_by = 'staff' AND created_at > $2::timestamptz + interval '10 minutes' LIMIT 1`, [p.phone, p.said_at]).catch(() => ({ rowCount: 0 }));
     if (team.rowCount) { await close('done', 'team wrote'); continue; }
+    // Review 10 Dec: at most one promise reminder per customer per Dubai day.
+    const today = await pool.query(`SELECT 1 FROM ai_promise_followups WHERE right(phone,9) = right($1,9) AND status = 'sent' AND msg_id <> $2
+        AND (done_at AT TIME ZONE 'Asia/Dubai')::date = (now() AT TIME ZONE 'Asia/Dubai')::date LIMIT 1`, [p.phone, p.msg_id]).catch(() => ({ rowCount: 0 }));
+    if (today.rowCount) { await close('done', 'already reminded today'); continue; }
     const { inWindow24h } = await import('../integrations/d360.js');
     if (!(await inWindow24h(p.phone))) {
       // A reminder days later (next week…) is past WhatsApp's 24 hours: send it as the approved follow-up template.
@@ -128,7 +132,7 @@ export async function sweepPromiseFollowups(): Promise<number> {
       continue;
     }
     const { replyOnRequest } = await import('./sheikhaCustomer.js');
-    const r = await replyOnRequest(p.phone, `FOLLOW-UP (owner, 10 Dec): earlier she said «${p.promise}» and has not done it yet. Write ONE short, warm reminder in her language: what is still missing (her booking details and/or the payment), and if we sent her a payment link, paste that same link again. No pressure and no urgency, EXCEPT (owner, 10 Dec): if her party date (from the chat) is in 3 days or less, add one short line with the real number of days left, e.g. «باقي على الحفلة يومين بس 🌸 نحتاج التأكيد اليوم عشان نقدر نجهز لج الحفلة» / "Only 2 days left until the party 🌸 we need the confirmation today so we can prepare it for you". No questions about the party.`).catch((e) => ({ ok: false, error: (e as Error).message }));
+    const r = await replyOnRequest(p.phone, `FOLLOW-UP (owner, 10 Dec): earlier she said «${p.promise}» and has not done it yet. Write ONE short, warm reminder in her language: what is still missing (her booking details and/or the payment), and if we sent her a payment link, paste that same link again. No pressure and no urgency, EXCEPT (owner, 10 Dec): if her party date (from the chat) is in 3 days or less, add one short line with the real number of days left, e.g. «باقي على الحفلة يومين بس 🌸 نحتاج التأكيد اليوم عشان نقدر نجهز لج الحفلة» / "Only 2 days left until the party 🌸 we need the confirmation today so we can prepare it for you". No questions about the party.`, { since: p.due_at }).catch((e) => ({ ok: false, error: (e as Error).message }));
     await close(r.ok ? 'sent' : 'failed', r.ok ? '' : String((r as { error?: string }).error ?? ''));
     if (r.ok) n++;
   }
