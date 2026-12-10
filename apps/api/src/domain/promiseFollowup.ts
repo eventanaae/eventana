@@ -80,6 +80,12 @@ export async function sweepPromiseFollowups(): Promise<number> {
     await pool.query(`INSERT INTO ai_promise_followups (msg_id, phone, promise, said_at, due_at) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
       [m.id, m.phone, String(m.body).slice(0, 300), m.at, dueAt]).catch(() => {});
   }
+  // The promise she said LAST is the one that counts (owner, 10 Dec: Khawla's earlier «تمام» replaced her later
+  // «الأسبوع الياي»). Revive the latest one if an older one replaced it, and close every older pending one.
+  await pool.query(`UPDATE ai_promise_followups p SET status = 'pending', done_at = NULL WHERE status = 'replaced' AND said_at > now() - interval '2 days'
+      AND NOT EXISTS (SELECT 1 FROM ai_promise_followups q WHERE right(q.phone,9) = right(p.phone,9) AND q.said_at > p.said_at)`).catch(() => {});
+  await pool.query(`UPDATE ai_promise_followups p SET status = 'replaced', done_at = now() WHERE status = 'pending'
+      AND EXISTS (SELECT 1 FROM ai_promise_followups q WHERE right(q.phone,9) = right(p.phone,9) AND q.said_at > p.said_at)`).catch(() => {});
   // 2) Due ones.
   const due = await pool.query<{ msg_id: string; phone: string; promise: string; said_at: Date; due_at: Date }>(
     `SELECT msg_id, phone, promise, said_at, due_at FROM ai_promise_followups WHERE status = 'pending' AND due_at <= now() ORDER BY due_at LIMIT 5`).catch(() => ({ rows: [] as any[] }));
