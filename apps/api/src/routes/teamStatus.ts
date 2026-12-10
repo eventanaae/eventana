@@ -635,6 +635,19 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return setOwnerNote(String(b.phone ?? ''), String(b.note ?? ''), b.waiveNewTheme === true);
   });
 
+  // Owner, 10 Dec («1200»): set one catalogue service price the owner approved ({service: id, priceAED}).
+  app.post('/api/team/service-price', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { service?: unknown; priceAED?: unknown };
+    const aed = Number(b.priceAED);
+    if (!String(b.service ?? '').trim() || !(aed > 0)) return reply.code(400).send({ error: 'service and priceAED required' });
+    const r = await pool.query<{ id: string; old: number }>(`UPDATE services s SET price_fils = $2 FROM (SELECT id, price_fils AS old FROM services WHERE id = $1) o
+        WHERE s.id = o.id RETURNING s.id, o.old`, [String(b.service), Math.round(aed * 100)]);
+    if (r.rows[0]) { const { loadConfig } = await import('../domain/settings.js'); await loadConfig(pool, { fresh: true }).catch(() => {}); }
+    return { ok: Boolean(r.rows[0]), service: r.rows[0]?.id, oldAED: r.rows[0] ? Number(r.rows[0].old) / 100 : null, newAED: aed };
+  });
+
   app.post('/api/team/booking/create', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
