@@ -236,3 +236,22 @@ describe('extra hours (owner, 7 Dec)', () => {
     expect(extraHoursAllowed({ celebration_type: 'gender', package_id: 'gender-teddy' })).toBe(false);
   });
 });
+
+describe('kids tables & chairs (owner, 11 Dec)', () => {
+  it('costs AED 600 per 10 kids without a package', () => {
+    const q = quote(base({ services: [{ serviceId: 'tables-chairs', quantity: 2 }] }), ctx);
+    const line = q.lines.find((l) => l.refId === 'tables-chairs')!;
+    expect(line.unitFils).toBe(aed(600));
+    expect(line.amountFils).toBe(aed(1200));
+    expect(line.label).toBe('Kids Tables & Chairs (10 kids)');
+    expect(q.eligibleSubtotalFils).toBe(aed(1200));
+  });
+
+  it('stays AED 550 per 10 more kids with a package', () => {
+    const q = quote(base({ packageId: 'golden', services: [{ serviceId: 'tables-chairs', quantity: 2 }] }), ctx);
+    const line = q.lines.find((l) => l.refId === 'tables-chairs')!;
+    expect(line.unitFils).toBe(aed(550));
+    expect(line.amountFils).toBe(aed(1100));
+    expect(line.label).toBe('Extra Tables & Chairs (10 guests)');
+  });
+});
