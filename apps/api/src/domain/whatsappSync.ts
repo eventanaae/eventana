@@ -18,7 +18,17 @@ const textOf = (m: any): string =>
     ?? (m?.image ? `[photo]${m.image.caption ? ' ' + m.image.caption : ''}` : null)
     ?? (m?.video ? `[video]${m.video.caption ? ' ' + m.video.caption : ''}` : null)
     ?? (m?.audio ? '[voice note: open it on the phone]' : null)
-    ?? (m?.document ? `[file: ${m.document.filename ?? 'document'}]` : null) ?? '');
+    ?? (m?.document ? `[file: ${m.document.filename ?? 'document'}]` : null)
+    ?? (m?.sticker ? '[sticker]' : null)
+    ?? (m?.reaction ? `[reaction ${m.reaction.emoji ?? ''}]`.replace(' ]', ']') : null)
+    ?? (m?.contacts ? '[contact card]' : null) ?? '');
+
+/** Owner, 10 Dec: a message our team deleted on the phone. Returns the id of the deleted message when the echo names it. */
+export function revokedId(m: any): string | null {
+  if (m?.type !== 'revoke' && !m?.revoke && !m?.message_revoke) return null;
+  const r = m?.revoke ?? m?.message_revoke ?? {};
+  return String(r?.original_message_id ?? r?.message_id ?? r?.id ?? m?.context?.id ?? '') || null;
+}
 
 let lineCol = false;
 async function save(phone: string, id: string, direction: 'in' | 'out', body: string, at: Date | null): Promise<void> {
@@ -46,7 +56,19 @@ export async function syncCoexistence(body: unknown): Promise<number> {
         for (const m of (Array.isArray(v.message_echoes) ? v.message_echoes : []) as any[]) {
           const to = d(m?.to);
           if (!to || !m?.id) continue;
-          await save(to, String(m.id), 'out', textOf(m), m.timestamp ? new Date(Number(m.timestamp) * 1000) : null);
+          const gone = revokedId(m);
+          if (gone || m?.type === 'revoke') {
+            // Owner, 10 Dec: a deleted message is gone for Sheikha (she never mentions it).
+            await pool.query(`ALTER TABLE whatsapp_messages ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ`).catch(() => {});
+            if (gone) await pool.query(`UPDATE whatsapp_messages SET deleted_at = now() WHERE wa_message_id = $1`, [gone]).catch(() => {});
+            await save(to, String(m.id), 'out', '[deleted by the team]', m.timestamp ? new Date(Number(m.timestamp) * 1000) : null);
+            n++;
+            continue;
+          }
+          const text = textOf(m);
+          // Learn the shapes we can't read yet (the deletion echo among them): log them, without any text.
+          if (!text) console.log('[wa-sync] empty echo shape:', JSON.stringify({ type: m?.type, keys: Object.keys(m ?? {}), sub: m?.type ? Object.keys(m?.[m.type] ?? {}) : [] }));
+          await save(to, String(m.id), 'out', text, m.timestamp ? new Date(Number(m.timestamp) * 1000) : null);
           n++;
         }
         // Past chats shared by Meta at onboarding.
