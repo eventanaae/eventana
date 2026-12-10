@@ -648,6 +648,13 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return { ok: Boolean(r.rows[0]), service: r.rows[0]?.id, oldAED: r.rows[0] ? Number(r.rows[0].old) / 100 : null, newAED: aed };
   });
 
+  // Owner, 11 Dec: pick the Eventana Google listing on the connected account (reviews start flowing).
+  app.post('/api/team/google/pick-location', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    return (await import('../domain/googleReviews.js')).pickEventanaLocation();
+  });
+
   app.post('/api/team/booking/create', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
