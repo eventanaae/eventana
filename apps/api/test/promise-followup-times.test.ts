@@ -23,6 +23,6 @@ describe('promise follow-up timing (owner, 10 Dec)', () => {
     expect(ACK_RE.test('تمام قلبي')).toBe(true);
     expect(ACK_RE.test('حاضر بس كم السعر؟')).toBe(false);
     expect(SHEET_OR_LINK_RE.test('تمام حبيبتي 🤍 عشان نثبت لج الحجز:\nالاسم الثنائي:')).toBe(true);
-    expect(hours(promiseDue('بعد ساعتين', at))).toBeCloseTo(130 / 60);
+    expect(hours(promiseDue('بعد ساعتين', at))).toBeCloseTo(130 / 60); expect(hours(promiseDue('حاضر', at))).toBe(2);
   });
 });

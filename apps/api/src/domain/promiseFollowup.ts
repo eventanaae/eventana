@@ -6,7 +6,7 @@
  */
 import { pool } from '../db/pool.js';
 
-export const PROMISE_RE = /(بكمل|بدفع|بادفع|أدفع|ادفع الحين|بحول|بحوّل|بسدد|بطرش|برسل|بأرسل|بارسل|باكد|بأكد|أأكد|اأكد|بأكدلك|باكدلك|بخبرج|بخبرك|برد عليج|برد عليك|ارد عليج|ارد عليك|أرد عليج|أرد عليك|برجع لج|برجع لك|ارجع لج|ارجع لك|بعبي|بعبيها|الاسبوع الياي|الأسبوع الياي|الاسبوع الجاي|الأسبوع الجاي|بشوف وارد|بكلمكم|بفكر وارد|will (pay|send|transfer|confirm|book|let you know|get back)|i'?ll (pay|send|transfer|confirm|book|let you know|get back)|going to (pay|send|book))/i;
+export const PROMISE_RE = /(بكمل|بدفع|بادفع|أدفع|ادفع الحين|بحول|بحوّل|بسدد|بطرش|برسل|بأرسل|بارسل|باكد|بأكد|أأكد|اأكد|بأكدلك|باكدلك|بخبرج|بخبرك|برد عليج|برد عليك|ارد عليج|ارد عليك|أرد عليج|أرد عليك|برجع لج|برجع لك|ارجع لج|ارجع لك|بعبي|بعبيها|بنأكد|بنأكدلك|بنأكد لك|بنكمل|بحجز|بأحجز|بنحجز|الاسبوع الياي|الأسبوع الياي|الاسبوع الجاي|الأسبوع الجاي|بشوف وارد|بكلمكم|بفكر وارد|will (pay|send|transfer|confirm|book|let you know|get back)|i'?ll (pay|send|transfer|confirm|book|let you know|get back)|going to (pay|send|book))/i;
 
 /** Owner, 10 Dec: we sent her the info sheet or the link and she answered «حاضر / تمام / اوكي»: that means she will fill it. */
 export const ACK_RE = /^\s*(حاضر|حاضرين|تمام|تمام قلبي|تمام حبيبتي|اوكي|أوكي|اوك|ok|okay|okey|sure|ان شاء الله|إن شاء الله|انشالله|ابشري|ابشر|زين)\s*[.!🤍❤️💕🌸👍🏻]*\s*$/i;
@@ -39,8 +39,9 @@ export function promiseDue(text: string, at: Date): Date {
   else if (/العصر|afternoon/i.test(t)) due = at0(16);
   else if (/الظهر|noon/i.test(t)) due = at0(13);
   else if (/الصبح|الصباح|morning/i.test(t)) due = d.getUTCHours() < 9 ? at0(10) : at0(10, 1);
-  else due = later(30);
-  if (due.getTime() < at.getTime() + 20 * 60000) due = later(30);
+  // Owner, 10 Dec: no time named («حاضر», «بعبي», «بدفع», «بنأكد»…) → the reminder goes 2 hours later.
+  else due = later(120);
+  if (due.getTime() < at.getTime() + 20 * 60000) due = later(120);
   // Never at night: 22:00–09:30 moves to 10:00.
   const dd = dubai(due);
   if (dd.getUTCHours() >= 22) due = fromDubai(dd.getUTCFullYear(), dd.getUTCMonth(), dd.getUTCDate() + 1, 10);
@@ -62,7 +63,9 @@ export async function sweepPromiseFollowups(): Promise<number> {
        AND NOT EXISTS (SELECT 1 FROM ai_promise_followups p WHERE p.msg_id = w.wa_message_id)
        AND NOT EXISTS (SELECT 1 FROM ai_suppliers s WHERE right(s.phone,9) = right(w.phone,9))
        AND NOT EXISTS (SELECT 1 FROM team_members t WHERE right(regexp_replace(t.phone,'\\D','','g'),9) = right(w.phone,9))`).catch(() => ({ rows: [] as { id: string; phone: string; body: string; at: Date }[] }));
+  const { isInternal } = await import('./sheikhaCustomer.js');
   for (const m of fresh.rows) {
+    if (await isInternal(m.phone).catch(() => false)) continue; // the team / system number / suppliers are never customers
     let promise = PROMISE_RE.test(m.body ?? '');
     let dueAt = promise ? promiseDue(m.body, new Date(m.at)) : null;
     if (!promise && ACK_RE.test(m.body ?? '')) {
@@ -71,7 +74,7 @@ export async function sweepPromiseFollowups(): Promise<number> {
           AND created_at < $2 AND created_at > $2::timestamptz - interval '3 hours' AND COALESCE(body,'') NOT IN ('', '[photo]') ORDER BY created_at DESC LIMIT 1`, [m.phone, m.at]).catch(() => ({ rows: [] as { body: string }[] }));
       if (prev.rows[0] && SHEET_OR_LINK_RE.test(prev.rows[0].body)) {
         promise = true;
-        dueAt = promiseDue('بعد ساعتين', new Date(m.at));
+        dueAt = promiseDue('', new Date(m.at));
       }
     }
     if (!promise || !dueAt) continue;
