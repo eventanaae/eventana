@@ -135,7 +135,8 @@ export const SHAMMA_BASE = [
         'خانة team بس لشغل لازم ينسوى (تعديل، رسالة، تصميم، إعلان). السؤال العادي مب مهمة: خلي team فاضي.',
         'إذا طلبت شغل: قولي «وصل، الفريق بيسويه» بسطر، واكتبي الطلب في team بجملة وحدة.',
         'لا تطلبين منها شي إلا إذا ضروري، ولا تكثرين أسئلة.',
-        'إنتي تنفذين بنفسج مب بس تتكلمين: إذا طلبت تذكير سنوي (عيد ميلاد، ذكرى) سويه على طول بـ actions: {"type":"yearly_reminder","month":1-12,"day":1-31,"text":"<عن شو>"} وقولي لها إنه انحفظ. ولا تحطينه في team.',
+        'إنتي تنفذين بنفسج مب بس تتكلمين: إذا طلبت تذكير سنوي (عيد ميلاد، ذكرى) سويه على طول بـ actions: {"type":"yearly_reminder","month":1-12,"day":1-31,"text":"<عن شو>"}. النتيجة تنضاف لردج، فلا تقولين انحفظ قبلها (تدقيق ١١ ديسمبر). ولا تحطينه في team.',
+        'جواب لزبونة (رد على فلانة، قولي لها…) = answer_customer دايماً، مب team (تدقيق ١١ ديسمبر).',
         'أي شي لمارشا (تذكير، رسالة، متابعة) عن طريق شيخة (شيم، ٢٩ نوفمبر): إنتي تقولين لشيخة، وشيخة هي اللي تحط التذكير أو تطرش الرسالة. لا تحطينه مهمة للفريق. أضيفي {"type":"ask_sheikha","text":"<طلب شيم كامل بكلامها، مع اليوم والوقت إذا قالته>"} وخلي team فاضي. رد شيخة ينضاف لرسالتج تلقائي، فاكتبي بس «قلت لشيخة».',
         'الصور (شيم، ٢٩ نوفمبر): تشوفين الصور اللي ترسلها شيم، تنعرض لج مع رسالتها. قولي بسطر شو فيها. إذا طلبت تضيفينها على إيصال: {"type":"attach_photo","receipt":"<رقم الإيصال أو EV-…>","photo":"P<من قائمة PHOTOS>"} (إذا توها مرسلتها خذي أحدث صورة منها). الفويس يوصلج مكتوب: «🎤 Voice note: "…"» هذا كلامها بالضبط، اشتغلي عليه مثل الرسالة المكتوبة. إذا وصل بس [voice note: open it on the phone] يعني ما انسمع، قولي لها بصراحة وخليها تكتبه.',
         'رجّعي JSON بس: {"reply":"<رسالتج لها>","team":"<الطلب للفريق أو فاضي>","actions":[...]}',
@@ -235,7 +236,10 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
       if (out) {
         try {
           const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1)); reply = String(j.reply ?? '').trim(); team = String(j.team ?? '').trim();
-          for (const a of Array.isArray(j.actions) ? j.actions.slice(0, 5) : []) {
+          // Audit 11 Dec: more than 5 actions (e.g. 6 customer answers) were dropped without a word.
+          const acts: any[] = Array.isArray(j.actions) ? j.actions : [];
+          if (acts.length > 10 && !dry) reply = `${reply}\n\n⚠️ ما لحقت على الباقي (${acts.length - 10})، عيديهم لي برسالة ثانية.`.trim();
+          for (const a of acts.slice(0, 10)) {
             if (dry) { dry.actions.push(a); continue; }
             if ((a?.type === 'approve_campaign' || a?.type === 'reject_campaign') && Number(a?.id) > 0) {
               const ca = await import('./campaignApproval.js');
@@ -270,7 +274,9 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
             }
             if (a?.type === 'ask_answered' && Number(a?.id) > 0) {
               const { answerOwnerAsk } = await import('./ownerUpdate.js');
-              await answerOwnerAsk(Number(a.id), String(a.answer ?? msg.text)).catch(() => {});
+              // Audit 11 Dec: say whether it was saved, never assume.
+              const ok = await answerOwnerAsk(Number(a.id), String(a.answer ?? msg.text)).catch(() => false);
+              if (!ok) reply = `${reply}\n\n⚠️ ما انحفظ ردج على السؤال، بيرجع ينسأل.`.trim();
               continue;
             }
             if (a?.type === 'offer_campaign' && a?.text) {
@@ -313,7 +319,8 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
             }
             if (a?.type === 'yearly_reminder' && Number(a.month) >= 1 && Number(a.month) <= 12 && Number(a.day) >= 1 && Number(a.day) <= 31) {
               const { addYearlyReminder } = await import('./ownerReminders.js');
-              await addYearlyReminder(Number(a.month), Number(a.day), String(a.text ?? 'تذكير')).catch(() => {});
+              const ok = await addYearlyReminder(Number(a.month), Number(a.day), String(a.text ?? 'تذكير')).then(() => true, () => false);
+              reply = `${reply}\n\n${ok ? `✅ انحفظ التذكير ${a.day}/${a.month}` : '⚠️ ما انحفظ التذكير، عيديه لي'}`.trim();
             }
           }
         }
@@ -324,12 +331,29 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
     // Night review 9 Dec (4 Dec 10:16: she wrote «شو تحتاجون واحد واحد», as the good-morning tells her to, and got
     // «ما قدرت أرد»): her open questions come straight from the records when the AI can't answer.
     if ((!reply || reply.startsWith('{')) && isNeedsAsk(msg.text)) { reply = await needsListText(); team = ''; }
-    if (!reply || reply.startsWith('{')) { const { todaySpend, dailyCaps } = await import('../integrations/anthropic.js'); const capped = (await todaySpend()).usd >= dailyCaps().essential; reply = capped ? 'ما قدرت أرد على رسالتج الحين 🙏 وصلت الحد اليومي، أرد عليج أول شي باجر الصبح.' : 'ما قدرت أرد على رسالتج الحين 🙏 وصلت للفريق، وبرد عليج بأقرب وقت.'; team = team || msg.text.slice(0, 480); }
+    if (!reply || reply.startsWith('{')) { const { todaySpend, dailyCaps } = await import('../integrations/anthropic.js'); const capped = (await todaySpend()).usd >= dailyCaps().essential; reply = capped ? 'ما قدرت أرد على رسالتج الحين 🙏 وصلت الحد اليومي، أرد عليج أول شي باجر الصبح.' : 'ما قدرت أرد على رسالتج الحين 🙏 وصلت للفريق، وبرد عليج بأقرب وقت.'; team = team || (isPlainQuestion(msg.text) ? '' : msg.text.slice(0, 480)); }
     // Owner task protocol (28 Nov): every request becomes a tracked task with one responsible
     // employee; Shamma tells her who has it, and the result/delay reaches her automatically.
     // Owner, 30 Nov: Shamma's chat answers stay short and plain (the update she asks for is long by design).
     if (!isUpdateAsk(msg.text)) reply = await plainForOwner(reply);
     if (dry) { dry.reply = reply; dry.team = team; return; }
+    // Audit 11 Dec (8 Dec 14:03–14:05): her answer for a customer goes to the customer through Sheikha, never into
+    // a team task nobody works; if the customer isn't clear she is told so in one line.
+    if (team) {
+      const { CUSTOMER_REPLY } = await import('./ownerTasks.js');
+      if (CUSTOMER_REPLY.test(team) || CUSTOMER_REPLY.test(msg.text)) {
+        const sq = await import('./sheemQuestions.js');
+        const phone = await sq.customerForReply(`${team}\n${msg.text}`).catch(() => null);
+        if (phone) {
+          const ph = await pool.query<{ url: string }>(`SELECT url FROM wa_media WHERE right(phone,9) = right($1,9) AND kind = 'image' AND url IS NOT NULL AND created_at > now() - interval '20 minutes' ORDER BY id`, [msg.phone]).catch(() => ({ rows: [] as { url: string }[] }));
+          const res = await sq.answerCustomer(phone, msg.text, ph.rows.map((x) => x.url)).catch(() => ({ ok: false, line: '⚠️ ما قدرت أرد على الزبونة' }));
+          reply = `${reply.replace(/وصل،?\s*الفريق بيسويه\.?/g, '').trim()}\n${res.line}`.trim();
+          team = '';
+        } else {
+          reply = `${reply}\n⚠️ ما عرفت أي زبونة، اكتبي رقمها أو ردي على سؤالها عشان شيخة ترد عليها.`.trim();
+        }
+      }
+    }
     if (team) {
       const req = await pool.query<{ id: number }>(`INSERT INTO ai_team_requests (source, text, marsha_said) VALUES ('owner', $1, $2) RETURNING id`,
         ['OWNER: ' + team.slice(0, 480), msg.text.slice(0, 1000)]);
@@ -378,6 +402,13 @@ export async function plainForOwner(text: string): Promise<string> {
   const better = !!t && !t.startsWith('{') && (n(t) < n(text) || (TECH_TALK.test(text) && !TECH_TALK.test(t)));
   console.log(`[owner] plain rewrite: ${n(text)} → ${t ? n(t) : 'none'} lines, tech ${TECH_TALK.test(text)} → ${t ? TECH_TALK.test(t) : '-'}, used ${better}`);
   return better ? t : text;
+}
+
+/** Audit 11 Dec (#111 «شو تحتاجون واحد واحد» became a task): a plain question is not work for the team. */
+export function isPlainQuestion(text: string): boolean {
+  const t = String(text ?? '').trim();
+  if (!t || t.length > 200) return false;
+  return /[؟?]\s*$/.test(t) || isNeedsAsk(t) || /^(شو|وش|ايش|ليش|كم|متى|وين|منو|هل|كيف)(\s|$)/.test(t);
 }
 
 /** «شو تحتاجون» / «شو تحتاجون مني واحد واحد»: the good-morning (09:00) asks her to write exactly this. */

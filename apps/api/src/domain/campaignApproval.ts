@@ -61,7 +61,7 @@ export async function notifyOwnerCampaign(id: number | string): Promise<void> {
     const { recordOutboundMessage } = await import('./whatsappLeads.js');
     await recordOutboundMessage({ phone: OWNER_PHONE, body, messageId: (t as any).messageId ?? null, sentBy: 'agent' }).catch(() => {});
   } else {
-    await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['Sheem', 'Campaign ready 📣', `"${c.subject}" is waiting for your approval. Reply to Shamma to see it.`], fromStaff: true }).catch(() => null);
+    await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['شيم', '📣 حملة تنتظر موافقتج', `«${c.subject}» تنتظر موافقتج، ردي على شمّا`] /* audit 11 Dec: Arabic only */, fromStaff: true }).catch(() => null);
   }
 }
 

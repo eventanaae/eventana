@@ -37,9 +37,11 @@ describe('runSource: who reported a run', () => {
 });
 
 describe('customer queue timing (Dubai = UTC+4)', () => {
-  it('quiet hours are 22:00–09:00 Dubai', () => {
+  it('quiet hours are 22:00–09:30 Dubai', () => {
     expect(quietHours(new Date('2026-11-30T04:59:00Z'))).toBe(true);  // 08:59 Dubai
-    expect(quietHours(new Date('2026-11-30T05:00:00Z'))).toBe(false); // 09:00
+    expect(quietHours(new Date('2026-11-30T05:00:00Z'))).toBe(true);  // 09:00 (audit 11 Dec: the window opens 9:30)
+    expect(quietHours(new Date('2026-11-30T05:29:00Z'))).toBe(true);  // 09:29
+    expect(quietHours(new Date('2026-11-30T05:30:00Z'))).toBe(false); // 09:30
     expect(quietHours(new Date('2026-11-30T17:59:00Z'))).toBe(false); // 21:59
     expect(quietHours(new Date('2026-11-30T18:00:00Z'))).toBe(true);  // 22:00
   });

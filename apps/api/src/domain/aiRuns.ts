@@ -42,7 +42,7 @@ export const JOBS: JobDef[] = [
   { key: 'sheikha_hourly', employee: 'شيخة', title: 'طلبات سلطان لمارشا', schedule: { type: 'hourly', from: 10, to: 22, minute: 13 }, graceMin: 75, timeoutMin: 60 },
   { key: 'shamma_1712', employee: 'شمّا', title: 'تذكير الاجتماع ومزامنة المكتب', schedule: { type: 'daily', times: ['17:12'] }, graceMin: 60 },
   { key: 'shamma_1725', employee: 'شمّا', title: 'اجتماع ٥:٣٠', schedule: { type: 'daily', times: ['17:25'] }, graceMin: 60 },
-  { key: 'rashid_daily', employee: 'راشد', title: 'متابعة المدير العام اليومية', schedule: { type: 'daily', times: ['19:37'] }, graceMin: 120 },
+  { key: 'rashid_daily', employee: 'راشد', title: 'متابعة المدير العام اليومية', schedule: { type: 'daily', times: ['16:47'] }, graceMin: 120 }, // audit 11 Dec: it runs at 16:48, not 19:37
   { key: 'rashid_weekly', employee: 'راشد', title: 'المراجعة الأسبوعية (الخميس)', schedule: { type: 'weekly', dow: 4, time: '16:43' }, graceMin: 120 },
   { key: 'training_weekly', employee: 'شمّا', title: 'التدريب الأسبوعي للتيم', schedule: { type: 'weekly', dow: 5, time: '15:17' }, graceMin: 180, timeoutMin: 180 },
 ];
@@ -56,6 +56,8 @@ export const JOBS: JobDef[] = [
  *   - shamma_2107:    the 21:07 task was disabled.
  */
 export const RETIRED_JOBS = ['hessa_daily', 'rashid_monthly', 'shamma_2107'] as const;
+/** Audit 11 Dec: sheikha_hourly runs 3 times a day, not hourly; it stays off escalation until its schedule is fixed. */
+export const NO_ESCALATE = ['sheikha_hourly'] as const;
 
 let ready: Promise<void> | null = null;
 export function ensureTables(): Promise<void> {
@@ -83,6 +85,11 @@ export function ensureTables(): Promise<void> {
         [j.key, j.employee, j.title, JSON.stringify(j.schedule), j.graceMin ?? 90, j.timeoutMin ?? 120, j.until ?? null]);
     }
     await pool.query(`UPDATE ai_jobs SET enabled = false, updated_at = now() WHERE key = ANY($1::text[]) AND enabled`, [[...RETIRED_JOBS]]);
+    // Audit 11 Dec: escalation was off on all 23 jobs, so the watchdog never opened a task (0 escalations). Switch it on
+    // ONCE for every job except NO_ESCALATE (a later POST /api/team/jobs/:key {escalate:false} is kept).
+    await pool.query(`CREATE TABLE IF NOT EXISTS app_kv (k TEXT PRIMARY KEY)`).catch(() => {});
+    const once = await pool.query(`INSERT INTO app_kv (k) VALUES ('ai_jobs_escalate_on_11dec') ON CONFLICT DO NOTHING RETURNING k`).catch(() => ({ rowCount: 0 }));
+    if (once.rowCount) await pool.query(`UPDATE ai_jobs SET escalate = true, updated_at = now() WHERE NOT (key = ANY($1::text[]))`, [[...NO_ESCALATE]]);
   })().catch((err) => { ready = null; throw err; });
   return ready;
 }
