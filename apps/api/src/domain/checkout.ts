@@ -35,7 +35,7 @@ import { getProvider } from '../payments/index.js';
 import { ConflictError, acquireHolds, releaseHolds, unavailableAssets } from './inventory.js';
 import { createOrder, createPayment, nextOrderId, orderViewToken, recordPaymentEvent } from './orders.js';
 import { loadConfig, toPricingContext, type LoadedConfig } from './settings.js';
-import { offerIsOpen, getOfferAdjustments, applyOfferToQuote, offerMatchesCart } from './offers.js';
+import { offerIsOpen, getOfferAdjustments, applyOfferToQuote, offerMatchesCart, offerHasDiscount } from './offers.js';
 import { computeDiscounts, makeReferralCode, personalCodeOwnerByEmail, type DiscountInput } from './discounts.js';
 import { resolveStaffCode } from './staffReferral.js';
 import { toValidCustomerPhone, titleCaseName } from './maintenance.js';
@@ -122,6 +122,8 @@ export function resolveRequiredAssets(cart: CartInput, cfg: LoadedConfig): strin
  *  the automatic 15% Build-Your-Own discount is not given on those payments. */
 export const PROMO_FULL_PAYMENT_ONLY =
   'Discount codes work with full payment only (Apple Pay or card). They do not work with Tabby, Tamara or any instalment plan.';
+export const PROMO_OFFER_HAS_DISCOUNT =
+  'This code is not valid here: your booking link already includes a special discount.';
 export function isBnplProvider(provider?: string | null): boolean {
   const p = String(provider ?? '').toLowerCase();
   return p === 'tabby' || p === 'tamara';
@@ -240,6 +242,9 @@ export async function previewCheckoutTotal(args: {
   const cfg = await loadConfig();
   const offerToken =
     args.offerToken && (await offerMatchesCart(args.offerToken, args.cart)) ? args.offerToken : null;
+  if (offerToken && args.discounts?.promoCode && (await offerHasDiscount(offerToken))) {
+    args = { ...args, discounts: { ...args.discounts, promoCode: null } };
+  }
   const q = computeQuote(args.cart, { ...toPricingContext(cfg), nowMs: Date.now(), noByoDiscount: !!offerToken || isBnplProvider(args.provider) });
   const byoDiscountFils = q.discountUnlocked ? q.discountFils : 0;
   if (offerToken) {
@@ -323,6 +328,10 @@ export async function startCheckout(req: CheckoutRequest): Promise<CheckoutResul
   // the offer is not applied (nor consumed) and the cart is priced normally.
   const offerToken =
     req.offerToken && (await offerMatchesCart(req.offerToken, cart)) ? req.offerToken : null;
+  // One discount only: a code is never added on top of a link's team discount.
+  if (offerToken && req.discounts?.promoCode && (await offerHasDiscount(offerToken))) {
+    req.discounts = { ...req.discounts, promoCode: null };
+  }
 
   // Resolve the customer: a signed-in id, or a lightweight guest customer minted
   // from the checkout contact details. A prior guest with the same email is reused

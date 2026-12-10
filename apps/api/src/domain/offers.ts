@@ -208,6 +208,13 @@ export async function offerFullPaymentOnly(token: string): Promise<boolean> {
 }
 
 /** The manual pieces alone, for `applyOfferToQuote` at quote + checkout time. */
+/** True when the manual-order link already carries a team discount (then
+ *  promo codes are refused on it: one discount only). */
+export async function offerHasDiscount(token: string): Promise<boolean> {
+  const { rows } = await pool.query(`SELECT discount_fils FROM manual_offers WHERE token = $1`, [token]);
+  return Number(rows[0]?.discount_fils || 0) > 0;
+}
+
 export async function getOfferAdjustments(token: string): Promise<(OfferAdjustments & { refImages: string[] }) | null> {
   const { rows } = await pool.query(
     `SELECT discount_fils, delivery_fils, custom_theme_fils, custom_items, ref_images
