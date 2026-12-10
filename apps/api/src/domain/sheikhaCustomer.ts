@@ -24,7 +24,28 @@ async function ensure(): Promise<void> {
     id BIGSERIAL PRIMARY KEY, phone TEXT NOT NULL, inbound_id TEXT UNIQUE, inbound TEXT,
     mode TEXT NOT NULL, reply TEXT, escalation TEXT, status TEXT NOT NULL, error TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_customer_owned (
+    tail TEXT PRIMARY KEY, until TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   ready = true;
+}
+
+/**
+ * Owner, 10 Dec («خلها شيخة تهندل هالكستمر»): the owner can hand a chat to Sheikha. Until `until`,
+ * a reply from the team on the phone does not pause her in that chat.
+ */
+export async function setSheikhaOwns(phone: string, days: number): Promise<{ ok: boolean; until?: string }> {
+  await ensure();
+  const t = String(phone ?? '').replace(/\D/g, '').slice(-9);
+  if (t.length !== 9) return { ok: false };
+  if (!(days > 0)) { await pool.query(`DELETE FROM ai_customer_owned WHERE tail = $1`, [t]); return { ok: true }; }
+  const r = await pool.query<{ until: string }>(`INSERT INTO ai_customer_owned (tail, until) VALUES ($1, now() + ($2 || ' days')::interval)
+      ON CONFLICT (tail) DO UPDATE SET until = EXCLUDED.until RETURNING until`, [t, String(Math.min(days, 90))]);
+  return { ok: true, until: r.rows[0]?.until };
+}
+export async function sheikhaOwns(phone: string): Promise<boolean> {
+  const r = await pool.query(`SELECT 1 FROM ai_customer_owned WHERE tail = right($1, 9) AND until > now()`, [String(phone ?? '').replace(/\D/g, '')])
+    .catch(() => ({ rowCount: 0 }));
+  return Boolean(r.rowCount);
 }
 
 export async function customerMode(): Promise<'off' | 'shadow' | 'live' | 'away'> {
@@ -1386,7 +1407,8 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     // Covering for Marsha: stay out only if she (or the team) is answering this chat right now (last 15 min; owner's test 7 Dec).
     const human = await pool.query(`SELECT 1 FROM whatsapp_messages o WHERE right(o.phone,9) = $1 AND o.direction = 'out' AND o.sent_by = 'staff'
         AND ${AUTO_GREETING_SQL} AND o.created_at > now() - ($2 || ' minutes')::interval LIMIT 1`, [tail9(msg.phone), mode === 'away' ? '15' : '360']);
-    if (human.rowCount && mode !== 'shadow' && !opts.force) { await pool.query(`UPDATE ai_customer_replies SET status='paused_human' WHERE id=$1`, [id]); return; }
+    const owned = await sheikhaOwns(msg.phone);
+    if (human.rowCount && mode !== 'shadow' && !opts.force && !owned) { await pool.query(`UPDATE ai_customer_replies SET status='paused_human' WHERE id=$1`, [id]); return; }
     // Audit 8 Dec: a newer real message (not a reaction or an empty media row, and on this line) takes over.
     const newerSql = `SELECT 1 FROM whatsapp_messages n, (SELECT created_at, id FROM whatsapp_messages WHERE wa_message_id = $1 LIMIT 1) m
           WHERE right(n.phone,9) = $2 AND n.direction = 'in' AND COALESCE(n.line,'0777') = '0777' AND btrim(COALESCE(n.body,'')) <> ''
@@ -1464,7 +1486,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     // Audit 8 Dec: the team (or a newer message from her) may have come in while Sheikha was thinking: check again right before sending.
     const humanNow = await pool.query(`SELECT 1 FROM whatsapp_messages o WHERE right(o.phone,9) = $1 AND o.direction = 'out' AND o.sent_by = 'staff'
         AND ${AUTO_GREETING_SQL} AND o.created_at > now() - interval '3 minutes' LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
-    if (humanNow.rowCount && !opts.force) { await pool.query(`UPDATE ai_customer_replies SET reply=$2, status='paused_human' WHERE id=$1`, [id, reply]); return; }
+    if (humanNow.rowCount && !opts.force && !owned) { await pool.query(`UPDATE ai_customer_replies SET reply=$2, status='paused_human' WHERE id=$1`, [id, reply]); return; }
     const newerNow = await pool.query(newerSql, [msg.messageId, tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
     if (newerNow.rowCount && !opts.force) { await pool.query(`UPDATE ai_customer_replies SET reply=$2, status='merged_into_next' WHERE id=$1`, [id, reply]); return; }
     const { sendFrom0777 } = await import('../integrations/d360.js');
