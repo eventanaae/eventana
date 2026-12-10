@@ -61,6 +61,9 @@ const line = (o: Partial<QuoteLine> & { kind: QuoteLine['kind']; label: string; 
 /** Layer the manual pieces of an offer onto an engine quote. Pure + idempotent
  *  in the sense that it takes a fresh quote each call. Recomputes the total. */
 export function applyOfferToQuote(quote: Quote, adj: OfferAdjustments): Quote {
+  // Owner, 10 Dec («لما نسوي اللينك نحن أو شيخة يشيل رسوم الحفلة المستعجلة كلياً»): a link the team or Sheikha
+  // made never carries the urgent-booking fee; only a booking made straight on the site pays it.
+  quote.lines = quote.lines.filter((l) => l.kind !== 'surcharge');
   for (const ci of adj.customItems) {
     const qty = Number(ci.qty) > 0 ? Number(ci.qty) : 1;
     const unit = Number(ci.priceFils) || 0;
