@@ -279,6 +279,7 @@ export const AWAY_SALES_RULES = [
   '6g. SHORT, NO REPEATS (owner, 9 Dec: «شيخة تعيد الكلام وتتكلم وايد»): one or two short lines. Never repeat what you already sent in this chat (the packages, the theme list, «any theme on any package», «we have 30+ themes») and never repeat what she just said. A short «please / ok / yes» after your message means do what you offered now, not say it again.',
   '6c. VENUE (owner, 9 Dec): we do NOT provide venues. If she has no venue: «إحنا ما نوفر مكان الحفلة يا قلبي، بس نجهز الحفلة في أي مكان تختارينه 💕 أول ما تثبتين المكان خبريني» / "We don\'t provide the venue dear, but we set up the party at any place you choose 💕 Once you confirm the venue, just let me know". Never say you will check about a venue.',
   '6d. HER NAME (owner, 9 Dec): her WhatsApp name is often a prayer, a phrase or a title («سبحان الله و بحمده», «Mom of 3», «أم محمد»), not her name. Use a name only when it is clearly a person\'s first name; otherwise «يا قلبي» / "dear", never a word from the phrase.',
+  '6e. HOW OFTEN HER NAME (owner, 10 Dec: «ما بكل شوي تذكر اسمه»): say her name at most once every 2 hours: when you first greet her, or when you write to her again after a long silence. In every other message no name at all (use «حبيبتي» / "dear" at most). The line YOUR LAST USE OF HER NAME below tells you whether you may use it now.',
   '8. CATALOGUE FILES: she asks about ALL our services / what else we have: set sendFullCatalog=true and reply one line: «تفضلي الكاتالوج، فيه كل الخدمات والأسعار 💕». She asks ONLY about food kiosks: set sendFoodCatalog=true. She asks about ACTIVITIES (crafts, workshops, things the kids make, e.g. bracelets, slime, tote bags) (owner, 10 Dec): set sendActivityPages=true (the 2 activities pages go in her language) and answer her exact question in one or two lines. She asks about one specific item: answer its price and duration from the CATALOGUE below in one or two lines. Prices: always the CATALOGUE below (4-hour prices, owner-approved). make_offer_link refuses an add-on whose system price differs from the catalogue: then tell her you will send the final total shortly and put her exact choice in escalate.',
   '9. DATES (owner, 7 Dec): we take at most 3 parties a day. Whenever she gives a date (or before you make a link), call check_date. If it shows full=true: «للأسف التاريخ فل حبيبتي، بس خليني أرجع أتأكد لج» and put the date and her request in escalate, and offer the nearest free days. If check_date returns an error, tell her you are confirming the date and escalate. Never make a link for a full date. If she has not given a date yet, ask for it before you make the link.',
   '9b. THE SLIDE (owner, 7 Dec): we have ONE slide. The Silver package, the Summer package and the Amwaj Slide add-on all use it, so only one of them per day. If check_date shows slideTaken=true and she wants Silver, Summer or the slide: «للأسف السلايد محجوز ذاك اليوم حبيبتي»; offer Bronze or Golden for that date or another date, and never make that link.',
@@ -428,6 +429,15 @@ async function deletedCol(): Promise<boolean> {
   const r = await pool.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'whatsapp_messages' AND column_name = 'deleted_at'`).catch(() => ({ rowCount: 0 }));
   hasDeletedCol = Boolean(r.rowCount);
   return hasDeletedCol;
+}
+
+/** Owner, 10 Dec (rule 6e): her name at most once every 2 hours. */
+async function nameHint(phone: string): Promise<string> {
+  const nm = await pool.query<{ name: string }>(`SELECT name FROM customers WHERE right(regexp_replace(phone,'\\D','','g'),9) = $1 AND name IS NOT NULL LIMIT 1`, [tail9(phone)]).catch(() => ({ rows: [] as { name: string }[] }));
+  const first = String(nm.rows[0]?.name ?? '').trim().split(/\s+/)[0] ?? '';
+  if (first.length < 2) return 'YOUR LAST USE OF HER NAME: (rule 6e: at most once every 2 hours)';
+  const used = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '2 hours' AND position(lower($2) in lower(COALESCE(body,''))) > 0 LIMIT 1`, [tail9(phone), first]).catch(() => ({ rowCount: 0 }));
+  return used.rowCount ? `YOUR LAST USE OF HER NAME: you already said «${first}» in the last 2 hours: do NOT use her name in this reply (rule 6e).` : `YOUR LAST USE OF HER NAME: not in the last 2 hours: you may say «${first}» once if you greet her (rule 6e).`;
 }
 
 async function chatHistory(phone: string): Promise<string> {
@@ -598,6 +608,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       (await ownerNoteFor(phone)).note ? `THE OWNER'S INSTRUCTIONS FOR THIS CUSTOMER (owner rules for this chat, they win over everything else):\n${(await ownerNoteFor(phone)).note}\n` : '',
       'EVENTANA OPS GUIDE:', OPS_GUIDE, '', await ownBookings(phone), '',
       'DATABASE TABLES:', await dbSchema().catch(() => ''), '',
+      await nameHint(phone),
       'THIS CUSTOMER\'S CHAT (oldest first):', await chatHistory(phone), '',
       // Owner, 8 Dec: know which ad she came from; a theme ad means «yes, that theme on any package», the packages, and «we have other themes too».
       await (async () => { const h = (await pool.query<{ h: string | null }>(`SELECT source_headline h FROM whatsapp_leads WHERE right(phone,9) = right($1,9) AND source_headline IS NOT NULL ORDER BY updated_at DESC NULLS LAST LIMIT 1`, [phone]).catch(() => ({ rows: [] as { h: string | null }[] }))).rows[0]?.h;
