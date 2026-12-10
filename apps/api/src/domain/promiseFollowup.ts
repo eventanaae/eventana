@@ -138,3 +138,45 @@ export async function sweepPromiseFollowups(): Promise<number> {
   }
   return n;
 }
+
+/**
+ * Owner, 10 Dec (+971 50 988 2011 got her prices at 9:49 AM and nobody followed up): a customer who got prices
+ * from us and went quiet gets ONE short, warm line 3 hours later (no long message, no list): «عجبتج الأغراض ولا
+ * تبين شي ثاني؟». Only inside 9:30 AM–10 PM, never after she paid, never for the team, suppliers or our numbers.
+ */
+export const QUIET_QUOTE_AR = 'هلا حبيبتي 💕 عجبتج الأغراض ولا تبين شي ثاني؟';
+export const QUIET_QUOTE_EN = 'Hi dear 💕 Did you like the options, or would you like anything else?';
+export async function sweepQuietQuotes(): Promise<number> {
+  const h = dubai(new Date());
+  const mins = h.getUTCHours() * 60 + h.getUTCMinutes();
+  if (mins < 9 * 60 + 30 || mins >= 22 * 60) return 0;
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_quiet_quote (msg_id TEXT PRIMARY KEY, phone TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  const rows = await pool.query<{ id: string; phone: string; at: Date }>(`
+    SELECT DISTINCT ON (right(w.phone,9)) w.wa_message_id id, w.phone, w.created_at at FROM whatsapp_messages w
+     WHERE COALESCE(w.line,'0777') = '0777' AND w.direction = 'out' AND w.wa_message_id IS NOT NULL
+       AND w.created_at BETWEEN now() - interval '20 hours' AND now() - interval '3 hours'
+       AND w.body ~* '([0-9][0-9,]{2,}\\s*(درهم|aed))|(aed\\s*[0-9][0-9,]{2,})'
+       AND right(w.phone,9) NOT IN ('564500777','566069616','564534077')
+       AND NOT EXISTS (SELECT 1 FROM whatsapp_messages n WHERE right(n.phone,9) = right(w.phone,9) AND n.created_at > w.created_at AND COALESCE(n.body,'') <> '')
+       AND EXISTS (SELECT 1 FROM whatsapp_messages i WHERE right(i.phone,9) = right(w.phone,9) AND i.direction = 'in' AND i.created_at > now() - interval '3 days')
+       AND NOT EXISTS (SELECT 1 FROM ai_quiet_quote q WHERE right(q.phone,9) = right(w.phone,9) AND q.created_at > now() - interval '3 days')
+       AND NOT EXISTS (SELECT 1 FROM ai_promise_followups p WHERE right(p.phone,9) = right(w.phone,9) AND p.status = 'pending')
+       AND NOT EXISTS (SELECT 1 FROM ai_suppliers s WHERE right(s.phone,9) = right(w.phone,9))
+       AND NOT EXISTS (SELECT 1 FROM team_members t WHERE right(regexp_replace(t.phone,'\\D','','g'),9) = right(w.phone,9))
+       AND NOT EXISTS (SELECT 1 FROM customers c JOIN orders o ON o.customer_id = c.id
+             WHERE right(regexp_replace(c.phone,'\\D','','g'),9) = right(w.phone,9) AND o.status IN ('paid','partially_refunded') AND o.updated_at > now() - interval '7 days')
+     ORDER BY right(w.phone,9), w.created_at DESC LIMIT 5`).catch(() => ({ rows: [] as { id: string; phone: string; at: Date }[] }));
+  const { isInternal } = await import('./sheikhaCustomer.js');
+  const { queueCustomer } = await import('./customerQueue.js');
+  let n = 0;
+  for (const r of rows.rows) {
+    if (await isInternal(r.phone).catch(() => true)) continue;
+    const claim = await pool.query(`INSERT INTO ai_quiet_quote (msg_id, phone) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING msg_id`, [r.id, r.phone]).catch(() => ({ rowCount: 0 }));
+    if (!claim.rowCount) continue;
+    const last = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone,9) = right($1,9) AND direction = 'in' AND COALESCE(body,'') <> '' ORDER BY created_at DESC LIMIT 1`, [r.phone]).catch(() => ({ rows: [] as { body: string }[] }));
+    const ar = /[؀-ۿ]/.test(last.rows[0]?.body ?? '');
+    await queueCustomer(r.phone, '', ar ? QUIET_QUOTE_AR : QUIET_QUOTE_EN, new Date());
+    n++;
+  }
+  return n;
+}
