@@ -16,7 +16,7 @@
     "openingHours": [
       { "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], "opens": "10:00", "closes": "22:00" }
     ],
-    "priceRangeAed": "2199-6000",
+    "priceRangeAed": "1999-6000",
     "currency": "AED",
     "foundingLocation": "Dubai, United Arab Emirates",
     "sameAs": [
@@ -42,7 +42,7 @@
     { "id": "bronze", "name": "Bronze Birthday", "ar": "باقة برونزية", "priceAed": 3599, "capacity": "Up to 40 kids", "capacityAr": "حتى 40 طفل", "hours": 4 },
     { "id": "silver", "name": "Silver Birthday", "ar": "باقة فضية", "priceAed": 4799, "capacity": "Up to 40 kids", "capacityAr": "حتى 40 طفل", "hours": 4 },
     { "id": "summer", "name": "Summer Party", "ar": "حفلة صيفية", "priceAed": 4999, "capacity": "Up to 40 kids", "capacityAr": "حتى 40 طفل", "hours": 4 },
-    { "id": "spa", "name": "Spa Party", "ar": "حفلة سبا", "priceAed": 5999, "capacity": "Up to 20 kids", "capacityAr": "حتى 20 طفلة", "hours": 4 },
+    { "id": "spa", "name": "Spa Party", "ar": "حفلة سبا", "priceAed": 5999, "capacity": "Up to 15 kids", "capacityAr": "حتى 15 طفلة", "hours": 4 },
     { "id": "golden", "name": "Golden Birthday", "ar": "باقة ذهبية", "priceAed": 5999, "capacity": "Up to 40 kids", "capacityAr": "حتى 40 طفل", "hours": 4 }
   ],
 
@@ -55,7 +55,7 @@
     { "name": "Popcorn Station", "ar": "محطة بوبكورن", "priceAed": 780 },
     { "name": "Cotton Candy Station", "ar": "محطة غزل البنات", "priceAed": 780 },
     { "name": "Slush Station", "ar": "محطة سلاش", "priceAed": 950 },
-    { "name": "Ice Cream Station", "ar": "محطة آيس كريم", "priceAed": 900 },
+    { "name": "Ice Cream Station", "ar": "محطة آيس كريم", "priceAed": 1200 },
     { "name": "Corn Station", "ar": "محطة ذرة", "priceAed": 1200 },
     { "name": "Hot Dog Station", "ar": "محطة هوت دوق", "priceAed": 900 },
     { "name": "Pancake Station", "ar": "محطة بان كيك", "priceAed": 1600 },
@@ -111,17 +111,17 @@
     "_comment": "The home page (/ and /ar/). Its own title, H1 and intro so it is not a duplicate of /party-organizer-dubai/; its body links every landing page. Facts only from the rest of this file.",
     "en": {
       "title": "Eventana Events — Kids Party & Birthday Party Organizer in the UAE",
-      "description": "Eventana Events plans and sets up kids birthdays, baby showers, gender reveals, graduations and corporate celebrations across the UAE. Packages from AED 2,199, booked and paid online.",
+      "description": "Eventana Events plans and sets up kids birthdays, baby showers, gender reveals, graduations and corporate celebrations across the UAE. Packages from AED 1,999, booked and paid online.",
       "headline": "Kids Party & Birthday Party Organizer in the UAE",
       "subhead": "Kids birthdays, baby showers, graduations and corporate events — planned, delivered, set up and taken down by the Eventana team.",
-      "intro": "Eventana Events plans and sets up celebrations across the United Arab Emirates: kids birthday parties, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays, corporate family days and school events. Themed balloon decor and custom backdrops, food stations operated by our own staff, inflatables, entertainers and full styling, delivered, installed and taken down by the Eventana team. Packages start at AED 2,199 and are booked and paid online."
+      "intro": "Eventana Events plans and sets up celebrations across the United Arab Emirates: kids birthday parties, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays, corporate family days and school events. Themed balloon decor and custom backdrops, food stations operated by our own staff, inflatables, entertainers and full styling, delivered, installed and taken down by the Eventana team. Packages start at AED 1,999 and are booked and paid online."
     },
     "ar": {
       "title": "إيفنتانا إيفنتس — تنظيم حفلات أطفال وأعياد ميلاد في الإمارات",
-      "description": "إيفنتانا إيفنتس تخطّط وتجهّز أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود والتخرّج وفعاليات الشركات في الإمارات. الباقات من 2,199 درهم، والحجز والدفع أونلاين.",
+      "description": "إيفنتانا إيفنتس تخطّط وتجهّز أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود والتخرّج وفعاليات الشركات في الإمارات. الباقات من 1,999 درهم، والحجز والدفع أونلاين.",
       "headline": "تنظيم حفلات أطفال وأعياد ميلاد في الإمارات",
       "subhead": "أعياد ميلاد أطفال وبيبي شاور وتخرّج وفعاليات شركات — فريق إيفنتانا يخطّط ويوصّل ويركّب ويرتّب كل شيء بعدها.",
-      "intro": "إيفنتانا إيفنتس تخطّط وتجهّز المناسبات في الإمارات العربية المتحدة: أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار والأيام العائلية للشركات وفعاليات المدارس. ديكور بالونات بالثيم وستاندات بالون مخصصة، ومحطات أكل يشغّلها فريقنا، ونطاطيات وترفيه وتنسيق كامل، نوصّلها ونركّبها ونشيلها بعد الحفلة. الباقات تبدأ من 2,199 درهم، والحجز والدفع أونلاين."
+      "intro": "إيفنتانا إيفنتس تخطّط وتجهّز المناسبات في الإمارات العربية المتحدة: أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار والأيام العائلية للشركات وفعاليات المدارس. ديكور بالونات بالثيم وستاندات بالون مخصصة، ومحطات أكل يشغّلها فريقنا، ونطاطيات وترفيه وتنسيق كامل، نوصّلها ونركّبها ونشيلها بعد الحفلة. الباقات تبدأ من 1,999 درهم، والحجز والدفع أونلاين."
     }
   },
 
@@ -146,7 +146,7 @@
         "cta": "Plan my party",
         "title": "Kids Birthday Party Organizer in Dubai & UAE | Eventana",
         "description": "Birthday party organizer for kids in Dubai and across the UAE: themed balloon decor, entertainers, popcorn and cotton candy, set up at your home. Packages from AED 2,199. Book and pay online.",
-        "intro": "Eventana Events plans and sets up children's birthday parties at your home, villa or venue across the UAE. Every package runs 4 hours and covers up to 40 children, and includes the themed backdrop, balloon decor, food stations and the team who installs everything and clears it away afterwards. Packages start at AED 2,199 for Movie Night and go up to AED 5,999 for the Golden Birthday. You choose the theme from 40 ready themes, add anything extra you want, see the total price, and book online.",
+        "intro": "Eventana Events plans and sets up children's birthday parties at your home, villa or venue across the UAE. Every package runs 4 hours and covers up to 40 children (Spa: 15), and includes the themed backdrop, balloon decor, food stations and the team who installs everything and clears it away afterwards. Packages start at AED 2,199 for Movie Night and go up to AED 5,999 for the Golden Birthday. You choose the theme from 40 ready themes, add anything extra you want, see the total price, and book online.",
         "faq": [
           { "q": "How much does a kids birthday party cost in Dubai?", "a": "Eventana packages start at AED 2,199 for the Movie Night package and run to AED 5,999 for the Golden Birthday. Bronze is AED 3,599, Silver AED 4,799 and Summer Party AED 4,999. Each covers 4 hours and up to 40 children, plus a delivery fee that depends on the emirate — AED 280 in Dubai, AED 380 in Sharjah and Ajman, AED 450 in Abu Dhabi." },
           { "q": "What is included in a birthday package?", "a": "The themed main backdrop and balloon decor, food stations operated by our staff, tables and chairs, and setup and takedown by the Eventana team. The exact list of items differs by package — Movie Night includes 5 items, Golden Birthday includes 12." },
@@ -170,7 +170,7 @@
         "cta": "جهّزي حفلتك",
         "title": "تنظيم حفلات أعياد ميلاد أطفال في دبي والإمارات | إيفنتانا",
         "description": "تجهيز كامل لحفلة عيد ميلاد أطفال في بيتك بدبي: ديكور بالونات، مهرجين، بوبكورن وسلاش. الباقات تبدأ من 2,199 درهم. احجزي وادفعي أونلاين.",
-        "intro": "إيفنتانا إيفنتس تنظّم وتجهّز حفلات أعياد ميلاد الأطفال في بيتك أو الفيلا أو القاعة في الإمارات. كل باقة مدّتها 4 ساعات وتغطي حتى 40 طفل، وتشمل ستاند البالون الرئيسي الفخم بالثيم وديكور البالونات ومحطات التسالي والفريق اللي يركّب كل شيء ويفكّه بعد الحفلة. الباقات تبدأ من 2,199 درهم لباقة ليلة السينما وتصل إلى 5,999 درهم للباقة الذهبية. تختارين الثيم من 40 ثيم، تضيفين اللي تبين، تشوفين السعر الإجمالي، وتحجزين أونلاين.",
+        "intro": "إيفنتانا إيفنتس تنظّم وتجهّز حفلات أعياد ميلاد الأطفال في بيتك أو الفيلا أو القاعة في الإمارات. كل باقة مدّتها 4 ساعات وتغطي حتى 40 طفل (السبا: 15)، وتشمل ستاند البالون الرئيسي الفخم بالثيم وديكور البالونات ومحطات التسالي والفريق اللي يركّب كل شيء ويفكّه بعد الحفلة. الباقات تبدأ من 2,199 درهم لباقة ليلة السينما وتصل إلى 5,999 درهم للباقة الذهبية. تختارين الثيم من 40 ثيم، تضيفين اللي تبين، تشوفين السعر الإجمالي، وتحجزين أونلاين.",
         "faq": [
           { "q": "كم تكلفة حفلة عيد ميلاد أطفال في دبي؟", "a": "باقات إيفنتانا تبدأ من 2,199 درهم لباقة ليلة السينما وتصل إلى 5,999 درهم للباقة الذهبية. الباقة البرونزية 3,599 درهم، الفضية 4,799 درهم، والحفلة الصيفية 4,999 درهم. كل باقة 4 ساعات وحتى 40 طفل، ويضاف رسم التوصيل حسب الإمارة — 280 درهم في دبي، 380 في الشارقة وعجمان، 450 في أبوظبي." },
           { "q": "شنو تشمل الباقة؟", "a": "ستاند البالون الرئيسي الفخم بالثيم وديكور البالونات، ومحطات الأكل يشغّلها فريقنا، وطاولات وكراسي، والتركيب والفك من فريق إيفنتانا. عدد العناصر يختلف حسب الباقة — ليلة السينما فيها 5 عناصر والباقة الذهبية فيها 12." },
@@ -310,7 +310,7 @@
         "faq": [
           { "q": "How much does a graduation party setup cost?", "a": "From AED 1,500 for a small styled backdrop, AED 1,650 medium and AED 2,200 for a giant backdrop, plus delivery from AED 280 in Dubai. Food stations start at AED 780 and can be added to the setup." },
           { "q": "Can the decor match my university colours?", "a": "Yes. The backdrop and balloon work are built in the colours you give us, and the signage carries the graduate's name." },
-          { "q": "Do you cater graduation parties?", "a": "Eventana provides food stations rather than catered meals — popcorn (AED 780), cotton candy (AED 780), slush (AED 950), ice cream (AED 900), hot dog (AED 900), pancake (AED 1,600), burger sliders (AED 2,200), nachos (AED 1,500) and a chocolate fountain (AED 1,500). Each is operated by Eventana staff." },
+          { "q": "Do you cater graduation parties?", "a": "Eventana provides food stations rather than catered meals — popcorn (AED 780), cotton candy (AED 780), slush (AED 950), ice cream (AED 1,200), hot dog (AED 900), pancake (AED 1,600), burger sliders (AED 2,200), nachos (AED 1,500) and a chocolate fountain (AED 1,500). Each is operated by Eventana staff." },
           { "q": "Is this only for children?", "a": "No. Graduation setups are done for school, university and adult graduations, and Eventana also has a separate Adult Birthday celebration type for grown-up parties." },
           { "q": "Which emirates do you cover?", "a": "Dubai, Sharjah, Ajman, Abu Dhabi, Al Ain, Umm Al Quwain, Ras Al Khaimah and Fujairah." }
         ]
@@ -333,7 +333,7 @@
         "faq": [
           { "q": "كم تكلفة تجهيز حفلة تخرّج؟", "a": "من 1,500 درهم لستاند بالون صغير منسّق، 1,650 للمتوسطة و2,200 للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. ومحطات الأكل تبدأ من 780 درهم وتقدرين تضيفينها." },
           { "q": "يقدر الديكور يكون بألوان جامعتي؟", "a": "نعم. ستاند البالون الرئيسي الفخم وشغل البالونات يُنفّذان بالألوان اللي تعطينا إياها، واللوحة تحمل اسم الخريج." },
-          { "q": "توفّرون ضيافة لحفلات التخرّج؟", "a": "إيفنتانا توفّر محطات أكل وليس وجبات ضيافة كاملة — بوبكورن (780 درهم)، غزل بنات (780)، سلاش (950)، آيس كريم (900)، هوت دوق (900)، بان كيك (1,600)، برجر سلايدر (2,200)، ناتشوز (1,500)، ونافورة شوكولاتة (1,500). وكل محطة يشغّلها فريق إيفنتانا." },
+          { "q": "توفّرون ضيافة لحفلات التخرّج؟", "a": "إيفنتانا توفّر محطات أكل وليس وجبات ضيافة كاملة — بوبكورن (780 درهم)، غزل بنات (780)، سلاش (950)، آيس كريم (1,200)، هوت دوق (900)، بان كيك (1,600)، برجر سلايدر (2,200)، ناتشوز (1,500)، ونافورة شوكولاتة (1,500). وكل محطة يشغّلها فريق إيفنتانا." },
           { "q": "هذا للأطفال بس؟", "a": "لا. تجهيزات التخرّج تُنفّذ لخريجي المدارس والجامعات وللكبار، وعند إيفنتانا كذلك نوع مناسبة مستقل لأعياد ميلاد الكبار." },
           { "q": "أي إمارات تغطون؟", "a": "دبي، الشارقة، عجمان، أبوظبي، العين، أم القيوين، رأس الخيمة، والفجيرة." }
         ]
@@ -411,7 +411,7 @@
         "cta": "See what to rent",
         "title": "Party Rentals Dubai — Bouncy Castle, Mascots | Eventana",
         "description": "Rent bouncy castles from AED 1,100, popcorn and cotton candy stations from AED 780, mascots and slush machines in Dubai. Delivered, set up and collected.",
-        "intro": "Eventana rents party equipment across the UAE, delivered, installed and collected by our own team. Inflatables: a 4x4m bouncy castle AED 1,100 (available in Lime, Cotton Candy and Snow), a bubbles house AED 1,500, the Amwaj slide AED 1,250, the blue water slide AED 800 and a 12x6m slippery football pitch AED 1,100. Food stations, all operated by Eventana staff for 4 hours and up to 40 guests: popcorn AED 780, cotton candy AED 780, ice cream AED 900, corn AED 1,200, slush AED 950, hot dog AED 900, pancake AED 1,600, burger sliders AED 2,200, hot chocolate AED 1,500, nachos AED 1,500 and a chocolate fountain AED 1,500. Entertainment: face painting AED 950, balloon twisting AED 950, a mascot character AED 950 and an acrobat clown AED 1,500. Socks are required on the inflatables and are available at AED 12 a pair.",
+        "intro": "Eventana rents party equipment across the UAE, delivered, installed and collected by our own team. Inflatables: a 4x4m bouncy castle AED 1,100 (available in Lime, Cotton Candy and Snow), a bubbles house AED 1,500, the Amwaj slide AED 1,250, the blue water slide AED 800 and a 12x6m slippery football pitch AED 1,100. Food stations, all operated by Eventana staff for 4 hours and up to 40 guests: popcorn AED 780, cotton candy AED 780, ice cream AED 1,200, corn AED 1,200, slush AED 950, hot dog AED 900, pancake AED 1,600, burger sliders AED 2,200, hot chocolate AED 1,500, nachos AED 1,500 and a chocolate fountain AED 1,500. Entertainment: face painting AED 950, balloon twisting AED 950, a mascot character AED 950 and an acrobat clown AED 1,500. Socks are required on the inflatables and are available at AED 12 a pair.",
         "faq": [
           { "q": "How much is it to rent a bouncy castle in Dubai?", "a": "A 4x4m bouncy castle is AED 1,100, delivered, set up and collected. It comes in Lime, Cotton Candy and Snow. A bubbles house is AED 1,500 and the Amwaj slide AED 1,250. Maximum 10 children on each ride at a time, socks required, no food or drinks inside." },
           { "q": "How much is a popcorn or cotton candy machine?", "a": "Each station is AED 780 and includes an Eventana staff member to operate it for 4 hours, serving up to 40 guests. Children never run the machines." },
@@ -434,7 +434,7 @@
         "cta": "شوفي المتاح للتأجير",
         "title": "تأجير مستلزمات الحفلات في دبي — قلعة نطاطة وشخصيات | إيفنتانا",
         "description": "تأجير قلاع نطاطة من 1,100 درهم، ومحطات بوبكورن وغزل بنات من 780 درهم، وشخصيات ومكائن سلاش في دبي. نوصّل ونركّب ونستلم.",
-        "intro": "إيفنتانا تؤجّر مستلزمات الحفلات في الإمارات، مع التوصيل والتركيب والاستلام من فريقنا. النطاطيات: قلعة 4×4 م بـ1,100 درهم (متوفرة بألوان لايم وكوتون كاندي وسنو)، بيت فقاعات 1,500 درهم، زحليقة أمواج 1,250 درهم، الزحليقة المائية الزرقاء 800 درهم، وملعب زلق 12×6 م بـ1,100 درهم. محطات الأكل، وكلها يشغّلها فريق إيفنتانا لمدة 4 ساعات وحتى 40 ضيف: بوبكورن 780، غزل بنات 780، آيس كريم 900، ذرة 1,200، سلاش 950، هوت دوق 900، بان كيك 1,600، برجر سلايدر 2,200، شوكولاتة ساخنة 1,500، ناتشوز 1,500، ونافورة شوكولاتة 1,500. الترفيه: رسم على الوجه 950، تشكيل بالونات 950، شخصية كرتونية 950، ومهرج أكروبات 1,500. والجوارب مطلوبة على النطاطيات ومتوفرة بـ12 درهم للزوج.",
+        "intro": "إيفنتانا تؤجّر مستلزمات الحفلات في الإمارات، مع التوصيل والتركيب والاستلام من فريقنا. النطاطيات: قلعة 4×4 م بـ1,100 درهم (متوفرة بألوان لايم وكوتون كاندي وسنو)، بيت فقاعات 1,500 درهم، زحليقة أمواج 1,250 درهم، الزحليقة المائية الزرقاء 800 درهم، وملعب زلق 12×6 م بـ1,100 درهم. محطات الأكل، وكلها يشغّلها فريق إيفنتانا لمدة 4 ساعات وحتى 40 ضيف: بوبكورن 780، غزل بنات 780، آيس كريم 1,200، ذرة 1,200، سلاش 950، هوت دوق 900، بان كيك 1,600، برجر سلايدر 2,200، شوكولاتة ساخنة 1,500، ناتشوز 1,500، ونافورة شوكولاتة 1,500. الترفيه: رسم على الوجه 950، تشكيل بالونات 950، شخصية كرتونية 950، ومهرج أكروبات 1,500. والجوارب مطلوبة على النطاطيات ومتوفرة بـ12 درهم للزوج.",
         "faq": [
           { "q": "كم إيجار قلعة نطاطة في دبي؟", "a": "القلعة النطاطة 4×4 م بـ1,100 درهم، مع التوصيل والتركيب والاستلام. متوفرة بألوان لايم وكوتون كاندي وسنو. بيت الفقاعات 1,500 درهم وزحليقة أمواج 1,250 درهم. الحد الأقصى 10 أطفال على كل لعبة، والجوارب مطلوبة، وممنوع الأكل والشرب داخلها." },
           { "q": "كم سعر مكينة البوبكورن أو غزل البنات؟", "a": "كل محطة 780 درهم وتشمل موظف من إيفنتانا يشغّلها 4 ساعات ويخدم حتى 40 ضيف. الأطفال أبدًا ما يشغّلون المكائن." },
@@ -737,10 +737,10 @@
         "intro": "Most party companies in Dubai make you enquire before they tell you a price. Here is Eventana's, in full. A complete party package runs 4 hours and covers up to 40 children, and costs between AED 2,199 and AED 5,999 depending on what is included. Decor-only setups — a styled backdrop with balloon work, no food stations or entertainers — start at AED 1,500. On top of the package there is one delivery fee that depends on the emirate, from AED 280 in Dubai to AED 660 in Fujairah. Everything else is optional and priced individually, so a party is as simple or as full as you want it. Note that some companies advertise from AED 299 or AED 499: those are decor-only prices for a backdrop, not a staffed four-hour party — worth checking what a quote actually covers before comparing.",
         "faq": [
           { "q": "What is the cheapest full party package?", "a": "Movie Night at AED 2,199. It runs 4 hours, covers up to 40 children and includes 5 items: an inflatable 3x4m movie screen, a projector and speaker, popcorn and hot chocolate for 40 children, and 10 bean bags with tables and lights." },
-          { "q": "What do the six packages cost?", "a": "Movie Night AED 2,199, Bronze Birthday AED 3,599, Silver Birthday AED 4,799, Summer Party AED 4,999, Spa Party AED 5,999 (up to 20 girls) and Golden Birthday AED 5,999. All run 4 hours and, apart from Spa, cover up to 40 children." },
+          { "q": "What do the six packages cost?", "a": "Movie Night AED 2,199, Bronze Birthday AED 3,599, Silver Birthday AED 4,799, Summer Party AED 4,999, Spa Party AED 5,999 (up to 15 girls) and Golden Birthday AED 5,999. All run 4 hours and, apart from Spa, cover up to 40 children." },
           { "q": "How much is decoration on its own?", "a": "A small styled backdrop with balloon work is AED 1,500, a medium AED 1,650 and a giant backdrop AED 2,200. No package required." },
           { "q": "What does delivery cost?", "a": "Dubai AED 280, Sharjah and Ajman AED 380, Abu Dhabi AED 450, Umm Al Quwain AED 480, Al Ain and Ras Al Khaimah AED 530, Fujairah AED 660. One fee per booking, covering delivery, setup and collection." },
-          { "q": "How much are the food stations?", "a": "Popcorn AED 780, cotton candy AED 780, ice cream AED 900, corn AED 1,200, slush AED 950, hot dog AED 900, pancake AED 1,600, burger sliders AED 2,200, hot chocolate AED 1,500, nachos AED 1,500, chocolate fountain AED 1,500. Each runs 4 hours for up to 40 guests and is operated by Eventana staff." },
+          { "q": "How much are the food stations?", "a": "Popcorn AED 780, cotton candy AED 780, ice cream AED 1,200, corn AED 1,200, slush AED 950, hot dog AED 900, pancake AED 1,600, burger sliders AED 2,200, hot chocolate AED 1,500, nachos AED 1,500, chocolate fountain AED 1,500. Each runs 4 hours for up to 40 guests and is operated by Eventana staff." },
           { "q": "How much do entertainers and inflatables add?", "a": "Face painting AED 950, balloon twisting AED 950, a costumed mascot AED 950, an acrobat clown AED 1,500. A 4x4m bouncy castle is AED 1,100, a bubbles house AED 1,500, the Amwaj slide AED 1,250 and a 12x6m slippery football pitch AED 1,100." },
           { "q": "So what is a realistic total?", "a": "A common booking is a mid package plus a bouncy castle and two food stations: Silver Birthday AED 4,799 + castle AED 1,100 + popcorn AED 780 + cotton candy AED 780 + Dubai delivery AED 280 = AED 7,739. A simple one is Movie Night AED 2,199 + delivery AED 280 = AED 2,479. You can build either on the website and see the total before paying." },
           { "q": "Is there a surcharge for booking at short notice?", "a": "Yes. If the party is less than 72 hours away, an urgent booking surcharge of 25% is added. It is calculated on the setup value only — the delivery fee and any digital items are excluded from it. On a Silver Birthday at AED 4,799 that is AED 1,200. Booking earlier than 72 hours avoids it entirely." },
@@ -767,10 +767,10 @@
         "intro": "أغلب شركات الحفلات في دبي تطلب منك تستفسرين قبل ما تعرفين السعر. هذي أسعار إيفنتانا كاملة. الباقة الكاملة مدّتها 4 ساعات وتغطي حتى 40 طفل، وسعرها بين 2,199 و5,999 درهم حسب اللي تشمله. وتجهيزات الديكور فقط — ستاند بالون رئيسي فخم منسّق مع بالونات بلا محطات أكل ولا ترفيه — تبدأ من 1,500 درهم. ويضاف على الباقة رسم توصيل واحد حسب الإمارة، من 280 درهم في دبي إلى 660 في الفجيرة. وكل شيء غير ذلك اختياري ومُسعّر على حدة، فالحفلة تصير بسيطة أو كاملة على كيفك. ملاحظة: بعض الشركات تعلن «من 299 أو 499 درهم» — هذي أسعار ديكور فقط لستاند بالون رئيسي فخم، مو حفلة كاملة بأربع ساعات وطاقم تشغيل، فيستاهل تتأكدين وش يغطي العرض قبل المقارنة.",
         "faq": [
           { "q": "شنو أرخص باقة كاملة؟", "a": "باقة ليلة السينما بـ2,199 درهم. مدّتها 4 ساعات وتغطي حتى 40 طفل وتشمل 5 عناصر: شاشة سينما نفخ 3×4 م، بروجكتر وسماعة، بوبكورن وهوت شوكليت لـ 40 طفل، و10 بين باقز مع طاولات وإضاءة." },
-          { "q": "كم أسعار الباقات الست؟", "a": "ليلة السينما 2,199 درهم، البرونزية 3,599، الفضية 4,799، الحفلة الصيفية 4,999، حفلة السبا 5,999 (حتى 20 طفلة)، والذهبية 5,999. كلها 4 ساعات، وكلها حتى 40 طفل ما عدا السبا." },
+          { "q": "كم أسعار الباقات الست؟", "a": "ليلة السينما 2,199 درهم، البرونزية 3,599، الفضية 4,799، الحفلة الصيفية 4,999، حفلة السبا 5,999 (حتى 15 طفلة)، والذهبية 5,999. كلها 4 ساعات، وكلها حتى 40 طفل ما عدا السبا." },
           { "q": "كم سعر الديكور لحاله؟", "a": "ستاند البالون الفخم الصغير المنسّقة مع شغل البالونات 1,500 درهم، المتوسطة 1,650، والعملاقة 2,200. بدون باقة." },
           { "q": "كم رسم التوصيل؟", "a": "دبي 280 درهم، الشارقة وعجمان 380، أبوظبي 450، أم القيوين 480، العين ورأس الخيمة 530، الفجيرة 660. رسم واحد للحجز يشمل التوصيل والتركيب والاستلام." },
-          { "q": "كم أسعار محطات الأكل؟", "a": "بوبكورن 780 درهم، غزل بنات 780، آيس كريم 900، ذرة 1,200، سلاش 950، هوت دوق 900، بان كيك 1,600، برجر سلايدر 2,200، شوكولاتة ساخنة 1,500، ناتشوز 1,500، نافورة شوكولاتة 1,500. كل محطة 4 ساعات وحتى 40 ضيف ويشغّلها فريق إيفنتانا." },
+          { "q": "كم أسعار محطات الأكل؟", "a": "بوبكورن 780 درهم، غزل بنات 780، آيس كريم 1,200، ذرة 1,200، سلاش 950، هوت دوق 900، بان كيك 1,600، برجر سلايدر 2,200، شوكولاتة ساخنة 1,500، ناتشوز 1,500، نافورة شوكولاتة 1,500. كل محطة 4 ساعات وحتى 40 ضيف ويشغّلها فريق إيفنتانا." },
           { "q": "كم يزيد الترفيه والنطاطيات؟", "a": "رسم على الوجه 950 درهم، تشكيل بالونات 950، شخصية كرتونية 950، مهرج أكروبات 1,500. والقلعة النطاطة 4×4 م بـ1,100، بيت الفقاعات 1,500، زحليقة أمواج 1,250، والملعب الزلق 12×6 م بـ1,100." },
           { "q": "طيب كم الإجمالي الواقعي؟", "a": "حجز شائع: باقة متوسطة مع قلعة نطاطة ومحطتين — الفضية 4,799 + قلعة 1,100 + بوبكورن 780 + غزل بنات 780 + توصيل دبي 280 = 7,739 درهم. وحجز بسيط: ليلة السينما 2,199 + توصيل 280 = 2,479 درهم. تقدرين تبنين أي منهما على الموقع وتشوفين الإجمالي قبل الدفع." },
           { "q": "فيه رسم إضافي لو حجزت متأخر؟", "a": "نعم. إذا كانت الحفلة أقل من 72 ساعة، يضاف رسم حجز مستعجل 25%. ويُحسب على قيمة التجهيز فقط — رسم التوصيل والمنتجات الرقمية مستثناة منه. يعني على الباقة الفضية 4,799 درهم يكون الرسم 1,200 درهم. والحجز قبل 72 ساعة يتفاداه تمامًا." },
@@ -794,13 +794,13 @@
           "Bronze Birthday — AED 3,599 · 10 items",
           "Silver Birthday — AED 4,799 · 11 items",
           "Summer Party — AED 4,999 · outdoor and water",
-          "Spa Party — AED 5,999 · up to 20 girls",
+          "Spa Party — AED 5,999 · up to 15 girls",
           "Golden Birthday — AED 5,999 · 12 items · most booked"
         ],
         "cta": "Pick my package",
         "title": "Kids Party Packages in Dubai — Compare Prices | Eventana",
         "description": "All six Eventana kids party packages in Dubai compared: Movie Night AED 2,199 to Golden Birthday AED 5,999. What each includes, capacity and who it suits.",
-        "intro": "Every Eventana package runs 4 hours and is delivered, installed and taken down by our team. What changes between them is how many elements are included and what kind of party they create. Movie Night (AED 2,199) is the simplest — an inflatable movie screen, a projector and speaker, popcorn and hot chocolate, and bean bags with tables and lights, five items in total, best for a small cosy evening. Bronze (AED 3,599) adds food stations and more decor across ten items. Silver (AED 4,799) is eleven items and the usual middle choice. Summer Party (AED 4,999) is built around outdoor and water play. Spa Party (AED 5,999) is a pampering theme for up to 20 girls rather than 40 children. Golden Birthday (AED 5,999) is the fullest at twelve items and the one most often booked. Any package can be extended with inflatables, extra food stations or entertainers, and a delivery fee applies per emirate.",
+        "intro": "Every Eventana package runs 4 hours and is delivered, installed and taken down by our team. What changes between them is how many elements are included and what kind of party they create. Movie Night (AED 2,199) is the simplest — an inflatable movie screen, a projector and speaker, popcorn and hot chocolate, and bean bags with tables and lights, five items in total, best for a small cosy evening. Bronze (AED 3,599) adds food stations and more decor across ten items. Silver (AED 4,799) is eleven items and the usual middle choice. Summer Party (AED 4,999) is built around outdoor and water play. Spa Party (AED 5,999) is a pampering theme for up to 15 girls rather than 40 children. Golden Birthday (AED 5,999) is the fullest at twelve items and the one most often booked. Any package can be extended with inflatables, extra food stations or entertainers, and a delivery fee applies per emirate.",
         "faq": [
           { "q": "Which package is most popular?", "a": "Golden Birthday at AED 5,999. It is the fullest — twelve items over 4 hours for up to 40 children." },
           { "q": "What is the difference between Silver and Golden?", "a": "Golden includes twelve items against Silver's eleven and is the more complete setup. Silver at AED 4,799 is the value middle option; Golden at AED 5,999 is the fullest." },
@@ -817,13 +817,13 @@
           "البرونزية — 3,599 درهم · 10 عناصر",
           "الفضية — 4,799 درهم · 11 عنصر",
           "الحفلة الصيفية — 4,999 درهم · ألعاب خارجية ومائية",
-          "حفلة السبا — 5,999 درهم · حتى 20 طفلة",
+          "حفلة السبا — 5,999 درهم · حتى 15 طفلة",
           "الذهبية — 5,999 درهم · 12 عنصر · الأكثر حجزًا"
         ],
         "cta": "اختاري باقتك",
         "title": "باقات حفلات الأطفال في دبي — مقارنة الأسعار | إيفنتانا",
         "description": "مقارنة باقات إيفنتانا الست: من ليلة السينما 2,199 درهم إلى الذهبية 5,999. وش تشمل كل واحدة وعدد الضيوف ولمين تناسب.",
-        "intro": "كل باقات إيفنتانا مدّتها 4 ساعات، ويوصّلها ويركّبها ويفكّها فريقنا. اللي يختلف بينها هو عدد العناصر المشمولة ونوع الحفلة اللي تصنعها. ليلة السينما (2,199 درهم) أبسطها — شاشة سينما نفخ، بروجكتر وسماعة، بوبكورن وهوت شوكليت، وبين باقز مع طاولات وإضاءة، خمسة عناصر، مناسبة لأمسية صغيرة هادية. البرونزية (3,599) تضيف محطات أكل وديكور أكثر بعشرة عناصر. الفضية (4,799) أحد عشر عنصرًا وهي الخيار الأوسط المعتاد. الحفلة الصيفية (4,999) مبنية على الألعاب الخارجية والمائية. حفلة السبا (5,999) ثيم تدليل لحتى 20 طفلة لا 40. والذهبية (5,999) الأشمل باثني عشر عنصرًا وهي الأكثر حجزًا. وأي باقة تقدرين تزيدين عليها نطاطيات أو محطات أكل أو ترفيه، ويضاف رسم التوصيل حسب الإمارة.",
+        "intro": "كل باقات إيفنتانا مدّتها 4 ساعات، ويوصّلها ويركّبها ويفكّها فريقنا. اللي يختلف بينها هو عدد العناصر المشمولة ونوع الحفلة اللي تصنعها. ليلة السينما (2,199 درهم) أبسطها — شاشة سينما نفخ، بروجكتر وسماعة، بوبكورن وهوت شوكليت، وبين باقز مع طاولات وإضاءة، خمسة عناصر، مناسبة لأمسية صغيرة هادية. البرونزية (3,599) تضيف محطات أكل وديكور أكثر بعشرة عناصر. الفضية (4,799) أحد عشر عنصرًا وهي الخيار الأوسط المعتاد. الحفلة الصيفية (4,999) مبنية على الألعاب الخارجية والمائية. حفلة السبا (5,999) ثيم تدليل لحتى 15 طفلة لا 40. والذهبية (5,999) الأشمل باثني عشر عنصرًا وهي الأكثر حجزًا. وأي باقة تقدرين تزيدين عليها نطاطيات أو محطات أكل أو ترفيه، ويضاف رسم التوصيل حسب الإمارة.",
         "faq": [
           { "q": "أي باقة الأكثر طلبًا؟", "a": "الباقة الذهبية بـ5,999 درهم. هي الأشمل — اثنا عشر عنصرًا خلال 4 ساعات وحتى 40 طفل." },
           { "q": "وش الفرق بين الفضية والذهبية؟", "a": "الذهبية تشمل اثني عشر عنصرًا مقابل أحد عشر للفضية وهي التجهيز الأكمل. الفضية بـ4,799 هي الخيار الأوسط، والذهبية بـ5,999 هي الأشمل." },

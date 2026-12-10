@@ -306,8 +306,8 @@ export default function App() {
       {view === 'tasks' && <Tasks role={role} />}
       {view === 'inventory' && <Inventory role={role} />}
       {view === 'alerts' && <Alerts onOpenEvent={openEvent} />}
-      {view === 'team' && <Team role={role} />}
-      {view === 'leave' && <Leave role={role} />}
+      {view === 'team' && <Team role={role} staffName={staffName} />}
+      {view === 'leave' && <Leave role={role} staffName={staffName} />}
       {view === 'theweek' && <TheWeek />}
       {view === 'reports' && <Reports />}
       {view === 'kpis' && <Performance role={role} onOpenEvent={openEvent} />}

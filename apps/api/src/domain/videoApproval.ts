@@ -62,7 +62,7 @@ export async function sendPendingVideos(): Promise<number> {
     // Video refused (file too big…): the link as text, then the staff template.
     if (!ok && open) ok = (await sendWhatsAppText({ to: OWNER_PHONE, body: `${caption}\n\n▶️ ${v.url}`, fromStaff: true }).catch(() => ({ ok: false }))).ok;
     if (!ok) ok = !!(await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', fromStaff: true,
-      params: ['Sheem', `Video ${v.id} ready 🎬`, `"${v.title.replace(/\s+/g, ' ')}" is waiting for your approval: ${v.url}`] }).catch(() => null))?.ok;
+      params: ['شيم', `🎬 فيديو ${v.id} جاهز`, `«${v.title.replace(/\s+/g, ' ')}» ينتظر موافقتج: ${v.url}`] /* audit 11 Dec: Arabic only */ }).catch(() => null))?.ok;
     if (ok) { await pool.query(`UPDATE ai_video_approvals SET sent_at = now() WHERE id = $1`, [v.id]); n++; }
   }
   return n;
