@@ -6,8 +6,7 @@
  * they can never end up in a WhatsApp message.
  */
 import { pool } from '../db/pool.js';
-
-const SECRET = /(password|passwd|token|secret|api_?key|refresh|private_key|hash|otp|session)/i;
+import { SECRET_COLUMN as SECRET, secretGuard } from './sqlSecretGuard.js';
 
 let schemaCache: { at: number; text: string } | null = null;
 
@@ -34,7 +33,11 @@ export async function runReadOnlySql(sql: string): Promise<string> {
   try {
     await c.query('BEGIN TRANSACTION READ ONLY');
     await c.query(`SET LOCAL statement_timeout = '8s'`);
-    const r = await c.query(`SELECT * FROM (${s}) q LIMIT 200`);
+    const q = `SELECT * FROM (${s}) q LIMIT 200`;
+    // Audit 11 Dec: text matching missed row_to_json(t) etc. — check the real plan first.
+    const bad = await secretGuard(c, q);
+    if (bad) { await c.query('ROLLBACK'); return `ERROR: ${bad} (passwords, tokens and keys are never available)`; }
+    const r = await c.query(q);
     await c.query('ROLLBACK');
     const rows = r.rows.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => !SECRET.test(k))));
     return JSON.stringify({ rows: rows.length, data: rows });

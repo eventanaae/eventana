@@ -487,6 +487,7 @@ export const api = {
     form.append('timestamp', String(s.timestamp));
     form.append('signature', s.signature);
     form.append('folder', s.folder);
+    if (s.allowedFormats) form.append('allowed_formats', s.allowedFormats); // signed (audit 11 Dec)
     const res = await fetch(s.uploadUrl, { method: 'POST', body: form });
     const j = await res.json();
     if (!res.ok) throw new Error(j?.error?.message ?? 'Upload failed');
@@ -502,6 +503,7 @@ export const api = {
     form.append('timestamp', String(s.timestamp));
     form.append('signature', s.signature);
     form.append('folder', s.folder);
+    if (s.allowedFormats) form.append('allowed_formats', s.allowedFormats); // signed (audit 11 Dec)
     const res = await fetch(s.uploadUrl, { method: 'POST', body: form });
     const j = await res.json();
     if (!res.ok) throw new Error(j?.error?.message ?? 'Upload failed');

@@ -1498,7 +1498,7 @@ export async function publicRoutes(app: FastifyInstance) {
    */
   app.post('/api/customers/uploads/sign', async (_request, reply) => {
     if (!uploadsEnabled()) return reply.status(503).send({ error: 'uploads_unavailable' });
-    const signed = signUpload('eventana/themes');
+    const signed = signUpload('eventana/themes', { imagesOnly: true }); // audit 11 Dec: photos only
     if (!signed) return reply.status(503).send({ error: 'uploads_unavailable' });
     return signed;
   });
