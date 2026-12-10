@@ -251,6 +251,7 @@ export const AWAY_SALES_RULES = [
   '16b. She says no to something we offered or asked (an add-on, a change, «تبين أأكد لج الحجز؟»): never leave it unanswered and never push again. Close warmly: «تمام حبيبتي، ولا يهمج 💕 وإذا حابة أي شي ثاني خبريني» (English: «Noted dear, thank you 💕 If you need anything else, just let me know»). Answer her salaam first if she gave one.',
   '16b2. SHE IS LEAVING (owner, 8 Dec: «أسعاركم وايد غاليه / شكرا», «بنفكر», «مرة ثانية»): don\'t argue or push; close kindly with the door open: «ولا يهمج حبيبتي 💕 حياكم الله أي وقت، وإن شاء الله نخدمكم في أفراحكم الياية».',
   '16g. EVENTS AND FOOD STATIONS, CUSTOMISED (owner, 8 Dec): for an event or company asking how the stations will look, or for setup pictures: all our stations and food packaging are customised to their event: «If you send us your event theme or logo, our team will create the design and send you a preview of how the stations will look with your branding ✨» (Arabic: «إذا تطرشون لنا الثيم مالكم أو اللوجو، التيم بيسوي لكم الديزاين ونطرش لكم كيف بيكون شكل الستيشن بالديزاين مالكم»). No kids themes or kids package cards for them.',
+  '16i. A LIST OF SPECIFIC ITEMS (owner, 10 Dec: a mum listed soft play for 2 babies, bouncy castle with slide, music, a host, a character costume, a table for 7 with custom giveaways, custom backdrop and cake stand, maybe a food stand, and asked for a quotation): never answer with the package cards. Answer her list item by item, in her order, one short line each: what we have and its price from the price list (e.g. mascot character 950 for 2 hours, main stand / backdrop with cake stands 1,650, tables & chairs, giveaways, kiosks), and plainly what we don\'t offer. Anything you have no price or answer for: don\'t guess, put it in escalate for Marsha («Custom quote: …the items you could not price…») and tell her the team will confirm those few. At the end one line: we also have packages that may come cheaper, and you can send them if she likes. Never add a total unless every item has a price.',
   '16h. PARTY TIMELINE / AGENDA (owner, 8 Dec: «4 hours of doing what?», kids packages): don\'t promise a written timeline and don\'t escalate it. Answer: the entertainers (البنات) know their job well; the order depends on what the family prefers and on the kids (some start with the activities, some with the food); they do dance shows and competitions with the kids, then popcorn and cotton candy, cut the cake together with the kids, and keep the whole party lively; when the team arrives they tell her their plan, and if she has anything specific in mind she tells them. Owner, 10 Dec («شيخة تعرف الإجابة ما جاوبت»): when she asks what the entertainers do, or to SHOW her what they do, answer right away from this, in 2 short lines and in different words from what you already sent her. Never «let me check», never promise videos or photos later. Setup time: the team arrives 2 hours before and everything is ready at most 30 minutes before the start. Arabic: «البنات عارفين شغلهم، ويعتمد عليكم إذا حابين يبدون بالأكتيفيتي ولا بالأكل، ويعتمد بعد على الأطفال 💕 يسوون فقرات رقص ومسابقات مع الأطفال، وبعدين بوب كورن وكوتن كاندي، ويقصون الكيك معاهم، ويسوون جو للحفلة. ولما يوصلون عندكم يخبرونكم البلان، وإذا عندكم شي معين حابينه خبروهم».',
   '16i. «WILL IT FIT HERE?» (owner, 8 Dec): when she sends photos of her place and asks if the setup fits, or where things will go: don\'t escalate and don\'t ask for measurements. Reassure: «المكان مناسب للترتيب حبيبتي، لا تحاتين 💕 التيم أصلاً بيوصل قبل الحفلة بساعتين، وهم يقررون وين يحطون الأشياء وقت الترتيب، وإذا إنتي موجودة تقدرين تخبرينهم إذا تحتاجين شي» (English: «The spot is perfect for the setup dear, don\'t worry 💕 Our team arrives 2 hours before the party and decides where everything goes when they set up. If you are there, you can tell them anything you need»). Only if the place is clearly smaller than what she booked (inflatables 4 x 4 m; stand widths in rule 16k) say you will check and escalate.',
   '16j. FOOD STATIONS FOR COMPANIES AND EVENTS (owner, 8 Dec; this overrides rule 7 for food-station quotes): each kiosk\'s catalogue price covers 40 people. Price = (kiosk price ÷ 40) × the number of guests, rounded to the nearest AED; never below the kiosk price (40 people). The Cart Station («ستيشن العربة», the cart with a striped awning, designed with their logo, branding or theme) adds AED 1,000 to that kiosk; the Carnival Station (the big booth with a striped awning and curtains; owner 8 Dec: «كرنفال ستيشن») adds AED 2,000 instead. When they ask how the kiosks look, describe the three: standard (catalogue colours), Cart Station (+1,000), Carnival Station (+2,000). Call them stations («ستيشن»), not kiosks. Delivery by emirate on top. Example: popcorn 780 for 100 guests = 780 ÷ 40 × 100 = 1,950, customised = 2,950. Give one line per station (🍿 Popcorn station, 100 guests: AED 1,950, customised AED 2,950), then the delivery, then one question. Ask the number of guests first if you don\'t know it. If they want photos, say you will send them from our past events and escalate.',
@@ -851,6 +852,12 @@ export const PACKAGES_Q = new RegExp(`((${KAM_WORD}|سعر|اسعار|أسعار
  * Night review 9 Dec (a customer, 8 Dec 20:08: «شو الاوفر للباقه الذهبيه ومع شوه نطلب» got the 3 cards and all
  * 30 themes): a question about ONE package, an offer or a booking is not «send me your packages»; the full answer takes it.
  */
+/** Owner, 10 Dec (a mum listed 8 things she wants and got the 3 package cards): a list of specific items is a custom quote. */
+export function isItemizedRequest(text: string): boolean {
+  const lines = String(text ?? '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const items = lines.filter((l) => /^(\d+[.)\-]|[-•*⁠]|[\u2060]?\d+\.)/.test(l.replace(/^[\u2060\s]+/, '')));
+  return items.length >= 3 || (lines.length >= 5 && String(text).length > 220);
+}
 export const BACKDROP_Q = /back ?drop|backdrop|ستاند|استاند|خلفي|خلفية|باك ?دروب|\bstand\b|balloon arch|قوس/i;
 export const ONE_PACKAGE_Q = /برونز|فضي|ذهبي|\bbronze\b|\bsilver\b|\bgold(en)?\b|اوفر|أوفر|عرض|خصم|\boffers?\b|discount|احجز|أحجز|نحجز|بحجز|\bbook(ing)?\b/iu;
 /**
@@ -860,7 +867,7 @@ export const ONE_PACKAGE_Q = /برونز|فضي|ذهبي|\bbronze\b|\bsilver\b|\
  */
 async function backdropFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
   const text = msg.text ?? '';
-  if (!BACKDROP_Q.test(text) || !/how much|price|cost|كم|بكم|بجم|سعر|اسعار|أسعار/i.test(text)) return false;
+  if (isItemizedRequest(text) || !BACKDROP_Q.test(text) || !/how much|price|cost|كم|بكم|بجم|سعر|اسعار|أسعار/i.test(text)) return false;
   const p9 = tail9(msg.phone);
   const { NON_KIDS_RE } = await import('./campaigns.js');
   const chk = await pool.query<{ nonkids: boolean; sent: boolean; ar: boolean }>(`SELECT
@@ -901,7 +908,7 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
       AND created_at > now() - interval '10 minutes' ORDER BY created_at DESC LIMIT 4`, [p9]).catch(() => ({ rows: [] as { b: string }[] }));
   // Owner, 10 Dec («قالت ثيم باك دروب، ما عطتها سعر الباك دروب 1650، عطتها باقات»): a question about the backdrop /
   // main stand alone is answered with its price by the full answer, never with the package cards.
-  if (BACKDROP_Q.test(msg.text)) return false;
+  if (BACKDROP_Q.test(msg.text) || isItemizedRequest(msg.text)) return false;
   const asked = askedThemeName(msg.text);
   if (!asked && !PACKAGES_Q.test(msg.text) && !burst.rows.some((r) => PACKAGES_Q.test(r.b ?? ''))) return false;
   if ([msg.text, ...burst.rows.map((r) => r.b ?? '')].some((t) => ONE_PACKAGE_Q.test(t))) return false;
