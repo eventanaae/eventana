@@ -16,6 +16,10 @@ let ready = false;
 async function ensure(): Promise<void> {
   if (ready) return;
   await pool.query(`ALTER TABLE ai_suppliers ADD COLUMN IF NOT EXISTS brief TEXT`).catch(() => {});
+  // Owner, 10 Dec (Amer Center was asked «best price for 380 AED», a price another centre gave): a brief written for
+  // one supplier stays with that supplier; only a brief for the whole request is shared.
+  await pool.query(`ALTER TABLE ai_suppliers ADD COLUMN IF NOT EXISTS brief_private BOOLEAN NOT NULL DEFAULT false`).catch(() => {});
+  await pool.query(`UPDATE ai_suppliers SET brief_private = true WHERE brief ILIKE '%quoted 380 AED%' AND NOT brief_private`).catch(() => {});
   await pool.query(`ALTER TABLE ai_suppliers ADD COLUMN IF NOT EXISTS line TEXT`).catch(() => {});
   await pool.query(`ALTER TABLE ai_suppliers ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ`).catch(() => {});
   // Owner, 8 Dec («ما ابغى ال 3D… خلا تنسى هذا الموضوع»): the 3D printer request is closed.
@@ -40,11 +44,11 @@ export async function supplierAutoOn(): Promise<boolean> {
 export async function setBrief(brief: string, opts: { phones?: string[]; needLike?: string }): Promise<number> {
   await ensure();
   if (opts.phones?.length) {
-    const r = await pool.query(`UPDATE ai_suppliers SET brief = $1 WHERE right(phone, 9) = ANY($2::text[])`, [brief, opts.phones.map((p) => digits(p).slice(-9))]);
+    const r = await pool.query(`UPDATE ai_suppliers SET brief = $1, brief_private = true WHERE right(phone, 9) = ANY($2::text[])`, [brief, opts.phones.map((p) => digits(p).slice(-9))]);
     return r.rowCount ?? 0;
   }
   if (opts.needLike) {
-    const r = await pool.query(`UPDATE ai_suppliers SET brief = $1 WHERE need ILIKE $2`, [brief, `%${opts.needLike}%`]);
+    const r = await pool.query(`UPDATE ai_suppliers SET brief = $1, brief_private = false WHERE need ILIKE $2`, [brief, `%${opts.needLike}%`]);
     return r.rowCount ?? 0;
   }
   return 0;
@@ -71,7 +75,7 @@ export async function decideSupplierReply(name: string, need: string, brief: str
     '- If they ask something the brief does not answer (our exact address, a budget, a quantity not given, a decision), say politely you will confirm and get back to them, and put the exact question in ask_marsha.',
     '- Delivery address (owner, 8 Dec): Eventana Events, Al Barsha 2, Street 9B, Dubai. Ask if they deliver there; if they ask our location, give this address.',
     '- Your goal: is it available, how much, and do they deliver to our address. Owner, 8 Dec: ask only «how much», never ask about VAT. Ask for whatever is still missing, one short message.',
-    '- Owner, 9 Dec («تقول له كم آخر، عطنا برايس زين»): when they give a price, ask ONCE politely for their best final price ("What is your best final price?" / «كم آخر سعر؟ عطنا سعر زين»). If they already gave a best/final price, do not ask again.',
+    '- Owner, 9 Dec («تقول له كم آخر، عطنا برايس زين»): when THIS supplier writes a price in THE CHAT below, ask ONCE politely for their best final price (never name a price they did not write in this chat) ("What is your best final price?" / «كم آخر سعر؟ عطنا سعر زين»). If they already gave a best/final price, do not ask again.',
     '- Never confirm an order, never agree to pay, never send money details. If they push to order, say Marsha will confirm.',
     '- ONLY what the request asks for (owner, 8 Dec: «ما أبغي نيو ماشين»). For spare parts: never ask about, or for the price of, a new, compatible or replacement machine. If they say the parts are not available or offer a new machine instead, thank them warmly in one line, say we only need the spare parts, and set status not_available.',
     '- Do not reply to automatic greetings/bot messages with more than one short line; if their message needs no answer (just "ok", "thanks", a bot welcome that already got an answer), leave reply empty.',
@@ -141,7 +145,7 @@ export async function handleSupplierMessage(phone: string, name: string, opts: {
     const staff = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone, 9) = $1 AND direction = 'out' AND sent_by = 'staff' AND created_at > now() - interval '30 minutes' LIMIT 1`, [k]);
     if (staff.rowCount) return;
     // Suppliers sent later from the queue share the brief of the same request.
-    const brief = row.brief ?? (await pool.query<{ brief: string }>(`SELECT brief FROM ai_suppliers WHERE need = $1 AND brief IS NOT NULL LIMIT 1`, [row.need])).rows[0]?.brief ?? '';
+    const brief = row.brief ?? (await pool.query<{ brief: string }>(`SELECT brief FROM ai_suppliers WHERE need = $1 AND brief IS NOT NULL AND NOT brief_private LIMIT 1`, [row.need])).rows[0]?.brief ?? '';
     // Owner, 7 Dec: «نحن أصلاً ما نستخدم رقم النوتيفيكيشن». A supplier who answered on the system number gets ONE
     // message asking them to continue on 0777, so the owner and Marsha see the chat on the company phone.
     if (row.line !== '0777') {
@@ -278,7 +282,7 @@ export async function sweepSupplierFollowUps(now = new Date()): Promise<number> 
   const d360 = await import('../integrations/d360.js');
   if (!(await d360.supplier0777Ready().catch(() => false))) return 0;
   const rows = await pool.query<{ phone: string; name: string; need: string; brief: string | null; photos: string[]; out777: Date | null; lastOut: Date | null; lastIn: Date | null; in777: Date | null; fups: number; lastFup: Date | null; status: string | null }>(`
-    SELECT s.phone, s.name, s.need, COALESCE(s.brief, (SELECT b.brief FROM ai_suppliers b WHERE b.need = s.need AND b.brief IS NOT NULL LIMIT 1)) AS brief,
+    SELECT s.phone, s.name, s.need, COALESCE(s.brief, (SELECT b.brief FROM ai_suppliers b WHERE b.need = s.need AND b.brief IS NOT NULL AND NOT b.brief_private LIMIT 1)) AS brief,
       COALESCE((SELECT array_agg(DISTINCT x) FROM ai_suppliers b, jsonb_array_elements_text(b.pending_photos) x WHERE b.need = s.need), '{}') AS photos,
       (SELECT max(created_at) FROM whatsapp_messages w WHERE right(w.phone,9) = right(s.phone,9) AND w.direction = 'out' AND w.line = '0777') AS "out777",
       (SELECT max(created_at) FROM whatsapp_messages w WHERE right(w.phone,9) = right(s.phone,9) AND w.direction = 'out') AS "lastOut",
