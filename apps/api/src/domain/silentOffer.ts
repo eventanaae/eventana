@@ -105,23 +105,28 @@ const CLOSING = /^\s*(شكرا|شكراً|مشكور[ةه]?|مشكورين|تس�
 /** «تمام» / "ok" ends the chat only when it was not a yes to our question. */
 const OK_WORD = /^\s*(تمام|اوك|أوك|اوكي|ok|okay|اوكيه)[\s!.\p{Extended_Pictographic}]*$/iu;
 const PROMISE = /(بشيك|بنشيك|بتأكد|بتاكد|بأكد|باكد|بنأكد|بناكد|أتأكد|اتأكد|اتاكد|برد عليج|بنرد عليج|بخبرج|بنخبرج|برجع لج|بنرجع لج|أرجع لج|ارجع لج|أرجع أتأكد|بطرش لج|أطرش لج|بنطرش لج|بيتواصل|بيردون|let me check|will check|will confirm|will send|get back to you|let you know|confirm with the team|check with the team)/i;
+const OUTSIDE_FREE_DELIVERY = /العين|al[\s-]?ain|ابوظبي|أبوظبي|ابو ظبي|أبو ظبي|abu[\s-]?dhabi|الغربية|رأس الخيمة|راس الخيمة|ras al[\s-]?khaimah|الفجيرة|fujairah|أم القيوين|ام القيوين|umm al[\s-]?quwain/i;
 const COMPANY_NAME = /\b(llc|l\.l\.c|fzco|fze|fz-llc|trading|group|services|company|co\.|est\.?|establishment|hotel|mall|school|catering|events?|management|solutions|technical|contracting)\b|شركة|مؤسسة|مدرسة/i;
 
 /**
  * Her language (night review 9 Dec): Arabic when she wrote Arabic letters. When she wrote no words at all
  * (only photos, a location, a hidden ad message), her WhatsApp name decides («Hi حمدالل…» went out in English, 8 Dec).
  */
-export function offerLang(wroteArabic: boolean, ins: string[], profileName: string): 'ar' | 'en' {
+export function offerLang(wroteArabic: boolean, ins: string[], profileName: string, ourLastArabic: boolean | null = null): 'ar' | 'en' {
   if (wroteArabic) return 'ar';
   const words = ins.map((b) => String(b ?? '').replace(/\[[^\]]*\]|🎤\s*Voice note:|📍\s*Location pin:?|https?:\/\/\S+/gi, ' ')).join(' ');
   if (/[a-z]{2,}/i.test(words)) return 'en';
+  // Audit 11 Dec (…1117 «Hi Noni» in English after a whole chat of our Arabic): with no words from her, the language we
+  // already talk to her in comes before her WhatsApp name.
+  if (ourLastArabic !== null) return ourLastArabic ? 'ar' : 'en';
   return /[ء-ي]/.test(profileName) ? 'ar' : 'en';
 }
 
 export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9: string; name: string; lang: 'ar' | 'en'; lastIn: string; pkg: keyof typeof PACKAGE_OFFER | 'other' | null }>> {
   const { NON_KIDS_RE } = await import('./campaigns.js');
   await ensure();
-  const r = await pool.query<{ phone: string; p9: string; last_in_body: string | null; last_in_at: string; last_dir: string; last_body: string | null; prev_out: string | null; lead_name: string | null; ar: boolean; ins: string[] | null }>(`
+  await (await import('./promiseFollowup.js')).ensurePromiseTable();
+  const r = await pool.query<{ phone: string; p9: string; last_in_body: string | null; last_in_at: string; last_dir: string; last_body: string | null; ar_out: boolean | null; prev_out: string | null; lead_name: string | null; ar: boolean; ins: string[] | null }>(`
     WITH m AS (
       SELECT right(regexp_replace(phone,'\\D','','g'),9) p9, phone, direction, body, created_at
         FROM whatsapp_messages WHERE line = '0777' AND created_at > now() - interval '3 days'),
@@ -129,12 +134,17 @@ export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9
     la AS (SELECT DISTINCT ON (p9) p9, direction last_dir, body last_body FROM m
             WHERE COALESCE(body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(body,'') NOT ILIKE '%welcome to eventana%' ORDER BY p9, created_at DESC)
     SELECT li.phone, li.p9, li.last_in_body, li.last_in_at, la.last_dir, la.last_body,
+           (SELECT o.body ~ '[\\u0621-\\u064A]' FROM m o WHERE o.p9 = li.p9 AND o.direction = 'out' AND COALESCE(o.body,'') NOT IN ('', '[photo]')
+               AND COALESCE(o.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(o.body,'') NOT ILIKE '%welcome to eventana%' ORDER BY o.created_at DESC LIMIT 1) ar_out,
            (SELECT body FROM m o WHERE o.p9 = li.p9 AND o.direction = 'out' AND o.created_at < li.last_in_at ORDER BY o.created_at DESC LIMIT 1) prev_out,
            (SELECT name FROM whatsapp_leads w WHERE right(w.phone,9) = li.p9 ORDER BY updated_at DESC NULLS LAST LIMIT 1) lead_name,
            EXISTS (SELECT 1 FROM m x WHERE x.p9 = li.p9 AND x.direction = 'in' AND x.body ~ '[\\u0621-\\u064A]') ar,
            (SELECT array_agg(COALESCE(body,'') ORDER BY created_at) FROM whatsapp_messages y WHERE right(regexp_replace(y.phone,'\\D','','g'),9) = li.p9 AND y.direction = 'in' AND y.created_at > now() - interval '30 days') ins
       FROM li JOIN la ON la.p9 = li.p9
      WHERE li.last_in_at BETWEEN now() - interval '23 hours 30 minutes' AND now() - interval '20 hours'
+       -- Audit 11 Dec (…7889 «تمام بأكد عليج» got the offer next morning): never on top of HER open promise.
+       AND NOT EXISTS (SELECT 1 FROM ai_promise_followups p WHERE right(regexp_replace(p.phone,'\\D','','g'),9) = li.p9
+                         AND p.status IN ('pending','sent') AND p.said_at > now() - interval '7 days')
        AND li.phone ~ '^9715'
        AND NOT EXISTS (SELECT 1 FROM ai_silent_offers s WHERE s.phone9 = li.p9)
        -- Sheikha escalated her last message to the team: she is waiting for our answer.
@@ -165,8 +175,11 @@ export async function silentOfferCandidates(): Promise<Array<{ phone: string; p9
     // Our last word was a promise («بشيك وبرد عليج»): she is waiting for us, not silent. No offer on top of an open promise.
     if (x.last_dir === 'out' && PROMISE.test(String(x.last_body ?? ''))) continue;
     if (COMPANY_NAME.test(String(x.lead_name ?? ''))) continue;
+    // Audit 11 Dec (…1640 «نحن العين» got «التوصيل مجاني لدبي والشارقة وعجمان»): the offer's free delivery is for those
+    // three emirates only, so a customer who said she is elsewhere doesn't get it.
+    if ((x.ins ?? []).some((b) => OUTSIDE_FREE_DELIVERY.test(String(b ?? '')))) continue;
     const name = (await import('../util/customerName.js')).customerFirstName(x.lead_name);
-    out.push({ phone: x.phone.replace(/\D/g, ''), p9: x.p9, name, lang: offerLang(x.ar, x.ins ?? [], x.lead_name ?? ''), lastIn: x.last_in_at, pkg: askedPackage(x.ins ?? []) });
+    out.push({ phone: x.phone.replace(/\D/g, ''), p9: x.p9, name, lang: offerLang(x.ar, x.ins ?? [], x.lead_name ?? '', x.ar_out), lastIn: x.last_in_at, pkg: askedPackage(x.ins ?? []) });
   }
   return out;
 }

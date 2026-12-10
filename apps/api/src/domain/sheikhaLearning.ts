@@ -181,6 +181,8 @@ export async function sweepLearning(): Promise<void> {
   if (!r.ok) {
     const next = await learnFailed(day).catch(() => 'give_up' as const);
     console.error(`[sheikha-learning] failed (${next === 'retry_later' ? 'next try in 1 hour' : 'no more tries today'}):`, r.error);
+    // Audit 11 Dec (failed every try on 9 and 10 Dec, nobody knew): the last failed try of the day tells the owner once.
+    if (next === 'give_up') { const { queueOwnerDigest } = await import('./ownerTasks.js'); await queueOwnerDigest('تعلم شيخة وقف اليوم', `ما قدرت شيخة تتعلم من محادثات الأسبوع (٣ محاولات). السبب: ${String(r.error ?? 'غير معروف').slice(0, 300)}`).catch(() => {}); }
     return;
   }
   const days = await conversionByDay(9);

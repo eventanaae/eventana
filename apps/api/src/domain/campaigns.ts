@@ -43,7 +43,12 @@ export async function campaignAudience(template: string): Promise<Array<{ phone:
     booked AS (
       SELECT right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) p9 FROM customers c
        WHERE EXISTS (SELECT 1 FROM events e WHERE e.customer_id = c.id)
-          OR EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id AND o.status IN ('paid','partially_refunded','processing'))),
+          OR EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id AND o.status IN ('paid','partially_refunded','processing'))
+      -- Audit 11 Dec (…3007, confirmed 2 Dec, got the 5 Dec offer): booked/confirmed WhatsApp leads and booked
+      -- customers' backup phones are booked too, as in silentOffer and offerBlast.
+      UNION SELECT right(regexp_replace(COALESCE(c.backup_phone,''),'\\D','','g'),9) FROM customers c
+       WHERE COALESCE(c.backup_phone,'') <> '' AND EXISTS (SELECT 1 FROM events e WHERE e.customer_id = c.id)
+      UNION SELECT right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) FROM whatsapp_leads WHERE status IN ('booked','confirmed')),
     internal AS (
       SELECT right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) p9 FROM (
         SELECT phone FROM team_members UNION ALL SELECT phone FROM part_timers UNION ALL SELECT phone FROM drivers UNION ALL SELECT phone FROM suppliers) x
@@ -107,9 +112,9 @@ async function sendBatch(c: { template: string; text_ar: string; text_en: string
   const { d360Key } = await import('../integrations/d360.js');
   const k = await d360Key();
   for (const r of aud) {
-    // Stop 30 minutes before the offer ends, and never after 22:30 Dubai.
+    // Stop 30 minutes before the offer ends, and never from 22:00 Dubai (audit 11 Dec: the customer limit is 10 PM, not 10:30).
     const d = new Date(Date.now() + 4 * 3600 * 1000);
-    if (Date.now() > c.ends_at.getTime() - 30 * 60 * 1000 || d.getUTCHours() * 60 + d.getUTCMinutes() >= 22 * 60 + 30 || d.getUTCHours() < 10) break;
+    if (Date.now() > c.ends_at.getTime() - 30 * 60 * 1000 || d.getUTCHours() * 60 + d.getUTCMinutes() >= 22 * 60 || d.getUTCHours() < 10) break;
     const lang = (langs.includes(r.lang) ? r.lang : langs.includes('ar') ? 'ar' : 'en') as 'ar' | 'en';
     const claim = await pool.query(`INSERT INTO ai_campaign_sends (campaign, phone9, phone, lang, status) VALUES ($1,$2,$3,$4,'sending') ON CONFLICT DO NOTHING RETURNING phone9`, [c.template, r.p9, r.phone, lang]);
     if (!claim.rowCount) continue;
@@ -158,9 +163,14 @@ export async function sweepCampaigns(): Promise<void> {
 
 /** Sweep: campaign replies nobody answered within 15 minutes → one short list to Marsha (each reply once). */
 export async function sweepCampaignReplies(): Promise<void> {
+  // Audit 11 Dec (briefs to Marsha at 11:40 PM–1:35 AM, …8884 reported 4 times): only 10:00–22:59 Dubai, never on
+  // her day off, both checked BEFORE anything is marked as reported; one report per customer per campaign.
+  const d = new Date(Date.now() + 4 * 3600 * 1000);
+  if (d.getUTCHours() < 10 || d.getUTCHours() >= 23) return;
+  if ((await (await import('./staffDays.js')).marshaOff()).off) return;
   await ensure();
-  const r = await pool.query<{ phone: string; p9: string; last: string; msg_id: string }>(`
-    SELECT DISTINCT ON (right(w.phone,9)) w.phone, right(w.phone,9) p9, left(regexp_replace(COALESCE(w.body,''),'\\s+',' ','g'), 60) last, w.wa_message_id msg_id
+  const r = await pool.query<{ phone: string; p9: string; last: string; msg_id: string; campaign: string }>(`
+    SELECT DISTINCT ON (right(w.phone,9)) w.phone, right(w.phone,9) p9, left(regexp_replace(COALESCE(w.body,''),'\\s+',' ','g'), 60) last, w.wa_message_id msg_id, s.campaign
       FROM whatsapp_messages w JOIN ai_campaign_sends s ON s.phone9 = right(w.phone,9) AND s.status = 'sent' AND w.created_at > s.sent_at
      WHERE w.direction = 'in' AND w.line = '0777' AND s.sent_at > now() - interval '3 days'
        AND w.created_at < now() - interval '15 minutes' AND w.created_at > now() - interval '1 day'
@@ -169,14 +179,14 @@ export async function sweepCampaignReplies(): Promise<void> {
      ORDER BY right(w.phone,9), w.created_at DESC`);
   const fresh = [];
   for (const x of r.rows) {
-    const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`campaign_reply_${x.msg_id}`]);
+    const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`campaign_reply_${x.campaign}_${x.p9}`]);
     if (once.rowCount) fresh.push(x);
   }
   if (!fresh.length) return;
-  if ((await (await import('./staffDays.js')).marshaOff()).off) return;
   const { tapNumber, sendBrief } = await import('./sheikha.js');
   const lines = fresh.slice(0, 8).map((x) => `• ${tapNumber(x.phone)}: "${x.last || 'photo / voice'}"`);
-  await sendBrief(`🎁 ${fresh.length} replied to the offer and are still waiting:\n${lines.join('\n')}\nThe offer ends tonight, please answer them 🙏`, 'Offer replies waiting');
+  // Audit 11 Dec: the text said «The offer ends tonight» whatever ends_at was; the line is dropped.
+  await sendBrief(`🎁 ${fresh.length} replied to the offer and are still waiting:\n${lines.join('\n')}\nPlease answer them 🙏`, 'Offer replies waiting');
 }
 
 /** Results for Shamma / the owner. */

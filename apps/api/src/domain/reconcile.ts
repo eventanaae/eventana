@@ -34,7 +34,8 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
 
   // Lapsed holds are released first, so a chase that ends in a late
   // success sees the true availability picture.
-  report.expiredHolds = await expireStaleHolds(pool);
+  // Audit 11 Dec: guarded like every later step, so one failing query never stops the customer and staff sends below.
+  report.expiredHolds = await expireStaleHolds(pool).catch((err) => { console.error('[reconcile] expire holds failed:', err); return 0; });
 
   // Free promo-code reservations left by ABANDONED checkouts (never paid), so a
   // single-use / win-back code a customer reserved but didn't pay for becomes
@@ -200,7 +201,7 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
       ORDER BY o.updated_at ASC
       LIMIT 100`,
     [stuckSince],
-  );
+  ).catch((err) => { console.error('[reconcile] stuck-payment query failed:', err); return { rows: [] as any[] }; });
 
   for (const row of rows) {
     report.chased += 1;

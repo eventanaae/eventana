@@ -24,6 +24,8 @@ describe('silent offer', () => {
     const promised = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
     const dateFull = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
     const yesToQuestion = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
+    const alAin = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
+    const herPromise = `9715${Math.floor(10000000 + Math.random() * 8e7)}`;
     await chat(quiet, [['in', 'كم سعر الباقات؟', 21], ['out', 'هذي الباقات يا قلبي', 20.9]]);
     await chat(thanks, [['in', 'كم الباقة الذهبية', 22], ['out', '5,999 درهم', 21.9], ['in', 'شكرا', 21]]);
     await chat(unanswered, [['in', 'متوفر يوم 12؟', 21]]);
@@ -33,6 +35,11 @@ describe('silent offer', () => {
     await chat(promised, [['in', 'تقدرون تسوون عربة سندريلا؟', 21], ['out', 'بشيك لج مع التيم وبرد عليج', 20.9]]);
     await chat(dateFull, [['in', 'متوفر يوم 12؟', 21], ['out', 'للأسف التاريخ فل حبيبتي، بس خليني أرجع أتأكد لج', 20.9]]);
     await chat(yesToQuestion, [['in', 'كم الذهبية', 22], ['out', '5,999 درهم، أطرش لج لينك تأكيد الحجز؟', 21.9], ['in', 'تمام', 21]]);
+    // Audit 11 Dec: outside the free-delivery emirates, and her own open promise.
+    await chat(alAin, [['in', 'وين موقعكم نحن العين', 21], ['out', 'Al Ain- 530', 20.9]]);
+    await chat(herPromise, [['in', 'كم السعر', 22], ['out', '3,499 درهم', 21.9], ['in', 'شكرا', 21]]);
+    await (await import('../src/domain/promiseFollowup.js')).ensurePromiseTable();
+    await pool.query(`INSERT INTO ai_promise_followups (msg_id, phone, promise, said_at, due_at) VALUES ($1, $2, 'بأكد عليج', now() - interval '21 hours', now() + interval '1 day')`, [`t-pr-${herPromise}`, herPromise]);
     await pool.query(`INSERT INTO whatsapp_leads (phone, name, status) VALUES ($1, 'Fatima Ali', 'new'), ($2, 'ABC Trading LLC', 'new')`, [quiet, company]).catch(() => {});
     const list = await silentOfferCandidates();
     const ids = list.map((c) => c.phone);
@@ -45,6 +52,8 @@ describe('silent offer', () => {
     expect(ids).not.toContain(promised);
     expect(ids).not.toContain(dateFull);
     expect(ids).not.toContain(yesToQuestion);
+    expect(ids).not.toContain(alAin);
+    expect(ids).not.toContain(herPromise);
     expect(list.find((c) => c.phone === quiet)?.name).toBe('Fatima');
     expect(silentOfferText('ar', '')).toContain('هلا يا قلبي');
     expect(silentOfferText('ar', 'فاطمة')).toContain('3,499');

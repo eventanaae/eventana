@@ -137,7 +137,8 @@ export async function sweepNightlyReview(): Promise<void> {
   const key = `sheikha_review_${d.toISOString().slice(0, 10)}`;
   const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [key]).catch(() => ({ rowCount: 0 }));
   if (!once.rowCount) return;
-  const r = await reviewDay();
+  // Audit 11 Dec (10 Dec review lost): a throw (AI or a restart) is a failed try like any other, so the key is released.
+  const r = await reviewDay().catch((e) => ({ ok: false, text: '', error: (e as Error).message } as Awaited<ReturnType<typeof reviewDay>>));
   if (!r.ok || !r.text) {
     console.error('[sheikha-review] skipped:', r.error);
     // Try again on a later sweep tonight, at most 3 times.
@@ -146,5 +147,7 @@ export async function sweepNightlyReview(): Promise<void> {
     return;
   }
   const { sendToSheem } = await import('./sheikhaCustomer.js');
-  await sendToSheem(r.text).catch(() => false);
+  // Audit 11 Dec: a send that didn't go (late, or WhatsApp refused) goes to her morning digest instead of being lost.
+  const sent = await sendToSheem(r.text).catch(() => false);
+  if (!sent) { const { queueOwnerDigest } = await import('./ownerTasks.js'); await queueOwnerDigest('📚 دروس شيخة', r.text).catch(() => {}); }
 }

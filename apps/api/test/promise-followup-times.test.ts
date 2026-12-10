@@ -26,3 +26,21 @@ describe('promise follow-up timing (owner, 10 Dec)', () => {
     expect(hours(promiseDue('بعد ساعتين', at))).toBeCloseTo(130 / 60);
   });
 });
+
+describe('promise words are whole words (audit 11 Dec)', () => {
+  it('parts of other words and one-line questions are not promises', async () => {
+    const { isPromise } = await import('../src/domain/promiseFollowup.js');
+    expect(isPromise('الطاولة، مال الطعام، والتجهيزات الطاولة بتكون من ضمن الباكدج أو لا.')).toBe(false);
+    expect(isPromise('بشوفكم بالحفلة')).toBe(false);
+    expect(isPromise('بفكرة الثيم حلوة')).toBe(false);
+    expect(isPromise('بحجز التاريخ؟')).toBe(false);
+    expect(isPromise('اليوم بكمل الدفع وباكد لك')).toBe(true);
+    expect(isPromise('تمام بأكد عليج ان شاء الله')).toBe(true);
+    expect(isPromise('بطرشلج الموقع بعدين')).toBe(true);
+    expect(isPromise("ok I'll pay tonight")).toBe(true);
+  });
+  it('a price in our message is not an info sheet or link', () => {
+    expect(SHEET_OR_LINK_RE.test('حبيبتي المجموع لازم يكون 3,399 درهم بدون أي رسوم 💕 خليني أشوف وبرد عليج')).toBe(false);
+    expect(SHEET_OR_LINK_RE.test('https://pay.ziina.com/x')).toBe(true);
+  });
+});
