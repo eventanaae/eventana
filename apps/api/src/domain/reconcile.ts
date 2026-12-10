@@ -494,6 +494,8 @@ export async function runSheikhaSweeps(
   const list: Array<[string, () => Promise<unknown>]> = steps ?? [
     ['sheikha-reminders', async () => (await import('./sheikha.js')).sweepSheikhaReminders()],
     ['designs-brief', async () => (await import('./sheikha.js')).sweepDesignsBrief()],
+    // Audit 11 Dec: briefs held overnight (staff hours 10:00–23:00) go out at 10:00.
+    ['night-briefs', async () => (await import('./sheikha.js')).sweepNightBriefs()],
     ['tomorrow-brief', async () => (await import('./sheikha.js')).sweepTomorrowBrief()],
     ['two-day-check', async () => (await import('./sheikha.js')).sweepTwoDayCheck()],
     // Owner, 30 Nov: «وقف هالمسجات من شيخه احسها ازعاج». The waiting-customers list to Marsha is off.

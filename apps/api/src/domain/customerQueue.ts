@@ -7,10 +7,10 @@ import { pool } from '../db/pool.js';
  */
 const dubai = (d = new Date()) => new Date(d.getTime() + 4 * 3600 * 1000);
 
-/** Too late or too early to message customers (Dubai 22:00–09:00). */
+/** Too late or too early to message customers (Dubai 22:00–09:30; audit 11 Dec: the owner's window opens at 9:30 AM). */
 export function quietHours(now = new Date()): boolean {
-  const h = dubai(now).getUTCHours();
-  return h < 9 || h >= 22;
+  const d = dubai(now), h = d.getUTCHours();
+  return h * 60 + d.getUTCMinutes() < 9 * 60 + 30 || h >= 22;
 }
 
 /** Next 10:00 Dubai time. */

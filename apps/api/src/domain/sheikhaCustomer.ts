@@ -959,6 +959,8 @@ export const PACKAGES_Q = new RegExp(`((${KAM_WORD}|سعر|اسعار|أسعار
 /** Owner, 10 Dec (a mum listed 8 things she wants and got the 3 package cards): a list of specific items is a custom quote. */
 /** The escalation is about making her booking / payment link (Tabby, Tamara, confirmation link). */
 export const LINK_NEEDED_RE = /(لينك|رابط|link|تابي|tabby|تمارا|tamara|يسوي لها|نسويه|payment link)/i;
+/** Audit 11 Dec (3 «make her link now» alerts for a customer who had already paid): she says she paid → a payment check, not a link. */
+export const PAID_ALREADY_RE = /(دفعت|دفعنا|حولت|حوّلت|وصل الدفع|وصلكم|سكرين|screenshot|already paid|she paid|has paid|paid already|transferred)/i;
 
 export function isItemizedRequest(text: string): boolean {
   const lines = String(text ?? '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
@@ -1689,12 +1691,23 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       // payment link we can't make ourselves goes to MARSHA right away, in English, with the items and the total, so the
       // customer can book fast. Never a question to Sheem.
       const sh = await import('./sheikha.js');
+      const paid = PAID_ALREADY_RE.test(escalate);
+      // Audit 11 Dec: the same customer is not alerted again within 30 minutes (Marsha got 3 in 6 minutes).
+      const p9 = String(msg.phone).replace(/\D/g, '').slice(-9);
+      const recent = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'out' AND right(phone, 9) = '564500777'
+          AND created_at > now() - interval '30 minutes' AND (body LIKE '🔗%' OR body LIKE '💳%') AND regexp_replace(body, '\D', '', 'g') LIKE '%' || $1 || '%' LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
       const { generateText } = await import('../integrations/anthropic.js');
-      const en = (await generateText({ priority: 'essential', maxTokens: 400, timeoutMs: 30000,
-        system: "Rewrite this note for Marsha (Operations Manager, reads English only) as a short WhatsApp request asking her to make the customer's booking/payment link NOW. Plain English, one fact per line, each line starting with a fitting emoji: what the customer wants (items with their AED prices), the date and emirate if given, the delivery, a «💰 Total: AED …» line (add the prices up), and how she pays (Tabby / Tamara / card) with any Tabby number. Last line: «Send me the link here and I'll pass it to her.» No greeting, no Arabic.",
+      const en = recent.rowCount ? '' : (await generateText({ priority: 'essential', maxTokens: 400, timeoutMs: 30000,
+        system: paid
+          ? "Rewrite this note for Marsha (Operations Manager, reads English only) as a short WhatsApp request asking her to check whether the customer's payment came in (Ziina / bank / Tabby). Plain English, one fact per line, each line starting with a fitting emoji: what she says she paid (amount, how), for what, and the date if given. No greeting, no Arabic."
+          : "Rewrite this note for Marsha (Operations Manager, reads English only) as a short WhatsApp request asking her to make the customer's booking/payment link NOW. Plain English, one fact per line, each line starting with a fitting emoji: what the customer wants (items with their AED prices), the date and emirate if given, the delivery, a «💰 Total: AED …» line (add the prices up), and how she pays (Tabby / Tamara / card) with any Tabby number. Last line: «Send me the link here and I'll pass it to her.» No greeting, no Arabic.",
         prompt: escalate }).catch(() => null))?.trim() ?? '';
-      const body = `🔗 Please make her link now so she can book quickly 🙏\n👤 ${sh.tapNumber(String(msg.phone))}\n${en && !/[\u0600-\u06FF]/.test(en) ? en : escalate}`;
-      const told = await sh.sendBrief(body, 'Link needed now 🔗').catch(() => false);
+      // Audit 11 Dec: Marsha reads English only, so never the raw Arabic note: a fixed English line instead.
+      const fallback = paid ? '🔸 She says she has paid; her message is in her 0777 chat' : '🔸 She wants to pay by Tabby / Tamara; the details are in her 0777 chat';
+      const body = paid
+        ? `💳 She says she paid, please check it came in 🙏\n👤 ${sh.tapNumber(String(msg.phone))}\n${en && !/[\u0600-\u06FF]/.test(en) ? en : fallback}`
+        : `🔗 Please make her link now so she can book quickly 🙏\n👤 ${sh.tapNumber(String(msg.phone))}\n${en && !/[\u0600-\u06FF]/.test(en) ? en : fallback}`;
+      const told = recent.rowCount ? true : await sh.sendBrief(body, paid ? 'Payment to check 💳' : 'Link needed now 🔗').catch(() => false);
       if (!told) await (await import('./sheemQuestions.js')).askSheem(String(msg.phone), msg.text, escalate).catch((e) => console.error('[sheikha-customer] ask Sheem failed:', (e as Error).message));
     } else if (escalate) {
       // Owner, 8 Dec: «أي شيء ما عرفت ترد عليه تكتب لي أنا… تقول إن الكاستمر سألتني كذا… شو أرد»: to Sheem,

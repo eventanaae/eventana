@@ -18,16 +18,31 @@ export async function deleteReceiptByNumber(number: unknown, reason = 'Deleted b
     const oid = e.rows[0]?.order_id ?? rc.order_id;
     const paidOnline = oid ? (await pool.query(`SELECT 1 FROM payments WHERE order_id = $1 AND status IN ('paid','captured') LIMIT 1`, [oid])).rowCount : 0;
     if (paidOnline) return `⚠️ Receipt ${num} has an online payment on its party, so I didn't delete it.`;
-    await pool.query(`UPDATE events SET cancelled_at = now(), phase = 'Cancelled', cancellation_reason = $2 WHERE id = $1 AND cancelled_at IS NULL`, [ev, reason.slice(0, 200)]);
+    // Audit 11 Dec: the party is marked cancelled first (the receipt delete refuses a live party), but its reminders,
+    // stock holds and order are only touched once the receipt is really gone. If the delete fails, the party is put
+    // back exactly as it was, so Marsha's «wasn't deleted» is true and the team still turns up.
+    const prev = await pool.query<{ phase: string | null; cancellation_reason: string | null }>(
+      `SELECT phase, cancellation_reason FROM events WHERE id = $1 AND cancelled_at IS NULL`, [ev]);
+    const changed = (await pool.query(`UPDATE events SET cancelled_at = now(), phase = 'Cancelled', cancellation_reason = $2 WHERE id = $1 AND cancelled_at IS NULL`, [ev, reason.slice(0, 200)])).rowCount ?? 0;
+    const { deleteReceipt } = await import('./finance.js');
+    try { await deleteReceipt(Number(rc.id)); }
+    catch (e) {
+      if (changed && prev.rows[0]) {
+        await pool.query(`UPDATE events SET cancelled_at = NULL, phase = $2, cancellation_reason = $3 WHERE id = $1`,
+          [ev, prev.rows[0].phase, prev.rows[0].cancellation_reason]).catch(() => {});
+      }
+      return `⚠️ Receipt ${num} wasn't deleted (${(e as Error).message}); its party is left as it was.`;
+    }
     await pool.query(`UPDATE notifications SET cancelled_at = now() WHERE event_id = $1 AND sent_at IS NULL AND cancelled_at IS NULL`, [ev]).catch(() => {});
     if (oid) {
       await pool.query(`UPDATE notifications SET cancelled_at = now() WHERE payload->>'orderId' = $1 AND sent_at IS NULL AND cancelled_at IS NULL`, [oid]).catch(() => {});
       await pool.query(`DELETE FROM inventory_holds WHERE order_id = $1`, [oid]).catch(() => {});
       await pool.query(`UPDATE orders SET status = 'cancelled', updated_at = now() WHERE id = $1`, [oid]).catch(() => {});
     }
+  } else {
+    const { deleteReceipt } = await import('./finance.js');
+    try { await deleteReceipt(Number(rc.id)); }
+    catch (e) { return `⚠️ Receipt ${num} wasn't deleted (${(e as Error).message}).`; }
   }
-  const { deleteReceipt } = await import('./finance.js');
-  try { await deleteReceipt(Number(rc.id)); }
-  catch (e) { return `⚠️ Receipt ${num} wasn't deleted (${(e as Error).message}).`; }
   return `🗑️ Receipt ${num} (${rc.customer_name}, AED ${(Number(rc.total_fils) / 100).toLocaleString('en-US')}) deleted${ev ? `, and its party ${ev} removed from the schedule (no refund, nothing sent to the customer)` : ''}.`;
 }
