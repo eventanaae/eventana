@@ -58,7 +58,8 @@ export const ONSITE_LEADERS = ['Jane', 'Dindo'];
 // this list who is actually assigned to the event. Marsha leads remotely;
 // everyone above her is on-site. (Shan, the driver, was #1 but left 2 Oct 2026,
 // so Jane is now the top on-site leader.)
-export const LEADER_PRIORITY = ['Jane', 'Dindo', 'Diana', 'Gloria', 'Marsha'];
+// Audit 11 Dec: Diana is shop only (owner, 1 Dec), so she is never picked as leader.
+export const LEADER_PRIORITY = ['Jane', 'Dindo', 'Gloria', 'Marsha'];
 const firstNameLc = (n: string | null | undefined) => (n ?? '').trim().split(/\s+/)[0].toLowerCase();
 
 /**

@@ -343,12 +343,14 @@ export async function listInvoices() {
 }
 
 export async function setInvoiceStatus(id: number, status: string) {
-  // Marking paid/unpaid also settles the paid amount so Cash + A/R stay right.
+  // Marking paid settles the paid amount so Cash + A/R stay right.
   const { rows } = await pool.query(
     `UPDATE finance_invoices
         SET status = $2,
-            paid_at = CASE WHEN $2 = 'paid' THEN now() ELSE NULL END,
-            amount_paid_fils = CASE WHEN $2 = 'paid' THEN total_fils ELSE 0 END,
+            paid_at = CASE WHEN $2 = 'paid' THEN now() ELSE paid_at END,
+            -- Audit 11 Dec: only 'paid' changes the money; draft/sent/viewed keep what was already
+            -- collected (a part-paid invoice set to 'sent' lost its AED 3,000). Use setInvoicePaidAmount to change it.
+            amount_paid_fils = CASE WHEN $2 = 'paid' THEN total_fils ELSE amount_paid_fils END,
             remind_daily = CASE WHEN $2 = 'paid' THEN FALSE ELSE remind_daily END
       WHERE id = $1 RETURNING *`,
     [id, status],
@@ -381,7 +383,10 @@ export async function setInvoiceReminder(id: number, on: boolean) {
   return rows[0] ? decorateInvoice(rows[0]) : null;
 }
 
-function decorateInvoice(r: any) {
+/** Days to pay an invoice that has no due date (audit 11 Dec). */
+export const INVOICE_DEFAULT_TERM_DAYS = 7;
+
+export function decorateInvoice(r: any) {
   const total = Number(r.total_fils);
   const paid = Math.max(0, Number(r.amount_paid_fils ?? 0));
   const balance = Math.max(0, total - paid);
@@ -396,7 +401,10 @@ function decorateInvoice(r: any) {
   // Overdue if past due date and not fully paid. Dubai "today" (UTC+4).
   const today = new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 10);
   let status = r.status as string;
-  const due = ymd(r.due_date);
+  // Audit 11 Dec: an invoice with no due date (#1642, AED 40,000 since July) was never late.
+  // With no due date, it is due INVOICE_DEFAULT_TERM_DAYS after the issue date.
+  const issued = ymd(r.issue_date);
+  const due = ymd(r.due_date) ?? (issued ? new Date(Date.parse(issued) + INVOICE_DEFAULT_TERM_DAYS * 86_400_000).toISOString().slice(0, 10) : null);
   if (balance <= 0) status = 'paid';
   else if (due && due < today) status = 'overdue';
   else if (paid > 0) status = 'partial'; // part-paid but not yet overdue
@@ -626,6 +634,10 @@ export async function backfillMissingSales(): Promise<{ posted: number; consider
         AND o.source IS DISTINCT FROM 'quickbooks_import'
         -- The owner deleted this order's receipt on purpose — never re-post it.
         AND NOT EXISTS (SELECT 1 FROM app_kv k WHERE k.k = 'receipt_deleted:' || o.id)
+        -- Audit 11 Dec: the money already went back at the provider (order still says
+        -- 'paid', e.g. EVT-ORD-000029) — posting it would count refunded money as a sale.
+        AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id
+              AND (p.status = 'refunded' OR (p.captured_fils > 0 AND p.refunded_fils >= p.captured_fils)))
         AND NOT EXISTS (SELECT 1 FROM finance_receipts r WHERE r.order_id = o.id)
         -- Same money already on the books through the order's EVENT (a receipt
         -- linked by event_id, e.g. an imported or converted booking) — skip.
