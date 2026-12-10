@@ -6,11 +6,11 @@
  */
 import { pool } from '../db/pool.js';
 
-export const PROMISE_RE = /(بكمل|بدفع|بادفع|أدفع|ادفع الحين|بحول|بحوّل|بسدد|بطرش|برسل|بأرسل|بارسل|باكد|بأكد|أأكد|اأكد|بأكدلك|باكدلك|بخبرج|بخبرك|برد عليج|برد عليك|ارد عليج|ارد عليك|أرد عليج|أرد عليك|برجع لج|برجع لك|ارجع لج|ارجع لك|بعبي|بعبيها|الاسبوع الياي|الأسبوع الياي|الاسبوع الجاي|الأسبوع الجاي|بشوف وارد|بكلمكم|بفكر وارد|will (pay|send|transfer|confirm|book|let you know|get back)|i'?ll (pay|send|transfer|confirm|book|let you know|get back)|going to (pay|send|book))/i;
+export const PROMISE_RE = /(بكمل|بدفع|بادفع|أدفع|ادفع الحين|بحول|بحوّل|بسدد|بطرش|برسل|بأرسل|بارسل|باكد|بأكد|أأكد|اأكد|بأكدلك|باكدلك|بخبرج|بخبرك|برد عليج|برد عليك|ارد عليج|ارد عليك|أرد عليج|أرد عليك|برجع لج|برجع لك|ارجع لج|ارجع لك|بعبي|بعبيها|الاسبوع الياي|الأسبوع الياي|الاسبوع الجاي|الأسبوع الجاي|بشوف وارد|بكلمكم|بفكر وارد|بشوف|بجوف|بفكر|بنفكر|بنشوف|بنتواصل|بتواصل|بحجز|بنحجز|بنأكد|بنكمل|بخبركم|let you know|get back|will (pay|send|transfer|confirm|book|review|check)|i'?ll (pay|send|transfer|confirm|book|review|check|think)|going to (pay|send|book)|will think|think about it|discuss (it )?with)/i;
 
 /** Owner, 10 Dec: we sent her the info sheet or the link and she answered «حاضر / تمام / اوكي»: that means she will fill it. */
-export const ACK_RE = /^\s*(حاضر|حاضرين|تمام|تمام قلبي|تمام حبيبتي|اوكي|أوكي|اوك|ok|okay|okey|sure|ان شاء الله|إن شاء الله|انشالله|ابشري|ابشر|زين)\s*[.!🤍❤️💕🌸👍🏻]*\s*$/i;
-export const SHEET_OR_LINK_RE = /عشان نثبت لج الحجز|ممكن تعبين|We will need the below|need the below informations|Your Name:|الاسم الثنائي|pay\.ziina\.com|\?offer=|eventanauae\.com|checkout/i;
+export const ACK_RE = /^\s*(حاضر|حاضرين|تمام|تمام قلبي|تمام حبيبتي|اوكي|أوكي|اوك|ok|okay|okey|sure|ان شاء الله|إن شاء الله|انشالله|ابشري|ابشر|زين|اوكيه|ok dear|okay dear|sure dear|yes|ايه|اي|هيه)\s*[.!🤍❤️💕🌸👍🏻]*\s*$/i;
+export const SHEET_OR_LINK_RE = /عشان نثبت لج الحجز|ممكن تعبين|We will need the below|need the below informations|Your Name:|الاسم الثنائي|pay\.ziina\.com|\?offer=|eventanauae\.com|checkout|درهم|AED|باقة|package|عرض|offer/i;
 
 function dubai(d: Date) { return new Date(d.getTime() + 4 * 3600 * 1000); }
 function fromDubai(y: number, m: number, day: number, h: number, min = 0) { return new Date(Date.UTC(y, m, day, h - 4, min)); }
