@@ -941,6 +941,13 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const r = await pool.query(`UPDATE ai_customer_queue SET status = 'cancelled' WHERE id = $1 AND status = 'pending'`, [id]);
     return { ok: (r.rowCount ?? 0) > 0 };
   });
+  // Owner, 10 Dec: the same invoice actions Sheikha has (invoice_paid, invoice_unpaid, update_invoice, delete_invoice, create_invoice).
+  app.post('/api/team/invoice-action', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const line = await (await import('../domain/sheikhaInvoices.js')).invoiceAction(request.body ?? {});
+    return { ok: line.startsWith('✅') || line.startsWith('🗑️'), result: line };
+  });
   // Owner, 10 Dec: a refund waiting for money in Ziina; Marsha is reminded when a customer pays through Ziina.
   app.post('/api/team/ziina-refund-pending', async (request, reply) => {
     const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
