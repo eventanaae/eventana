@@ -24,9 +24,9 @@ import { config } from '../config.js';
 import { checkCalendarConnection } from '../integrations/googleCalendar.js';
 import { verifyUnsub } from '../domain/marketing.js';
 import { loadConfig } from '../domain/settings.js';
-import { CheckoutError, PROMO_FULL_PAYMENT_ONLY, isBnplProvider, createSessionForOrder, previewCheckoutTotal, previewQuote, startCheckout, startShopCheckout, syncInvoicePayBalance } from '../domain/checkout.js';
+import { CheckoutError, PROMO_FULL_PAYMENT_ONLY, PROMO_OFFER_HAS_DISCOUNT, isBnplProvider, createSessionForOrder, previewCheckoutTotal, previewQuote, startCheckout, startShopCheckout, syncInvoicePayBalance } from '../domain/checkout.js';
 import { resolveStaffCode } from '../domain/staffReferral.js';
-import { getOffer } from '../domain/offers.js';
+import { getOffer, offerHasDiscount } from '../domain/offers.js';
 import { orderViewTokenValid } from '../domain/orders.js';
 import { toValidCustomerPhone, titleCaseName } from '../domain/maintenance.js';
 import { processDelivery } from '../domain/webhooks.js';
@@ -1272,15 +1272,18 @@ export async function publicRoutes(app: FastifyInstance) {
     }).catch(() => null);
   };
 
+  const blankToUndef = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
   app.post('/api/customers/register', async (request, reply) => {
     const schema = z.object({
       name: z.string().trim().min(2).max(120),
       email: z.string().trim().email(),
       phone: z.string().trim().min(6).max(30),
-      backupPhone: z.string().trim().min(6).max(30).optional(),
+      // The checkout form sends an empty backup phone / DOB when left blank:
+      // treat "" as "not given" instead of refusing the whole registration.
+      backupPhone: z.preprocess(blankToUndef, z.string().trim().min(6).max(30).optional()),
       password: z.string().min(6).max(200),
-      referralCode: z.string().trim().max(40).optional(),
-      dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      referralCode: z.preprocess(blankToUndef, z.string().trim().max(40).optional()),
+      dateOfBirth: z.preprocess(blankToUndef, z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()),
       // Ad attribution the app captured on landing (fbc/fbp/utm…), passed through
       // so the CompleteRegistration reported to Meta is credited to the right ad.
       attribution: z.record(z.string()).optional(),
@@ -1465,6 +1468,10 @@ export async function publicRoutes(app: FastifyInstance) {
       }).catch(() => null);
     }
     if (!parsed.data.code) return { ok: true, final };
+    // A manual-order link that already carries a team discount: no codes on top.
+    if (parsed.data.offerToken && (await offerHasDiscount(parsed.data.offerToken).catch(() => false))) {
+      return { ok: false, reason: PROMO_OFFER_HAS_DISCOUNT, final };
+    }
     // Codes apply to full payment only (owner rule 19 Nov): with Tabby / Tamara selected the code is refused.
     if (isBnplProvider(parsed.data.provider) && !(await resolveStaffCode(pool, parsed.data.code).catch(() => null))) {
       return { ok: false, reason: PROMO_FULL_PAYMENT_ONLY, fullPaymentOnly: true, final };
