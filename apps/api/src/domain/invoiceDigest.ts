@@ -51,7 +51,8 @@ export async function sweepInvoiceDigest(now = new Date()): Promise<boolean> {
   const r = await pool.query<{ number: string; customer: string; balance: string; due: string | null; days_late: number | null }>(
     `SELECT number, customer_name AS customer, (total_fils - amount_paid_fils) / 100.0 AS balance,
             to_char(due_date, 'DD Mon') AS due,
-            CASE WHEN due_date IS NULL THEN NULL ELSE ((now() AT TIME ZONE 'Asia/Dubai')::date - due_date)::int END AS days_late
+            -- Audit 11 Dec: no due date → due 7 days after the issue date (INVOICE_DEFAULT_TERM_DAYS), so it can be late.
+            ((now() AT TIME ZONE 'Asia/Dubai')::date - COALESCE(due_date, issue_date + 7))::int AS days_late
        FROM finance_invoices WHERE total_fils > amount_paid_fils AND COALESCE(status, '') NOT IN ('void', 'cancelled')
       ORDER BY due_date NULLS LAST, number`);
   const day = new Date(now.getTime() + 4 * 3600 * 1000).toISOString().slice(0, 10);

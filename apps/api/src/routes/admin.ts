@@ -3327,6 +3327,8 @@ const ITEMS_REQUIRED = {
       note: z.string().max(500).nullable().optional(),
       lineItems: lineItemSchema.optional(),
       charges: chargesSchema.optional(),
+      // Audit 11 Dec: approve even though the same amount was entered by hand that day (a second purchase).
+      allowDuplicate: z.boolean().optional(),
     });
     const parsed = schema.safeParse(request.body ?? {});
     if (!parsed.success) return reply.status(400).send({ error: 'invalid_request', details: parsed.error.flatten() });

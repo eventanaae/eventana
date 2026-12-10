@@ -861,7 +861,7 @@ export async function listBankTransactions(status?: string): Promise<BankTxRow[]
  */
 export async function approveBankTransaction(
   id: string,
-  opts: { category?: string; vendor?: string | null; receiptUrl?: string | null; spentOn?: string | null; description?: string | null; paymentMethod?: string | null; amountFils?: number | null; note?: string | null; lineItems?: Array<{ name: string; qty: number; unitFils?: number | null }>; charges?: { vatFils: number; deliveryFils: number; discountFils: number; otherFils: number } },
+  opts: { allowDuplicate?: boolean; category?: string; vendor?: string | null; receiptUrl?: string | null; spentOn?: string | null; description?: string | null; paymentMethod?: string | null; amountFils?: number | null; note?: string | null; lineItems?: Array<{ name: string; qty: number; unitFils?: number | null }>; charges?: { vatFils: number; deliveryFils: number; discountFils: number; otherFils: number } },
   actor: string,
 ): Promise<{ ok: boolean; reason?: string; expenseId?: string }> {
   // EX3: claim + post atomically. Without a lock, two concurrent approvals both
@@ -883,6 +883,22 @@ export async function approveBankTransaction(
     // couldn't be read). A non-positive amount must never post as an expense.
     const amountFils = Math.round(Number(opts.amountFils ?? tx.amount_fils) || 0);
     if (amountFils <= 0) return { ok: false, reason: 'amount_required' };
+
+    // Audit 11 Dec: the duplicate check ran only when the row came in, so an older pending row
+    // (bank #228, AED 185, 17 Oct) was approved on top of the same purchase already entered by hand.
+    // Check again now: the same amount entered by hand (not from the bank) within a day is refused,
+    // unless the approver confirms it is a second purchase (allowDuplicate).
+    if (!opts.allowDuplicate) {
+      const day = opts.spentOn ?? tx.posted_on ?? null;
+      const dup = await db.query<{ id: string }>(
+        `SELECT id FROM expenses
+          WHERE amount_fils = $1 AND COALESCE(source,'manual') <> 'bank'
+            AND spent_on BETWEEN (COALESCE($2::date, (now() AT TIME ZONE 'Asia/Dubai')::date) - 1)
+                             AND (COALESCE($2::date, (now() AT TIME ZONE 'Asia/Dubai')::date) + 1)
+          ORDER BY id LIMIT 1`,
+        [amountFils, day]);
+      if (dup.rows[0]) return { ok: false, reason: `duplicate_of_expense_${dup.rows[0].id}` };
+    }
 
     const isSettlement = tx.source === 'tabby' || tx.source === 'tamara';
     const isAnthropic = tx.source === 'anthropic' || String(tx.merchant ?? '').toLowerCase() === 'anthropic';
