@@ -294,6 +294,7 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
   // customer birthdays are collected; auto-sent, once per customer per year.
   await sweepCustomerBirthdays().catch((err) => console.error('[birthday] sweep failed:', err));
   await import('./ziinaRefundReminder.js').then((m) => m.sweepZiinaRefundReminder()).catch((err) => console.error('[ziina-refund] sweep failed:', err));
+  await import('./sheikhaCustomer.js').then((m) => m.sweepPausedHuman()).catch((err) => console.error('[sheikha-customer] resume sweep failed:', err));
   await import('./promiseFollowup.js').then((m) => m.sweepPromiseFollowups()).catch((err) => console.error('[promise-followup] sweep failed:', err));
 
   // Marketing calendar: auto-prepare a DRAFT campaign for each upcoming occasion
