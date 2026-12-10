@@ -187,9 +187,14 @@ function saveShopCart(c: Record<string, number>): void {
  *  on the Dubai calendar (UTC+4), not the device/UTC date, so late-night and
  *  early-morning visitors don't get an off-by-one day. */
 function defaultDate(): string {
+  // Owner, 10 Dec (Khawla's 3,399 offer showed «Fees 899.75»): the default used to be the coming Saturday, which is
+  // inside the urgent-booking week, so every new visitor saw the 25% rush fee until she changed the date.
+  // Now the first Saturday at least 8 days away.
   const today = dubaiToday();
   const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
-  return dubaiToday((6 - dow + 7) % 7 || 7);
+  let days = (6 - dow + 7) % 7 || 7;
+  while (days < 8) days += 7;
+  return dubaiToday(days);
 }
 
 /**
