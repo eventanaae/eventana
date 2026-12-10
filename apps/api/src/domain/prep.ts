@@ -165,7 +165,8 @@ function packageKeyOf(name?: string | null): string | null {
 function classifyLabel(label: string, serviceIds: Set<string>, categories: Set<string>): number {
   const n = (label ?? '').toLowerCase();
   let inflatable = 0;
-  if (/popcorn/.test(n)) serviceIds.add('popcorn');
+  // Owner, 10 Dec: Movie Night comes with popcorn (popcorn stickers + popcorn prep).
+  if (/popcorn|movie/.test(n)) serviceIds.add('popcorn');
   if (/cotton/.test(n)) serviceIds.add('cotton');
   if (/face\s*paint/.test(n)) serviceIds.add('facepaint');
   if (/foam/.test(n)) serviceIds.add('foam');
@@ -280,6 +281,7 @@ export async function generatePrepTasks(eventId: string): Promise<{ eventId: str
     if (/new\s*theme/i.test(String(row.label ?? ''))) newThemeLine = true;
   }
 
+  if (/movie/i.test(String(ev.package_name ?? ''))) serviceIds.add('popcorn');
   const ctx: Ctx = {
     packageKey,
     isDesignPackage: !!packageKey,
