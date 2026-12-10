@@ -626,6 +626,15 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return setSheikhaOwns(String(b.phone ?? ''), b.days === undefined ? 30 : Number(b.days));
   });
 
+  // Owner, 10 Dec: the owner's instruction to Sheikha for one customer ({phone, note, waiveNewTheme}).
+  app.post('/api/team/sheikha-note', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { phone?: unknown; note?: unknown; waiveNewTheme?: unknown };
+    const { setOwnerNote } = await import('../domain/sheikhaCustomer.js');
+    return setOwnerNote(String(b.phone ?? ''), String(b.note ?? ''), b.waiveNewTheme === true);
+  });
+
   app.post('/api/team/booking/create', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });

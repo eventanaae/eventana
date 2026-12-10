@@ -26,6 +26,8 @@ async function ensure(): Promise<void> {
     created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_customer_owned (
     tail TEXT PRIMARY KEY, until TIMESTAMPTZ NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_customer_owner_notes (
+    tail TEXT PRIMARY KEY, note TEXT NOT NULL, waive_new_theme BOOLEAN NOT NULL DEFAULT false, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   ready = true;
 }
 
@@ -41,6 +43,21 @@ export async function setSheikhaOwns(phone: string, days: number): Promise<{ ok:
   const r = await pool.query<{ until: string }>(`INSERT INTO ai_customer_owned (tail, until) VALUES ($1, now() + ($2 || ' days')::interval)
       ON CONFLICT (tail) DO UPDATE SET until = EXCLUDED.until RETURNING until`, [t, String(Math.min(days, 90))]);
   return { ok: true, until: r.rows[0]?.until };
+}
+/** Owner, 10 Dec: the owner's own instruction for one customer's chat (and whether she waived the new-theme fee). */
+export async function setOwnerNote(phone: string, note: string, waiveNewTheme: boolean): Promise<{ ok: boolean }> {
+  await ensure();
+  const t = String(phone ?? '').replace(/\D/g, '').slice(-9);
+  if (t.length !== 9) return { ok: false };
+  await pool.query(`INSERT INTO ai_customer_owner_notes (tail, note, waive_new_theme) VALUES ($1,$2,$3)
+      ON CONFLICT (tail) DO UPDATE SET note = EXCLUDED.note, waive_new_theme = EXCLUDED.waive_new_theme, updated_at = now()`, [t, note.slice(0, 2000), waiveNewTheme]);
+  return { ok: true };
+}
+export async function ownerNoteFor(phone: string): Promise<{ note: string; waiveNewTheme: boolean }> {
+  await ensure().catch(() => {});
+  const r = await pool.query<{ note: string; w: boolean }>(`SELECT note, waive_new_theme w FROM ai_customer_owner_notes
+      WHERE tail = right(regexp_replace($1,'\D','','g'), 9) AND updated_at > now() - interval '30 days'`, [String(phone ?? '')]).catch(() => ({ rows: [] as { note: string; w: boolean }[] }));
+  return { note: r.rows[0]?.note ?? '', waiveNewTheme: r.rows[0]?.w === true };
 }
 export async function sheikhaOwns(phone: string): Promise<boolean> {
   const r = await pool.query(`SELECT 1 FROM ai_customer_owned WHERE tail = right($1, 9) AND until > now()`, [String(phone ?? '').replace(/\D/g, '')])
@@ -563,6 +580,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       'HOW OUR TEAM (MARSHA) REALLY ANSWERED THIS KIND OF QUESTION (chats that ended in a booking first, then the most recent; ⏎ = her next message, [photo] = she sent a photo). Copy her warmth and phrasing only. Never copy from these examples: prices, deposits, discounts, «ردي علينا هني», «لينك الدفع», Arabic digits, 24-hour times, or sending a link before she says she wants to book. The owner\'s rules later in this prompt win.',
       await marshaExamples(text, phone), '',
       // Audit 8 Dec: no other customer's data in a customer's answer (lookups() was built for Marsha): only this customer's own bookings.
+      (await ownerNoteFor(phone)).note ? `THE OWNER'S INSTRUCTIONS FOR THIS CUSTOMER (owner rules for this chat, they win over everything else):\n${(await ownerNoteFor(phone)).note}\n` : '',
       'EVENTANA OPS GUIDE:', OPS_GUIDE, '', await ownBookings(phone), '',
       'DATABASE TABLES:', await dbSchema().catch(() => ''), '',
       'THIS CUSTOMER\'S CHAT (oldest first):', await chatHistory(phone), '',
@@ -605,6 +623,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
             newTheme: { type: 'string', description: 'Name of a theme that is not in the themes table (adds the AED 800 new-theme fee); leave themeId empty then' },
             emirate: { type: 'string', description: 'The emirate, as in delivery_zones.emirate (needed for deliveryDiscount)' },
             deliveryDiscount: { type: 'boolean', description: 'True only when she asked for a lower price and agreed to pay the full amount on the link (script step 5)' },
+            waiveNewThemeFee: { type: 'boolean', description: 'True only when THE OWNER\'S INSTRUCTIONS FOR THIS CUSTOMER say the new-theme fee is waived: the 800 becomes a discount' },
             packageOffer: { type: 'boolean', description: 'True when she is booking the package from the package offer we sent her (rule 20b): the system applies the offer price and free delivery' },
             kioskUpgrades: { type: 'object', description: 'Owner, 8 Dec: package kiosks are standard; an upgrade per kiosk she chose: Cart Station on the party theme +AED 1,000 each, Carnival Station (booth) +AED 2,000 each', properties: { customised: { type: 'number' }, booth: { type: 'number' } } },
           }, required: ['celebrationType'] } }] : []),
@@ -763,13 +782,19 @@ export async function offerLinkFor(input: any, phone = ''): Promise<{ link?: str
       const cur = await pool.query<{ price_fils: number }>(`SELECT price_fils FROM packages WHERE id = $1`, [packageId]);
       offerDiscount = Math.max(0, Number(cur.rows[0]?.price_fils ?? po.was) - po.fils); deliveryFils = 0; deliveryNote = 'free delivery (package offer)';
     }
+    // Owner, 10 Dec (+971 54 540 0020): the owner can waive the 800 new-theme fee for one customer, as a discount.
+    let waived = false;
+    if (newTheme && input?.waiveNewThemeFee === true) {
+      if (!phone || !(await ownerNoteFor(phone)).waiveNewTheme) return { error: 'the owner did not waive the new-theme fee for this customer: keep the 800' };
+      offerDiscount += NEW_THEME_FILS; waived = true;
+    }
     // Owner, 9 Dec: a discounted offer (free or cheaper delivery, the package offer) is paid in full through Ziina only.
     const fullPaymentOnly = offerDiscount > 0 || deliveryNote !== '';
     const o = await createOffer({ fullPaymentOnly, celebrationType: celebration, packageId, services, themeId,
       customItems: kioskUpgradeItems(input?.kioskUpgrades), discountFils: offerDiscount, deliveryFils, customThemeFils: newTheme ? NEW_THEME_FILS : (themeId ? THEME_SURCHARGE_FILS[themeId] ?? 0 : 0), refImages: [], createdBy: `Sheikha (covering for Marsha)${newTheme ? `, new theme: ${newTheme}` : ''}` } as any);
     const base = (config.publicAppUrl || '').replace(/\/$/, '');
     return { link: `${base}/?offer=${o.token}`, total: `${o.totalDisplay} (delivery ${o.deliveryAuto ? 'is added on the link from her address' : o.deliveryDisplay})`,
-      items: o.items, ...(newTheme ? { newTheme: `${newTheme}: AED 800 new-theme fee included` } : {}),
+      items: o.items, ...(newTheme ? { newTheme: waived ? `${newTheme}: AED 800 new-theme fee, waived as a discount (total already without it)` : `${newTheme}: AED 800 new-theme fee included` } : {}),
       ...(themeId && THEME_SURCHARGE_FILS[themeId] ? { themeFee: `theme fee AED ${THEME_SURCHARGE_FILS[themeId] / 100} included (big setup)` } : {}), ...(deliveryNote ? { delivery: deliveryNote } : {}), ...(fullPaymentOnly ? { payment: 'full payment only, by card or Apple Pay on the link (Ziina): Tabby and Tamara are not available with this offer' } : {}) };
   } catch (e) { return { error: (e as Error).message }; }
 }
