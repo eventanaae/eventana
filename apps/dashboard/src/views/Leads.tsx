@@ -307,7 +307,7 @@ function AgentControl({
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <input
             value={test}
-            placeholder="e.g. كم سعر باكج ٢٠ طفل؟"
+            placeholder="e.g. كم سعر باكج الميرميد؟"
             onChange={(e) => setTest(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void runTest(); }}
             style={{ flex: 1, minWidth: 200, border: `1px solid ${C.line}`, borderRadius: 10, padding: '9px 12px', fontSize: 12.5, fontWeight: 600, outline: 'none', background: '#fff', color: C.ink }}
@@ -340,7 +340,7 @@ function AgentControl({
           <textarea
             value={knowledge ?? ''}
             onChange={(e) => setKnowledge(e.target.value)}
-            placeholder={'e.g. نوصل قبل الحفلة بساعة نجهّز. التوصيل حسب الإمارة. ما نسوي حجز بدون دفعة.'}
+            placeholder={'e.g. نوصل قبل الحفلة بساعتين ونكون جاهزين قبلها بنص ساعة. التوصيل حسب الإمارة. الدفع كامل وقت الحجز.'}
             rows={5}
             style={{ width: '100%', border: `1px solid ${C.line}`, borderRadius: 12, padding: '10px 12px', fontSize: 12.5, fontWeight: 600, outline: 'none', background: '#fff', color: C.ink, resize: 'vertical', lineHeight: 1.6 }}
           />

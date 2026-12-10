@@ -16,7 +16,7 @@ const weekdayName = (n: number | null | undefined) => (n === null || n === undef
  *     Owner/manager edit it here; a member can ask to move theirs and it comes
  *     back to owner/Marsha for approval.
  */
-export function Leave({ role = 'owner' }: { role?: string }) {
+export function Leave({ role = 'owner', staffName = '' }: { role?: string; staffName?: string }) {
   const [rows, setRows] = useState<any[] | null>(null);   // annual leave_requests
   const [team, setTeam] = useState<any[]>([]);
   const [dayChanges, setDayChanges] = useState<any[]>([]); // weekly day-off change requests
@@ -99,10 +99,15 @@ export function Leave({ role = 'owner' }: { role?: string }) {
                   </div>
                   <div style={{ fontSize: 13, fontWeight: 700, color: C.ink }}>{r.start_date} → {r.end_date}</div>
                   {r.reason && <div style={{ fontSize: 12.5, fontWeight: 600, color: C.muted, marginTop: 2 }}>“{r.reason}”</div>}
+                  {/* Audit 11 Dec: only the owner decides a manager's own leave. */}
+                  {!isOwner && staffName && String(r.member_name ?? '').trim().toLowerCase() === staffName.trim().toLowerCase() ? (
+                    <div style={{ fontSize: 12.5, fontWeight: 700, color: C.muted, marginTop: 11 }}>Waiting for owner</div>
+                  ) : (
                   <div style={{ display: 'flex', gap: 8, marginTop: 11 }}>
                     <Button onClick={() => decideAnnual(r.id, 'approved')} disabled={busy}>{busy ? '…' : 'Approve'}</Button>
                     <Button tone="danger" onClick={() => decideAnnual(r.id, 'rejected')} disabled={busy}>Reject</Button>
                   </div>
+                  )}
                 </div>
               );
             })}

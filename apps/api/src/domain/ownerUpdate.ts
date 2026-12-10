@@ -52,6 +52,35 @@ async function ensureAsks(): Promise<void> {
   asksReady = true;
 }
 
+/**
+ * Audit 11 Dec: the meeting asked the same decision every day in new words (Anthropic credit 6 times, the
+ * hosting outage 5 times), and exact-text dedupe let every copy in. Two asks are on the same topic when they
+ * share at least 3 key words and half of the shorter one's key words.
+ */
+const STOP = new Set(['على', 'عشان', 'علشان', 'ولا', 'اللي', 'هذا', 'هذي', 'هاي', 'تبين', 'نبا', 'نبي', 'نبغى', 'تبغين', 'منج', 'لج', 'عندج',
+  'شيم', 'يحتاج', 'تحتاج', 'قرار', 'قرارج', 'ردج', 'موافقتج', 'لين', 'بعد', 'قبل', 'الحين', 'اليوم', 'باجر', 'كل', 'شو', 'ليش', 'وايد', 'مع', 'عن',
+  'في', 'من', 'الى', 'إلى', 'او', 'أو', 'لو', 'اذا', 'إذا']);
+export function askKeyWords(text: string): Set<string> {
+  const norm = String(text ?? '').toLowerCase()
+    .replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  const out = new Set<string>();
+  for (let w of norm.split(/[^\p{L}\p{N}]+/u)) {
+    if (STOP.has(w)) continue;
+    if (w.startsWith('ال') && w.length > 4) w = w.slice(2);
+    else if (/^(وال|بال|لل)/.test(w) && w.length > 5) w = w.slice(3);
+    else if (/^[وب]/.test(w) && w.length > 4) w = w.slice(1);
+    if (w.length >= 3 && !STOP.has(w)) out.add(w);
+  }
+  return out;
+}
+export function sameAskTopic(a: string, b: string): boolean {
+  const A = askKeyWords(a), B = askKeyWords(b);
+  let shared = 0;
+  for (const w of A) if (B.has(w)) shared++;
+  return shared >= 3 && shared * 2 >= Math.min(A.size, B.size);
+}
+
 /** Register a question the team needs Sheem to answer (deduped per day). */
 export async function addOwnerAsk(question: string, source = 'team'): Promise<void> {
   const q = String(question ?? '').trim();
@@ -60,13 +89,21 @@ export async function addOwnerAsk(question: string, source = 'team'): Promise<vo
   // Same question already open from an earlier day? Keep the old one.
   const dup = await pool.query(`SELECT 1 FROM ai_owner_asks WHERE answered_at IS NULL AND question = $1 LIMIT 1`, [q.slice(0, 400)]);
   if (dup.rowCount) return;
+  // Audit 11 Dec: the meeting's asks are AI-worded. One on the same topic as an open ask, or as one she answered
+  // in the last 24 hours (10 Dec: «موافقة» on #92, then #100 asked her to confirm a minute later), is not added.
+  if (source === 'meeting') {
+    const near = await pool.query<{ question: string }>(`SELECT question FROM ai_owner_asks
+        WHERE answered_at IS NULL OR answered_at > now() - interval '24 hours'`).catch(() => ({ rows: [] as { question: string }[] }));
+    if (near.rows.some((r) => sameAskTopic(r.question, q))) return;
+  }
   await pool.query(`INSERT INTO ai_owner_asks (question, source) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [q.slice(0, 400), source]);
 }
 
 export async function openOwnerAsks(): Promise<Array<{ id: number; question: string }>> {
   await ensureAsks().catch(() => {});
   const r = await pool.query<{ id: number; question: string }>(
-    `SELECT id::int, question FROM ai_owner_asks WHERE answered_at IS NULL AND created_at > now() - interval '7 days' ORDER BY id`).catch(() => ({ rows: [] as { id: number; question: string }[] }));
+    // Audit 11 Dec: an open ask older than 7 days silently dropped out of every view. Open means open.
+    `SELECT id::int, question FROM ai_owner_asks WHERE answered_at IS NULL ORDER BY id`).catch(() => ({ rows: [] as { id: number; question: string }[] }));
   return r.rows;
 }
 
@@ -78,7 +115,15 @@ export async function openOwnerAsks(): Promise<Array<{ id: number; question: str
 export async function listOwnerAsks(open: boolean): Promise<Array<{ id: number; question: string; source: string | null; created_at: string; answered_at: string | null; answer: string | null }>> {
   await ensureAsks().catch(() => {});
   const r = await pool.query(`SELECT id::int, question, source, created_at, answered_at, answer FROM ai_owner_asks
-      WHERE created_at > now() - interval '7 days' ${open ? 'AND answered_at IS NULL' : ''} ORDER BY id`).catch(() => ({ rows: [] as never[] }));
+      WHERE ${open ? 'answered_at IS NULL' : `created_at > now() - interval '7 days'`} ORDER BY id`).catch(() => ({ rows: [] as never[] }));
+  return r.rows;
+}
+
+/** Asks she answered in the last 24 hours (the meeting must not ask them again). */
+export async function recentlyAnsweredAsks(): Promise<Array<{ id: number; question: string; answer: string | null }>> {
+  await ensureAsks().catch(() => {});
+  const r = await pool.query<{ id: number; question: string; answer: string | null }>(`SELECT id::int, question, answer FROM ai_owner_asks
+      WHERE answered_at > now() - interval '24 hours' ORDER BY id`).catch(() => ({ rows: [] as { id: number; question: string; answer: string | null }[] }));
   return r.rows;
 }
 

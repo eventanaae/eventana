@@ -96,7 +96,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
          FROM ai_team_notify_log ORDER BY created_at DESC LIMIT 30`).catch(() => ({ rows: [] }));
     const open = await pool.query(
       `SELECT id, text, marsha_said, to_char(created_at AT TIME ZONE 'Asia/Dubai','YYYY-MM-DD HH24:MI') AS at
-         FROM ai_team_requests WHERE status = 'open' ORDER BY created_at LIMIT 30`).catch(() => ({ rows: [] }));
+         FROM ai_team_requests WHERE status = 'open' ORDER BY created_at DESC LIMIT 100`).catch(() => ({ rows: [] })); // audit 11 Dec: newest first (was the 30 oldest)
     return { fromMarsha: r.rows, sentByTeam: sent.rows, openRequests: open.rows };
   });
 
@@ -646,6 +646,13 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
         WHERE s.id = o.id RETURNING s.id, o.old`, [String(b.service), Math.round(aed * 100)]);
     if (r.rows[0]) { const { loadConfig } = await import('../domain/settings.js'); await loadConfig(pool, { fresh: true }).catch(() => {}); }
     return { ok: Boolean(r.rows[0]), service: r.rows[0]?.id, oldAED: r.rows[0] ? Number(r.rows[0].old) / 100 : null, newAED: aed };
+  });
+
+  // Owner, 11 Dec: pick the Eventana Google listing on the connected account (reviews start flowing).
+  app.post('/api/team/google/pick-location', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    return (await import('../domain/googleReviews.js')).pickEventanaLocation();
   });
 
   app.post('/api/team/booking/create', async (request, reply) => {
@@ -1432,10 +1439,16 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const title = String(b.title ?? '').trim();
     if (!title) return reply.code(400).send({ error: 'title required' });
     const { createTask } = await import('../domain/ownerTasks.js');
-    const task = await createTask({ title, detail: b.detail == null ? null : String(b.detail), source: String(b.source ?? 'chat'),
-      assignee: b.assignee == null ? undefined : String(b.assignee), department: b.department == null ? undefined : String(b.department),
-      dueHours: b.dueHours == null ? undefined : Number(b.dueHours) });
-    return { task };
+    try {
+      const task = await createTask({ title, detail: b.detail == null ? null : String(b.detail), source: String(b.source ?? 'chat'),
+        assignee: b.assignee == null ? undefined : String(b.assignee), department: b.department == null ? undefined : String(b.department),
+        dueHours: b.dueHours == null ? undefined : Number(b.dueHours) });
+      return { task };
+    } catch (err) {
+      // Audit 11 Dec: an assignee outside the roster is refused, not stored where nobody reads it.
+      if (/unknown assignee/.test((err as Error).message)) return reply.code(400).send({ error: (err as Error).message });
+      throw err;
+    }
   });
   app.post('/api/team/tasks/:id', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);

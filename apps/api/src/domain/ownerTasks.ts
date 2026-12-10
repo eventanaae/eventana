@@ -49,9 +49,17 @@ export function ensureTable(): Promise<void> {
  * Who owns what (from .claude/skills/eventana-team/SKILL.md roster). First match wins;
  * the default is Shamma, who coordinates and re-assigns.
  */
+// Audit 11 Dec: a word inside another word is not a match («اكريليك» is not «ريل», «leads» is not «ads»).
+const W = (alts: string) => new RegExp(`(^|[^\\p{L}\\p{N}])(${alts})(?=[^\\p{L}\\p{N}]|$)`, 'iu');
+/**
+ * Audit 11 Dec (8 Dec: three answers she wrote for customers became tasks for كفو / شيخة / سلطان and nobody
+ * answered the customers): an order to answer a customer («رد على وعد…»، «قولي لها…») is customer work.
+ */
+export const CUSTOMER_REPLY = /(?:^\s*(?:\[[^\]]*\]\s*)?(?:رد|ردي|ردوا)\s+(?:على|عليها|عليه)|(?:^|\s)(?:قول|قولي|قولوا|قل)\s+(?:لها|له|لهم))(?=\s|$|[،,.:])/u;
 const ROUTES: { who: string; dept: string; re: RegExp }[] = [
-  { who: 'حمدان', dept: 'الإعلانات', re: /إعلان|اعلان|ميزاني|حمل[ةه]|meta|ads?\b|campaign/i },
-  { who: 'كفو', dept: 'المحتوى والإنتاج', re: /ريل|reel|فيديو|موشن|مونتاج/i },
+  { who: 'شيخة', dept: 'خدمة الزباين', re: CUSTOMER_REPLY },
+  { who: 'حمدان', dept: 'الإعلانات', re: /إعلان|اعلان|ميزاني|حمل[ةه]|meta|\bads?\b|campaign/i },
+  { who: 'كفو', dept: 'المحتوى والإنتاج', re: W('ريل|ريلز|الريل|الريلز|reels?|فيديو|الفيديو|موشن|مونتاج') },
   { who: 'مهرة', dept: 'المحتوى والإنتاج', re: /ستوري|story|stories/i },
   { who: 'ميثا', dept: 'المحتوى والإنتاج', re: /محتوى|كابشن|أفكار|افكار|caption|content|هوك/i },
   { who: 'مايد', dept: 'المحتوى والإنتاج', re: /تصوير|لقطات|صور الحفل|footage/i },
@@ -69,17 +77,38 @@ export function routeTask(text: string): { assignee: string; department: string 
   return { assignee: 'شمّا', department: 'السكرتارية' };
 }
 
+/**
+ * Audit 11 Dec: free-text assignees nobody reads («شمة», «ميثاء», Arabic tasks for Marsha). Only the roster
+ * is accepted; common spellings are mapped. Marsha reads English only and has no task list: her work goes
+ * to Sheikha, who passes it to her.
+ */
+const ROSTER = ['شمّا', 'شيخة', 'سلطان', 'ذياب', 'حمدان', 'خليفة', 'حصة', 'راشد', 'مهرة', 'كفو', 'مايد', 'ميثا', 'نوف', 'مطر', 'سعيد', 'المحادثة الرئيسية'];
+const ALIAS: Record<string, string> = {
+  'شما': 'شمّا', 'شمة': 'شمّا', 'شمه': 'شمّا', 'ميثاء': 'ميثا', 'ميثه': 'ميثا', 'شيخه': 'شيخة', 'مهره': 'مهرة',
+  'مارشا': 'شيخة', 'marsha': 'شيخة', 'ماجد': 'مايد',
+};
+export function canonicalAssignee(name: string | null | undefined): string | null {
+  const t = String(name ?? '').trim();
+  if (!t) return null;
+  if (ROSTER.includes(t)) return t;
+  const a = ALIAS[t] ?? ALIAS[t.toLowerCase()] ?? ALIAS[t.replace(/\u0651/g, '')];
+  if (a) return a;
+  throw new Error(`unknown assignee «${t.slice(0, 40)}»`);
+}
+
 export async function createTask(args: {
   title: string; detail?: string | null; source?: string; assignee?: string; department?: string;
   dueHours?: number; requestId?: number | null;
 }): Promise<OwnerTask> {
   await ensureTable();
   const auto = routeTask(`${args.title} ${args.detail ?? ''}`);
+  const who = canonicalAssignee(args.assignee);
+  const forMarsha = /^(مارشا|marsha)$/i.test(String(args.assignee ?? '').trim());
   const r = await pool.query<OwnerTask>(
     `INSERT INTO ai_owner_tasks (title, detail, source, assignee, department, due_at, request_id)
      VALUES ($1, $2, $3, $4, $5, now() + make_interval(hours => $6), $7) RETURNING *`,
     [args.title.slice(0, 300), args.detail?.slice(0, 2000) ?? null, args.source ?? 'whatsapp',
-      args.assignee?.trim() || auto.assignee, args.department?.trim() || auto.department,
+      who ?? auto.assignee, forMarsha ? 'العمليات' : (args.department?.trim() || auto.department),
       Math.min(Math.max(Math.round(args.dueHours ?? 24), 1), 24 * 14), args.requestId ?? null]);
   return r.rows[0];
 }
@@ -104,6 +133,7 @@ export async function updateTask(id: number, u: {
   await ensureTable();
   const valid: TaskStatus[] = ['assigned', 'in_progress', 'done', 'blocked', 'failed', 'cancelled'];
   if (u.status && !valid.includes(u.status)) throw new Error('bad status');
+  const assignee = canonicalAssignee(u.assignee);
   const r = await pool.query<OwnerTask & { request_id: number | null }>(
     `UPDATE ai_owner_tasks SET
         status = COALESCE($2, status), outcome = COALESCE($3, outcome), issue = COALESCE($4, issue),
@@ -114,7 +144,7 @@ export async function updateTask(id: number, u: {
         late_notified_at = CASE WHEN $6::int IS NOT NULL THEN NULL ELSE late_notified_at END
       WHERE id = $1 RETURNING *`,
     [id, u.status ?? null, u.outcome?.slice(0, 1000) ?? null, u.issue?.slice(0, 1000) ?? null,
-      u.assignee?.trim() || null, u.dueHours == null ? null : Math.round(u.dueHours)]);
+      assignee, u.dueHours == null ? null : Math.round(u.dueHours)]);
   const task = r.rows[0] ?? null;
   if (!task) return { task: null, notified: false };
   if (task.request_id && (task.status === 'done' || task.status === 'cancelled')) {
@@ -199,7 +229,9 @@ export async function ownerDigest(): Promise<{ news: { id: number; headline: str
   const results = await pool.query<OwnerTask>(`SELECT * FROM ai_owner_tasks
       WHERE result_notified_at IS NULL AND status IN ('done','blocked','failed') ORDER BY id LIMIT 100`);
   const late = await pool.query<OwnerTask>(`SELECT * FROM ai_owner_tasks
-      WHERE status IN ('assigned','in_progress') AND (due_at < now() OR updated_at < now() - interval '24 hours') ORDER BY id LIMIT 50`);
+      WHERE status IN ('assigned','in_progress') AND (due_at < now() OR updated_at < now() - interval '24 hours')
+        -- Audit 11 Dec: the same late list went into every day's meeting; once shown, a late task waits 3 days.
+        AND (late_notified_at IS NULL OR late_notified_at < now() - interval '3 days') ORDER BY id LIMIT 50`);
   const open = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ai_owner_tasks WHERE status IN ('assigned','in_progress','blocked')`);
   return { news: news.rows, done: results.rows.filter((t) => t.status === 'done'),
     stuck: results.rows.filter((t) => t.status !== 'done'), late: late.rows, openCount: open.rows[0]?.n ?? 0 };
@@ -212,6 +244,15 @@ export async function markDigestPresented(newsIds: number[], taskIds: number[]):
   if (taskIds.length) await pool.query(`UPDATE ai_owner_tasks SET result_notified_at = now(), late_notified_at = now() WHERE id = ANY($1)`, [taskIds]);
 }
 
-export async function sweepOwnerTasks(): Promise<void> {
-  // Nothing is pushed to the owner (meeting only). Kept as a hook for future maintenance.
+/**
+ * Nothing is pushed to the owner (meeting only). Audit 11 Dec: tasks nobody touched for 48 h sat as
+ * «assigned» for days (#102, #104, #111). They now move to blocked with a reason, so the meeting shows
+ * them as stuck once and Rashid's triage sees them. Returns how many were moved.
+ */
+export const UNTOUCHED_ISSUE = 'ما أحد اشتغل عليها ٤٨ ساعة (no owner / no update)';
+export async function sweepOwnerTasks(): Promise<number> {
+  await ensureTable();
+  const r = await pool.query(`UPDATE ai_owner_tasks SET status = 'blocked', issue = COALESCE(issue, $1), updated_at = now(), result_notified_at = NULL
+      WHERE status = 'assigned' AND updated_at < now() - interval '48 hours'`, [UNTOUCHED_ISSUE]);
+  return r.rowCount ?? 0;
 }
