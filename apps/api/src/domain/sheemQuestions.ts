@@ -296,6 +296,6 @@ export async function addAnswerNote(phone: string, answer: string, photos: numbe
   if (e.rows.length !== 1) return false;
   const d = new Date(Date.now() + 4 * 3600 * 1000);
   const note = `Sheem ${d.getUTCDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]}: ${answer.replace(/\s+/g, ' ').trim()}${photos ? ` (${photos} photo(s) sent to the customer)` : ''}`.slice(0, 300);
-  await pool.query(`UPDATE events SET team_note = concat_ws(' · ', NULLIF(trim(COALESCE(team_note,'')), ''), $2::text) WHERE id = $1`, [e.rows[0]!.id, note]);
+  await (await import('./teamNote.js')).mergeTeamNote(e.rows[0]!.id, note);
   return true;
 }
