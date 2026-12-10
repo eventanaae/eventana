@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { SHOP_DRAWING_IDS, effectiveEventHours } from '@eventana/shared';
+import { SHOP_DRAWING_IDS, effectiveEventHours, serviceUnitPrice } from '@eventana/shared';
 import { api, type CheckoutTotalPreview } from '../api';
 import { trackInitiateCheckout } from '../attribution';
 import { trackGoogleBeginCheckout } from '../googleTag';
@@ -1123,7 +1123,7 @@ export function Checkout({
                   <div style={{ width: 40, height: 40, borderRadius: 12, background: s.gradient, flex: 'none' }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 700, fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{svcName(s.id, s.name, lang === 'ar')}</div>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: C.pinkDeep }}>{t('common.aed')} {money(s.priceFils)}</div>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: C.pinkDeep }}>{t('common.aed')} {money(serviceUnitPrice(s, Boolean(draft.packageId)).unitFils)}</div>
                   </div>
                   <button
                     onClick={() => {

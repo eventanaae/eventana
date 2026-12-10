@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ScreenProps } from '../App';
 import { C, fredoka, money, Notice, PrimaryButton, Sheet, durationKey } from '../ui';
 import { catName, catNote, svcName, svcDesc } from '../serviceAr';
+import { serviceUnitPrice } from '@eventana/shared';
 
 /** Kiosk colours the customer can pick for food & games stations. Soft pastel
  *  tones matched to the printed station-label artwork the owner supplied. */
@@ -138,7 +139,7 @@ export function Build({ catalogue, draft, update, quote, go, t, lang }: ScreenPr
                             {svcDesc(s.id, s.shortDescription, ar)}
                           </div>
                           <div style={{ fontWeight: 700, fontSize: 13, color: C.pinkDeep }}>
-                            {t('common.aed')} {money(s.priceFils)}
+                            {t('common.aed')} {money(serviceUnitPrice(s, Boolean(draft.packageId)).unitFils)}
                             {unitNote && (
                               <span style={{ fontWeight: 600, fontSize: 10, color: C.faint }}> · {unitNote}</span>
                             )}
@@ -222,7 +223,7 @@ export function Build({ catalogue, draft, update, quote, go, t, lang }: ScreenPr
             <div style={{ padding: '18px 24px 0' }}>
               <div style={fredoka(21)}>{svcName(detail.id, detail.name, ar)}</div>
               <div style={{ fontWeight: 700, fontSize: 15, color: C.pinkDeep, marginTop: 4 }}>
-                {t('common.aed')} {money(detail.priceFils)}
+                {t('common.aed')} {money(serviceUnitPrice(detail, Boolean(draft.packageId)).unitFils)}
               </div>
               <div style={{ fontSize: 13, fontWeight: 600, color: C.muted2, marginTop: 8, lineHeight: 1.55 }}>
                 {svcDesc(detail.id, detail.detail ?? detail.shortDescription, ar)}

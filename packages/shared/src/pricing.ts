@@ -48,6 +48,27 @@ export const MADE_TO_ORDER_SERVICE_IDS = new Set(['wrist', 'tshirt10', 'hat', 'b
 const MADE_TO_ORDER_LEAD_HOURS = 14 * 24;
 
 /**
+ * Owner, 11 Dec: kids tables & chairs booked WITHOUT a package are AED 600 per
+ * 10 kids; with a package the extra set for 10 more kids stays the service
+ * price (AED 550). The one place this rule lives: the website quote, checkout
+ * and Sheikha's offer links all price through quote().
+ */
+export const NO_PACKAGE_TABLES_SERVICE_ID = 'tables-chairs';
+export const NO_PACKAGE_TABLES_FILS = 60_000;
+export const NO_PACKAGE_TABLES_LABEL = 'Kids Tables & Chairs (10 kids)';
+
+/** Unit price and label of a service line, given whether the cart has a package. */
+export function serviceUnitPrice(
+  service: { id: string; name: string; priceFils: number },
+  hasPackage: boolean,
+): { unitFils: number; label: string } {
+  if (!hasPackage && service.id === NO_PACKAGE_TABLES_SERVICE_ID) {
+    return { unitFils: NO_PACKAGE_TABLES_FILS, label: NO_PACKAGE_TABLES_LABEL };
+  }
+  return { unitFils: service.priceFils, label: service.name };
+}
+
+/**
  * Effective event length in hours. Packages ALWAYS run the standard 4 hours,
  * even with add-ons. Build-Your-Own runs 6 hours when it includes decor/stands,
  * inflatables or machines (which need a longer window); otherwise 4.
@@ -216,14 +237,15 @@ export function quote(cart: CartInput, ctx: PricingContext): Quote {
       }
     }
 
+    const unit = serviceUnitPrice(service, mode === 'package');
     lines.push({
       // On a package booking these are paid extras, not the BYO build.
       kind: mode === 'package' ? 'addon' : 'service',
       refId: service.id,
-      label: service.name,
+      label: unit.label,
       quantity: qty,
-      unitFils: service.priceFils,
-      amountFils: service.priceFils * qty,
+      unitFils: unit.unitFils,
+      amountFils: unit.unitFils * qty,
       // Only a Build-Your-Own build earns the 15%.
       discountEligible: mode === 'byo',
     });

@@ -636,16 +636,20 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // Owner, 10 Dec («1200»): set one catalogue service price the owner approved ({service: id, priceAED}).
+  // Owner, 11 Dec: optional "active": false takes a retired service off the website (true puts it back).
   app.post('/api/team/service-price', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const b = (request.body ?? {}) as { service?: unknown; priceAED?: unknown };
+    const b = (request.body ?? {}) as { service?: unknown; priceAED?: unknown; active?: unknown };
     const aed = Number(b.priceAED);
+    const active = typeof b.active === 'boolean' ? b.active : null;
     if (!String(b.service ?? '').trim() || !(aed > 0)) return reply.code(400).send({ error: 'service and priceAED required' });
-    const r = await pool.query<{ id: string; old: number }>(`UPDATE services s SET price_fils = $2 FROM (SELECT id, price_fils AS old FROM services WHERE id = $1) o
-        WHERE s.id = o.id RETURNING s.id, o.old`, [String(b.service), Math.round(aed * 100)]);
+    const r = await pool.query<{ id: string; old: number; old_active: boolean; active: boolean }>(`UPDATE services s SET price_fils = $2, active = COALESCE($3::boolean, s.active)
+        FROM (SELECT id, price_fils AS old, active AS old_active FROM services WHERE id = $1) o
+        WHERE s.id = o.id RETURNING s.id, o.old, o.old_active, s.active`, [String(b.service), Math.round(aed * 100), active]);
     if (r.rows[0]) { const { loadConfig } = await import('../domain/settings.js'); await loadConfig(pool, { fresh: true }).catch(() => {}); }
-    return { ok: Boolean(r.rows[0]), service: r.rows[0]?.id, oldAED: r.rows[0] ? Number(r.rows[0].old) / 100 : null, newAED: aed };
+    return { ok: Boolean(r.rows[0]), service: r.rows[0]?.id, oldAED: r.rows[0] ? Number(r.rows[0].old) / 100 : null, newAED: aed,
+      ...(r.rows[0] ? { oldActive: r.rows[0].old_active, active: r.rows[0].active } : {}) };
   });
 
   // Owner, 11 Dec: pick the Eventana Google listing on the connected account (reviews start flowing).
