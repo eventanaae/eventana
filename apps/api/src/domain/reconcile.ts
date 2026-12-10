@@ -524,6 +524,8 @@ export async function runSheikhaSweeps(
     ['silent-offer', async () => (await import('./silentOffer.js')).sweepSilentOffer()],
     // Owner, 7 Dec: Sheikha's weekly self-learning (Sundays) from what customers booked, liked and answered.
     ['sheikha-learning', async () => (await import('./sheikhaLearning.js')).sweepLearning()],
+    // Owner, 10 Dec: every night Sheikha reviews the day's chats and sends the owner 3 lessons to approve.
+    ['sheikha-review', async () => (await import('./sheikhaReview.js')).sweepNightlyReview()],
     ['offer-blast', async () => (await import('./offerBlast.js')).sweepOfferBlast()],
     // Owner, 5 Dec: offer campaigns started by the owner through Shamma, and their unanswered replies.
     ['campaigns', async () => (await import('./campaigns.js')).sweepCampaigns()],
