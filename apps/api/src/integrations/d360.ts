@@ -469,8 +469,26 @@ export function supplierNeedText(need: string): string {
   if (/^(?:A|An|The|Quote|Quotes|Spare|Price|Prices|Parts|New|Used|Some)\b/.test(n)) n = n[0]!.toLowerCase() + n.slice(1);
   return n || String(need ?? '').trim();
 }
+/**
+ * Owner, 10 Dec («ليش قاعد تكتب له بالعربي؟ ما قاعد يفهم الريال»): the template is English, so an Arabic request
+ * is put into short plain English first. Never sends Arabic inside the English sentence.
+ */
+const needEn = new Map<string, string>();
+export async function supplierNeedEnglish(need: string): Promise<string> {
+  if (!/[\u0600-\u06FF]/.test(need)) return need;
+  const hit = needEn.get(need);
+  if (hit) return hit;
+  const { generateText } = await import('./anthropic.js');
+  const out = (await generateText({ priority: 'essential', maxTokens: 200, timeoutMs: 30000,
+    system: 'Translate the request into short, plain English that completes the sentence «We are looking for ___.» Lower-case first word unless a name, no full stop at the end, no quotes, nothing else. Keep it a request for a quote: what is needed, the documents needed, the price, how long it takes, whether it can be done on WhatsApp or email, as the request says.',
+    prompt: need }).catch(() => null))?.replace(/^["«']+|["»'.]+$/g, '').replace(/\s+/g, ' ').trim() ?? '';
+  if (!out || /[\u0600-\u06FF]/.test(out)) throw new Error('could not put the request in English');
+  needEn.set(need, out);
+  return out;
+}
 export async function sendSupplier0777(to: string, rawNeed: string): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
-  const need = supplierNeedText(rawNeed);
+  let need = supplierNeedText(rawNeed);
+  try { need = await supplierNeedEnglish(need); } catch (e) { return { ok: false, error: (e as Error).message, text: '' }; }
   const text = SUPPLIER_0777_BODY.replace('{{1}}', need);
   const k = await key();
   if (!k) return { ok: false, error: 'd360_key_missing', text };
