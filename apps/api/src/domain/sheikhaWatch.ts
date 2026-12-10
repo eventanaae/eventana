@@ -63,6 +63,9 @@ export async function checkWatches(phone: string, customerText: string, messageI
       const answered = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > $2 LIMIT 1`, [key, me]);
       if (answered.rowCount) return;
     }
+    // Owner, 10 Dec: Marsha or the team is in this chat right now (wrote in the last 15 minutes): Sheikha stays out.
+    const teamNow = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND sent_by = 'staff' AND created_at > now() - interval '15 minutes' LIMIT 1`, [key]).catch(() => ({ rowCount: 0 }));
+    if (teamNow.rowCount) return;
     if (running.has(key)) return;
     running.add(key);
     try {
