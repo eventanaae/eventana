@@ -96,7 +96,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
          FROM ai_team_notify_log ORDER BY created_at DESC LIMIT 30`).catch(() => ({ rows: [] }));
     const open = await pool.query(
       `SELECT id, text, marsha_said, to_char(created_at AT TIME ZONE 'Asia/Dubai','YYYY-MM-DD HH24:MI') AS at
-         FROM ai_team_requests WHERE status = 'open' ORDER BY created_at LIMIT 30`).catch(() => ({ rows: [] }));
+         FROM ai_team_requests WHERE status = 'open' ORDER BY created_at DESC LIMIT 100`).catch(() => ({ rows: [] })); // audit 11 Dec: newest first (was the 30 oldest)
     return { fromMarsha: r.rows, sentByTeam: sent.rows, openRequests: open.rows };
   });
 
@@ -1436,10 +1436,16 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const title = String(b.title ?? '').trim();
     if (!title) return reply.code(400).send({ error: 'title required' });
     const { createTask } = await import('../domain/ownerTasks.js');
-    const task = await createTask({ title, detail: b.detail == null ? null : String(b.detail), source: String(b.source ?? 'chat'),
-      assignee: b.assignee == null ? undefined : String(b.assignee), department: b.department == null ? undefined : String(b.department),
-      dueHours: b.dueHours == null ? undefined : Number(b.dueHours) });
-    return { task };
+    try {
+      const task = await createTask({ title, detail: b.detail == null ? null : String(b.detail), source: String(b.source ?? 'chat'),
+        assignee: b.assignee == null ? undefined : String(b.assignee), department: b.department == null ? undefined : String(b.department),
+        dueHours: b.dueHours == null ? undefined : Number(b.dueHours) });
+      return { task };
+    } catch (err) {
+      // Audit 11 Dec: an assignee outside the roster is refused, not stored where nobody reads it.
+      if (/unknown assignee/.test((err as Error).message)) return reply.code(400).send({ error: (err as Error).message });
+      throw err;
+    }
   });
   app.post('/api/team/tasks/:id', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
