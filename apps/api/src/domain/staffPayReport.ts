@@ -51,7 +51,7 @@ export function personKey(name: string | null | undefined): string {
   return String(name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 /** Display form of a typed name (trimmed, inner whitespace collapsed). */
-function cleanName(name: string | null | undefined): string {
+export function cleanName(name: string | null | undefined): string {
   return String(name ?? '').trim().replace(/\s+/g, ' ');
 }
 /** SQL twin of personKey(). */
