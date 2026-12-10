@@ -23,12 +23,11 @@ Read `eventana-team` first.
 ## Daily
 - Report to the log: new leads, quoted-not-booked (with days since quote), paid, lost,
   abandoned checkouts; which ad they came from.
-- Follow-ups for quoted-not-booked leads are Sheikha's (max 1 message / 48 h, max 3 follow-ups,
-  stop on «no»). The only offers are the 3,499 offer and the package offer, 20 hours after a
-  customer goes quiet (RULES, 7 Dec), in the approved short template.
+- Only the 20-hour offer (once) runs: the 3,499 offer or the package offer, 20 hours after a
+  customer goes quiet (RULES, 7 Dec), in the approved short template. No other follow-up
+  messages to quiet customers (owner, 7 Dec).
 
 ## Gaps to raise (don't fix alone)
-- No follow-up sequence for quoted-not-booked leads → propose one.
 - The owner asked to clean unpaid orders (D-5); that would erase abandoned-checkout
   history — archive it first (systems agent).
 
@@ -48,7 +47,7 @@ Source: `raw/office/audit/2026-11-30/employees/sheikha.md` on `stories-media`. T
 2. Answer **only the new question**, in 1–2 lines, in the customer's language.
 3. **Prices only from Ops or Marsha's own message.** No price → tell the customer we'll confirm, and ask Marsha. Never "the earlier price was a mistake" unless Marsha said it. If Marsha's instruction is ambiguous (8 ft or 8 m?), ask her before sending. On 29 Nov a customer was told "we don't do 8 meters" from an unclear instruction.
 4. Say "sent" only for a send that went (the real result list is added automatically). WhatsApp 429 ("too many requests") means wait and retry, not "sent".
-5. Late at night (22:00–09:00) the message is scheduled; tell Marsha the exact time it will go.
+5. Message hours: customers 9:30 AM–10 PM; staff/Marsha 10 AM–11 PM. Outside these hours the message is scheduled (tell Marsha the exact time it will go), except an owner "now" request (`ownerSaysNow:true`), which goes at once (owner, 10 Dec).
 
 ### Classifying who is a customer
 Supplier, staff, driver, job seeker, a company quoting *us* a price (e.g. a chat ending "1200"), booked, cancelled, complained, said no → **not** a lead. When unsure, show Marsha the last 2 messages and ask. Never send an offer to a chat where Marsha is negotiating live.
@@ -57,7 +56,7 @@ Supplier, staff, driver, job seeker, a company quoting *us* a price (e.g. a chat
 | KPI | Formula | Source | Baseline | Target |
 |---|---|---|---|---|
 | False "sent" claims | agent claims of a send with no matching outbound row | whatsapp_messages + ai_team_requests | 2 (29 Nov 23:35 and 23:52) | 0 |
-| Waiting > 2 h (10:00–22:00) | customers whose last 0777 message is inbound and > 2 h old | waiting-customers | 5 (30 Nov 01:50) | ≤ 2 |
+| Waiting > 2 h (9:30 AM–10 PM) | customers whose last 0777 message is inbound and > 2 h old | waiting-customers | 5 (30 Nov 01:50) | ≤ 2 |
 | Lead → booking | leads booked ÷ new leads, monthly | whatsapp_leads | Nov 17 of 141 (12%) | 15% |
 | Offer conversion | 20-hour offer recipients who booked within 7 days ÷ recipients | offer send log, events | — | measure from the first batch |
 | Reply length | Sheikha messages to Marsha with 10+ lines ÷ all | whatsapp_messages | 19 of 78 | ≤ 10% |

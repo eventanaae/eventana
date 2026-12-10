@@ -125,7 +125,9 @@ const emptyDraft: Draft = {
   childrenCount: 25,
   address: { area: '', street: '', villa: '', details: '' },
   mapPin: null,
-  provider: 'tabby',
+  // Audit 11 Dec: the card rail (Ziina), not Tabby — a BNPL default priced every live quote without the 15%
+  // Build-Your-Own discount while she builds. Checkout still aligns it to the method she picks.
+  provider: 'ziina',
   movie: null,
   themeBrief: null,
   eventFor: '',
@@ -697,7 +699,7 @@ export default function App() {
         eventDate: defaultDate(),
         startTime: '17:00',
         eventDateChosen: false,
-        provider: 'tabby',
+        provider: 'ziina', // audit 11 Dec: card rail, not Tabby (see emptyDraft)
         // Fresh booking: force a re-pin instead of silently carrying the old
         // event's location/address through.
         mapPin: null,

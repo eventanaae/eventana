@@ -3327,6 +3327,8 @@ const ITEMS_REQUIRED = {
       note: z.string().max(500).nullable().optional(),
       lineItems: lineItemSchema.optional(),
       charges: chargesSchema.optional(),
+      // Audit 11 Dec: approve even though the same amount was entered by hand that day (a second purchase).
+      allowDuplicate: z.boolean().optional(),
     });
     const parsed = schema.safeParse(request.body ?? {});
     if (!parsed.success) return reply.status(400).send({ error: 'invalid_request', details: parsed.error.flatten() });
@@ -5624,6 +5626,17 @@ const ITEMS_REQUIRED = {
     const parsed = schema.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ error: 'invalid_request' });
     const d = parsed.data;
+    // Audit 11 Dec: a manager can't change the HR fields (start/end date, prior
+    // leave used, HR note) on her own record or the owner's.
+    const hrTouched = d.employmentStart !== undefined || d.employmentEnd !== undefined ||
+      d.leaveOpeningUsed !== undefined || d.employmentNote !== undefined;
+    if (hrTouched && role !== 'owner') {
+      const guard = await import('../domain/staffGuards.js');
+      const t = await pool.query(`SELECT access_level FROM team_members WHERE id = $1`, [id]);
+      if (!guard.canEditMemberHr((request as any).staff ?? {}, id, t.rows[0]?.access_level === 'owner')) {
+        return reply.status(403).send({ error: 'owner_only', message: 'Only the owner can change this record.' });
+      }
+    }
     // Distinguish "leave unchanged" (undefined) from "clear it" (null) for the
     // employment dates, so setting a value or explicitly clearing both work.
     const empStartSet = d.employmentStart !== undefined;
@@ -5672,6 +5685,14 @@ const ITEMS_REQUIRED = {
     const s = (request as any).staff;
     if (s?.role !== 'owner' && s?.role !== 'manager') return reply.status(403).send({ error: 'forbidden' });
     const { id } = request.params as { id: string };
+    // Audit 11 Dec: a manager can't warn herself or the owner.
+    if (s?.role !== 'owner') {
+      const guard = await import('../domain/staffGuards.js');
+      const t = await pool.query(`SELECT access_level FROM team_members WHERE id = $1`, [id]);
+      if (!guard.canEditMemberHr(s ?? {}, id, t.rows[0]?.access_level === 'owner')) {
+        return reply.status(403).send({ error: 'owner_only', message: 'Only the owner can do this.' });
+      }
+    }
     const dateRe = /^\d{4}-\d{2}-\d{2}$/;
     const p = z.object({
       ym: z.string().regex(/^\d{4}-\d{2}$/).optional(),
@@ -5706,6 +5727,20 @@ const ITEMS_REQUIRED = {
     if (s?.role !== 'owner' && s?.role !== 'manager') return reply.status(403).send({ error: 'forbidden' });
     const { id } = request.params as { id: string };
     const ym = ((request.query as any)?.ym as string) || dubaiMonthYm();
+    // Audit 11 Dec: a manager can't clear a warning on her own record or the
+    // owner's, and only the owner can clear a warning the owner gave.
+    if (s?.role !== 'owner') {
+      const guard = await import('../domain/staffGuards.js');
+      const t = await pool.query(`SELECT access_level FROM team_members WHERE id = $1`, [id]);
+      if (!guard.canEditMemberHr(s ?? {}, id, t.rows[0]?.access_level === 'owner')) {
+        return reply.status(403).send({ error: 'owner_only', message: 'Only the owner can do this.' });
+      }
+      const w = await pool.query(`SELECT created_by FROM staff_warnings WHERE member_id = $1 AND ym = $2`, [id, ym]);
+      const owners = await pool.query(`SELECT name FROM team_members WHERE access_level = 'owner'`);
+      if (w.rows[0] && !guard.canClearWarning(s ?? {}, w.rows[0].created_by, owners.rows.map((r: any) => r.name))) {
+        return reply.status(403).send({ error: 'owner_only', message: 'Only the owner can clear a warning she gave.' });
+      }
+    }
     await pool.query(`DELETE FROM staff_warnings WHERE member_id = $1 AND ym = $2`, [id, ym]);
     return { ok: true };
   });
@@ -5818,6 +5853,14 @@ const ITEMS_REQUIRED = {
     if (!canManageLeave(s)) return reply.status(403).send({ error: 'forbidden' });
     const p = z.object({ decision: z.enum(['approved', 'rejected']), note: z.string().max(500).optional() }).safeParse(request.body);
     if (!p.success) return reply.status(400).send({ error: 'invalid_request' });
+    // Audit 11 Dec: a manager can't approve or reject her own leave.
+    if (s?.role !== 'owner') {
+      const guard = await import('../domain/staffGuards.js');
+      const r = await pool.query(`SELECT member_id FROM leave_requests WHERE id = $1`, [Number((request.params as any).id)]);
+      if (!guard.canDecideOwnLeave(s ?? {}, r.rows[0]?.member_id)) {
+        return reply.status(403).send({ error: 'owner_only', message: 'Only the owner can decide your own leave.' });
+      }
+    }
     const leave = await import('../domain/leave.js');
     const res = await withTransaction((db) => leave.decideLeaveRequest(db, Number((request.params as any).id), p.data.decision, String(s?.name ?? 'Manager'), p.data.note ?? null));
     if (!res.ok) return reply.status(409).send({ error: 'rejected', message: res.reason });

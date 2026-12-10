@@ -30,8 +30,11 @@ describe('Sheikha review fixes (10 Dec)', () => {
     expect(ACTIVITIES_Q.test('شو الباقات')).toBe(false);
   });
   it('never says Tabby is on the booking link (rule 6x)', () => {
-    const all = [CATALOG_TEXT, ...AWAY_SALES_RULES].join('\n');
-    expect(all).not.toMatch(/split (it )?with Tabby|على تابي أو تمارا|تابي أو تمارا»/);
+    const all = [CATALOG_TEXT, AWAY_SALES_RULES].join('\n'); // audit 11 Dec: AWAY_SALES_RULES is a string — no spread
+    const TABBY_ON_LINK = /split (it )?with Tabby|على تابي أو تمارا|تابي أو تمارا»/;
+    expect(all).not.toMatch(TABBY_ON_LINK);
+    // the check really reads the rules: a planted line is caught
+    expect([CATALOG_TEXT, `${AWAY_SALES_RULES}\nsplit it with Tabby on the link`].join('\n')).toMatch(TABBY_ON_LINK);
     expect(CATALOG_TEXT).toMatch(/Tamara on the link; for Tabby, Marsha sends a Tabby link/);
   });
 });

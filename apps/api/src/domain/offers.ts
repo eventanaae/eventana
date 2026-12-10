@@ -162,7 +162,8 @@ export async function createOffer(input: OfferInput) {
       Math.max(0, Math.round(input.customThemeFils ?? 0)),
       JSON.stringify((input.customItems ?? []).filter((c) => c.name && c.priceFils >= 0)),
       JSON.stringify((input.refImages ?? []).filter(Boolean).slice(0, 8)),
-      input.fullPaymentOnly === true,
+      // audit 11 Dec: a discount on the link makes it full payment only, from any path (dashboard too)
+      input.fullPaymentOnly === true || Math.round(input.discountFils ?? 0) > 0,
     ],
   );
   return {
@@ -197,14 +198,15 @@ export async function getOffer(token: string) {
     deliveryAuto: priced.deliveryAuto,
     discountDisplay: formatAed(priced.discountFils),
     totalDisplay: formatAed(priced.totalFils),
-    fullPaymentOnly: o.full_payment_only === true,
+    fullPaymentOnly: o.full_payment_only === true || Number(o.discount_fils || 0) > 0,
   };
 }
 
 /** Owner, 9 Dec: an offer link with a discount takes full payment only (card / Apple Pay through Ziina). */
 export async function offerFullPaymentOnly(token: string): Promise<boolean> {
-  const r = await pool.query<{ f: boolean }>(`SELECT full_payment_only f FROM manual_offers WHERE token = $1`, [token]).catch(() => ({ rows: [] as { f: boolean }[] }));
-  return r.rows[0]?.f === true;
+  // audit 11 Dec: older links (dashboard offers) carry a discount without the flag — the discount itself decides.
+  const r = await pool.query<{ f: boolean; d: number }>(`SELECT full_payment_only f, discount_fils d FROM manual_offers WHERE token = $1`, [token]).catch(() => ({ rows: [] as { f: boolean; d: number }[] }));
+  return r.rows[0]?.f === true || Number(r.rows[0]?.d || 0) > 0;
 }
 
 /** The manual pieces alone, for `applyOfferToQuote` at quote + checkout time. */

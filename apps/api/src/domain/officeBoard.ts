@@ -25,6 +25,27 @@ export function boardShortCode(token: string): string {
   return String(parseInt(createHash('sha256').update(`tv:${token}`).digest('hex').slice(0, 8), 16) % 9000 + 1000);
 }
 
+/**
+ * Audit 11 Dec: only 9,000 codes, so /tv/:code is rate-limited: 10 wrong tries per IP and
+ * 100 wrong tries overall per 10 minutes, then every try is refused until the window ends.
+ */
+const TV_WINDOW_MS = 10 * 60_000;
+const tvFails = new Map<string, { n: number; reset: number }>();
+function tvBucket(key: string, now: number) {
+  let b = tvFails.get(key);
+  if (!b || b.reset <= now) { b = { n: 0, reset: now + TV_WINDOW_MS }; tvFails.set(key, b); }
+  return b;
+}
+export function tvTryAllowed(ip: string, now = Date.now()): boolean {
+  return tvBucket(`ip:${ip}`, now).n < 10 && tvBucket('all', now).n < 100;
+}
+export function tvTryFailed(ip: string, now = Date.now()): void {
+  tvBucket(`ip:${ip}`, now).n += 1;
+  tvBucket('all', now).n += 1;
+  if (tvFails.size > 5000) for (const [k, b] of tvFails) if (b.reset <= now) tvFails.delete(k);
+}
+export function tvResetForTests(): void { tvFails.clear(); }
+
 const D = `(now() AT TIME ZONE 'Asia/Dubai')::date`;
 const q = async (sql: string) => (await pool.query(sql).catch((e) => { console.error('[board]', e.message); return { rows: [] as any[] }; })).rows;
 

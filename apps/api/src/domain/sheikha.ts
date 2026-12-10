@@ -235,34 +235,16 @@ export async function flushHeldBriefs(): Promise<number> {
   return n;
 }
 
-/** Owner's rule: staff WhatsApps only 10:00–23:00 Dubai. */
+/** Owner's rule: staff WhatsApps only 10:00–23:00 Dubai (same clock as staffQuiet in sheikhaCustomer.ts). */
 export function staffNight(now = new Date()): boolean {
   const h = new Date(now.getTime() + 4 * 3600 * 1000).getUTCHours();
   return h < 10 || h >= 23;
 }
 
-/** Audit 11 Dec: briefs held overnight go out at 10:00 (or the moment Marsha writes, whichever is first). */
-export async function sweepNightBriefs(): Promise<number> {
-  if (staffNight()) return 0;
-  const r = await pool.query<{ id: string; text: string }>(`SELECT id::text, text FROM ai_held_briefs WHERE sent_at IS NULL AND night AND created_at > now() - interval '3 days' ORDER BY id`).catch(() => ({ rows: [] as { id: string; text: string }[] }));
-  let n = 0;
-  for (const b of r.rows) {
-    const claim = await pool.query(`UPDATE ai_held_briefs SET sent_at = now() WHERE id = $1 AND sent_at IS NULL`, [b.id]).catch(() => ({ rowCount: 0 }));
-    if (!claim.rowCount) continue;
-    if (await sendBrief(b.text, 'Update from the night 🌙').catch(() => false)) n++;
-  }
-  return n;
-}
-
 export async function sendBrief(text: string, title: string, opts: { now?: boolean } = {}): Promise<boolean> {
-  // Audit 11 Dec (alerts at 4:26 AM and 12:01 AM): outside 10:00–23:00 Dubai a brief is held and goes at 10:00,
-  // unless the owner asked for it now.
-  if (!opts.now && staffNight()) {
-    await pool.query(`CREATE TABLE IF NOT EXISTS ai_held_briefs (id BIGSERIAL PRIMARY KEY, text TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), sent_at TIMESTAMPTZ)`).catch(() => {});
-    await pool.query(`ALTER TABLE ai_held_briefs ADD COLUMN IF NOT EXISTS night BOOLEAN NOT NULL DEFAULT false`).catch(() => {});
-    const held = await pool.query(`INSERT INTO ai_held_briefs (text, night) VALUES ($1, true)`, [text.slice(0, 1500)]).then(() => true, () => false);
-    return held;
-  }
+  // Audit 11 Dec (alerts at 4:26 AM and 12:01 AM): outside 10:00–23:00 Dubai every brief is held in ai_night_briefs
+  // and goes at 10:00 (sweepNightBriefs in sheikhaCustomer.ts, the one night hold), unless the owner asked for it now.
+  if (!opts.now && staffNight()) return (await import('./sheikhaCustomer.js')).holdNightBrief(text, title);
   const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = '564500777'
       AND created_at > now() - interval '23 hours' LIMIT 1`);
   const { sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api } from '../api';
+import { to12h } from '@eventana/shared';
 import { C, fredoka, Spinner, Button, Badge } from '../ui';
 
 /**
@@ -39,7 +40,7 @@ function MyJobs({ onOpenEvent }: { onOpenEvent: (id: string) => void }) {
             {e.phase && <Badge tone="info">{e.phase}</Badge>}
           </div>
           <div style={{ fontSize: 11.5, fontWeight: 600, color: C.muted, marginTop: 4 }}>
-            {[e.reference ?? e.id, e.event_date ? new Date(e.event_date).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }) : null, e.start_time, e.emirate].filter(Boolean).join(' · ')}
+            {[e.reference ?? e.id, e.event_date ? new Date(e.event_date).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }) : null, e.start_time ? to12h(e.start_time) : null, e.emirate].filter(Boolean).join(' · ')}
           </div>
           {e.location_note && <div style={{ fontSize: 11.5, fontWeight: 600, color: C.ink, marginTop: 4 }}>📍 {e.location_note}</div>}
         </div>
