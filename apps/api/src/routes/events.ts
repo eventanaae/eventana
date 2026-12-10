@@ -1073,7 +1073,7 @@ export async function eventRoutes(app: FastifyInstance) {
   app.post('/api/events/:eventId/addons/checkout', async (request, reply) => {
     const { eventId } = request.params as { eventId: string };
     const schema = z.object({
-      provider: z.enum(['tabby', 'tamara', 'stripe']).default('stripe'),
+      provider: z.enum(['tabby', 'tamara', 'stripe', 'ziina']).default('stripe'),
       additionalHours: z.number().int().min(0).max(6).default(0),
       socksPairs: z.number().int().min(0).max(500).default(0),
       extraServings: z.record(z.string(), z.number().int().min(0).max(50)).default({}),
@@ -1212,7 +1212,7 @@ export async function eventRoutes(app: FastifyInstance) {
     const schema = z.object({
       amountFils: z.number().int().min(500).max(5_000_00),
       memberId: z.string().nullable().optional(),
-      provider: z.enum(['tabby', 'tamara', 'stripe']).default('stripe'),
+      provider: z.enum(['tabby', 'tamara', 'stripe', 'ziina']).default('stripe'),
       lang: z.enum(['en', 'ar']).optional(),
       // Signed feedback/booking token — lets an account-less customer (who rated
       // from the post-party link) tip the crew. Resolves to the booking's own
