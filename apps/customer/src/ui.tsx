@@ -219,9 +219,16 @@ export function Field(props: {
   value: string;
   onChange: (v: string) => void;
   style?: CSSProperties;
+  // Audit 11 Dec: phones get the tel keypad, emails the email keyboard, and both autofill.
+  type?: 'text' | 'tel' | 'email';
+  inputMode?: 'text' | 'tel' | 'email';
+  autoComplete?: string;
 }) {
   return (
     <input
+      type={props.type ?? 'text'}
+      inputMode={props.inputMode}
+      autoComplete={props.autoComplete}
       placeholder={props.placeholder}
       aria-label={props.placeholder.replace(/\s*\*$/, '')}
       value={props.value}
@@ -231,7 +238,8 @@ export function Field(props: {
         borderRadius: 14,
         padding: '12px 14px',
         fontWeight: 600,
-        fontSize: 12.5,
+        // Audit 11 Dec: 16px so iOS Safari does not zoom the page on every field.
+        fontSize: 16,
         background: '#fff',
         color: C.ink,
         outline: 'none',
