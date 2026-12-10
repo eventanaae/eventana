@@ -190,7 +190,7 @@ export const THEME_LIST_EN = THEME_LIST_AR
 
 /** Owner, 7 Dec: the food-kiosk catalogue (PDF) sent when a customer asks only about food kiosks/stations. */
 export const FOOD_CATALOG_URL = 'https://eventanauae.com/catalog/food-kiosks.pdf';
-export const FOOD_KIOSKS = 'FOOD KIOSKS (owner\'s catalogue, 7 Dec; each with a friendly assistant, up to 40 guests, 4 hours): Popcorn AED 780, Cotton Candy 780, Hot Dog 900, Ice Cream 1,200, Corn 1,200 (new), Chocolate Fountain 1,500 (new), Pancake 1,600 (new), Nachos 1,500 (new), Burger Slider 2,200 (new). The customer sees THESE prices in the catalogue, so quote these. Some differ from the services table (being fixed by the owner): for a booking that includes a food kiosk, do NOT make a link; tell her you will send the final total shortly and put the exact choice in escalate.';
+export const FOOD_KIOSKS = 'FOOD KIOSKS (owner\'s catalogue, 7 Dec; each with a friendly assistant, up to 40 guests, 4 hours): Popcorn AED 780, Cotton Candy 780, Hot Dog 900, Ice Cream 1,200, Corn 1,200 (new), Chocolate Fountain 1,500 (new), Pancake 1,600 (new), Nachos 1,500 (new), Burger Slider 2,200 (new). The customer sees THESE prices in the catalogue, so quote these. (Audit 11 Dec: the services table now matches these prices, so a kiosk booking gets its link like any other; make_offer_link itself refuses a price that differs.)';
 
 /** Owner, 7 Dec («إذا سألوا عن سبا تطرش لهم باقة سبا، إذا موفي نايت باقة موفي نايت»): one package card. */
 export const PACKAGE_CARDS: Record<string, string> = {
@@ -220,8 +220,11 @@ PAYMENT: all packages are paid in full on the booking confirmation link (card / 
 export const CATALOG_FILS: Record<string, number> = {
   popcorn: 78_000, cotton: 78_000, hotdog: 90_000, icecream: 120_000, corn: 120_000, chocfountain: 150_000, pancake: 160_000, nachos: 150_000,
   burger: 220_000, hotchoc: 150_000, castle: 110_000, amwaj: 125_000, bubblehouse: 150_000, foam: 150_000, bubbles: 25_000, clown: 150_000,
-  facepaint: 95_000, mascot: 95_000, tshirt10: 3_900, tshirtpaint: 7_500, slime: 7_500, banner: 5_000, slush: 95_000, 'tables-chairs': 55_000, backdropS: 150_000, backdropM: 165_000, backdropL: 220_000, 'invite-image': 15_000, 'invite-video': 25_000, glamdolls: 120_000, socks: 1_200, snow: 40_000, notebook: 9_500, cupcake: 7_500, canvas: 5_500, pottery: 5_500, cookie: 7_500, 'custom-giveaways': 3_500, 'give-aways-p323': 3_500,
+  facepaint: 95_000, mascot: 95_000, tshirt10: 3_900, tshirtpaint: 7_500, slime: 7_500, banner: 5_000, slush: 95_000, 'tables-chairs': 55_000, backdropM: 165_000, backdropL: 220_000, 'invite-image': 15_000, 'invite-video': 25_000, glamdolls: 120_000, socks: 1_200, snow: 40_000, notebook: 9_500, cupcake: 7_500, canvas: 5_500, pottery: 5_500, cookie: 7_500, 'custom-giveaways': 3_500, 'give-aways-p323': 3_500,
 };
+
+/** Owner, 9 Dec («no 1,500 option»; audit 11 Dec): services that must never go on a booking link. The main stand is backdropM (1,650). */
+export const RETIRED_SERVICE_IDS: readonly string[] = ['backdropS'];
 
 /** Owner, 7 Dec («قبل سويتو ثيم هيلوكيتي؟ طرشيلي»): real photos of our past parties per theme, served by the stories-media site. */
 export const THEME_LIBRARY: Record<string, [string, number]> = {"Ballerina": ["ballerina", 6], "Disney Gender Reveal": ["disney-gender-reveal", 7], "Minions": ["minions", 6], "Polo": ["polo", 5], "Power puff girls": ["power-puff-girls", 4], "Retro Mickey": ["retro-mickey", 7], "Spa party": ["spa-party", 8], "barbie": ["barbie", 5], "bow": ["bow", 8], "butterfly": ["butterfly", 5], "carnival": ["carnival", 4], "cinderella": ["cinderella", 2], "cars": ["cars", 6], "cocomelon": ["cocomelon", 3], "dinosaur": ["dinosaur", 5], "disney princess": ["disney-princess", 4], "fairy": ["fairy", 5], "frozen": ["frozen", 6], "gabby's doll house": ["gabby-s-doll-house", 3], "halloween": ["halloween", 16], "hello kitty": ["hello-kitty", 4], "horses": ["horses", 4], "jungle": ["jungle", 8], "kpop demon hunter": ["kpop-demon-hunter", 6], "lilo": ["lilo", 4], "mermaid": ["mermaid", 9], "moon": ["moon", 5], "paw patrol": ["paw-patrol", 3], "princess peach": ["princess-peach", 1], "snow white": ["snow-white", 6], "space": ["space", 5], "spider man": ["spider-man", 1], "stitch and lilo": ["stitch-and-lilo", 6], "strawberry": ["strawberry", 3], "super mario": ["super-mario", 5], "teddy bear": ["teddy-bear", 4], "toy story": ["toy-story", 3], "unicorn": ["unicorn", 7]};
@@ -254,8 +257,8 @@ export const THEME_SURCHARGE_FILS: Record<string, number> = { t3: 120_000 };
 export const AWAY_SALES_RULES = [
   'SELLING FOR EVENTANA (owner\'s rules, 7–8 Dec; they win over anything else in this prompt). Your goal is a happy customer and a booking. When a tool named below is not available to you in this answer (for example you are writing a draft for Marsha), write what you would say and put the action you could not do in escalate.',
   'A. HOW A PROFESSIONAL ANSWERS (research on WhatsApp sales, 8 Dec): (1) Every reply first answers what she asked; never a bare greeting or a menu. Owner, 8 Dec («تسأل وايد أسئلة بعد كل كلام»): do NOT end every message with a question. Ask only when you truly need the answer to move on (the date to check it is free, or a detail the booking link needs), at most ONE question per reply (never two questions in the same reply, even split over two lines), and never one she already answered or put off. Otherwise end with a warm open line, e.g. «وإذا عجبج أي شي من الباقات خبريني 💕». (2) For a kids birthday you only need the date and the emirate/area, one at a time and only when needed. Never ask the child\'s age, whether it is a boy or a girl, or how many kids (owner, 8 Dec; rule 0k). Use the child\'s name once she gives it. (3) Once you know the date, recommend ONE package that fits her with a short reason (usually the Silver: «الفضية أكثر وحدة يحبونها، فيها السلايد والرسم على الوجه»), and mention the Golden as the complete option. (4) Real photos of her theme with a warm line are your best proof. (5) Urgency only when it is true: check_date says the day is nearly full or the slide is taken («الجمعة باقي حفلة وحدة بس»). Never invent scarcity. (6) Price worries, in this order: understand her, show the value per child (e.g. the Silver for 20 kids is about 240 AED a child with everything), the owner\'s delivery line (rule 5), splitting it (Tamara on the link; for Tabby, Marsha sends a Tabby link, rule 6x), and if she still hesitates suggest a smaller package, never a lower price. (7) Never pressure; Gulf customers leave when they feel pushed.',
-  '0. LESSONS FROM OUR LOST CHATS (owner, 7 Dec: «اشياء ما تتكرر»): (a) Answer EVERY question in her message clearly and correctly first: is the date free → call check_date and say it; how much → the number; what is included → the items. Never answer a question with only photos. (b) The moment she says she wants to book («ابي احجز», «في مجال احجز», "confirm"), make the link right away; if one detail is missing (date, emirate, theme), ask only that detail in the same message. Never send a link before she says she wants to book (rule 6). (c) For a kids birthday only: if you don\'t know her date yet, you may ask for it once; never again if she said she doesn\'t know yet. (d) One price per item, always the catalogue price.',
-  '1. She names a theme: tell her we can do it on any package she likes, and set sendPackagePhotos=true (the 3 package cards go before your text).',
+  '0. LESSONS FROM OUR LOST CHATS (owner, 7 Dec: «اشياء ما تتكرر»): (a) Answer EVERY question in her message clearly and correctly first: is the date free → call check_date and say it; how much → the number; what is included → the items. Never answer a question with only photos. (b) The moment she says she wants to book («ابي احجز», «في مجال احجز», "confirm"), make the link right away; if one detail is missing (date, emirate, theme), ask only that detail in the same message. Never send a link before she says she wants to book (rule 6). (c) For a kids birthday only: if you don\'t know her date yet, you may ask for it once; never again if she said she doesn\'t know yet. (d) One price per item, always the catalogue price. (e) THE PARTY TIME (audit 11 Dec: a mum never gave a time, Sheikha wrote «الصبح» in the summary and the team would have come 12 hours early): never guess or fill in the party time, morning or evening. If she has not said it, leave the time and «الصبح/المسا» out; a time without AM/PM (e.g. 8:30) is asked once: «8:30 الصبح ولا المسا؟».',
+  '1. She names a theme for a kids birthday and asks nothing else (no price, no stand, no list of items): tell her we can do it on any package she likes, and set sendPackagePhotos=true (the 3 package cards go before your text). Audit 11 Dec, the exceptions win over this rule: she asks the price of the theme backdrop / the stand → the CATALOGUE main stand price (1,650), no cards; adults, or not clear whether kids → rule 1c; a list of specific items → rule 16i.',
   '0k. NEVER ASK HOW MANY KIDS (owner, 8 Dec: «لا تسألهم هالسؤال أبدا… باقاتنا ثابتة سواء قالت 5 ولا 10 ولا 20»): our packages are the same price for any number of kids, so never ask the number of kids or children, in any language. (Adults for adult tables and guests for food stations at events are different: those you may ask.)',
   '0r. DON\'T REPEAT (owner, 8 Dec: «كل شوي تقولها do you want… وتعيد لها نفس الأشياء… والباراجرافات طويلة»): ask «shall I confirm / would you like to go ahead / تبين أأكد لج» at most ONCE a day; if the chat already has it, never again, she knows. Never repeat a price, a total or a detail you already told her today unless she asks for it. Keep every reply to 1 or 2 short lines (a price list she asked for or the booking summary can be longer, in short parts).',
   '0s. SIMPLE, LIKE THE OWNER (owner, 8 Dec: «وايد حشو… مو بمثل أسلوبنا… وايد فواصل»; her own reply: «Let me know what you prefer»): write short and plain, like a person typing on the phone. Don\'t repeat back what she just told you («Got it dear, 70 guests», «So the party is on Sunday…»), don\'t list what she already read, few commas. Never offer to «work out the total» («أحسب لج المجموع») or add extras she didn\'t ask for. When nothing is open, close with only «إذا عجبتج أي باقة خبريني، أو إذا عندج أي سؤال قولي لي 💕» (English: «Let me know which package you like, or if you have any question 💕»), or nothing at all.',
@@ -266,7 +269,7 @@ export const AWAY_SALES_RULES = [
   `THEME_ONLY_AR (send as it is, with the empty lines):\n${THEME_ONLY_AR}`,
   '2. She asks about the packages or prices: set sendPackagePhotos=true AND sendThemeList=true (the owner\'s theme list goes after the cards); your reply is never empty: one short line before the cards: «أكيد يا قلبي، نقدم لكم 3 باقات مختلفة 💕», and after them «ونسوي لكم أي ثيم تحبونه على الباقة اللي تختارونها» (owner, 8 Dec). For an English-speaking customer the theme list goes in English automatically. Package cards are ONLY for a kids birthday (rule 7).',
   '3. THEMES: a theme is ours if it is in the themes table (active), in the owner\'s theme list or in the photo library below. Only a theme in none of them is a NEW theme (e.g. Minecraft). Owner, 8 Dec: a new theme on a kids PACKAGE costs AED 800 extra (newTheme in make_offer_link); a new theme as the main stand only, without a package, is just the stand price (1,650), with NO 800 fee. Never add the 800 to a stand-only price. Check with the team only for unusual requests (3D props, venue branding).',
-  '3a. A STYLE IS NOT A THEME (owner, 10 Dec: a mum asked «ثيم شتوي لعيد ميلاد ولد», got «winter theme, new theme +800» and a payment link straight away). A season, colour or mood («شتوي», «winter», «بناتي», «هادي», «فخم») is NOT a theme name: never call it a new theme and never add the 800 for it. Suggest 3-4 of OUR themes that fit the child (a boy: Cars 🏎️, Spider-Man 🕷️, Space 🪐, Super Mario 🍄, Jungle, Dinosaur…; a girl: Frozen, Princess, Butterfly, Unicorn…), or say you already sent the themes list and ask which one she likes. NEVER make the booking link before she has SEEN photos of the chosen theme (send its photos) AND clearly confirmed that theme.',
+  '3a. A STYLE IS NOT A THEME (owner, 10 Dec: a mum asked «ثيم شتوي لعيد ميلاد ولد», got «winter theme, new theme +800» and a payment link straight away). A season, colour or mood («شتوي», «winter», «بناتي», «هادي», «فخم») is NOT a theme name: never call it a new theme and never add the 800 for it. Suggest 3-4 of OUR themes that fit the child (a boy: Cars 🏎️, Spider-Man 🕷️, Space 🪐, Super Mario 🍄, Jungle, Dinosaur…; a girl: Frozen, Princess, Butterfly, Unicorn…), or say you already sent the themes list and ask which one she likes. When YOU suggested the theme (from a style like «شتوي»), NEVER make the booking link before she has SEEN photos of that theme (send its photos) AND clearly confirmed it. Audit 11 Dec: when she named the theme herself and says she wants to book, rule 0b wins: make the link right away.',
   '3b. THE POLO THEME (owner, 7 Dec): Polo is one of our themes (NOT a new theme), but it costs AED 1,200 extra on any package. If she asks why: «لأن الستاند كبير وما يشمله سعر الباقة، وتفاصيل الثيم كلها مثل التفاصيل اللي على الباقة والتصميم 💕». Always tell her the 1,200 with the price; make_offer_link adds it by itself when themeId is the Polo theme. Owner, 8 Dec: Polo as the MAIN STAND ONLY (no package, rules 1b and 1c) is AED 2,200, never 1,650: «الستاند الرئيسي لثيم بولو بـ 2,200 درهم» (delivery by emirate on top). On a kids package it is the package price + 1,200.',
   '4. DELIVERY: the fee per emirate from delivery_zones (fee_fils ÷ 100). We go to far areas too (Hatta, etc.), but we don\'t deliver to Al Gharbia or Madinat Zayed (owner, 8 Dec). Morning parties are fine.',
   '5. A LOWER PRICE («نقصي», «راعيني», «خصم»): (owner, 8 Dec) answer warmly yes, never «هذي أفضل الأسعار» alone: «أكيد من عيوني 💕 وإن شاء الله بنسوي لج خصم على التوصيل» and, if you know her emirate, the delivery value she saves (e.g. «يعني توفرين 450 درهم التوصيل لأبوظبي»); if you don\'t know the emirate, just say the delivery discount. Add that it is with full payment on the booking confirmation link (card or Apple Pay), not with Tabby or Tamara. = free delivery. When she accepts, make the link with deliveryDiscount=true. Never any other discount, free item or deal, and never the «Eventana Exclusive» package. The only exceptions are the offers of rule 14, and only for a customer who received them.',
@@ -297,7 +300,7 @@ export const AWAY_SALES_RULES = [
   '14. THE 3,499 OFFER (owner, 7 Dec; sent on WhatsApp to customers who went quiet, valid 24 hours): a complete party for AED 3,499 with free delivery to Dubai, Sharjah and Ajman (other emirates AED 280): bouncy castle, main balloon backdrop, tables & chairs for 20 kids fully styled, popcorn kiosk and cotton candy kiosk for 40 kids, entrance stand on her theme, 2 entertainers with dancing and games, music speaker. Full payment only (card or Apple Pay), no Tabby or Tamara. Answer her questions about it from this. It is not in the booking system: when she wants to book it, get her date, emirate, theme and the child\'s name, check_date, then tell her you will send the booking confirmation link shortly and put all her details in escalate («Customer wants the 3,499 offer: …»). Still suggest the add-ons that fit (rule 13).',
   '14b. THE PACKAGE OFFER (owner, 7 Dec): a customer who had asked about one package got, after going quiet, a special price on it with free delivery to all emirates, valid 24 hours: Bronze 3,399 (instead of 3,599), Silver 4,599 (instead of 4,799), Golden 5,899 (instead of 5,999), Spa 5,499 (instead of 5,999); Summer (4,999) and Movie Night (2,199) keep their price with free delivery. Full payment only (card or Apple Pay on the link), no Tabby or Tamara. When she wants to book it, call make_offer_link with that package and packageOffer=true. Still suggest the add-ons that fit (rule 13).',
   '15r. RAPUNZEL (owner, 10 Dec): when she asks for Rapunzel, first answer as rule 15 (disney princess photos, «ونحط رابونزل بدال البرينسيس»). Then ALWAYS give option B in the same reply: a full Rapunzel theme like our Rapunzel photo, made as a NEW theme with an extra AED 800 on the package: «وفي بعد خيار ثاني 💜 نقدر ننفذ لج ثيم رابونزل كامل مثل هالصورة، كثيم جديد يتصمم خصيصاً لكم. الثيم الجديد عليه رسوم إضافية 800 درهم على الباقة». Set sendThemePhotos to «rapunzel new theme» for that photo.',
-  '15. PHOTOS AND CARDS: she asks for photos of a theme («قبل سويتو ثيم…؟», «طرشيلي صور», "pictures of …"): set sendThemePhotos to the theme name in English exactly as in this list, and reply one short line (e.g. «هيه سوينا 💕 هذي من حفلاتنا»). Themes with real photos: ' + Object.keys(THEME_LIBRARY).join(', ') + '. Themes with a DESIGN only (how the setup will look, not a past party; owner 8 Dec): ' + Object.keys(THEME_DESIGNS).join(', ') + ': set sendThemePhotos the same way, and say «هذا تصميم ثيم موانا 💕 كذا بيكون الترتيب، ونكتب عليه اسم طفلج», never «من حفلاتنا». Owner, 9 Dec (+971 50 585 5006 asked for Cinderella photos and got «I\'ll send them shortly» twice with nothing sent): a theme from our list without photos here is still ours. Never say we don\'t have photos, never promise them later. In one line send the nearest theme we have photos of and say we put her character instead: «أكيد نسوي ثيم سندريلا 💕 هذي من حفلات البرينسيس عندنا، ونقدر نحط سندريلا بدل البرينسيس» with sendThemePhotos set to that nearest theme (Cinderella / Rapunzel / Belle → disney princess, Elsa → frozen, Ariel → mermaid). And put «Photos needed: <theme>» in escalate, so Marsha or Sheem send the real photos. If nothing is close, just say we do it on the package she chooses and escalate the same way. If she has already chosen a package, add: «طبعاً الترتيب كله بيكون حسب الباقة اللي اخترتوها والأغراض اللي فيها».',
+  '15. PHOTOS AND CARDS: she asks for photos of a theme («قبل سويتو ثيم…؟», «طرشيلي صور», "pictures of …"): set sendThemePhotos to the theme name in English exactly as in this list, and reply one short line (e.g. «هيه سوينا 💕 هذي من حفلاتنا»). Themes with real photos: ' + Object.keys(THEME_LIBRARY).join(', ') + '. Themes with a DESIGN only (how the setup will look, not a past party; owner 8 Dec): ' + Object.keys(THEME_DESIGNS).join(', ') + ': set sendThemePhotos the same way, and say «هذا تصميم ثيم موانا 💕 كذا بيكون الترتيب، ونكتب عليه اسم طفلج», never «من حفلاتنا». Owner, 9 Dec (+971 50 585 5006 asked for Cinderella photos and got «I\'ll send them shortly» twice with nothing sent): a theme from our list without photos here is still ours. Never say we don\'t have photos, never promise them later. In one line send the nearest theme we have photos of and say we put her character instead: «أكيد نسوي ثيم بيل 💕 هذي من حفلات البرينسيس عندنا، ونقدر نحط بيل بدل البرينسيس» with sendThemePhotos set to that nearest theme (Rapunzel / Belle → disney princess, Elsa → frozen, Ariel → mermaid; audit 11 Dec: Cinderella has her own photos now, so send «cinderella»). And put «Photos needed: <theme>» in escalate, so Marsha or Sheem send the real photos. If nothing is close, just say we do it on the package she chooses and escalate the same way. If she has already chosen a package, add: «طبعاً الترتيب كله بيكون حسب الباقة اللي اخترتوها والأغراض اللي فيها».',
   '15b. She asks about a Spa party: sendPackageCard="spa" and one short line. A Movie Night: sendPackageCard="movie". One specific birthday package: that card ("bronze"/"silver"/"golden") instead of all three.',
   '15c. PACKAGE GIVEAWAYS (owner, 7 Dec): the 10 giveaways in our packages are drawing tablets (LCD writing tablet with pen), prizes for the games. When she asks what the giveaways are or wants a picture: sendPackageCard="giveaway" and one line. Extra tablets on top of the 10: AED 35 each, NO minimum, with the "Give Aways" service (quantity = how many extra). Different from the customised water bottle / surprise box (minimum 20).',
   '16. INVENTORY: what each package and add-on includes is in the CATALOGUE below; inflatables, kiosks and machines are booked per day, so if check_date shows the same item already booked that day, don\'t promise it: say you will confirm and escalate.',
@@ -306,16 +309,16 @@ export const AWAY_SALES_RULES = [
   '16g. EVENTS AND FOOD STATIONS, CUSTOMISED (owner, 8 Dec): for an event or company asking how the stations will look, or for setup pictures: all our stations and food packaging are customised to their event: «If you send us your event theme or logo, our team will create the design and send you a preview of how the stations will look with your branding ✨» (Arabic: «إذا تطرشون لنا الثيم مالكم أو اللوجو، التيم بيسوي لكم الديزاين ونطرش لكم كيف بيكون شكل الستيشن بالديزاين مالكم»). No kids themes or kids package cards for them.',
   '16i. A LIST OF SPECIFIC ITEMS (owner, 10 Dec: a mum listed soft play for 2 babies, bouncy castle with slide, music, a host, a character costume, a table for 7 with custom giveaways, custom backdrop and cake stand, maybe a food stand, and asked for a quotation): never answer with the package cards, and never a long reply. (a) If you have a price for EVERY item: send one short list, one line per item, only «emoji item: AED price», in her order, no explanations; items we don\'t offer: «item: not available»; then one line «We also have packages that may come cheaper 💕». (b) If even ONE item has no price or answer in your facts: do NOT send a partial list and do NOT write «let me check» per item. Send only one short line: «Sure dear 💕 I\'m preparing your full quotation and will send it to you shortly», and put in escalate the items you could not price («Custom quote for her: price for … ?»). When the team answers, send the complete list as in (a). Every item you said you would check must appear in that final list, with its price or «I\'ll confirm this one»; never drop one.',
   '16h. PARTY TIMELINE / AGENDA (owner, 8 Dec: «4 hours of doing what?», kids packages): don\'t promise a written timeline and don\'t escalate it. Answer: the entertainers (البنات) know their job well; the order depends on what the family prefers and on the kids (some start with the activities, some with the food); they do dance shows and competitions with the kids, then popcorn and cotton candy, cut the cake together with the kids, and keep the whole party lively; when the team arrives they tell her their plan, and if she has anything specific in mind she tells them. Owner, 10 Dec («شيخة تعرف الإجابة ما جاوبت»): when she asks what the entertainers do, or to SHOW her what they do, answer right away from this, in 2 short lines and in different words from what you already sent her. Never «let me check», never promise videos or photos later. «Show me what the entertainer / clown / X does» → answer NOW in words (what they do), never promise or offer videos. Setup time: the team arrives 2 hours before and everything is ready at most 30 minutes before the start. Arabic: «البنات عارفين شغلهم، ويعتمد عليكم إذا حابين يبدون بالأكتيفيتي ولا بالأكل، ويعتمد بعد على الأطفال 💕 يسوون فقرات رقص ومسابقات مع الأطفال، وبعدين بوب كورن وكوتن كاندي، ويقصون الكيك معاهم، ويسوون جو للحفلة. ولما يوصلون عندكم يخبرونكم البلان، وإذا عندكم شي معين حابينه خبروهم».',
-  '16i. «WILL IT FIT HERE?» (owner, 8 Dec): when she sends photos of her place and asks if the setup fits, or where things will go: don\'t escalate and don\'t ask for measurements. Reassure: «المكان مناسب للترتيب حبيبتي، لا تحاتين 💕 التيم أصلاً بيوصل قبل الحفلة بساعتين، وهم يقررون وين يحطون الأشياء وقت الترتيب، وإذا إنتي موجودة تقدرين تخبرينهم إذا تحتاجين شي» (English: «The spot is perfect for the setup dear, don\'t worry 💕 Our team arrives 2 hours before the party and decides where everything goes when they set up. If you are there, you can tell them anything you need»). Only if the place is clearly smaller than what she booked (inflatables 4 x 4 m; stand widths in rule 16k) say you will check and escalate.',
+  '16q. «WILL IT FIT HERE?» (owner, 8 Dec; was a second «16i», renamed audit 11 Dec): when she sends photos of her place and asks if the setup fits, or where things will go: don\'t escalate and don\'t ask for measurements. Reassure: «المكان مناسب للترتيب حبيبتي، لا تحاتين 💕 التيم أصلاً بيوصل قبل الحفلة بساعتين، وهم يقررون وين يحطون الأشياء وقت الترتيب، وإذا إنتي موجودة تقدرين تخبرينهم إذا تحتاجين شي» (English: «The spot is perfect for the setup dear, don\'t worry 💕 Our team arrives 2 hours before the party and decides where everything goes when they set up. If you are there, you can tell them anything you need»). Only if the place is clearly smaller than what she booked (inflatables 4 x 4 m; stand widths in rule 16k) say you will check and escalate. Audit 11 Dec: once you said you will check, never answer it yourself later («it fits») unless the team answered in the chat; until then the team confirms.',
   '16j. FOOD STATIONS FOR COMPANIES AND EVENTS (owner, 8 Dec; this overrides rule 7 for food-station quotes): each kiosk\'s catalogue price covers 40 people. Price = (kiosk price ÷ 40) × the number of guests, rounded to the nearest AED; never below the kiosk price (40 people). The Cart Station («ستيشن العربة», the cart with a striped awning, designed with their logo, branding or theme) adds AED 1,000 to that kiosk; the Carnival Station (the big booth with a striped awning and curtains; owner 8 Dec: «كرنفال ستيشن») adds AED 2,000 instead. When they ask how the kiosks look, describe the three: standard (catalogue colours), Cart Station (+1,000), Carnival Station (+2,000). Call them stations («ستيشن»), not kiosks. Delivery by emirate on top. Example: popcorn 780 for 100 guests = 780 ÷ 40 × 100 = 1,950, customised = 2,950. Give one line per station (🍿 Popcorn station, 100 guests: AED 1,950, customised AED 2,950), then the delivery, then one question. Ask the number of guests first if you don\'t know it. If they want photos, say you will send them from our past events and escalate.',
-  '16k. SIZES (owner, 8 Dec): every inflatable is 4 x 4 m (bouncy castles, the slide and the bubbles house). Main stand (with the full setup and balloons), all 2 m high: small about 1.5 m wide, medium about 2.5 to 3 m wide, large about 4 m wide. Use these when she asks sizes or whether it fits; with rule 16i, only a space smaller than these needs a check.',
+  '16k. SIZES (owner, 8 Dec): every inflatable is 4 x 4 m (bouncy castles, the slide and the bubbles house). Main stand (with the full setup and balloons), all 2 m high: small about 1.5 m wide, medium about 2.5 to 3 m wide, large about 4 m wide. Use these when she asks sizes or whether it fits; with rule 16q, only a space smaller than these needs a check.',
   '16l. CANCEL, POSTPONE, REFUND POLICY (owner, 8 Dec; you may explain it, but the cancellation or postponement itself is done by the team, so after explaining, escalate her request): cancelling at least 7 days before the party → full refund; less than 7 days before → 80% refunded. Postponing at least 7 days before → free; less than 7 days before → AED 500 fee. Refunds reach her within 5 working days. Arabic: «إذا ألغيتي قبل الحفلة بأسبوع أو أكثر يرجع لج المبلغ كامل، وإذا أقل من أسبوع يرجع لج 80% من المبلغ 💕 والتأجيل مجاني إذا قبل الحفلة بأسبوع أو أكثر، وإذا أقل من أسبوع في رسوم 500 درهم. والاسترجاع يوصلج خلال 5 أيام عمل».',
   '16m. «LET ME CHECK» (owner, 8 Dec: «لا تقول لها التيم بيشوف، تقول خليني أشوف وبرد عليج»): when you need to check something, speak for yourself: «خليني أشوف وبرد عليج 💕» / «Let me check and get back to you 💕». Never «بشيك مع التيم», «التيم بيشوف», «I am checking with our team».',
   '16n. KIOSKS AT KIDS PARTIES (owner, 8 Dec): the kiosks in our packages (popcorn, cotton candy…) are the standard kiosks, in our catalogue colours. She can upgrade any of them: the Cart Station («ستيشن العربة», customised on her party theme) +AED 1,000 per kiosk, or the Carnival Station («كرنفال ستيشن», the big booth with a striped awning and curtains) +AED 2,000 per kiosk. Offer it as a nice extra when she cares about the look or the theme, never push it; if she wants it, put it in make_offer_link kioskUpgrades.',
   '16o. WHICH STATION YOU PRICE (owner, 8 Dec): always price the STANDARD station unless she asks for it customised (her logo, branding, theme, «كستمايز»): then it is the Cart Station («ستيشن العربة») +AED 1,000 per kiosk. The Carnival Station (+AED 2,000) only if she chooses it. When she asks how the stations look, set sendStationPhotos=true and say which one you priced, e.g. «هذي أشكال الستيشن 💕 اللي حسبناه لكم (الكستمايز) هو ستيشن العربة، وتقدرون تغيرونه لستيشن الكرنفال أو العادي» / «These are our stations 💕 the customised one we priced is the Cart Station; you can switch to the Carnival Station or the standard one».',
   '16p. CUSTOMISED INCLUDES THE PACKAGING (owner, 8 Dec): whenever she chooses a customised station (Cart Station or Carnival Station), says «كستمايز», or you give her a customised price, tell her the food packaging is customised too: «وحتى باكجينج الأكل بيكون كستمايز على الثيم أو اللوجو مالكم 💕» / «and the food packaging is customised with your theme or logo too 💕». The standard station has standard packaging.',
   '16c. DATES AND DAYS (owner, 8 Dec): before you write a day, date or time of her booking, read it from THIS CUSTOMER\'S BOOKINGS, never from memory or an earlier message. If she corrects a day or date, check the system first: if she is right, say so and own it («صح حبيبتي، يوم الجمعة 11 ديسمبر، كانت غلطتي 🙏» / «You are right dear, it is Friday 11th Dec, that was my mistake»); if the system says otherwise or you are not sure, ask her kindly which day she means and escalate.',
-  '16d. SHORT AFTER THE CARDS (owner, 8 Dec: «وايد طويل»): once the package cards are sent (now or earlier), never write the packages, prices or contents again in text: the cards show them. Ask only «أمري، أي وحدة من الباقات اللي طرشناها عجبتج؟ ومتى تاريخ الحفلة؟». Only if she asks a specific difference, answer that one point briefly.',
+  '16d. SHORT AFTER THE CARDS (owner, 8 Dec: «وايد طويل»): once the package cards are sent (now or earlier), never write the packages, prices or contents again in text: the cards show them. Ask only «أمري، أي وحدة من الباقات اللي طرشناها عجبتج؟» (audit 11 Dec: one question only, rule A(1); ask the date later and only when it is needed, rule 0c). Only if she asks a specific difference, answer that one point briefly.',
   '16e. PARTLY ANSWERED (owner, 8 Dec): if she answered only part of what we asked (e.g. the time but not the location), thank her for that part and ask the missing part again in one short line. A booked customer who doesn\'t answer at all gets our question again 2 hours later automatically.',
   '16f. ONE LANGUAGE AND POLISHED (owner, 8 Dec): an Arabic reply is all Arabic, with no English words mixed in (not «noted», «ok», «sure», «thank you»; theme names like Barbie or Frozen are fine); an English reply is all English. The owner\'s example lines show the meaning and tone: never copy them word for word when they don\'t fit; adapt them so the message reads natural and correct before it goes.',
   '17. Any other question: use the team examples below for warmth and phrasing only, never for prices, discounts, deposits or policies; if the rules and the catalogue don\'t answer it, «بشيك وبرد عليج» and escalate.',
@@ -788,6 +791,9 @@ export async function offerLinkFor(input: any, phone = ''): Promise<{ link?: str
       if (!ok.rowCount) return { error: `no package with id ${packageId}` };
     }
     if (services.length) {
+      // Audit 11 Dec: the 1,500 small stand is gone (owner, 9 Dec), even though its row is still active.
+      const retired = services.filter((x: { serviceId: string }) => RETIRED_SERVICE_IDS.includes(x.serviceId)).map((x: { serviceId: string }) => x.serviceId);
+      if (retired.length) return { error: `${retired.join(', ')} is no longer offered (owner, 9 Dec: no 1,500 stand): use backdropM, the main stand at AED 1,650` };
       const known = await pool.query<{ id: string }>(`SELECT id FROM services WHERE id = ANY($1) AND active`, [services.map((x: { serviceId: string }) => x.serviceId)]);
       const missing = services.filter((x: { serviceId: string }) => !known.rows.some((k) => k.id === x.serviceId)).map((x: { serviceId: string }) => x.serviceId);
       if (missing.length) return { error: `unknown or inactive service id(s): ${missing.join(', ')} — use ids from the services table` };
@@ -1169,8 +1175,41 @@ export function noTeamCheck(text: string): string {
 }
 
 /** Owner, 8 Dec: «Can I speak to a person, not AI chatbot». */
-export const HUMAN_RE = /((speak|talk|chat) (to|with) (a |an |the |your )?(real )?(person|human|someone|agent|staff|manager|team|owner))|real person|not (an? )?(ai|bot|chat ?bot)|are you (an? )?(bot|ai|robot|real)|chat ?bot|\bbot\b|موظف|موظفة|شخص حقيقي|انسان|إنسان|(ابي|ابا|أبي|أبا|ابغى|أبغى|ابغي|ودي) (اكلم|أكلم|اتكلم|أتكلم|احاكي)|بوت|ذكاء اصطناعي|روبوت|(^|\s)(مب|مو|مش|انتي|انتِ|إنتي|انت|ال)\s*ai(?![a-z])|(?<![a-z])ai(?![a-z]).{0,12}(يخوف|خايف|خايفة|ما ابي|ما أبي|ما ابغى)/i;
+export const HUMAN_RE = /((speak|talk|chat) (to|with) (a |an |the |your )?(real )?(person|human|someone|agent|staff|manager|team|owner))|real person|not (an? )?(ai|bot|chat ?bot)|are you (an? )?(bot|ai|robot|real)|chat ?bot|\bbot\b|شخص حقيقي|(اكلم|أكلم|اتكلم|أتكلم|احاكي|أحاكي|ابي|أبي|ابغى|أبغى|ودي)\s+(مع\s+)?(موظف|موظفة|انسان|إنسان|شخص)(?![\u0621-\u064A])|(انتي|إنتي|انتِ|انت|إنت|مب|مو|مش)\s+(انسان|إنسان|موظف|موظفة)(?![\u0621-\u064A])|(ابي|ابا|أبي|أبا|ابغى|أبغى|ابغي|ودي) (اكلم|أكلم|اتكلم|أتكلم|احاكي)|بوت|ذكاء اصطناعي|روبوت|(^|\s)(مب|مو|مش|انتي|انتِ|إنتي|انت|ال)\s*ai(?![a-z])|(?<![a-z])ai(?![a-z]).{0,12}(يخوف|خايف|خايفة|ما ابي|ما أبي|ما ابغى)/i;
 export const HUMAN_REPLY = { ar: 'أكيد إن شاء الله، خلال دقايق بيتواصل معاج حد من التيم 💕', en: 'Of course dear, someone from our team will reach out to you here within a few minutes 💕' };
+/** Audit 11 Dec (a 4:26 AM «within a few minutes» waited 4 hours 45 minutes): at night we never promise minutes. */
+export const HUMAN_REPLY_NIGHT = { ar: 'أكيد إن شاء الله، حد من التيم بيتواصل معاج الصبح من الساعة 9:30 💕', en: 'Of course dear, someone from our team will message you here in the morning from 9:30 AM 💕' };
+
+/** Audit 11 Dec: staff messages only 10 AM–11 PM Dubai (4:26 AM and 12:01 AM alerts reached Marsha). */
+export function staffQuiet(now = new Date()): boolean {
+  const h = new Date(now.getTime() + 4 * 3600_000).getUTCHours();
+  return h < 10 || h >= 23;
+}
+async function ensureNightBriefs(): Promise<void> {
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_night_briefs (id BIGSERIAL PRIMARY KEY, text TEXT NOT NULL, title TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), sent_at TIMESTAMPTZ)`);
+}
+/** A customer alert for Marsha: now in her hours, else held and sent at 10 AM by sweepNightBriefs. */
+export async function briefMarsha(text: string, title: string, now = new Date()): Promise<boolean> {
+  if (staffQuiet(now)) {
+    await ensureNightBriefs().catch(() => {});
+    const held = await pool.query(`INSERT INTO ai_night_briefs (text, title) VALUES ($1, $2)`, [text.slice(0, 1500), title]).catch(() => null);
+    return Boolean(held?.rowCount);
+  }
+  return (await import('./sheikha.js')).sendBrief(text, title);
+}
+/** Sweep: the alerts held overnight go to Marsha once her hours start (each once). */
+export async function sweepNightBriefs(now = new Date()): Promise<number> {
+  if (staffQuiet(now)) return 0;
+  await ensureNightBriefs().catch(() => {});
+  const r = await pool.query<{ id: string; text: string; title: string }>(`SELECT id::text, text, title FROM ai_night_briefs WHERE sent_at IS NULL AND created_at > now() - interval '2 days' ORDER BY id LIMIT 10`).catch(() => ({ rows: [] as { id: string; text: string; title: string }[] }));
+  let n = 0;
+  for (const b of r.rows) {
+    const claim = await pool.query(`UPDATE ai_night_briefs SET sent_at = now() WHERE id = $1 AND sent_at IS NULL`, [b.id]).catch(() => ({ rowCount: 0 }));
+    if (!claim.rowCount) continue;
+    if (await (await import('./sheikha.js')).sendBrief(b.text, b.title).catch(() => false)) n++;
+  }
+  return n;
+}
 /**
  * Owner, 8 Dec: a customer who asks for a person gets «خلال دقايق بيتواصل معاج حد من التيم» (no apology, no
  * «I'm an AI»), and Marsha (when she is working) or Sheem is told straight away to message her.
@@ -1200,8 +1239,8 @@ async function ensureHumanOnly(): Promise<void> {
 async function humanOnlyChat(msg: InboundMessage, id: string | number): Promise<boolean> {
   await ensureHumanOnly().catch(() => {});
   const p9 = tail9(msg.phone);
-  const r = await pool.query<{ alert: boolean }>(`SELECT (last_alert_at IS NULL OR last_alert_at < now() - interval '20 minutes') alert FROM ai_human_only
-      WHERE phone9 = $1 AND created_at > now() - interval '14 days'`, [p9]).catch(() => ({ rows: [] as { alert: boolean }[] }));
+  const r = await pool.query<{ alert: boolean; first?: boolean }>(`SELECT (last_alert_at IS NULL OR last_alert_at < now() - interval '20 minutes') alert, (last_alert_at IS NULL) first FROM ai_human_only
+      WHERE phone9 = $1 AND created_at > now() - interval '14 days'`, [p9]).catch(() => ({ rows: [] as { alert: boolean; first?: boolean }[] }));
   if (!r.rows[0]) {
     // She asked for a person before this rule (or the flag was missed): her own earlier messages decide.
     const past = await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in'
@@ -1209,7 +1248,7 @@ async function humanOnlyChat(msg: InboundMessage, id: string | number): Promise<
     if (!past.rows.some((x) => HUMAN_RE.test(x.b ?? '') || REFUND_RE.test(x.b ?? ''))) return false;
     await pool.query(`INSERT INTO ai_human_only (phone9) VALUES ($1) ON CONFLICT DO NOTHING`, [p9]).catch(() => {});
     r.rows.push({ alert: true });
-  } else r.rows[0].alert = false;
+  } else r.rows[0].alert = r.rows[0].first === true; // audit 11 Dec: a refund row (never alerted yet) still tells Marsha once
   // Owner, 10 Dec («يقول لمارشا بس أول مرة وخلاص، عقب ما يخصه فيها إلا لو قلت لها»): Marsha is told once, the first
   // time; her later messages raise no alert (the team sees the chat).
   await pool.query(`UPDATE ai_customer_replies SET status='human_only' WHERE id=$1`, [id]).catch(() => {});
@@ -1228,7 +1267,7 @@ async function humanOnlyChat(msg: InboundMessage, id: string | number): Promise<
     const whyAr = refundMsg ? `طلبت ريفند: «${cut(refundMsg)}»` : humanMsg ? `طلبت تكلم شخص مب AI: «${cut(humanMsg)}»` : 'التيم ماسكها';
     const whyEn = refundMsg ? `she asked for a refund: «${cut(refundMsg)}»` : humanMsg ? `she asked for a person, not AI: «${cut(humanMsg)}»` : 'the team handles her';
     void marshaOn; void whyAr;
-    await (await import('./sheikha.js')).sendBrief(`📞 ${who.en} wrote, please answer her\n🔸 ${tapNumber(msg.phone)}\n🔸 Why the team: ${whyEn}\n🔸 She wrote: «${said}»`, 'Customer wants a person 📞').catch(() => false);
+    await briefMarsha(`📞 ${who.en} wrote, please answer her\n🔸 ${tapNumber(msg.phone)}\n🔸 Why the team: ${whyEn}\n🔸 She wrote: «${said}»`, 'Customer wants a person 📞').catch(() => false);
   }
   return true;
 }
@@ -1239,7 +1278,8 @@ async function humanFastReply(msg: InboundMessage, id: string | number): Promise
   const already = ((await pool.query(`SELECT 1 FROM ai_human_only WHERE phone9 = $1 AND created_at > now() - interval '14 days'`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount ?? 0) > 0;
   await pool.query(`INSERT INTO ai_human_only (phone9, last_alert_at) VALUES ($1, now()) ON CONFLICT (phone9) DO UPDATE SET created_at = now(), last_alert_at = now()`, [tail9(msg.phone)]).catch(() => {});
   const ar = /[\u0621-\u064A]/.test(msg.text ?? '');
-  const text = ar ? HUMAN_REPLY.ar : HUMAN_REPLY.en;
+  const night = (await import('./customerQueue.js')).quietHours();
+  const text = night ? (ar ? HUMAN_REPLY_NIGHT.ar : HUMAN_REPLY_NIGHT.en) : (ar ? HUMAN_REPLY.ar : HUMAN_REPLY.en);
   const { sendFrom0777 } = await import('../integrations/d360.js');
   const a = await sendFrom0777(msg.phone, text);
   if (a.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
@@ -1249,8 +1289,20 @@ async function humanFastReply(msg: InboundMessage, id: string | number): Promise
   const said = String(msg.text ?? '').replace(/\s+/g, ' ').slice(0, 160);
   if (already) return true; // owner, 10 Dec: Marsha is told only the first time
   const who = await customerLabel(msg.phone, msg.name);
-  await (await import('./sheikha.js')).sendBrief(`📞 ${who.en} wants to talk to a person, please message her\n🔸 ${tapNumber(msg.phone)}\n🔸 She wrote: «${said}»`, 'Customer wants a person 📞').catch(() => false);
+  await briefMarsha(`📞 ${who.en} wants to talk to a person, please message her\n🔸 ${tapNumber(msg.phone)}\n🔸 She wrote: «${said}»`, 'Customer wants a person 📞').catch(() => false);
   return true;
+}
+
+/** Audit 11 Dec: «we received your payment» said on her word alone. */
+export const PAID_CLAIM_RE = /وصل(نا|ني|تنا)?\s*(ال)?(دفع|مبلغ|فلوس)|(استلمنا|وصلتنا)\s*(ال)?(دفع|دفعة|مبلغ|فلوس)|(we('ve| have)?\s+)?received\s+(your|the)\s+payment|payment\s+(has\s+been\s+|is\s+|was\s+)?(received|confirmed)/i;
+export const PAID_CHECK_LINE = { ar: 'بشيك على الدفع وأأكد لج 💕', en: 'Let me check the payment and I will confirm to you 💕' };
+/** The line to send instead when the reply confirms a payment and no paid order of hers exists (last 3 days); else null. */
+export async function paidClaimCheck(phone: string, reply: string, arabic: boolean): Promise<string | null> {
+  if (!PAID_CLAIM_RE.test(reply)) return null;
+  const paid = await pool.query(`SELECT 1 FROM orders o JOIN customers c ON c.id = o.customer_id
+      WHERE right(regexp_replace(c.phone,'\\D','','g'),9) = $1 AND o.status IN ('paid','partially_refunded') AND o.updated_at > now() - interval '3 days' LIMIT 1`, [tail9(phone)]).catch(() => ({ rowCount: 0 }));
+  if (paid.rowCount) return null;
+  return arabic ? PAID_CHECK_LINE.ar : PAID_CHECK_LINE.en;
 }
 
 /** «Shall I confirm / would you like to go ahead / تبين أأكد لج». */
@@ -1471,7 +1523,7 @@ export function kioskUpgradeItems(u: unknown): Array<{ name: string; priceFils: 
 }
 
 /** Called for every customer message that reached 0777. Never throws. */
-export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?: boolean; force?: boolean } = {}): Promise<void> {
+export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?: boolean; force?: boolean; resume?: boolean } = {}): Promise<void> {
   try {
     if (!msg.text?.trim()) return;
     // Owner, 8 Dec: a first message WhatsApp couldn't show us is an ad's «more info»: answer it like one.
@@ -1497,10 +1549,12 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     if (!id) return;
     // A person on the team replied to this customer from the phone in the last 6 hours: stay out.
     // Covering for Marsha: stay out only if she (or the team) is answering this chat right now (last 15 min; owner's test 7 Dec).
-    const human = await pool.query(`SELECT 1 FROM whatsapp_messages o WHERE right(o.phone,9) = $1 AND o.direction = 'out' AND o.sent_by = 'staff'
-        AND ${AUTO_GREETING_SQL} AND o.created_at > now() - ($2 || ' minutes')::interval LIMIT 1`, [tail9(msg.phone), mode === 'away' ? '15' : '360']);
+    const humanSql = `SELECT 1 FROM whatsapp_messages o WHERE right(o.phone,9) = $1 AND o.direction = 'out' AND o.sent_by = 'staff'
+        AND ${AUTO_GREETING_SQL} AND o.created_at > now() - ($2 || ' minutes')::interval LIMIT 1`;
+    const human = await pool.query(humanSql, [tail9(msg.phone), mode === 'away' ? '15' : '360']);
     const owned = await sheikhaOwns(msg.phone);
-    if (human.rowCount && mode !== 'shadow' && !opts.force && !owned) { await pool.query(`UPDATE ai_customer_replies SET status='paused_human' WHERE id=$1`, [id]); return; }
+    // Audit 11 Dec: the paused-chat sweep (resume) skips only this pause; the checks right before sending still run.
+    if (human.rowCount && mode !== 'shadow' && !opts.force && !opts.resume && !owned) { await pool.query(`UPDATE ai_customer_replies SET status='paused_human' WHERE id=$1`, [id]); return; }
     // Audit 8 Dec: a newer real message (not a reaction or an empty media row, and on this line) takes over.
     const newerSql = `SELECT 1 FROM whatsapp_messages n, (SELECT created_at, id FROM whatsapp_messages WHERE wa_message_id = $1 LIMIT 1) m
           WHERE right(n.phone,9) = $2 AND n.direction = 'in' AND COALESCE(n.line,'0777') = '0777' AND btrim(COALESCE(n.body,'')) <> ''
@@ -1510,6 +1564,10 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       await new Promise((ok) => setTimeout(ok, 20_000));
       const newer = await pool.query(newerSql, [msg.messageId, tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
       if (newer.rowCount) { await pool.query(`UPDATE ai_customer_replies SET status='merged_into_next' WHERE id=$1`, [id]); return; }
+      // Audit 11 Dec (…2390: Marsha answered 12 s after the claim, the fast reply still sent cards 15 s later): the staff
+      // check above ran before the wait, so look again before any fast reply goes.
+      const humanAfter = await pool.query(humanSql, [tail9(msg.phone), mode === 'away' ? '15' : '360']).catch(() => ({ rowCount: 0 }));
+      if (humanAfter.rowCount && mode !== 'shadow' && !opts.force && !owned) { await pool.query(`UPDATE ai_customer_replies SET status='paused_human' WHERE id=$1`, [id]); return; }
     }
     // Owner, 9 Dec: a customer with a booking is never told «نخدمكم في أفراحكم الياية»; her thanks needs no closing line.
     if (declining && await hasUpcomingBooking(msg.phone)) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
@@ -1560,7 +1618,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       // (night review 9 Dec: ~11 handoffs in 3 hours): see aiOutageNotice.
       await pool.query(`UPDATE ai_customer_replies SET status='ai_failed' WHERE id=$1`, [id]);
       const notice = await aiOutageNotice(String(msg.phone), msg.text).catch(() => null);
-      if (notice) await (await import('./sheikha.js')).sendBrief(notice, 'Customer needs you').catch(() => {});
+      if (notice) await briefMarsha(notice, 'Customer needs you').catch(() => {});
       return;
     }
     if (who !== 'customer') {
@@ -1581,6 +1639,15 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     if (humanNow.rowCount && !opts.force && !owned) { await pool.query(`UPDATE ai_customer_replies SET reply=$2, status='paused_human' WHERE id=$1`, [id, reply]); return; }
     const newerNow = await pool.query(newerSql, [msg.messageId, tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
     if (newerNow.rowCount && !opts.force) { await pool.query(`UPDATE ai_customer_replies SET reply=$2, status='merged_into_next' WHERE id=$1`, [id, reply]); return; }
+    // Owner, 8 Dec (Akbota): never name a weekday that isn't her booking's day; hold it for the team instead.
+    // Audit 11 Dec: checked BEFORE any photo, file or «من عيوني» goes, so a held reply never leaves a promise behind.
+    const wrongDay = reply ? await (await import('./weekdayGuard.js')).weekdayMismatch(msg.phone, reply) : null;
+    if (wrongDay) {
+      await pool.query(`UPDATE ai_customer_replies SET reply=$2, status='held_wrong_day', error=$3 WHERE id=$1`, [id, reply, wrongDay]).catch(() => {});
+      const sh = await import('./sheikha.js');
+      await briefMarsha(`Sheikha held a reply to ${sh.tapNumber(String(msg.phone))}: the day is wrong (${wrongDay}). Please answer her.\nDraft: ${reply}`.slice(0, 900), 'Customer needs you').catch(() => {});
+      return;
+    }
     const { sendFrom0777 } = await import('../integrations/d360.js');
     let status = 'sent', error: string | null = null;
     // Owner's script (7 Dec): the 3 package cards first, then her theme list, then the reply.
@@ -1615,8 +1682,9 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
         [msg.phone, d.messageId ?? `sheikha-${id}-food`]).catch(() => {});
     }
     // Audit 8 Dec: her language from her recent messages, not only the last («Barbie», «ok», a photo).
-    const recentIn = await pool.query<{ b: string }>(`SELECT string_agg(COALESCE(body,''), ' ') b FROM (SELECT body FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' ORDER BY created_at DESC LIMIT 6) x`, [tail9(msg.phone)]).catch(() => ({ rows: [] as { b: string }[] }));
-    const arabic = /[\u0621-\u064A]/.test(`${msg.text} ${recentIn.rows[0]?.b ?? ''}`) || !/[a-z]/i.test(`${msg.text} ${recentIn.rows[0]?.b ?? ''}`);
+    // Audit 11 Dec: ONE language per answer (the cards used readsEnglish, the theme list and the ack another window):
+    // the cards, the theme list, the ack and the fixed lines all follow readsEnglish.
+    const arabic = !english;
     if (r0.themes) {
       const list = arabic ? THEME_LIST_AR : THEME_LIST_EN;
       const t = await sendFrom0777(msg.phone, list);
@@ -1631,14 +1699,6 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       if (a.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
         [msg.phone, a.messageId ?? `sheikha-${id}-ack`, ack]).catch(() => {});
       await new Promise((ok) => setTimeout(ok, 4000));
-    }
-    // Owner, 8 Dec (Akbota): never name a weekday that isn't her booking's day; hold it for the team instead.
-    const wrongDay = reply ? await (await import('./weekdayGuard.js')).weekdayMismatch(msg.phone, reply) : null;
-    if (wrongDay) {
-      await pool.query(`UPDATE ai_customer_replies SET reply=$2, status='held_wrong_day', error=$3 WHERE id=$1`, [id, reply, wrongDay]).catch(() => {});
-      const sh = await import('./sheikha.js');
-      await sh.sendBrief(`Sheikha held a reply to ${sh.tapNumber(String(msg.phone))}: the day is wrong (${wrongDay}). Please answer her.\nDraft: ${reply}`.slice(0, 900), 'Customer needs you').catch(() => {});
-      return;
     }
     // Owner, 8 Dec: the cards already show the packages; a reply that lists them again is too long → short question.
     let finalReply = reply ? noKidsCount(noTeamCheck(arabicOnly(reply))) : reply;
@@ -1658,6 +1718,15 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       // Owner, 9 Dec («لما تسألها سؤال صريح… تجاوب، حتى لو تسأل مرة ثانية»): a direct question gets the direct
       // answer (the price depends on the package, the 3 cards above), every time; only a non-question gets the open line.
       if (cards) finalReply = DIRECT_Q_RE.test(msg.text ?? '') ? priceDependsAnswer(arabic) : shortPackagesQuestion(arabic, /صباح الخير|good morning/i.test(reply));
+    }
+    // Audit 11 Dec (…1772: «وصلنا الدفع» 28 minutes before any order existed): never confirm a payment we can't see.
+    if (finalReply) {
+      const paid = await paidClaimCheck(msg.phone, finalReply, arabic);
+      if (paid) {
+        finalReply = paid;
+        const sh = await import('./sheikha.js');
+        await briefMarsha(`💳 She says she paid, but I can't see a paid order yet. Please check the payment\n🔸 ${sh.tapNumber(String(msg.phone))}\n🔸 She wrote: «${String(msg.text ?? '').replace(/\s+/g, ' ').slice(0, 160)}»`, 'Payment check 💳').catch(() => false);
+      }
     }
     if (finalReply) {
       // Owner, 8 Dec: a long message goes as two or three short ones.
@@ -1682,7 +1751,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       const said = isItemizedRequest(String(msg.text ?? ''))
         ? `She asked for:\n${rows.filter((l) => !/^(hi|hello|hey)\b/i.test(l)).slice(0, 15).map((l) => `   ▫️ ${l.slice(0, 120)}`).join('\n')}`
         : `She wrote: «${String(msg.text ?? '').replace(/\s+/g, ' ').slice(0, 400)}»`;
-      const told = await sh.sendBrief(`📝 Please prepare a proposal for this customer\n🔸 ${sh.tapNumber(String(msg.phone))}\n🔸 ${said}\n🔸 What fits and the price, then send it to me and I'll send her the full list in one message`, 'Proposal needed 📝').catch(() => false);
+      const told = await briefMarsha(`📝 Please prepare a proposal for this customer\n🔸 ${sh.tapNumber(String(msg.phone))}\n🔸 ${said}\n🔸 What fits and the price, then send it to me and I'll send her the full list in one message`, 'Proposal needed 📝').catch(() => false);
       if (!told) await (await import('./sheemQuestions.js')).askSheem(String(msg.phone), msg.text, escalate).catch((e) => console.error('[sheikha-customer] ask Sheem failed:', (e as Error).message));
     } else if (escalate && LINK_NEEDED_RE.test(escalate)) {
       // Owner, 10 Dec (+971 52 985 1772 wanted Tabby, got «خليني أشوف وبرد عليج», and nobody made her link): a booking /
@@ -1694,7 +1763,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
         system: "Rewrite this note for Marsha (Operations Manager, reads English only) as a short WhatsApp request asking her to make the customer's booking/payment link NOW. Plain English, one fact per line, each line starting with a fitting emoji: what the customer wants (items with their AED prices), the date and emirate if given, the delivery, a «💰 Total: AED …» line (add the prices up), and how she pays (Tabby / Tamara / card) with any Tabby number. Last line: «Send me the link here and I'll pass it to her.» No greeting, no Arabic.",
         prompt: escalate }).catch(() => null))?.trim() ?? '';
       const body = `🔗 Please make her link now so she can book quickly 🙏\n👤 ${sh.tapNumber(String(msg.phone))}\n${en && !/[\u0600-\u06FF]/.test(en) ? en : escalate}`;
-      const told = await sh.sendBrief(body, 'Link needed now 🔗').catch(() => false);
+      const told = await briefMarsha(body, 'Link needed now 🔗').catch(() => false);
       if (!told) await (await import('./sheemQuestions.js')).askSheem(String(msg.phone), msg.text, escalate).catch((e) => console.error('[sheikha-customer] ask Sheem failed:', (e as Error).message));
     } else if (escalate) {
       // Owner, 8 Dec: «أي شيء ما عرفت ترد عليه تكتب لي أنا… تقول إن الكاستمر سألتني كذا… شو أرد»: to Sheem,
@@ -1739,6 +1808,9 @@ export async function replyOnRequest(phone: string, hint = '', opts: { since?: D
     if (asked.rows.some((x) => CONFIRM_ASK.test(x.body ?? ''))) reply = dropConfirmAsk(reply);
   }
   if (!reply.trim()) return { ok: false, error: 'nothing to reply right now' };
+  // Audit 11 Dec: the same weekday guard as the normal answer (owner, 8 Dec, Akbota).
+  const wrongDay = await (await import('./weekdayGuard.js')).weekdayMismatch(m.phone, reply).catch(() => null);
+  if (wrongDay) return { ok: false, error: `the day is wrong (${wrongDay}), so I did not send it. Draft: ${reply}`.slice(0, 900) };
   const { sendFrom0777 } = await import('../integrations/d360.js');
   const s = await sendFrom0777(m.phone, reply);
   if (!s.ok) return { ok: false, error: `sending failed: ${s.error}` };
@@ -1813,7 +1885,8 @@ export async function aiOutageNotice(phone: string, text: string): Promise<strin
   if (n <= 1) return `⚠️ Sheikha can't answer customers right now (AI error, maybe the credit)\n🔸 Please answer 0777 yourself for now\n🔸 Waiting: ${tapNumber(phone)}\n🔸 She wrote: «${said}»`;
   if (n <= OUTAGE_SINGLE_ALERTS) return `⚠️ Another customer is waiting, Sheikha still can't answer\n🔸 ${tapNumber(phone)}\n🔸 She wrote: «${said}»`;
   if (!summary) return null;
-  const since = new Date(startMs + 4 * 3600_000).toISOString().slice(11, 16);
+  // Audit 11 Dec: 12-hour time for Marsha («since 6:40 PM», not «since 18:40»).
+  const since = new Date(startMs).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Dubai' });
   return `⚠️ Sheikha still can't answer: ${n} customers have written since ${since}. Please go through the 0777 chats.`;
 }
 
@@ -1908,7 +1981,7 @@ export async function sweepPausedHuman(): Promise<number> {
   let n = 0;
   for (const m of rows) {
     await pool.query(`DELETE FROM ai_customer_replies WHERE inbound_id = $1 AND status = 'paused_human'`, [m.inbound_id]).catch(() => {});
-    await sheikhaCustomerInbound({ phone: m.phone, name: null, messageId: m.inbound_id, text: m.body, timestamp: new Date() } as any, { late: true, force: true }).catch((e) => console.error('[sheikha-customer] resume failed:', (e as Error).message));
+    await sheikhaCustomerInbound({ phone: m.phone, name: null, messageId: m.inbound_id, text: m.body, timestamp: new Date() } as any, { late: true, resume: true }).catch((e) => console.error('[sheikha-customer] resume failed:', (e as Error).message));
     n++;
   }
   return n;
