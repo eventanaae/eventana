@@ -127,6 +127,9 @@ async function saveTokens(t: TokenResponse, connectedBy?: string): Promise<void>
        updated_at=now()`,
     [t.access_token, t.refresh_token ?? '', expiresAt, t.scope ?? null, connectedBy ?? null],
   );
+  // Owner, 11 Dec: pick the Eventana listing right after she connects (no «Listing not selected yet»).
+  const conn = await pool.query(`SELECT location_name FROM google_oauth_connection WHERE id = 1`).catch(() => ({ rows: [] as Array<{ location_name: string | null }> }));
+  if (!conn.rows[0]?.location_name) void pickEventanaLocation().catch(() => {});
 }
 
 type Connection = { access_token: string; refresh_token: string; expires_at: string; location_name: string | null };
@@ -263,6 +266,26 @@ export async function discoverLocations(): Promise<void> {
     }
   }
   P('DONE — set GOOGLE_BUSINESS_LOCATION to the "accounts/…/locations/…" of the Eventana listing.');
+}
+
+/**
+ * Owner, 11 Dec (connected, but «Listing not selected yet»): find the Eventana listing on the connected
+ * Google account and store it on the connection, so reviews start without anyone setting an env var.
+ * Picks the only listing, or the one whose title has «eventana». Returns what it saw.
+ */
+export async function pickEventanaLocation(): Promise<{ ok: boolean; picked?: string; title?: string; seen: Array<{ name: string; title: string }>; error?: string }> {
+  const seen: Array<{ name: string; title: string }> = [];
+  try {
+    const accounts = await gbGet(`${ACCOUNT_MGMT}/accounts?pageSize=50`);
+    for (const acc of (accounts.accounts ?? []) as Array<{ name: string }>) {
+      const locs = await gbGet(`${BUSINESS_INFO}/${acc.name}/locations?pageSize=100&readMask=name,title`).catch(() => ({ locations: [] }));
+      for (const loc of (locs.locations ?? []) as Array<{ name: string; title?: string }>) seen.push({ name: `${acc.name}/${loc.name}`, title: String(loc.title ?? '') });
+    }
+  } catch (err) { return { ok: false, seen, error: (err as Error).message }; }
+  const hit = seen.length === 1 ? seen[0] : seen.find((l) => /eventana|إيفنتانا|ايفنتانا/i.test(l.title));
+  if (!hit) return { ok: false, seen, error: seen.length ? 'several listings, none named Eventana' : 'no listings on this Google account' };
+  await pool.query(`UPDATE google_oauth_connection SET location_name = $1 WHERE id = 1`, [hit.name]);
+  return { ok: true, picked: hit.name, title: hit.title, seen };
 }
 
 // ── Review fetch ─────────────────────────────────────────────────────────────
