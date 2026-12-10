@@ -853,6 +853,47 @@ export const PACKAGES_Q = new RegExp(`((${KAM_WORD}|سعر|اسعار|أسعار
  */
 export const BACKDROP_Q = /back ?drop|backdrop|ستاند|استاند|خلفي|خلفية|باك ?دروب|\bstand\b|balloon arch|قوس/i;
 export const ONE_PACKAGE_Q = /برونز|فضي|ذهبي|\bbronze\b|\bsilver\b|\bgold(en)?\b|اوفر|أوفر|عرض|خصم|\boffers?\b|discount|احجز|أحجز|نحجز|بحجز|\bbook(ing)?\b/iu;
+/**
+ * Owner, 10 Dec («إذا كان للأطفال تقول هذا سعر الخلفية ونقدر نسوي على الباقات. إذا مطرشة الباقات قبل ما تطرش مرة ثانية،
+ * إذا مب مطرشة تطرش»): a kids' question about the backdrop / main stand price gets AED 1,650 straight away, «and we can
+ * also do it on our packages», with the 3 package cards only if she hasn't had them in the last 7 days.
+ */
+async function backdropFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
+  const text = msg.text ?? '';
+  if (!BACKDROP_Q.test(text) || !/how much|price|cost|كم|بكم|بجم|سعر|اسعار|أسعار/i.test(text)) return false;
+  const p9 = tail9(msg.phone);
+  const { NON_KIDS_RE } = await import('./campaigns.js');
+  const chk = await pool.query<{ nonkids: boolean; sent: boolean; ar: boolean }>(`SELECT
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}') nonkids,
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'out' AND x.created_at > now() - interval '7 days'
+                AND (x.body ILIKE '%Here are our packages%' OR x.body LIKE '%وهذي باقاتنا%' OR x.body LIKE '%نقدم لكم 3 باقات%' OR x.body ILIKE '%we have 3 different packages%'
+                     OR x.body LIKE '%هذي الباقات المتوفرة عندنا%' OR x.body LIKE 'عندنا أكثر من 30 ثيم%' OR x.body ILIKE 'We have 30+%')) sent,
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.created_at > now() - interval '1 day' AND x.body ~ '${ARABIC_LETTER_SQL}') ar`, [p9])
+    .catch(() => ({ rows: [] as { nonkids: boolean; sent: boolean; ar: boolean }[] }));
+  const c = chk.rows[0];
+  if (!c || c.nonkids) return false; // another kind of party: the full answer handles it
+  const ar = c.ar || /[\u0621-\u064A]/.test(text);
+  const keys = themesNamedIn(text);
+  const th = keys.length === 1 ? keys[0]!.replace(/\b\w/g, (x) => x.toUpperCase()) : '';
+  const line = ar
+    ? `الستاند الرئيسي${th ? ` بثيم ${th}` : ''} بـ 1,650 درهم حبيبتي 💕 يشمل الخلفية والبالونات واسم طفلج و3 ستاندات كيك.\nونقدر بعد نسويه على الباقات${c.sent ? ' اللي طرشتها لج 🎀' : '، وهذي باقاتنا:'}`
+    : `The main stand${th ? ` in the ${th} theme` : ''} is AED 1,650, dear 💕 It includes the backdrop, balloons, your child's name and 3 cake stands.\nWe can also do it on our packages${c.sent ? ', the ones I sent you 🎀' : '. Here they are:'}`;
+  const { sendFrom0777, sendImage0777 } = await import('../integrations/d360.js');
+  const log = async (mid: string | undefined, body: string, tag: string) => pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+    [msg.phone, mid ?? `sheikha-${id}-${tag}`, body]).catch(() => {});
+  const a = await sendFrom0777(msg.phone, line);
+  if (a.ok) await log(a.messageId, line, 'backdrop');
+  if (a.ok && !c.sent) {
+    const shot: Array<string | undefined> = [];
+    for (const url of (ar ? PACKAGE_PHOTOS : PACKAGE_PHOTOS_EN)) {
+      const im = await sendImage0777(msg.phone, url).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
+      if (im.ok) { await log(im.messageId, '[photo]', url.slice(-10)); shot.push(im.messageId); }
+    }
+    await waitPhotos(shot);
+  }
+  await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, line, a.ok ? 'sent' : 'send_failed']).catch(() => {});
+  return a.ok;
+}
 async function packagesFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
   const p9 = tail9(msg.phone);
   // Messages come in bursts («شو الثيمات المتوفرة» then «و شو البكجات المتوفرة»): look at the last few minutes.
@@ -1358,6 +1399,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     if (mode !== 'shadow' && await humanOnlyChat(msg, id)) return;
     if (mode !== 'shadow' && await humanFastReply(msg, id)) return;
     if (mode !== 'shadow' && await locationFastReply(msg, id)) return;
+    if (mode !== 'shadow' && await backdropFastReply(msg, id)) return;
     if (mode !== 'shadow' && await themeOnlyFastReply(msg, id)) return;
     if (mode !== 'shadow' && await themePhotosFastReply(msg, id)) return;
     // Owner, 8 Dec: «أي حد يسأل عن باقات الأطفال أو باقات بشكل عام»: the 3 package cards, «هذي الباقات المتوفرة عندنا،
