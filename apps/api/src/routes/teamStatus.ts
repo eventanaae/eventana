@@ -1499,6 +1499,20 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return finishBooking(r.rows[0].id, { phone: String(b.phone ?? ''), email: String(b.email ?? '') });
   });
 
+  // Owner, 10 Dec: send a catalogue PDF (e.g. the food kiosks) to a customer on 0777, inside her 24-hour window.
+  app.post('/api/team/customer-doc', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { phone?: unknown; link?: unknown; filename?: unknown; caption?: unknown };
+    const phone = String(b.phone ?? '').replace(/\D/g, ''), link = String(b.link ?? '');
+    if (!phone || !/^https:\/\//.test(link)) return reply.code(400).send({ error: 'phone and https link required' });
+    const d = await import('../integrations/d360.js');
+    if (!(await d.inWindow24h(phone))) return reply.code(409).send({ error: 'no message from her in 24 hours' });
+    const r = await d.sendDocument0777(phone, link, String(b.filename ?? 'Eventana.pdf'), String(b.caption ?? ''));
+    if (r.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+      [phone, r.messageId ?? `doc-${Date.now()}`, `[document] ${String(b.filename ?? '')}`]).catch(() => {});
+    return { ok: r.ok, error: r.ok ? undefined : r.error };
+  });
   // Owner, 10 Dec («الصورة تتطرش دايركت، مب لينك»): a help picture (with its caption) straight to Marsha's WhatsApp.
   app.post('/api/team/marsha-image', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
