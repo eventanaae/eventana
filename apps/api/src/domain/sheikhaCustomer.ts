@@ -855,6 +855,9 @@ export const PACKAGES_Q = new RegExp(`((${KAM_WORD}|سعر|اسعار|أسعار
  * 30 themes): a question about ONE package, an offer or a booking is not «send me your packages»; the full answer takes it.
  */
 /** Owner, 10 Dec (a mum listed 8 things she wants and got the 3 package cards): a list of specific items is a custom quote. */
+/** The escalation is about making her booking / payment link (Tabby, Tamara, confirmation link). */
+export const LINK_NEEDED_RE = /(لينك|رابط|link|تابي|tabby|تمارا|tamara|يسوي لها|نسويه|payment link)/i;
+
 export function isItemizedRequest(text: string): boolean {
   const lines = String(text ?? '').split(/\n+/).map((l) => l.trim()).filter(Boolean);
   const items = lines.filter((l) => /^(\d+[.)\-]|[-•*⁠]|[\u2060]?\d+\.)/.test(l.replace(/^[\u2060\s]+/, '')));
@@ -1559,6 +1562,18 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
         ? `She asked for:\n${rows.filter((l) => !/^(hi|hello|hey)\b/i.test(l)).slice(0, 15).map((l) => `   ▫️ ${l.slice(0, 120)}`).join('\n')}`
         : `She wrote: «${String(msg.text ?? '').replace(/\s+/g, ' ').slice(0, 400)}»`;
       const told = await sh.sendBrief(`📝 Please prepare a proposal for this customer\n🔸 ${sh.tapNumber(String(msg.phone))}\n🔸 ${said}\n🔸 What fits and the price, then send it to me and I'll send her the full list in one message`, 'Proposal needed 📝').catch(() => false);
+      if (!told) await (await import('./sheemQuestions.js')).askSheem(String(msg.phone), msg.text, escalate).catch((e) => console.error('[sheikha-customer] ask Sheem failed:', (e as Error).message));
+    } else if (escalate && LINK_NEEDED_RE.test(escalate)) {
+      // Owner, 10 Dec (+971 52 985 1772 wanted Tabby, got «خليني أشوف وبرد عليج», and nobody made her link): a booking /
+      // payment link we can't make ourselves goes to MARSHA right away, in English, with the items and the total, so the
+      // customer can book fast. Never a question to Sheem.
+      const sh = await import('./sheikha.js');
+      const { generateText } = await import('../integrations/anthropic.js');
+      const en = (await generateText({ priority: 'essential', maxTokens: 400, timeoutMs: 30000,
+        system: "Rewrite this note for Marsha (Operations Manager, reads English only) as a short WhatsApp request asking her to make the customer's booking/payment link NOW. Plain English, one fact per line, each line starting with a fitting emoji: what the customer wants (items with their AED prices), the date and emirate if given, the delivery, a «💰 Total: AED …» line (add the prices up), and how she pays (Tabby / Tamara / card) with any Tabby number. Last line: «Send me the link here and I'll pass it to her.» No greeting, no Arabic.",
+        prompt: escalate }).catch(() => null))?.trim() ?? '';
+      const body = `🔗 Please make her link now so she can book quickly 🙏\n👤 ${sh.tapNumber(String(msg.phone))}\n${en && !/[\u0600-\u06FF]/.test(en) ? en : escalate}`;
+      const told = await sh.sendBrief(body, 'Link needed now 🔗').catch(() => false);
       if (!told) await (await import('./sheemQuestions.js')).askSheem(String(msg.phone), msg.text, escalate).catch((e) => console.error('[sheikha-customer] ask Sheem failed:', (e as Error).message));
     } else if (escalate) {
       // Owner, 8 Dec: «أي شيء ما عرفت ترد عليه تكتب لي أنا… تقول إن الكاستمر سألتني كذا… شو أرد»: to Sheem,
