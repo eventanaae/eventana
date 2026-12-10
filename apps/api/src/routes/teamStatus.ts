@@ -1499,6 +1499,24 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     return finishBooking(r.rows[0].id, { phone: String(b.phone ?? ''), email: String(b.email ?? '') });
   });
 
+  // Owner, 10 Dec («الصورة تتطرش دايركت، مب لينك»): a help picture (with its caption) straight to Marsha's WhatsApp.
+  app.post('/api/team/marsha-image', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { link?: unknown; caption?: unknown };
+    const link = String(b.link ?? ''), caption = String(b.caption ?? '').slice(0, 1000);
+    if (!/^https:\/\//.test(link)) return reply.code(400).send({ error: 'https link required' });
+    const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
+    if (h < 10 || h >= 23) return reply.code(409).send({ error: 'staff messages only 10:00-23:00 Dubai' });
+    const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = '564500777'
+        AND created_at > now() - interval '23 hours' LIMIT 1`).catch(() => ({ rows: [] as unknown[] }));
+    if (!open24.rows.length) return reply.code(409).send({ error: 'Marsha has not written in 24 hours: WhatsApp only allows the template, no picture' });
+    const { sendWhatsAppImage } = await import('../integrations/whatsapp.js');
+    const { COMPANY } = await import('../domain/sheikha.js');
+    const r = await sendWhatsAppImage({ to: COMPANY, link, caption, fromStaff: true, allowCompanyPhone: true });
+    if (r.ok) await pool.query(`INSERT INTO ai_team_notify_log (to_name, headline) VALUES ('Marsha', $1)`, [caption.split('\n')[0]!.slice(0, 60) || 'picture']).catch(() => {});
+    return { ok: r.ok, error: r.ok ? undefined : r.error };
+  });
   app.post('/api/team/notify', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
