@@ -667,14 +667,19 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/team/booking/fix', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const b = (request.body ?? {}) as { eventId?: unknown; teamNote?: unknown; backupPhone?: unknown; renameItem?: { from?: unknown; to?: unknown } };
+    const b = (request.body ?? {}) as { eventId?: unknown; teamNote?: unknown; replaceTeamNote?: unknown; backupPhone?: unknown; renameItem?: { from?: unknown; to?: unknown } };
     const eventId = String(b.eventId ?? '').trim();
     const ev = await pool.query<{ customer_id: string; team_note: string | null }>(`SELECT customer_id, team_note FROM events WHERE id = $1`, [eventId]);
     if (!ev.rows[0]) return reply.code(404).send({ error: 'event not found' });
     const done: string[] = [];
+    // Owner, 11 Dec: replaceTeamNote sets the whole note (a clean rewrite), instead of merging.
+    if (typeof b.replaceTeamNote === 'string' && b.replaceTeamNote.trim()) {
+      await pool.query(`UPDATE events SET team_note = $2 WHERE id = $1`, [eventId, b.replaceTeamNote.trim().slice(0, 400)]);
+      done.push('team note replaced');
+    }
     const note = String(b.teamNote ?? '').trim().slice(0, 300);
     if (note && !String(ev.rows[0].team_note ?? '').toLowerCase().includes(note.toLowerCase())) {
-      await pool.query(`UPDATE events SET team_note = concat_ws(' · ', NULLIF(trim(COALESCE(team_note,'')), ''), $2::text) WHERE id = $1`, [eventId, note]);
+      await (await import('../domain/teamNote.js')).mergeTeamNote(eventId, note);
       done.push('team note');
     }
     const bp = String(b.backupPhone ?? '').replace(/[^\d+]/g, '');

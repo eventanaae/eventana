@@ -377,7 +377,7 @@ export async function addTeamNote(phone: string, note: string): Promise<Record<s
   if (!n) return { error: 'empty note' };
   const e = await upcomingEvent(phone);
   if (!e) return { error: 'no upcoming booking on this number' };
-  await pool.query(`UPDATE events SET team_note = concat_ws(' · ', NULLIF(trim(COALESCE(team_note,'')), ''), $2::text) WHERE id = $1`, [e.id, n]);
+  await (await import('./teamNote.js')).mergeTeamNote(e.id, n);
   return { ok: true, eventId: e.id };
 }
 
