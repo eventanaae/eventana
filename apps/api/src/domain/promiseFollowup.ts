@@ -6,7 +6,11 @@
  */
 import { pool } from '../db/pool.js';
 
-export const PROMISE_RE = /(بكمل|بدفع|بادفع|أدفع|ادفع الحين|بحول|بحوّل|بسدد|بطرش|برسل|بأرسل|بارسل|باكد|بأكد|أأكد|اأكد|بأكدلك|باكدلك|بخبرج|بخبرك|برد عليج|برد عليك|بشوف وارد|بكلمكم|بفكر وارد|will (pay|send|transfer|confirm|book|let you know|get back)|i'?ll (pay|send|transfer|confirm|book|let you know|get back)|going to (pay|send|book))/i;
+export const PROMISE_RE = /(بكمل|بدفع|بادفع|أدفع|ادفع الحين|بحول|بحوّل|بسدد|بطرش|برسل|بأرسل|بارسل|باكد|بأكد|أأكد|اأكد|بأكدلك|باكدلك|بخبرج|بخبرك|برد عليج|برد عليك|ارد عليج|ارد عليك|أرد عليج|أرد عليك|برجع لج|برجع لك|ارجع لج|ارجع لك|بعبي|بعبيها|الاسبوع الياي|الأسبوع الياي|الاسبوع الجاي|الأسبوع الجاي|بشوف وارد|بكلمكم|بفكر وارد|will (pay|send|transfer|confirm|book|let you know|get back)|i'?ll (pay|send|transfer|confirm|book|let you know|get back)|going to (pay|send|book))/i;
+
+/** Owner, 10 Dec: we sent her the info sheet or the link and she answered «حاضر / تمام / اوكي»: that means she will fill it. */
+export const ACK_RE = /^\s*(حاضر|حاضرين|تمام|تمام قلبي|تمام حبيبتي|اوكي|أوكي|اوك|ok|okay|okey|sure|ان شاء الله|إن شاء الله|انشالله|ابشري|ابشر|زين)\s*[.!🤍❤️💕🌸👍🏻]*\s*$/i;
+export const SHEET_OR_LINK_RE = /عشان نثبت لج الحجز|ممكن تعبين|We will need the below|need the below informations|Your Name:|الاسم الثنائي|pay\.ziina\.com|\?offer=|eventanauae\.com|checkout/i;
 
 function dubai(d: Date) { return new Date(d.getTime() + 4 * 3600 * 1000); }
 function fromDubai(y: number, m: number, day: number, h: number, min = 0) { return new Date(Date.UTC(y, m, day, h - 4, min)); }
@@ -20,7 +24,13 @@ export function promiseDue(text: string, at: Date): Date {
   let due: Date;
   const mins = /بعد\s*(\d+)\s*(دقيق|دقايق|min)/i.exec(t);
   const hrs = /بعد\s*(\d+)\s*(ساع|hour)/i.exec(t);
-  if (mins) due = later(Number(mins[1]) + 10);
+  const days = /بعد\s*(\d+)\s*(يوم|ايام|أيام|days?)/i.exec(t);
+  // Owner, 10 Dec: «الأسبوع الياي / بعد أسبوع» → a week later; «بعد كم يوم» → 3 days; «بعد يومين» → 2 days.
+  if (/(الاسبوع|الأسبوع|الإسبوع)\s*(الياي|الجاي|القادم|اللي بعده)|بعد\s*(اسبوع|أسبوع)|next week|in a week/i.test(t)) due = later(7 * 24 * 60);
+  else if (days) due = later(Number(days[1]) * 24 * 60);
+  else if (/بعد\s*يومين|in (2|two) days/i.test(t)) due = later(2 * 24 * 60);
+  else if (/بعد\s*(كم|كذا)\s*(من\s*)?(يوم|ايام|أيام)|in a few days|few days/i.test(t)) due = later(3 * 24 * 60);
+  else if (mins) due = later(Number(mins[1]) + 10);
   else if (/بعد\s*ساعتين|in (2|two) hours/i.test(t)) due = later(130);
   else if (hrs) due = later(Number(hrs[1]) * 60 + 10);
   else if (/بعد\s*(ساعة|ساعه)|in an hour/i.test(t)) due = later(70);
@@ -53,11 +63,22 @@ export async function sweepPromiseFollowups(): Promise<number> {
        AND NOT EXISTS (SELECT 1 FROM ai_suppliers s WHERE right(s.phone,9) = right(w.phone,9))
        AND NOT EXISTS (SELECT 1 FROM team_members t WHERE right(regexp_replace(t.phone,'\\D','','g'),9) = right(w.phone,9))`).catch(() => ({ rows: [] as { id: string; phone: string; body: string; at: Date }[] }));
   for (const m of fresh.rows) {
-    if (!PROMISE_RE.test(m.body ?? '')) continue;
+    let promise = PROMISE_RE.test(m.body ?? '');
+    let dueAt = promise ? promiseDue(m.body, new Date(m.at)) : null;
+    if (!promise && ACK_RE.test(m.body ?? '')) {
+      // «حاضر» right after our info sheet / link (within 3 hours): she will fill it → reminder 2 hours later.
+      const prev = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone,9) = right($1,9) AND direction = 'out'
+          AND created_at < $2 AND created_at > $2::timestamptz - interval '3 hours' AND COALESCE(body,'') NOT IN ('', '[photo]') ORDER BY created_at DESC LIMIT 1`, [m.phone, m.at]).catch(() => ({ rows: [] as { body: string }[] }));
+      if (prev.rows[0] && SHEET_OR_LINK_RE.test(prev.rows[0].body)) {
+        promise = true;
+        dueAt = promiseDue('بعد ساعتين', new Date(m.at));
+      }
+    }
+    if (!promise || !dueAt) continue;
     // One open promise per customer: a newer promise replaces the older one.
     await pool.query(`UPDATE ai_promise_followups SET status = 'replaced', done_at = now() WHERE right(phone,9) = right($1,9) AND status = 'pending'`, [m.phone]).catch(() => {});
     await pool.query(`INSERT INTO ai_promise_followups (msg_id, phone, promise, said_at, due_at) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
-      [m.id, m.phone, String(m.body).slice(0, 300), m.at, promiseDue(m.body, new Date(m.at))]).catch(() => {});
+      [m.id, m.phone, String(m.body).slice(0, 300), m.at, dueAt]).catch(() => {});
   }
   // 2) Due ones.
   const due = await pool.query<{ msg_id: string; phone: string; promise: string; said_at: Date; due_at: Date }>(
@@ -78,11 +99,26 @@ export async function sweepPromiseFollowups(): Promise<number> {
     const proof = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = right($1,9) AND direction = 'in' AND created_at > $2
         AND (body ~* '^\\[(photo|image|document|file)' OR body ~* 'receipt|حولت|دفعت|paid|transferred') LIMIT 1`, [p.phone, p.said_at]).catch(() => ({ rowCount: 0 }));
     if (proof.rowCount) { await close('done', 'proof sent'); continue; }
-    // The team wrote to her after the due time: they are on it.
-    const team = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = right($1,9) AND direction = 'out' AND sent_by = 'staff' AND created_at > $2 LIMIT 1`, [p.phone, p.due_at]).catch(() => ({ rowCount: 0 }));
+    // She wrote again since (sent her details, asked something…): the chat moved on, no reminder.
+    const again = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = right($1,9) AND direction = 'in' AND created_at > $2::timestamptz + interval '1 minute' LIMIT 1`, [p.phone, p.said_at]).catch(() => ({ rowCount: 0 }));
+    if (again.rowCount) { await close('done', 'she wrote again'); continue; }
+    // The team wrote to her since the promise: they are on it.
+    const team = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = right($1,9) AND direction = 'out' AND sent_by = 'staff' AND created_at > $2::timestamptz + interval '10 minutes' LIMIT 1`, [p.phone, p.said_at]).catch(() => ({ rowCount: 0 }));
     if (team.rowCount) { await close('done', 'team wrote'); continue; }
     const { inWindow24h } = await import('../integrations/d360.js');
-    if (!(await inWindow24h(p.phone))) { await close('skipped', 'outside 24h'); continue; }
+    if (!(await inWindow24h(p.phone))) {
+      // A reminder days later (next week…) is past WhatsApp's 24 hours: send it as the approved follow-up template.
+      const { sendFollowUp0777 } = await import('../integrations/d360.js');
+      const ar = /[\u0600-\u06FF]/.test(p.promise);
+      const nm = await pool.query<{ name: string }>(`SELECT name FROM customers WHERE right(regexp_replace(phone,'\\D','','g'),9) = right($1,9) AND name IS NOT NULL LIMIT 1`, [p.phone]).catch(() => ({ rows: [] as { name: string }[] }));
+      const o = await sendFollowUp0777(p.phone, ar ? 'ar' : 'en', String(nm.rows[0]?.name ?? '').split(' ')[0] ?? '',
+        ar ? 'حابين نذكرج بحجز حفلتج 🌸 إذا جاهزة طرشي لنا وبنثبت لج الموعد 💕' : 'Just a gentle reminder about your party booking 🌸 Whenever you are ready, message us and we will confirm your date 💕');
+      if (o.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+        [p.phone, o.messageId ?? `promise-${p.msg_id}`, o.text]).catch(() => {});
+      await close(o.ok ? 'sent' : 'failed', o.ok ? 'template' : String(o.error ?? ''));
+      if (o.ok) n++;
+      continue;
+    }
     const { replyOnRequest } = await import('./sheikhaCustomer.js');
     const r = await replyOnRequest(p.phone, `FOLLOW-UP (owner, 10 Dec): earlier she said «${p.promise}» and has not done it yet. Write ONE short, warm reminder in her language: what is still missing (her booking details and/or the payment), and if we sent her a payment link, paste that same link again. No pressure and no urgency, EXCEPT (owner, 10 Dec): if her party date (from the chat) is in 3 days or less, add one short line with the real number of days left, e.g. «باقي على الحفلة يومين بس 🌸 نحتاج التأكيد اليوم عشان نقدر نجهز لج الحفلة» / "Only 2 days left until the party 🌸 we need the confirmation today so we can prepare it for you". No questions about the party.`).catch((e) => ({ ok: false, error: (e as Error).message }));
     await close(r.ok ? 'sent' : 'failed', r.ok ? '' : String((r as { error?: string }).error ?? ''));
