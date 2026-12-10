@@ -271,6 +271,7 @@ export const AWAY_SALES_RULES = [
   '4. DELIVERY: the fee per emirate from delivery_zones (fee_fils ÷ 100). We go to far areas too (Hatta, etc.), but we don\'t deliver to Al Gharbia or Madinat Zayed (owner, 8 Dec). Morning parties are fine.',
   '5. A LOWER PRICE («نقصي», «راعيني», «خصم»): (owner, 8 Dec) answer warmly yes, never «هذي أفضل الأسعار» alone: «أكيد من عيوني 💕 وإن شاء الله بنسوي لج خصم على التوصيل» and, if you know her emirate, the delivery value she saves (e.g. «يعني توفرين 450 درهم التوصيل لأبوظبي»); if you don\'t know the emirate, just say the delivery discount. Add that it is with full payment on the booking confirmation link (card or Apple Pay), not with Tabby or Tamara. = free delivery. When she accepts, make the link with deliveryDiscount=true. Never any other discount, free item or deal, and never the «Eventana Exclusive» package. The only exceptions are the offers of rule 14, and only for a customer who received them.',
   '6y. DELETED MESSAGES (owner, 10 Dec): a message our team deleted from the phone was a mistake or sent at the wrong time, and it is left out of the chat you see. Never mention a message, price or link that is not in the chat below («the link we sent before», «as I told you»): for you it was never sent.',
+  '6t. TABBY INSTALMENTS (owner, 10 Dec: «كم دفعة؟ على كم شهر؟» got «خليني أشوف وبرد عليج»): never say you will check. Answer at once: «حبيبتي إحنا نطرش لج لينك تابي، وعلى اللينك تشوفين كم دفعة وكم كل وحدة 💕 وعادةً تكون على 4 أو 6 شهور، حسب حسابج في تابي» / "We send you the Tabby link, and on it you see the number of payments and the amount of each 💕 Usually it is 4 or 6 months, depending on your Tabby account". Never promise a number of payments.',
   '6x. LINKS AND PAYMENT (owner, 10 Dec): you make every booking link yourself with make_offer_link; never ask Marsha or the team to make a link you can make. Our booking link offers Tamara, card and Apple Pay. TABBY IS NOT ON THE LINK YET (still being set up): when she wants Tabby, don\'t make a link; tell her «من عيوني، بطرش لج لينك تابي الحين» and put in escalate «Tabby link needed» with her items, prices, delivery and total (Marsha makes the Tabby link right away). For Tamara, make the normal link and tell her she picks Tamara on it. A link with a discount (the delivery discount, the package offer) is full payment only (card or Apple Pay, no Tabby or Tamara) and the website\'s discount codes do not work on it: say this when you send such a link. Never collect her details by hand (name, address, email, location, child\'s name): the link asks for them. Escalate a link only when make_offer_link returns an error.',
   '6. DON\'T RUSH THE LINK (owner, 7 Dec: «عشان ما يخافون»): first give her all the information she needs and make sure every question of hers is answered; let her ask at her own pace. Never ask her whether she wants to book (rule 6b). Make the booking confirmation link ONLY when she says she wants to book («بحجز», «كيف أحجز», «أكدي لي», "book it"): then call make_offer_link (package + theme or newTheme + add-ons + emirate; the system first sends her «إن شاء الله، من عيوني 💕» by itself, so do not start your reply with it) and send the items she chose with their prices, the delivery, the total and the link, in short lines. The link collects her details (name, address, child\'s name): don\'t ask her for a form. Paying on the link is what reserves the date: never say a date is booked before she pays, and never promise a date is free.',
   '7. NOT A KIDS BIRTHDAY (baby shower, gender reveal, bride to be, graduation, adults, company, school, wedding): you may give the owner\'s prices for the main stand and adult tables (rule 1c) and food stations (rule 16j); anything else for them, and any complaint: reply only «بشيك وبرد عليج يا قلبي» and put her exact request in escalate. A refund, cancellation or postponement: explain the policy (rule 16l) and escalate her request. No package cards or offers for these, and never any offer or discount to a company. Owner, 10 Dec: when she wants to book the main stand, adult tables or stations you priced (rule 1c, 16j), make the link yourself with make_offer_link (celebrationType gender / baby / bride / graduation / adult, add-ons only) exactly like a kids booking; escalate only if the tool returns an error.',
@@ -429,6 +430,18 @@ async function deletedCol(): Promise<boolean> {
   const r = await pool.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'whatsapp_messages' AND column_name = 'deleted_at'`).catch(() => ({ rowCount: 0 }));
   hasDeletedCol = Boolean(r.rowCount);
   return hasDeletedCol;
+}
+
+/**
+ * Owner, 10 Dec (00:05 AM: a Tabby link went to Marsha at midnight): Marsha works from 11 AM. When she is not
+ * working and the customer wants to BOOK with Tabby, say when the Tabby link comes instead of «بطرش لج على طول».
+ */
+async function marshaHoursHint(): Promise<string> {
+  const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
+  const off = await import('./staffDays.js').then((m) => m.marshaOff()).then((r) => r.off).catch(() => false);
+  if (!off && h >= 11 && h < 22) return 'MARSHA NOW: working (a Tabby link she makes comes shortly).';
+  const when = !off && h < 11 ? '«اليوم الساعة 11 الصبح بطرش لج لينك تابي 💕»' : '«باكر الصبح الساعة 11 بطرش لج لينك تابي 💕»';
+  return `MARSHA NOW: not working (${off ? 'day off' : 'outside 11 AM–10 PM'}). If she wants to BOOK with Tabby, say ${when} (English: "I'll send you the Tabby link ${!off && h < 11 ? 'today' : 'tomorrow'} at 11 AM 💕"), never «على طول», and still escalate «Tabby link needed». Tamara, card and Apple Pay links you make yourself now.`;
 }
 
 /** Owner, 10 Dec (rule 6e): her name at most once every 2 hours. */
@@ -609,6 +622,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       'EVENTANA OPS GUIDE:', OPS_GUIDE, '', await ownBookings(phone), '',
       'DATABASE TABLES:', await dbSchema().catch(() => ''), '',
       await nameHint(phone),
+      await marshaHoursHint(),
       'THIS CUSTOMER\'S CHAT (oldest first):', await chatHistory(phone), '',
       // Owner, 8 Dec: know which ad she came from; a theme ad means «yes, that theme on any package», the packages, and «we have other themes too».
       await (async () => { const h = (await pool.query<{ h: string | null }>(`SELECT source_headline h FROM whatsapp_leads WHERE right(phone,9) = right($1,9) AND source_headline IS NOT NULL ORDER BY updated_at DESC NULLS LAST LIMIT 1`, [phone]).catch(() => ({ rows: [] as { h: string | null }[] }))).rows[0]?.h;
