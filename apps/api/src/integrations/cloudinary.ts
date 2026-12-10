@@ -33,19 +33,30 @@ export interface SignedUpload {
   signature: string;
   folder: string;
   uploadUrl: string;
+  /** Signed, so the client must send it as `allowed_formats` (customer signers only). */
+  allowedFormats?: string;
 }
+
+/**
+ * Audit 11 Dec: Cloudinary does not sign resource_type, so the same signature also works on
+ * /raw/upload or /auto/upload. Signing `allowed_formats` makes Cloudinary itself refuse any
+ * file that is not a photo (an .html or .exe), whichever endpoint it is sent to.
+ */
+export const CUSTOMER_IMAGE_FORMATS = 'jpg,jpeg,png,webp,heic,heif,gif,avif';
 
 /**
  * Signs an upload for a folder. Cloudinary's rule: SHA-1 of the
  * alphabetically-sorted params (`folder`, `timestamp`) as `k=v&k2=v2`, with
  * the API secret appended — hex digest.
  */
-export function signUpload(folder: UploadFolder): SignedUpload | null {
+export function signUpload(folder: UploadFolder, opts: { imagesOnly?: boolean } = {}): SignedUpload | null {
   const { cloudName, apiKey, apiSecret } = config.cloudinary;
   if (!cloudName || !apiKey || !apiSecret) return null;
 
   const timestamp = Math.floor(Date.now() / 1000);
-  const toSign = `folder=${folder}&timestamp=${timestamp}`;
+  const allowedFormats = opts.imagesOnly ? CUSTOMER_IMAGE_FORMATS : undefined;
+  // Params in alphabetical order: allowed_formats, folder, timestamp.
+  const toSign = `${allowedFormats ? `allowed_formats=${allowedFormats}&` : ''}folder=${folder}&timestamp=${timestamp}`;
   const signature = createHash('sha1').update(toSign + apiSecret).digest('hex');
 
   // Folders a CUSTOMER can sign for (public theme refs, event setup photos) are
@@ -59,6 +70,7 @@ export function signUpload(folder: UploadFolder): SignedUpload | null {
     signature,
     folder,
     uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/${imageOnly ? 'image' : 'auto'}/upload`,
+    ...(allowedFormats ? { allowedFormats } : {}),
   };
 }
 

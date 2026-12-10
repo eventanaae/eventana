@@ -72,9 +72,9 @@ describe('audit 11 Dec: whatsapp sweeps', () => {
     const text = `night brief ${randomBytes(4).toString('hex')}`;
     expect(await sendBrief(text, 'Test')).toBe(true);
     expect(sentMeta).toEqual([]);
-    const held = await pool.query(`SELECT 1 FROM ai_held_briefs WHERE text = $1 AND sent_at IS NULL`, [text]);
+    const held = await pool.query(`SELECT 1 FROM ai_night_briefs WHERE text = $1 AND sent_at IS NULL`, [text]);
     expect(held.rowCount).toBe(1);
-    expect(await sendBrief('owner says now', 'Test', { ownerSaysNow: true })).toBe(true);
+    expect(await sendBrief('owner says now', 'Test', { now: true })).toBe(true);
     expect(sentMeta.length).toBe(1);
   });
 });

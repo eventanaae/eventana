@@ -296,6 +296,8 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
   await sweepCustomerBirthdays().catch((err) => console.error('[birthday] sweep failed:', err));
   await import('./ziinaRefundReminder.js').then((m) => m.sweepZiinaRefundReminder()).catch((err) => console.error('[ziina-refund] sweep failed:', err));
   await import('./sheikhaCustomer.js').then((m) => m.sweepPausedHuman()).catch((err) => console.error('[sheikha-customer] resume sweep failed:', err));
+  // Audit 11 Dec: customer alerts held overnight reach Marsha when her hours start (10 AM).
+  await import('./sheikhaCustomer.js').then((m) => m.sweepNightBriefs()).catch((err) => console.error('[sheikha-customer] night briefs sweep failed:', err));
   await import('./promiseFollowup.js').then((m) => m.sweepPromiseFollowups()).catch((err) => console.error('[promise-followup] sweep failed:', err));
   // Owner, 10 Dec: prices sent, customer went quiet → one short warm line 3 hours later.
   await import('./promiseFollowup.js').then((m) => m.sweepQuietQuotes()).catch((err) => console.error('[quiet-quote] sweep failed:', err));
@@ -333,9 +335,12 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
   // self-heal any physical task left on "waiting for design" after its design
   // task was actually completed, so nothing stays blocked by a stale dependency.
   await import('./prep.js')
-    .then(async ({ sweepPrepAtRisk, releaseSatisfiedWaitingDesign }) => {
+    .then(async ({ sweepPrepAtRisk, releaseSatisfiedWaitingDesign, clearStalePrepAssignAlerts }) => {
       const released = await releaseSatisfiedWaitingDesign();
       if (released) console.log(`[prep] released ${released} task(s) whose design is done`);
+      // Audit 11 Dec: no "needs assigning" alert for a party that is over or cancelled.
+      const stale = await clearStalePrepAssignAlerts();
+      if (stale) console.log(`[prep] cleared ${stale} stale prep-assign alert(s)`);
       await sweepPrepAtRisk();
     })
     .catch((err) => console.error('[prep] at-risk sweep failed:', err));
@@ -520,6 +525,8 @@ export async function runSheikhaSweeps(
     // didn't answer is stopped (was: owner, 8 Dec, one follow-up 2 hours later).
     // Owner, 8 Dec: Sheikha's questions to Sheem (the ones from the night go at 9 AM).
     ['sheem-questions', async () => (await import('./sheemQuestions.js')).sweepSheemQuestions()],
+    // Audit 11 Dec: owner tasks nobody touched for 48 h move to blocked (shown once in the meeting).
+    ['owner-tasks', async () => { await (await import('./ownerTasks.js')).sweepOwnerTasks(); }],
     // Owner, 8 Dec: a booked customer who didn't answer our question gets it again 2 hours later (once).
     ['question-nudge', async () => (await import('./questionNudge.js')).sweepQuestionNudges()],
     // Owner, 7 Dec: the 3,499 full-party offer, 20 hours after a customer went quiet (off until the owner switches it on).

@@ -18,6 +18,7 @@
 import type { FastifyInstance } from 'fastify';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { pool } from '../db/pool.js';
+import { secretGuard } from '../domain/sqlSecretGuard.js';
 
 const KEY_SHA256 = 'cb35dc74a75fc19d1a5e35338969863b848108b491ec61ef981c044f07fbba79';
 const MAX_ROWS = 500;
@@ -41,6 +42,8 @@ export function readOnlyGate(sql: unknown): { ok: true; sql: string } | { ok: fa
   if (!STARTS_OK.test(bare)) return { ok: false, error: 'read_only_statements_only' };
   if (FORBIDDEN.test(bare)) return { ok: false, error: 'function_not_allowed' };
   if (/;\s*\S/.test(bare)) return { ok: false, error: 'one_statement_only' };
+  // Audit 11 Dec: EXPLAIN ANALYZE runs the query, so it could probe secret columns unseen.
+  if (/^\s*explain\b/i.test(bare) && /\banaly[sz]e\b/i.test(bare)) return { ok: false, error: 'explain_analyze_not_allowed' };
   return { ok: true, sql: sql.trim().replace(/;\s*$/, '') };
 }
 
@@ -59,8 +62,14 @@ export async function opsReadOnlyRoutes(app: FastifyInstance) {
       await client.query('BEGIN READ ONLY');
       await client.query(`SET LOCAL statement_timeout = '10s'`);
       await client.query(`SET LOCAL idle_in_transaction_session_timeout = '15s'`);
+      // Audit 11 Dec: no passwords, OAuth tokens or keys through this window (checked on the real plan).
+      if (!/^\s*(show|explain)\b/i.test(gate.sql)) {
+        const bad = await secretGuard(client, gate.sql, params);
+        if (bad) return reply.code(400).send({ ok: false, error: 'secret_columns_not_available', message: bad });
+      }
       const r = await client.query({ text: gate.sql, values: params, queryMode: 'extended' } as never);
       const res = r as unknown as { rows: unknown[]; fields: { name: string }[]; rowCount: number | null };
+      console.log(`[ro-query] ip=${req.ip} rows=${res.rowCount ?? res.rows.length}`);
       return {
         ok: true,
         rowCount: res.rowCount ?? res.rows.length,

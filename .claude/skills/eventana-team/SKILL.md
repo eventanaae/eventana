@@ -52,7 +52,7 @@ Every `/api/team/*` call uses the `x-office-key` header. If a skill (this one in
 
 Real people (never speak for them, never put words in their mouths): Shaim (شيم) (owner),
 Marsha (operations + design; in-house printer, sends other items to a print shop on
-WhatsApp), field team Dindo, Diana, Gloria, Jane.
+WhatsApp), field team Dindo, Gloria, Jane. Diana: shop only, never on party crew or prep tasks.
 
 ## Rules every agent obeys
 1. **Who reaches the owner (owner, 7–8 Dec).** The main chat is her office; she gives orders there. Shamma owns

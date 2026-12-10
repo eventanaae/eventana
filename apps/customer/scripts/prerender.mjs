@@ -159,7 +159,7 @@ const organisation = {
   sameAs: business.sameAs,
   knowsLanguage: ['ar', 'en'],
   description:
-    'Eventana Events plans and sets up celebrations across the United Arab Emirates: kids birthday parties, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays, corporate family days and school events. Themed balloon decor and custom backdrops, food stations operated by our own staff, inflatables, entertainers and full styling, delivered, installed and taken down by the Eventana team. Packages start at AED 2,199 and are booked and paid online.',
+    'Eventana Events plans and sets up celebrations across the United Arab Emirates: kids birthday parties, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays, corporate family days and school events. Themed balloon decor and custom backdrops, food stations operated by our own staff, inflatables, entertainers and full styling, delivered, installed and taken down by the Eventana team. Packages start at AED 1,999 and are booked and paid online.',
   makesOffer: packages.map((p) => ({
     '@type': 'Offer',
     name: p.name,
@@ -543,7 +543,8 @@ for (const page of pages) {
 const homeBody = (lang) => {
   const c = HOME[lang];
   const ar = lang === 'ar';
-  const isArea = (p) => Boolean(p.areaName);
+  const isQuestion = (p) => Boolean(p.question);
+  const isArea = (p) => Boolean(p.areaName) && !isQuestion(p);
   const linkList = (ps) =>
     `<ul>${ps
       .map(
@@ -557,9 +558,11 @@ const homeBody = (lang) => {
     `<p>${esc(c.subhead)}</p>`,
     `<p>${esc(c.intro)}</p>`,
     `<h2>${ar ? 'المناسبات اللي ننظّمها' : 'Celebrations we organise'}</h2>`,
-    linkList(pages.filter((p) => !isArea(p))),
+    linkList(pages.filter((p) => !isArea(p) && !isQuestion(p))),
     `<h2>${ar ? 'تنظيم حفلات حسب المنطقة' : 'Party organizers by area'}</h2>`,
     linkList(pages.filter(isArea)),
+    `<h2>${ar ? 'أسئلة يسألها الأهل' : 'Questions parents ask'}</h2>`,
+    linkList(pages.filter(isQuestion)),
     priceTable(lang),
     areaTable(lang),
     contactBlock(lang),
@@ -701,6 +704,15 @@ These change the total, so an assistant quoting a price should quote them too.
 - Activity sessions are priced per guest with a 20-guest minimum.
 - Children must wear socks on the inflatables; Eventana sells them at AED 12 a pair. No food or drink inside an inflatable.
 - Package contents are fixed and cannot be swapped, but anything can be added.
+
+## Questions parents ask, answered
+
+Each of these pages opens with a direct answer, then the facts, then an FAQ. The answer is quoted here.
+
+${pages
+  .filter((p) => p.question)
+  .map((p) => `### ${p.en.headline}\n\n${p.en.subhead}\n\nMore: ${pageUrl(p.slug)} (Arabic: ${pageUrl(p.slug, 'ar')})`)
+  .join('\n\n')}
 
 ## Pages
 

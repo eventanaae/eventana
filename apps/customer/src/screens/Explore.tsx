@@ -124,7 +124,11 @@ export function Explore({ catalogue, draft, update, go, t, social, lang }: Scree
             return (
               <div
                 key={p.id}
+                // Audit 11 Dec: keyboard / screen-reader users can open a package too.
+                role="button"
+                tabIndex={0}
                 onClick={() => { update({ packageId: p.id, services: {} }); go('package'); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); update({ packageId: p.id, services: {} }); go('package'); } }}
                 style={{ background: '#fff', borderRadius: 24, overflow: 'hidden', boxShadow: C.shadowLg, cursor: 'pointer', border: first ? `2.5px solid ${C.pink}` : undefined }}
               >
                 {first && (
