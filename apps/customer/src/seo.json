@@ -1204,6 +1204,1250 @@
             { "q": "كم رسم التوصيل للخليج التجاري؟", "a": "280 درهم، رسم دبي المعتاد، ويشمل التوصيل والتركيب قبل وصول الضيوف والفك بالكامل بعدها." }
           ]
         }
+      },
+    {
+      "slug": "kids-party-cost-abu-dhabi",
+      "question": true,
+      "celebrationType": "kids",
+      "priority": "0.8",
+      "areaName": "Abu Dhabi",
+      "areaNameAr": "أبوظبي",
+      "deliveryFeeAed": 450,
+      "priceFromAed": 2199,
+      "en": {
+        "headline": "How Much Does a Kids Birthday Party Cost in Abu Dhabi?",
+        "subhead": "A full Eventana kids birthday party in Abu Dhabi costs AED 2,199 to AED 5,999 for 4 hours and up to 40 children, plus AED 450 delivery to Abu Dhabi. A small party for up to 10 kids (Little Star) is AED 2,499 plus delivery.",
+        "includes": [
+          "Movie Night AED 2,199 · Bronze AED 3,599",
+          "Silver AED 4,799 · Golden AED 5,999",
+          "Little Star, up to 10 kids: AED 2,499",
+          "Delivery to Abu Dhabi: AED 450 per booking",
+          "Bouncy castle 4x4m: AED 1,100",
+          "Main balloon stand on your theme: AED 1,650"
+        ],
+        "cta": "Build my party and see the total",
+        "title": "Kids Birthday Party Cost in Abu Dhabi 2026 | Eventana",
+        "description": "What a kids birthday party costs in Abu Dhabi: Eventana packages AED 2,199–5,999 for 4 hours and 40 children, plus AED 450 delivery to Abu Dhabi. Real prices, booked online.",
+        "intro": "Eventana Events sets up kids birthday parties at homes, villas, gardens and venues in Abu Dhabi. Package prices are the same in every emirate; only the delivery fee changes, and for Abu Dhabi it is AED 450 per booking, covering delivery, setup and collection. With delivery included, Movie Night comes to AED 2,649, Bronze AED 4,049, Silver AED 5,249 and Golden AED 6,449; Little Star for up to 10 kids comes to AED 2,949. The Eventana team arrives 2 hours before the party, sets everything up so it is ready about half an hour before the start, and takes it all down afterwards. Pay online by card or Apple Pay, or split the payment with Tamara.",
+        "faq": [
+          {
+            "q": "How much does a kids birthday party cost in Abu Dhabi?",
+            "a": "Eventana packages are AED 2,199 (Movie Night), AED 3,599 (Bronze), AED 4,799 (Silver), AED 4,999 (Summer Party) and AED 5,999 (Golden), each 4 hours for up to 40 children. Delivery to Abu Dhabi adds AED 450, so a Silver party in Abu Dhabi totals AED 5,249."
+          },
+          {
+            "q": "How much is delivery to Abu Dhabi?",
+            "a": "AED 450, one fee per booking. It covers bringing everything to your home or venue in Abu Dhabi, setting it up and collecting it after the party."
+          },
+          {
+            "q": "Is there a cheaper option for a small party in Abu Dhabi?",
+            "a": "Yes. Little Star is AED 2,499 for up to 10 kids and 4 hours, so AED 2,949 in Abu Dhabi with delivery. It is booked over WhatsApp at +971 56 450 0777."
+          },
+          {
+            "q": "What do the Bronze, Silver and Golden packages include?",
+            "a": "Bronze (AED 3,599): main balloon backdrop with 2 cake stands, 2 entertainers with dance and games, instant photography with 10 printed photos, 10 giveaways, a speaker, themed tables and chairs for 20 kids, cotton candy and popcorn for up to 40 kids, and a welcoming stand. Silver (AED 4,799): backdrop with 2 cake stands, 2 entertainers, a 4x4m ball pool slide, 10 game prizes and a music speaker, themed tables and chairs for 20 kids, face painting, cotton candy and popcorn for up to 40 kids, and a welcoming stand. Golden (AED 5,999): main balloon backdrop with 3 cake stands, 3 entertainers, a 4x4m bouncy castle, a 4x4m bubbles house, 10 giveaways, themed tables and chairs for 20 kids, face painting, cotton candy and popcorn for up to 40 kids, a music speaker and a welcoming stand."
+          },
+          {
+            "q": "How much is only a balloon stand in Abu Dhabi?",
+            "a": "The main balloon stand on your theme is AED 1,650: the backdrop, balloons, the name and 3 cake stands. A giant backdrop is AED 2,200. Delivery to Abu Dhabi (AED 450) is added."
+          },
+          {
+            "q": "When does the team arrive?",
+            "a": "The Eventana team arrives 2 hours before the party, sets everything up so it is ready about half an hour before the start, and takes it all down afterwards."
+          },
+          {
+            "q": "How can I pay?",
+            "a": "Pay online by card or Apple Pay, or split the payment with Tamara."
+          },
+          {
+            "q": "How do I book a party in Abu Dhabi?",
+            "a": "Build the party at eventanauae.com, check your date, see the total and pay online, or message us on WhatsApp at +971 56 450 0777."
+          }
+        ]
+      },
+      "ar": {
+        "headline": "كم تكلفة حفلة عيد ميلاد أطفال في أبوظبي؟",
+        "subhead": "حفلة عيد ميلاد كاملة من إيفنتانا في أبوظبي سعرها من 2,199 إلى 5,999 درهم، 4 ساعات ولين 40 طفل، ويضاف 450 درهم توصيل لـأبوظبي. وللحفلات الصغيرة لين 10 أطفال باقة Little Star بـ 2,499 درهم مع التوصيل على حدة.",
+        "includes": [
+          "ليلة السينما 2,199 · البرونزية 3,599 درهم",
+          "الفضية 4,799 · الذهبية 5,999 درهم",
+          "Little Star لين 10 أطفال: 2,499 درهم",
+          "التوصيل لـأبوظبي: 450 درهم للحجز",
+          "قلعة نطاطة 4×4 م: 1,100 درهم",
+          "ستاند البالون الرئيسي على ثيمج: 1,650 درهم"
+        ],
+        "cta": "جهّزي حفلتك وشوفي الإجمالي",
+        "title": "كم تكلفة حفلة عيد ميلاد أطفال في أبوظبي 2026 | إيفنتانا",
+        "description": "تكلفة حفلة عيد ميلاد أطفال في أبوظبي: باقات إيفنتانا من 2,199 إلى 5,999 درهم لـ4 ساعات و40 طفل، والتوصيل لـأبوظبي 450 درهم. أسعار واضحة والحجز أونلاين.",
+        "intro": "إيفنتانا إيفنتس تجهّز حفلات أعياد ميلاد الأطفال في البيوت والفلل والحدايق والقاعات في أبوظبي. أسعار الباقات نفسها في كل الإمارات، والفرق بس في رسم التوصيل، ولـأبوظبي هو 450 درهم للحجز ويشمل التوصيل والتركيب والاستلام. مع التوصيل: ليلة السينما 2,649 درهم، البرونزية 4,049، الفضية 5,249، والذهبية 6,449؛ وباقة Little Star لين 10 أطفال 2,949 درهم. فريق إيفنتانا يوصل قبل الحفلة بساعتين، ويخلّص التجهيز قبل البداية بنص ساعة تقريبًا، ويفك كل شي بعد الحفلة. الدفع أونلاين بالبطاقة أو Apple Pay، أو تقسّمينه مع تمارا.",
+        "faq": [
+          {
+            "q": "كم تكلفة حفلة عيد ميلاد أطفال في أبوظبي؟",
+            "a": "باقات إيفنتانا: ليلة السينما 2,199 درهم، البرونزية 3,599، الفضية 4,799، الحفلة الصيفية 4,999، والذهبية 5,999، وكل وحدة 4 ساعات ولين 40 طفل. التوصيل لـأبوظبي 450 درهم، يعني الفضية في أبوظبي إجماليها 5,249 درهم."
+          },
+          {
+            "q": "كم رسم التوصيل لـأبوظبي؟",
+            "a": "450 درهم، رسم واحد للحجز. يشمل توصيل كل شي لبيتج أو القاعة في أبوظبي، والتركيب، والاستلام بعد الحفلة."
+          },
+          {
+            "q": "في خيار أرخص لحفلة صغيرة في أبوظبي؟",
+            "a": "إي نعم. باقة Little Star بـ 2,499 درهم لين 10 أطفال و4 ساعات، يعني 2,949 درهم في أبوظبي مع التوصيل. حجزها عن طريق الواتساب على +971 56 450 0777."
+          },
+          {
+            "q": "شو تشمل الباقة البرونزية والفضية والذهبية؟",
+            "a": "البرونزية (3,599 درهم): ستاند بالون رئيسي مع 2 ستاند كيك، 2 مهرجين مع رقص وألعاب، تصوير فوري مع 10 صور مطبوعة، 10 هدايا، سماعة، طاولات وكراسي بالثيم لـ 20 طفل، غزل بنات وبوبكورن لين 40 طفل، وستاند استقبال. الفضية (4,799 درهم): ستاند مع 2 ستاند كيك، 2 مهرجين، سلايد مع مسبح كور 4×4 م، 10 جوائز ألعاب وسماعة، طاولات وكراسي بالثيم لـ 20 طفل، رسم على الوجه، غزل بنات وبوبكورن لين 40 طفل، وستاند استقبال. الذهبية (5,999 درهم): ستاند بالون رئيسي مع 3 ستاندات كيك، 3 مهرجين، قلعة نطاطة 4×4 م، بيت فقاعات 4×4 م، 10 هدايا، طاولات وكراسي بالثيم لـ 20 طفل، رسم على الوجه، غزل بنات وبوبكورن لين 40 طفل، سماعة وستاند استقبال."
+          },
+          {
+            "q": "كم سعر ستاند البالون بروحه في أبوظبي؟",
+            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم: الخلفية والبالونات والاسم و3 ستاندات كيك. والستاند العملاق 2,200 درهم. ويضاف التوصيل لـأبوظبي (450 درهم)."
+          },
+          {
+            "q": "متى يوصل الفريق؟",
+            "a": "فريق إيفنتانا يوصل قبل الحفلة بساعتين، ويخلّص التجهيز قبل البداية بنص ساعة تقريبًا، ويفك كل شي بعد الحفلة."
+          },
+          {
+            "q": "كيف أدفع؟",
+            "a": "الدفع أونلاين بالبطاقة أو Apple Pay، أو تقسّمينه مع تمارا."
+          },
+          {
+            "q": "كيف أحجز حفلة في أبوظبي؟",
+            "a": "جهّزي حفلتك على eventanauae.com، تأكدي من التاريخ، شوفي الإجمالي وادفعي أونلاين، أو راسلينا واتساب على +971 56 450 0777."
+          }
+        ]
       }
+    },
+    {
+      "slug": "kids-party-cost-sharjah",
+      "question": true,
+      "celebrationType": "kids",
+      "priority": "0.8",
+      "areaName": "Sharjah",
+      "areaNameAr": "الشارقة",
+      "deliveryFeeAed": 380,
+      "priceFromAed": 2199,
+      "en": {
+        "headline": "How Much Does a Kids Birthday Party Cost in Sharjah?",
+        "subhead": "A full Eventana kids birthday party in Sharjah costs AED 2,199 to AED 5,999 for 4 hours and up to 40 children, plus AED 380 delivery to Sharjah. A small party for up to 10 kids (Little Star) is AED 2,499 plus delivery.",
+        "includes": [
+          "Movie Night AED 2,199 · Bronze AED 3,599",
+          "Silver AED 4,799 · Golden AED 5,999",
+          "Little Star, up to 10 kids: AED 2,499",
+          "Delivery to Sharjah: AED 380 per booking",
+          "Bouncy castle 4x4m: AED 1,100",
+          "Main balloon stand on your theme: AED 1,650"
+        ],
+        "cta": "Build my party and see the total",
+        "title": "Kids Birthday Party Cost in Sharjah 2026 | Eventana",
+        "description": "What a kids birthday party costs in Sharjah: Eventana packages AED 2,199–5,999 for 4 hours and 40 children, plus AED 380 delivery to Sharjah. Real prices, booked online.",
+        "intro": "Eventana Events sets up kids birthday parties at homes, villas, gardens and venues in Sharjah. Package prices are the same in every emirate; only the delivery fee changes, and for Sharjah it is AED 380 per booking, covering delivery, setup and collection. With delivery included, Movie Night comes to AED 2,579, Bronze AED 3,979, Silver AED 5,179 and Golden AED 6,379; Little Star for up to 10 kids comes to AED 2,879. The Eventana team arrives 2 hours before the party, sets everything up so it is ready about half an hour before the start, and takes it all down afterwards. Pay online by card or Apple Pay, or split the payment with Tamara.",
+        "faq": [
+          {
+            "q": "How much does a kids birthday party cost in Sharjah?",
+            "a": "Eventana packages are AED 2,199 (Movie Night), AED 3,599 (Bronze), AED 4,799 (Silver), AED 4,999 (Summer Party) and AED 5,999 (Golden), each 4 hours for up to 40 children. Delivery to Sharjah adds AED 380, so a Silver party in Sharjah totals AED 5,179."
+          },
+          {
+            "q": "How much is delivery to Sharjah?",
+            "a": "AED 380, one fee per booking. It covers bringing everything to your home or venue in Sharjah, setting it up and collecting it after the party."
+          },
+          {
+            "q": "Is there a cheaper option for a small party in Sharjah?",
+            "a": "Yes. Little Star is AED 2,499 for up to 10 kids and 4 hours, so AED 2,879 in Sharjah with delivery. It is booked over WhatsApp at +971 56 450 0777."
+          },
+          {
+            "q": "What do the Bronze, Silver and Golden packages include?",
+            "a": "Bronze (AED 3,599): main balloon backdrop with 2 cake stands, 2 entertainers with dance and games, instant photography with 10 printed photos, 10 giveaways, a speaker, themed tables and chairs for 20 kids, cotton candy and popcorn for up to 40 kids, and a welcoming stand. Silver (AED 4,799): backdrop with 2 cake stands, 2 entertainers, a 4x4m ball pool slide, 10 game prizes and a music speaker, themed tables and chairs for 20 kids, face painting, cotton candy and popcorn for up to 40 kids, and a welcoming stand. Golden (AED 5,999): main balloon backdrop with 3 cake stands, 3 entertainers, a 4x4m bouncy castle, a 4x4m bubbles house, 10 giveaways, themed tables and chairs for 20 kids, face painting, cotton candy and popcorn for up to 40 kids, a music speaker and a welcoming stand."
+          },
+          {
+            "q": "How much is only a balloon stand in Sharjah?",
+            "a": "The main balloon stand on your theme is AED 1,650: the backdrop, balloons, the name and 3 cake stands. A giant backdrop is AED 2,200. Delivery to Sharjah (AED 380) is added."
+          },
+          {
+            "q": "When does the team arrive?",
+            "a": "The Eventana team arrives 2 hours before the party, sets everything up so it is ready about half an hour before the start, and takes it all down afterwards."
+          },
+          {
+            "q": "How can I pay?",
+            "a": "Pay online by card or Apple Pay, or split the payment with Tamara."
+          },
+          {
+            "q": "How do I book a party in Sharjah?",
+            "a": "Build the party at eventanauae.com, check your date, see the total and pay online, or message us on WhatsApp at +971 56 450 0777."
+          }
+        ]
+      },
+      "ar": {
+        "headline": "كم تكلفة حفلة عيد ميلاد أطفال في الشارقة؟",
+        "subhead": "حفلة عيد ميلاد كاملة من إيفنتانا في الشارقة سعرها من 2,199 إلى 5,999 درهم، 4 ساعات ولين 40 طفل، ويضاف 380 درهم توصيل لـالشارقة. وللحفلات الصغيرة لين 10 أطفال باقة Little Star بـ 2,499 درهم مع التوصيل على حدة.",
+        "includes": [
+          "ليلة السينما 2,199 · البرونزية 3,599 درهم",
+          "الفضية 4,799 · الذهبية 5,999 درهم",
+          "Little Star لين 10 أطفال: 2,499 درهم",
+          "التوصيل لـالشارقة: 380 درهم للحجز",
+          "قلعة نطاطة 4×4 م: 1,100 درهم",
+          "ستاند البالون الرئيسي على ثيمج: 1,650 درهم"
+        ],
+        "cta": "جهّزي حفلتك وشوفي الإجمالي",
+        "title": "كم تكلفة حفلة عيد ميلاد أطفال في الشارقة 2026 | إيفنتانا",
+        "description": "تكلفة حفلة عيد ميلاد أطفال في الشارقة: باقات إيفنتانا من 2,199 إلى 5,999 درهم لـ4 ساعات و40 طفل، والتوصيل لـالشارقة 380 درهم. أسعار واضحة والحجز أونلاين.",
+        "intro": "إيفنتانا إيفنتس تجهّز حفلات أعياد ميلاد الأطفال في البيوت والفلل والحدايق والقاعات في الشارقة. أسعار الباقات نفسها في كل الإمارات، والفرق بس في رسم التوصيل، ولـالشارقة هو 380 درهم للحجز ويشمل التوصيل والتركيب والاستلام. مع التوصيل: ليلة السينما 2,579 درهم، البرونزية 3,979، الفضية 5,179، والذهبية 6,379؛ وباقة Little Star لين 10 أطفال 2,879 درهم. فريق إيفنتانا يوصل قبل الحفلة بساعتين، ويخلّص التجهيز قبل البداية بنص ساعة تقريبًا، ويفك كل شي بعد الحفلة. الدفع أونلاين بالبطاقة أو Apple Pay، أو تقسّمينه مع تمارا.",
+        "faq": [
+          {
+            "q": "كم تكلفة حفلة عيد ميلاد أطفال في الشارقة؟",
+            "a": "باقات إيفنتانا: ليلة السينما 2,199 درهم، البرونزية 3,599، الفضية 4,799، الحفلة الصيفية 4,999، والذهبية 5,999، وكل وحدة 4 ساعات ولين 40 طفل. التوصيل لـالشارقة 380 درهم، يعني الفضية في الشارقة إجماليها 5,179 درهم."
+          },
+          {
+            "q": "كم رسم التوصيل لـالشارقة؟",
+            "a": "380 درهم، رسم واحد للحجز. يشمل توصيل كل شي لبيتج أو القاعة في الشارقة، والتركيب، والاستلام بعد الحفلة."
+          },
+          {
+            "q": "في خيار أرخص لحفلة صغيرة في الشارقة؟",
+            "a": "إي نعم. باقة Little Star بـ 2,499 درهم لين 10 أطفال و4 ساعات، يعني 2,879 درهم في الشارقة مع التوصيل. حجزها عن طريق الواتساب على +971 56 450 0777."
+          },
+          {
+            "q": "شو تشمل الباقة البرونزية والفضية والذهبية؟",
+            "a": "البرونزية (3,599 درهم): ستاند بالون رئيسي مع 2 ستاند كيك، 2 مهرجين مع رقص وألعاب، تصوير فوري مع 10 صور مطبوعة، 10 هدايا، سماعة، طاولات وكراسي بالثيم لـ 20 طفل، غزل بنات وبوبكورن لين 40 طفل، وستاند استقبال. الفضية (4,799 درهم): ستاند مع 2 ستاند كيك، 2 مهرجين، سلايد مع مسبح كور 4×4 م، 10 جوائز ألعاب وسماعة، طاولات وكراسي بالثيم لـ 20 طفل، رسم على الوجه، غزل بنات وبوبكورن لين 40 طفل، وستاند استقبال. الذهبية (5,999 درهم): ستاند بالون رئيسي مع 3 ستاندات كيك، 3 مهرجين، قلعة نطاطة 4×4 م، بيت فقاعات 4×4 م، 10 هدايا، طاولات وكراسي بالثيم لـ 20 طفل، رسم على الوجه، غزل بنات وبوبكورن لين 40 طفل، سماعة وستاند استقبال."
+          },
+          {
+            "q": "كم سعر ستاند البالون بروحه في الشارقة؟",
+            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم: الخلفية والبالونات والاسم و3 ستاندات كيك. والستاند العملاق 2,200 درهم. ويضاف التوصيل لـالشارقة (380 درهم)."
+          },
+          {
+            "q": "متى يوصل الفريق؟",
+            "a": "فريق إيفنتانا يوصل قبل الحفلة بساعتين، ويخلّص التجهيز قبل البداية بنص ساعة تقريبًا، ويفك كل شي بعد الحفلة."
+          },
+          {
+            "q": "كيف أدفع؟",
+            "a": "الدفع أونلاين بالبطاقة أو Apple Pay، أو تقسّمينه مع تمارا."
+          },
+          {
+            "q": "كيف أحجز حفلة في الشارقة؟",
+            "a": "جهّزي حفلتك على eventanauae.com، تأكدي من التاريخ، شوفي الإجمالي وادفعي أونلاين، أو راسلينا واتساب على +971 56 450 0777."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "kids-party-cost-al-ain",
+      "question": true,
+      "celebrationType": "kids",
+      "priority": "0.7",
+      "areaName": "Al Ain",
+      "areaNameAr": "العين",
+      "deliveryFeeAed": 530,
+      "priceFromAed": 2199,
+      "en": {
+        "headline": "How Much Does a Kids Birthday Party Cost in Al Ain?",
+        "subhead": "A full Eventana kids birthday party in Al Ain costs AED 2,199 to AED 5,999 for 4 hours and up to 40 children, plus AED 530 delivery to Al Ain. A small party for up to 10 kids (Little Star) is AED 2,499 plus delivery.",
+        "includes": [
+          "Movie Night AED 2,199 · Bronze AED 3,599",
+          "Silver AED 4,799 · Golden AED 5,999",
+          "Little Star, up to 10 kids: AED 2,499",
+          "Delivery to Al Ain: AED 530 per booking",
+          "Bouncy castle 4x4m: AED 1,100",
+          "Main balloon stand on your theme: AED 1,650"
+        ],
+        "cta": "Build my party and see the total",
+        "title": "Kids Birthday Party Cost in Al Ain 2026 | Eventana",
+        "description": "What a kids birthday party costs in Al Ain: Eventana packages AED 2,199–5,999 for 4 hours and 40 children, plus AED 530 delivery to Al Ain. Real prices, booked online.",
+        "intro": "Eventana Events sets up kids birthday parties at homes, villas, gardens and venues in Al Ain. Package prices are the same in every emirate; only the delivery fee changes, and for Al Ain it is AED 530 per booking, covering delivery, setup and collection. With delivery included, Movie Night comes to AED 2,729, Bronze AED 4,129, Silver AED 5,329 and Golden AED 6,529; Little Star for up to 10 kids comes to AED 3,029. The Eventana team arrives 2 hours before the party, sets everything up so it is ready about half an hour before the start, and takes it all down afterwards. Pay online by card or Apple Pay, or split the payment with Tamara.",
+        "faq": [
+          {
+            "q": "How much does a kids birthday party cost in Al Ain?",
+            "a": "Eventana packages are AED 2,199 (Movie Night), AED 3,599 (Bronze), AED 4,799 (Silver), AED 4,999 (Summer Party) and AED 5,999 (Golden), each 4 hours for up to 40 children. Delivery to Al Ain adds AED 530, so a Silver party in Al Ain totals AED 5,329."
+          },
+          {
+            "q": "How much is delivery to Al Ain?",
+            "a": "AED 530, one fee per booking. It covers bringing everything to your home or venue in Al Ain, setting it up and collecting it after the party."
+          },
+          {
+            "q": "Is there a cheaper option for a small party in Al Ain?",
+            "a": "Yes. Little Star is AED 2,499 for up to 10 kids and 4 hours, so AED 3,029 in Al Ain with delivery. It is booked over WhatsApp at +971 56 450 0777."
+          },
+          {
+            "q": "What do the Bronze, Silver and Golden packages include?",
+            "a": "Bronze (AED 3,599): main balloon backdrop with 2 cake stands, 2 entertainers with dance and games, instant photography with 10 printed photos, 10 giveaways, a speaker, themed tables and chairs for 20 kids, cotton candy and popcorn for up to 40 kids, and a welcoming stand. Silver (AED 4,799): backdrop with 2 cake stands, 2 entertainers, a 4x4m ball pool slide, 10 game prizes and a music speaker, themed tables and chairs for 20 kids, face painting, cotton candy and popcorn for up to 40 kids, and a welcoming stand. Golden (AED 5,999): main balloon backdrop with 3 cake stands, 3 entertainers, a 4x4m bouncy castle, a 4x4m bubbles house, 10 giveaways, themed tables and chairs for 20 kids, face painting, cotton candy and popcorn for up to 40 kids, a music speaker and a welcoming stand."
+          },
+          {
+            "q": "How much is only a balloon stand in Al Ain?",
+            "a": "The main balloon stand on your theme is AED 1,650: the backdrop, balloons, the name and 3 cake stands. A giant backdrop is AED 2,200. Delivery to Al Ain (AED 530) is added."
+          },
+          {
+            "q": "When does the team arrive?",
+            "a": "The Eventana team arrives 2 hours before the party, sets everything up so it is ready about half an hour before the start, and takes it all down afterwards."
+          },
+          {
+            "q": "How can I pay?",
+            "a": "Pay online by card or Apple Pay, or split the payment with Tamara."
+          },
+          {
+            "q": "How do I book a party in Al Ain?",
+            "a": "Build the party at eventanauae.com, check your date, see the total and pay online, or message us on WhatsApp at +971 56 450 0777."
+          }
+        ]
+      },
+      "ar": {
+        "headline": "كم تكلفة حفلة عيد ميلاد أطفال في العين؟",
+        "subhead": "حفلة عيد ميلاد كاملة من إيفنتانا في العين سعرها من 2,199 إلى 5,999 درهم، 4 ساعات ولين 40 طفل، ويضاف 530 درهم توصيل لـالعين. وللحفلات الصغيرة لين 10 أطفال باقة Little Star بـ 2,499 درهم مع التوصيل على حدة.",
+        "includes": [
+          "ليلة السينما 2,199 · البرونزية 3,599 درهم",
+          "الفضية 4,799 · الذهبية 5,999 درهم",
+          "Little Star لين 10 أطفال: 2,499 درهم",
+          "التوصيل لـالعين: 530 درهم للحجز",
+          "قلعة نطاطة 4×4 م: 1,100 درهم",
+          "ستاند البالون الرئيسي على ثيمج: 1,650 درهم"
+        ],
+        "cta": "جهّزي حفلتك وشوفي الإجمالي",
+        "title": "كم تكلفة حفلة عيد ميلاد أطفال في العين 2026 | إيفنتانا",
+        "description": "تكلفة حفلة عيد ميلاد أطفال في العين: باقات إيفنتانا من 2,199 إلى 5,999 درهم لـ4 ساعات و40 طفل، والتوصيل لـالعين 530 درهم. أسعار واضحة والحجز أونلاين.",
+        "intro": "إيفنتانا إيفنتس تجهّز حفلات أعياد ميلاد الأطفال في البيوت والفلل والحدايق والقاعات في العين. أسعار الباقات نفسها في كل الإمارات، والفرق بس في رسم التوصيل، ولـالعين هو 530 درهم للحجز ويشمل التوصيل والتركيب والاستلام. مع التوصيل: ليلة السينما 2,729 درهم، البرونزية 4,129، الفضية 5,329، والذهبية 6,529؛ وباقة Little Star لين 10 أطفال 3,029 درهم. فريق إيفنتانا يوصل قبل الحفلة بساعتين، ويخلّص التجهيز قبل البداية بنص ساعة تقريبًا، ويفك كل شي بعد الحفلة. الدفع أونلاين بالبطاقة أو Apple Pay، أو تقسّمينه مع تمارا.",
+        "faq": [
+          {
+            "q": "كم تكلفة حفلة عيد ميلاد أطفال في العين؟",
+            "a": "باقات إيفنتانا: ليلة السينما 2,199 درهم، البرونزية 3,599، الفضية 4,799، الحفلة الصيفية 4,999، والذهبية 5,999، وكل وحدة 4 ساعات ولين 40 طفل. التوصيل لـالعين 530 درهم، يعني الفضية في العين إجماليها 5,329 درهم."
+          },
+          {
+            "q": "كم رسم التوصيل لـالعين؟",
+            "a": "530 درهم، رسم واحد للحجز. يشمل توصيل كل شي لبيتج أو القاعة في العين، والتركيب، والاستلام بعد الحفلة."
+          },
+          {
+            "q": "في خيار أرخص لحفلة صغيرة في العين؟",
+            "a": "إي نعم. باقة Little Star بـ 2,499 درهم لين 10 أطفال و4 ساعات، يعني 3,029 درهم في العين مع التوصيل. حجزها عن طريق الواتساب على +971 56 450 0777."
+          },
+          {
+            "q": "شو تشمل الباقة البرونزية والفضية والذهبية؟",
+            "a": "البرونزية (3,599 درهم): ستاند بالون رئيسي مع 2 ستاند كيك، 2 مهرجين مع رقص وألعاب، تصوير فوري مع 10 صور مطبوعة، 10 هدايا، سماعة، طاولات وكراسي بالثيم لـ 20 طفل، غزل بنات وبوبكورن لين 40 طفل، وستاند استقبال. الفضية (4,799 درهم): ستاند مع 2 ستاند كيك، 2 مهرجين، سلايد مع مسبح كور 4×4 م، 10 جوائز ألعاب وسماعة، طاولات وكراسي بالثيم لـ 20 طفل، رسم على الوجه، غزل بنات وبوبكورن لين 40 طفل، وستاند استقبال. الذهبية (5,999 درهم): ستاند بالون رئيسي مع 3 ستاندات كيك، 3 مهرجين، قلعة نطاطة 4×4 م، بيت فقاعات 4×4 م، 10 هدايا، طاولات وكراسي بالثيم لـ 20 طفل، رسم على الوجه، غزل بنات وبوبكورن لين 40 طفل، سماعة وستاند استقبال."
+          },
+          {
+            "q": "كم سعر ستاند البالون بروحه في العين؟",
+            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم: الخلفية والبالونات والاسم و3 ستاندات كيك. والستاند العملاق 2,200 درهم. ويضاف التوصيل لـالعين (530 درهم)."
+          },
+          {
+            "q": "متى يوصل الفريق؟",
+            "a": "فريق إيفنتانا يوصل قبل الحفلة بساعتين، ويخلّص التجهيز قبل البداية بنص ساعة تقريبًا، ويفك كل شي بعد الحفلة."
+          },
+          {
+            "q": "كيف أدفع؟",
+            "a": "الدفع أونلاين بالبطاقة أو Apple Pay، أو تقسّمينه مع تمارا."
+          },
+          {
+            "q": "كيف أحجز حفلة في العين؟",
+            "a": "جهّزي حفلتك على eventanauae.com، تأكدي من التاريخ، شوفي الإجمالي وادفعي أونلاين، أو راسلينا واتساب على +971 56 450 0777."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "kids-party-cost-ajman",
+      "question": true,
+      "celebrationType": "kids",
+      "priority": "0.7",
+      "areaName": "Ajman",
+      "areaNameAr": "عجمان",
+      "deliveryFeeAed": 380,
+      "priceFromAed": 2199,
+      "en": {
+        "headline": "How Much Does a Kids Birthday Party Cost in Ajman?",
+        "subhead": "A full Eventana kids birthday party in Ajman costs AED 2,199 to AED 5,999 for 4 hours and up to 40 children, plus AED 380 delivery to Ajman. A small party for up to 10 kids (Little Star) is AED 2,499 plus delivery.",
+        "includes": [
+          "Movie Night AED 2,199 · Bronze AED 3,599",
+          "Silver AED 4,799 · Golden AED 5,999",
+          "Little Star, up to 10 kids: AED 2,499",
+          "Delivery to Ajman: AED 380 per booking",
+          "Bouncy castle 4x4m: AED 1,100",
+          "Main balloon stand on your theme: AED 1,650"
+        ],
+        "cta": "Build my party and see the total",
+        "title": "Kids Birthday Party Cost in Ajman 2026 | Eventana",
+        "description": "What a kids birthday party costs in Ajman: Eventana packages AED 2,199–5,999 for 4 hours and 40 children, plus AED 380 delivery to Ajman. Real prices, booked online.",
+        "intro": "Eventana Events sets up kids birthday parties at homes, villas, gardens and venues in Ajman. Package prices are the same in every emirate; only the delivery fee changes, and for Ajman it is AED 380 per booking, covering delivery, setup and collection. With delivery included, Movie Night comes to AED 2,579, Bronze AED 3,979, Silver AED 5,179 and Golden AED 6,379; Little Star for up to 10 kids comes to AED 2,879. The Eventana team arrives 2 hours before the party, sets everything up so it is ready about half an hour before the start, and takes it all down afterwards. Pay online by card or Apple Pay, or split the payment with Tamara.",
+        "faq": [
+          {
+            "q": "How much does a kids birthday party cost in Ajman?",
+            "a": "Eventana packages are AED 2,199 (Movie Night), AED 3,599 (Bronze), AED 4,799 (Silver), AED 4,999 (Summer Party) and AED 5,999 (Golden), each 4 hours for up to 40 children. Delivery to Ajman adds AED 380, so a Silver party in Ajman totals AED 5,179."
+          },
+          {
+            "q": "How much is delivery to Ajman?",
+            "a": "AED 380, one fee per booking. It covers bringing everything to your home or venue in Ajman, setting it up and collecting it after the party."
+          },
+          {
+            "q": "Is there a cheaper option for a small party in Ajman?",
+            "a": "Yes. Little Star is AED 2,499 for up to 10 kids and 4 hours, so AED 2,879 in Ajman with delivery. It is booked over WhatsApp at +971 56 450 0777."
+          },
+          {
+            "q": "What do the Bronze, Silver and Golden packages include?",
+            "a": "Bronze (AED 3,599): main balloon backdrop with 2 cake stands, 2 entertainers with dance and games, instant photography with 10 printed photos, 10 giveaways, a speaker, themed tables and chairs for 20 kids, cotton candy and popcorn for up to 40 kids, and a welcoming stand. Silver (AED 4,799): backdrop with 2 cake stands, 2 entertainers, a 4x4m ball pool slide, 10 game prizes and a music speaker, themed tables and chairs for 20 kids, face painting, cotton candy and popcorn for up to 40 kids, and a welcoming stand. Golden (AED 5,999): main balloon backdrop with 3 cake stands, 3 entertainers, a 4x4m bouncy castle, a 4x4m bubbles house, 10 giveaways, themed tables and chairs for 20 kids, face painting, cotton candy and popcorn for up to 40 kids, a music speaker and a welcoming stand."
+          },
+          {
+            "q": "How much is only a balloon stand in Ajman?",
+            "a": "The main balloon stand on your theme is AED 1,650: the backdrop, balloons, the name and 3 cake stands. A giant backdrop is AED 2,200. Delivery to Ajman (AED 380) is added."
+          },
+          {
+            "q": "When does the team arrive?",
+            "a": "The Eventana team arrives 2 hours before the party, sets everything up so it is ready about half an hour before the start, and takes it all down afterwards."
+          },
+          {
+            "q": "How can I pay?",
+            "a": "Pay online by card or Apple Pay, or split the payment with Tamara."
+          },
+          {
+            "q": "How do I book a party in Ajman?",
+            "a": "Build the party at eventanauae.com, check your date, see the total and pay online, or message us on WhatsApp at +971 56 450 0777."
+          }
+        ]
+      },
+      "ar": {
+        "headline": "كم تكلفة حفلة عيد ميلاد أطفال في عجمان؟",
+        "subhead": "حفلة عيد ميلاد كاملة من إيفنتانا في عجمان سعرها من 2,199 إلى 5,999 درهم، 4 ساعات ولين 40 طفل، ويضاف 380 درهم توصيل لـعجمان. وللحفلات الصغيرة لين 10 أطفال باقة Little Star بـ 2,499 درهم مع التوصيل على حدة.",
+        "includes": [
+          "ليلة السينما 2,199 · البرونزية 3,599 درهم",
+          "الفضية 4,799 · الذهبية 5,999 درهم",
+          "Little Star لين 10 أطفال: 2,499 درهم",
+          "التوصيل لـعجمان: 380 درهم للحجز",
+          "قلعة نطاطة 4×4 م: 1,100 درهم",
+          "ستاند البالون الرئيسي على ثيمج: 1,650 درهم"
+        ],
+        "cta": "جهّزي حفلتك وشوفي الإجمالي",
+        "title": "كم تكلفة حفلة عيد ميلاد أطفال في عجمان 2026 | إيفنتانا",
+        "description": "تكلفة حفلة عيد ميلاد أطفال في عجمان: باقات إيفنتانا من 2,199 إلى 5,999 درهم لـ4 ساعات و40 طفل، والتوصيل لـعجمان 380 درهم. أسعار واضحة والحجز أونلاين.",
+        "intro": "إيفنتانا إيفنتس تجهّز حفلات أعياد ميلاد الأطفال في البيوت والفلل والحدايق والقاعات في عجمان. أسعار الباقات نفسها في كل الإمارات، والفرق بس في رسم التوصيل، ولـعجمان هو 380 درهم للحجز ويشمل التوصيل والتركيب والاستلام. مع التوصيل: ليلة السينما 2,579 درهم، البرونزية 3,979، الفضية 5,179، والذهبية 6,379؛ وباقة Little Star لين 10 أطفال 2,879 درهم. فريق إيفنتانا يوصل قبل الحفلة بساعتين، ويخلّص التجهيز قبل البداية بنص ساعة تقريبًا، ويفك كل شي بعد الحفلة. الدفع أونلاين بالبطاقة أو Apple Pay، أو تقسّمينه مع تمارا.",
+        "faq": [
+          {
+            "q": "كم تكلفة حفلة عيد ميلاد أطفال في عجمان؟",
+            "a": "باقات إيفنتانا: ليلة السينما 2,199 درهم، البرونزية 3,599، الفضية 4,799، الحفلة الصيفية 4,999، والذهبية 5,999، وكل وحدة 4 ساعات ولين 40 طفل. التوصيل لـعجمان 380 درهم، يعني الفضية في عجمان إجماليها 5,179 درهم."
+          },
+          {
+            "q": "كم رسم التوصيل لـعجمان؟",
+            "a": "380 درهم، رسم واحد للحجز. يشمل توصيل كل شي لبيتج أو القاعة في عجمان، والتركيب، والاستلام بعد الحفلة."
+          },
+          {
+            "q": "في خيار أرخص لحفلة صغيرة في عجمان؟",
+            "a": "إي نعم. باقة Little Star بـ 2,499 درهم لين 10 أطفال و4 ساعات، يعني 2,879 درهم في عجمان مع التوصيل. حجزها عن طريق الواتساب على +971 56 450 0777."
+          },
+          {
+            "q": "شو تشمل الباقة البرونزية والفضية والذهبية؟",
+            "a": "البرونزية (3,599 درهم): ستاند بالون رئيسي مع 2 ستاند كيك، 2 مهرجين مع رقص وألعاب، تصوير فوري مع 10 صور مطبوعة، 10 هدايا، سماعة، طاولات وكراسي بالثيم لـ 20 طفل، غزل بنات وبوبكورن لين 40 طفل، وستاند استقبال. الفضية (4,799 درهم): ستاند مع 2 ستاند كيك، 2 مهرجين، سلايد مع مسبح كور 4×4 م، 10 جوائز ألعاب وسماعة، طاولات وكراسي بالثيم لـ 20 طفل، رسم على الوجه، غزل بنات وبوبكورن لين 40 طفل، وستاند استقبال. الذهبية (5,999 درهم): ستاند بالون رئيسي مع 3 ستاندات كيك، 3 مهرجين، قلعة نطاطة 4×4 م، بيت فقاعات 4×4 م، 10 هدايا، طاولات وكراسي بالثيم لـ 20 طفل، رسم على الوجه، غزل بنات وبوبكورن لين 40 طفل، سماعة وستاند استقبال."
+          },
+          {
+            "q": "كم سعر ستاند البالون بروحه في عجمان؟",
+            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم: الخلفية والبالونات والاسم و3 ستاندات كيك. والستاند العملاق 2,200 درهم. ويضاف التوصيل لـعجمان (380 درهم)."
+          },
+          {
+            "q": "متى يوصل الفريق؟",
+            "a": "فريق إيفنتانا يوصل قبل الحفلة بساعتين، ويخلّص التجهيز قبل البداية بنص ساعة تقريبًا، ويفك كل شي بعد الحفلة."
+          },
+          {
+            "q": "كيف أدفع؟",
+            "a": "الدفع أونلاين بالبطاقة أو Apple Pay، أو تقسّمينه مع تمارا."
+          },
+          {
+            "q": "كيف أحجز حفلة في عجمان؟",
+            "a": "جهّزي حفلتك على eventanauae.com، تأكدي من التاريخ، شوفي الإجمالي وادفعي أونلاين، أو راسلينا واتساب على +971 56 450 0777."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "kids-party-cost-ras-al-khaimah",
+      "question": true,
+      "celebrationType": "kids",
+      "priority": "0.7",
+      "areaName": "Ras Al Khaimah",
+      "areaNameAr": "رأس الخيمة",
+      "deliveryFeeAed": 530,
+      "priceFromAed": 2199,
+      "en": {
+        "headline": "How Much Does a Kids Birthday Party Cost in Ras Al Khaimah?",
+        "subhead": "A full Eventana kids birthday party in Ras Al Khaimah costs AED 2,199 to AED 5,999 for 4 hours and up to 40 children, plus AED 530 delivery to Ras Al Khaimah. A small party for up to 10 kids (Little Star) is AED 2,499 plus delivery.",
+        "includes": [
+          "Movie Night AED 2,199 · Bronze AED 3,599",
+          "Silver AED 4,799 · Golden AED 5,999",
+          "Little Star, up to 10 kids: AED 2,499",
+          "Delivery to Ras Al Khaimah: AED 530 per booking",
+          "Bouncy castle 4x4m: AED 1,100",
+          "Main balloon stand on your theme: AED 1,650"
+        ],
+        "cta": "Build my party and see the total",
+        "title": "Kids Birthday Party Cost in Ras Al Khaimah 2026 | Eventana",
+        "description": "What a kids birthday party costs in Ras Al Khaimah: Eventana packages AED 2,199–5,999 for 4 hours and 40 children, plus AED 530 delivery to Ras Al Khaimah. Real prices, booked online.",
+        "intro": "Eventana Events sets up kids birthday parties at homes, villas, gardens and venues in Ras Al Khaimah. Package prices are the same in every emirate; only the delivery fee changes, and for Ras Al Khaimah it is AED 530 per booking, covering delivery, setup and collection. With delivery included, Movie Night comes to AED 2,729, Bronze AED 4,129, Silver AED 5,329 and Golden AED 6,529; Little Star for up to 10 kids comes to AED 3,029. The Eventana team arrives 2 hours before the party, sets everything up so it is ready about half an hour before the start, and takes it all down afterwards. Pay online by card or Apple Pay, or split the payment with Tamara.",
+        "faq": [
+          {
+            "q": "How much does a kids birthday party cost in Ras Al Khaimah?",
+            "a": "Eventana packages are AED 2,199 (Movie Night), AED 3,599 (Bronze), AED 4,799 (Silver), AED 4,999 (Summer Party) and AED 5,999 (Golden), each 4 hours for up to 40 children. Delivery to Ras Al Khaimah adds AED 530, so a Silver party in Ras Al Khaimah totals AED 5,329."
+          },
+          {
+            "q": "How much is delivery to Ras Al Khaimah?",
+            "a": "AED 530, one fee per booking. It covers bringing everything to your home or venue in Ras Al Khaimah, setting it up and collecting it after the party."
+          },
+          {
+            "q": "Is there a cheaper option for a small party in Ras Al Khaimah?",
+            "a": "Yes. Little Star is AED 2,499 for up to 10 kids and 4 hours, so AED 3,029 in Ras Al Khaimah with delivery. It is booked over WhatsApp at +971 56 450 0777."
+          },
+          {
+            "q": "What do the Bronze, Silver and Golden packages include?",
+            "a": "Bronze (AED 3,599): main balloon backdrop with 2 cake stands, 2 entertainers with dance and games, instant photography with 10 printed photos, 10 giveaways, a speaker, themed tables and chairs for 20 kids, cotton candy and popcorn for up to 40 kids, and a welcoming stand. Silver (AED 4,799): backdrop with 2 cake stands, 2 entertainers, a 4x4m ball pool slide, 10 game prizes and a music speaker, themed tables and chairs for 20 kids, face painting, cotton candy and popcorn for up to 40 kids, and a welcoming stand. Golden (AED 5,999): main balloon backdrop with 3 cake stands, 3 entertainers, a 4x4m bouncy castle, a 4x4m bubbles house, 10 giveaways, themed tables and chairs for 20 kids, face painting, cotton candy and popcorn for up to 40 kids, a music speaker and a welcoming stand."
+          },
+          {
+            "q": "How much is only a balloon stand in Ras Al Khaimah?",
+            "a": "The main balloon stand on your theme is AED 1,650: the backdrop, balloons, the name and 3 cake stands. A giant backdrop is AED 2,200. Delivery to Ras Al Khaimah (AED 530) is added."
+          },
+          {
+            "q": "When does the team arrive?",
+            "a": "The Eventana team arrives 2 hours before the party, sets everything up so it is ready about half an hour before the start, and takes it all down afterwards."
+          },
+          {
+            "q": "How can I pay?",
+            "a": "Pay online by card or Apple Pay, or split the payment with Tamara."
+          },
+          {
+            "q": "How do I book a party in Ras Al Khaimah?",
+            "a": "Build the party at eventanauae.com, check your date, see the total and pay online, or message us on WhatsApp at +971 56 450 0777."
+          }
+        ]
+      },
+      "ar": {
+        "headline": "كم تكلفة حفلة عيد ميلاد أطفال في رأس الخيمة؟",
+        "subhead": "حفلة عيد ميلاد كاملة من إيفنتانا في رأس الخيمة سعرها من 2,199 إلى 5,999 درهم، 4 ساعات ولين 40 طفل، ويضاف 530 درهم توصيل لـرأس الخيمة. وللحفلات الصغيرة لين 10 أطفال باقة Little Star بـ 2,499 درهم مع التوصيل على حدة.",
+        "includes": [
+          "ليلة السينما 2,199 · البرونزية 3,599 درهم",
+          "الفضية 4,799 · الذهبية 5,999 درهم",
+          "Little Star لين 10 أطفال: 2,499 درهم",
+          "التوصيل لـرأس الخيمة: 530 درهم للحجز",
+          "قلعة نطاطة 4×4 م: 1,100 درهم",
+          "ستاند البالون الرئيسي على ثيمج: 1,650 درهم"
+        ],
+        "cta": "جهّزي حفلتك وشوفي الإجمالي",
+        "title": "كم تكلفة حفلة عيد ميلاد أطفال في رأس الخيمة 2026 | إيفنتانا",
+        "description": "تكلفة حفلة عيد ميلاد أطفال في رأس الخيمة: باقات إيفنتانا من 2,199 إلى 5,999 درهم لـ4 ساعات و40 طفل، والتوصيل لـرأس الخيمة 530 درهم. أسعار واضحة والحجز أونلاين.",
+        "intro": "إيفنتانا إيفنتس تجهّز حفلات أعياد ميلاد الأطفال في البيوت والفلل والحدايق والقاعات في رأس الخيمة. أسعار الباقات نفسها في كل الإمارات، والفرق بس في رسم التوصيل، ولـرأس الخيمة هو 530 درهم للحجز ويشمل التوصيل والتركيب والاستلام. مع التوصيل: ليلة السينما 2,729 درهم، البرونزية 4,129، الفضية 5,329، والذهبية 6,529؛ وباقة Little Star لين 10 أطفال 3,029 درهم. فريق إيفنتانا يوصل قبل الحفلة بساعتين، ويخلّص التجهيز قبل البداية بنص ساعة تقريبًا، ويفك كل شي بعد الحفلة. الدفع أونلاين بالبطاقة أو Apple Pay، أو تقسّمينه مع تمارا.",
+        "faq": [
+          {
+            "q": "كم تكلفة حفلة عيد ميلاد أطفال في رأس الخيمة؟",
+            "a": "باقات إيفنتانا: ليلة السينما 2,199 درهم، البرونزية 3,599، الفضية 4,799، الحفلة الصيفية 4,999، والذهبية 5,999، وكل وحدة 4 ساعات ولين 40 طفل. التوصيل لـرأس الخيمة 530 درهم، يعني الفضية في رأس الخيمة إجماليها 5,329 درهم."
+          },
+          {
+            "q": "كم رسم التوصيل لـرأس الخيمة؟",
+            "a": "530 درهم، رسم واحد للحجز. يشمل توصيل كل شي لبيتج أو القاعة في رأس الخيمة، والتركيب، والاستلام بعد الحفلة."
+          },
+          {
+            "q": "في خيار أرخص لحفلة صغيرة في رأس الخيمة؟",
+            "a": "إي نعم. باقة Little Star بـ 2,499 درهم لين 10 أطفال و4 ساعات، يعني 3,029 درهم في رأس الخيمة مع التوصيل. حجزها عن طريق الواتساب على +971 56 450 0777."
+          },
+          {
+            "q": "شو تشمل الباقة البرونزية والفضية والذهبية؟",
+            "a": "البرونزية (3,599 درهم): ستاند بالون رئيسي مع 2 ستاند كيك، 2 مهرجين مع رقص وألعاب، تصوير فوري مع 10 صور مطبوعة، 10 هدايا، سماعة، طاولات وكراسي بالثيم لـ 20 طفل، غزل بنات وبوبكورن لين 40 طفل، وستاند استقبال. الفضية (4,799 درهم): ستاند مع 2 ستاند كيك، 2 مهرجين، سلايد مع مسبح كور 4×4 م، 10 جوائز ألعاب وسماعة، طاولات وكراسي بالثيم لـ 20 طفل، رسم على الوجه، غزل بنات وبوبكورن لين 40 طفل، وستاند استقبال. الذهبية (5,999 درهم): ستاند بالون رئيسي مع 3 ستاندات كيك، 3 مهرجين، قلعة نطاطة 4×4 م، بيت فقاعات 4×4 م، 10 هدايا، طاولات وكراسي بالثيم لـ 20 طفل، رسم على الوجه، غزل بنات وبوبكورن لين 40 طفل، سماعة وستاند استقبال."
+          },
+          {
+            "q": "كم سعر ستاند البالون بروحه في رأس الخيمة؟",
+            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم: الخلفية والبالونات والاسم و3 ستاندات كيك. والستاند العملاق 2,200 درهم. ويضاف التوصيل لـرأس الخيمة (530 درهم)."
+          },
+          {
+            "q": "متى يوصل الفريق؟",
+            "a": "فريق إيفنتانا يوصل قبل الحفلة بساعتين، ويخلّص التجهيز قبل البداية بنص ساعة تقريبًا، ويفك كل شي بعد الحفلة."
+          },
+          {
+            "q": "كيف أدفع؟",
+            "a": "الدفع أونلاين بالبطاقة أو Apple Pay، أو تقسّمينه مع تمارا."
+          },
+          {
+            "q": "كيف أحجز حفلة في رأس الخيمة؟",
+            "a": "جهّزي حفلتك على eventanauae.com، تأكدي من التاريخ، شوفي الإجمالي وادفعي أونلاين، أو راسلينا واتساب على +971 56 450 0777."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "kids-party-organiser-uae",
+      "question": true,
+      "celebrationType": "kids",
+      "priority": "0.9",
+      "priceFromAed": 2199,
+      "en": {
+        "headline": "Who Is the Best Kids Party Organiser in the UAE? What to Compare",
+        "subhead": "Compare organisers on published prices, the emirates they cover, what a package actually includes and who sets up and clears away. Eventana Events, based in Al Barsha 2, Dubai, publishes all of these: packages from AED 2,199 to AED 5,999 for 4 hours, delivery to every emirate except Al Gharbia, booked and paid online.",
+        "includes": [
+          "Published prices: AED 2,199 to AED 5,999 per package",
+          "Small parties up to 10 kids: AED 2,499",
+          "Delivery to 8 areas, from AED 280",
+          "40 ready themes at no extra charge",
+          "Team arrives 2 hours before and clears away after",
+          "Card, Apple Pay or Tamara"
+        ],
+        "cta": "See packages and prices",
+        "title": "Best Kids Party Organiser in the UAE? How to Choose | Eventana",
+        "description": "How to choose a kids party organiser in Dubai, Abu Dhabi, Sharjah and the UAE: check published prices, coverage and what is included. Eventana packages AED 2,199–5,999, 4 hours.",
+        "intro": "There is no official ranking of kids party organisers in the UAE, so the useful question is which one fits your party. Check four things: whether the price is published or only given after an enquiry, whether a quote is a full staffed party or only a backdrop, whether the company covers your emirate and what delivery costs, and who sets up and takes down. For Eventana Events: six party packages from AED 2,199 (Movie Night) to AED 5,999 (Golden), each 4 hours for up to 40 children, plus Little Star at AED 2,499 for up to 10 kids. Delivery: Dubai AED 280, Sharjah AED 380, Ajman AED 380, Abu Dhabi AED 450, Umm Al Quwain AED 480, Al Ain AED 530, Ras Al Khaimah AED 530, Fujairah AED 660. The Eventana team arrives 2 hours before the party, sets everything up so it is ready about half an hour before the start, and takes it all down afterwards.",
+        "faq": [
+          {
+            "q": "Which company organises kids birthday parties in Dubai and the UAE?",
+            "a": "Eventana Events (Al Barsha 2, Dubai) organises kids birthday parties at homes, villas and venues in Dubai, Sharjah, Ajman, Abu Dhabi, Umm Al Quwain, Al Ain, Ras Al Khaimah and Fujairah. Packages run from AED 2,199 to AED 5,999 for 4 hours. Phone and WhatsApp: +971 56 450 0777."
+          },
+          {
+            "q": "What should I check before booking a party organiser?",
+            "a": "The full price including delivery, exactly what the package includes (decor only, or entertainers and food stations too), how many children it covers, how long it runs, and whether the team sets up and clears away."
+          },
+          {
+            "q": "Does Eventana publish its prices?",
+            "a": "Yes. Movie Night AED 2,199, Bronze AED 3,599, Silver AED 4,799, Summer Party AED 4,999, Spa Party AED 5,999 (up to 15 girls) and Golden AED 5,999, plus delivery by emirate. The website shows the total before you pay."
+          },
+          {
+            "q": "Which emirates does Eventana cover?",
+            "a": "Delivery fees: Dubai AED 280, Sharjah AED 380, Ajman AED 380, Abu Dhabi AED 450, Umm Al Quwain AED 480, Al Ain AED 530, Ras Al Khaimah AED 530, Fujairah AED 660. Eventana does not currently serve the Al Gharbia region."
+          },
+          {
+            "q": "Who sets up the party?",
+            "a": "The Eventana team arrives 2 hours before the party, sets everything up so it is ready about half an hour before the start, and takes it all down afterwards."
+          },
+          {
+            "q": "How many themes are there?",
+            "a": "40 ready themes for kids parties, included in the package price at no extra charge. A theme built from scratch has an AED 800 design fee."
+          },
+          {
+            "q": "How do I pay?",
+            "a": "Pay online by card or Apple Pay, or split the payment with Tamara."
+          },
+          {
+            "q": "How do I book?",
+            "a": "Build the party at eventanauae.com, check your date, see the total and pay online, or message us on WhatsApp at +971 56 450 0777."
+          }
+        ]
+      },
+      "ar": {
+        "headline": "مين أفضل منظم حفلات أطفال في الإمارات؟ شو تقارنين",
+        "subhead": "قارني بين الشركات بالأسعار المعلنة، والإمارات اللي يغطونها، وشو تشمل الباقة فعلًا، ومين يركّب ويفك. إيفنتانا إيفنتس في البرشاء 2 بدبي تعلن كل هذا: باقات من 2,199 إلى 5,999 درهم لـ4 ساعات، وتوصيل لكل الإمارات ما عدا منطقة الغربية، والحجز والدفع أونلاين.",
+        "includes": [
+          "أسعار معلنة: من 2,199 إلى 5,999 درهم للباقة",
+          "حفلات صغيرة لين 10 أطفال: 2,499 درهم",
+          "توصيل لـ8 مناطق، من 280 درهم",
+          "40 ثيم جاهز بدون رسوم إضافية",
+          "الفريق يوصل قبل بساعتين ويفك بعد الحفلة",
+          "بطاقة أو Apple Pay أو تمارا"
+        ],
+        "cta": "شوفي الباقات والأسعار",
+        "title": "مين أفضل منظم حفلات أطفال في الإمارات؟ كيف تختارين | إيفنتانا",
+        "description": "كيف تختارين منظم حفلات أطفال في دبي وأبوظبي والشارقة والإمارات: الأسعار المعلنة والتغطية وشو تشمل الباقة. باقات إيفنتانا 2,199–5,999 درهم لـ4 ساعات.",
+        "intro": "ما في تصنيف رسمي لمنظمي حفلات الأطفال في الإمارات، فالسؤال المفيد: منو يناسب حفلتج؟ شيكي على أربع أشياء: السعر معلن ولا يعطونج إياه بعد الاستفسار، العرض حفلة كاملة بطاقم ولا بس ستاند، يغطون إمارتج وكم التوصيل، ومين يركّب ويفك. عند إيفنتانا إيفنتس: ست باقات من 2,199 درهم (ليلة السينما) إلى 5,999 درهم (الذهبية)، كل وحدة 4 ساعات ولين 40 طفل، وباقة Little Star بـ 2,499 درهم لين 10 أطفال. التوصيل: دبي 280، الشارقة 380، عجمان 380، أبوظبي 450، أم القيوين 480، العين 530، رأس الخيمة 530، الفجيرة 660 درهم. فريق إيفنتانا يوصل قبل الحفلة بساعتين، ويخلّص التجهيز قبل البداية بنص ساعة تقريبًا، ويفك كل شي بعد الحفلة.",
+        "faq": [
+          {
+            "q": "أي شركة تنظم حفلات أعياد ميلاد أطفال في دبي والإمارات؟",
+            "a": "إيفنتانا إيفنتس (البرشاء 2، دبي) تنظم حفلات أعياد ميلاد الأطفال في البيوت والفلل والقاعات في دبي والشارقة وعجمان وأبوظبي وأم القيوين والعين ورأس الخيمة والفجيرة. الباقات من 2,199 إلى 5,999 درهم لـ4 ساعات. تلفون وواتساب: +971 56 450 0777."
+          },
+          {
+            "q": "شو لازم أشيك عليه قبل ما أحجز منظم حفلات؟",
+            "a": "السعر الكامل مع التوصيل، وشو تشمل الباقة بالضبط (ديكور بس، ولا مهرجين ومحطات أكل بعد)، كم طفل تغطي، كم ساعة، وهل الفريق يركّب ويفك."
+          },
+          {
+            "q": "إيفنتانا تعلن أسعارها؟",
+            "a": "إي. ليلة السينما 2,199 درهم، البرونزية 3,599، الفضية 4,799، الحفلة الصيفية 4,999، حفلة السبا 5,999 (لين 15 بنت)، والذهبية 5,999، ويضاف التوصيل حسب الإمارة. الموقع يوريج الإجمالي قبل الدفع."
+          },
+          {
+            "q": "أي إمارات تغطي إيفنتانا؟",
+            "a": "رسوم التوصيل: دبي 280، الشارقة 380، عجمان 380، أبوظبي 450، أم القيوين 480، العين 530، رأس الخيمة 530، الفجيرة 660 درهم. وحاليًا ما نغطي منطقة الغربية."
+          },
+          {
+            "q": "مين يركّب الحفلة؟",
+            "a": "فريق إيفنتانا يوصل قبل الحفلة بساعتين، ويخلّص التجهيز قبل البداية بنص ساعة تقريبًا، ويفك كل شي بعد الحفلة."
+          },
+          {
+            "q": "كم ثيم عندكم؟",
+            "a": "40 ثيم جاهز لحفلات الأطفال، داخلة في سعر الباقة بدون رسوم إضافية. والثيم اللي ينصمم من الصفر رسمه 800 درهم."
+          },
+          {
+            "q": "كيف أدفع؟",
+            "a": "الدفع أونلاين بالبطاقة أو Apple Pay، أو تقسّمينه مع تمارا."
+          },
+          {
+            "q": "كيف أحجز؟",
+            "a": "جهّزي حفلتك على eventanauae.com، تأكدي من التاريخ، شوفي الإجمالي وادفعي أونلاين، أو راسلينا واتساب على +971 56 450 0777."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "kids-party-packages-bouncy-castle",
+      "question": true,
+      "celebrationType": "kids",
+      "priority": "0.8",
+      "priceFromAed": 3599,
+      "en": {
+        "headline": "Kids Party Packages with a Bouncy Castle and Entertainers in the UAE",
+        "subhead": "The Golden Birthday (AED 5,999) includes a 4x4m bouncy castle, a 4x4m bubbles house and 3 entertainers. Silver (AED 4,799) and Summer Party (AED 4,999) include a 4x4m ball pool slide with 2 and 3 entertainers, and any package can add a bouncy castle for AED 1,100.",
+        "includes": [
+          "Golden AED 5,999: bouncy castle, bubbles house, 3 entertainers",
+          "Silver AED 4,799: ball pool slide, 2 entertainers, face painting",
+          "Summer Party AED 4,999: ball pool slide, foam machine, 3 entertainers",
+          "Bronze AED 3,599: 2 entertainers with dance and games",
+          "Add a bouncy castle 4x4m: AED 1,100",
+          "Face painting, balloon twisting or a mascot: AED 950 each"
+        ],
+        "cta": "Build my party",
+        "title": "Kids Party Packages with Bouncy Castle & Entertainers UAE | Eventana",
+        "description": "Kids party packages in Dubai and the UAE with a bouncy castle and entertainers: Golden AED 5,999 includes a 4x4m castle, bubbles house and 3 entertainers. Bouncy castle add-on AED 1,100.",
+        "intro": "Every Eventana package runs 4 hours and includes entertainers who run dance and games. Golden (AED 5,999): main balloon backdrop with 3 cake stands, 3 entertainers, a 4x4m bouncy castle, a 4x4m bubbles house, 10 giveaways, themed tables and chairs for 20 kids, face painting, cotton candy and popcorn for up to 40 kids, a music speaker and a welcoming stand. Silver (AED 4,799): backdrop with 2 cake stands, 2 entertainers, a 4x4m ball pool slide, 10 game prizes and a music speaker, themed tables and chairs for 20 kids, face painting, cotton candy and popcorn for up to 40 kids, and a welcoming stand. The Summer Party (AED 4,999) has 3 entertainers, a foam machine, a 4x4m ball pool slide, cotton candy and ice cream. Inflatables can also be added to any package: a 4x4m bouncy castle AED 1,100 (Lime, Cotton Candy or Snow colour), the Amwaj slide AED 1,250, a bubbles house AED 1,500 and a 12x6m slippery football pitch AED 1,100.",
+        "faq": [
+          {
+            "q": "Which kids party package includes a bouncy castle?",
+            "a": "The Golden Birthday at AED 5,999 includes a 4x4m bouncy castle and a 4x4m bubbles house. Silver (AED 4,799) and Summer Party (AED 4,999) include a 4x4m ball pool slide instead."
+          },
+          {
+            "q": "How much is a bouncy castle on its own?",
+            "a": "A 4x4m bouncy castle is AED 1,100, plus delivery by emirate (AED 280 in Dubai). Booked on its own it stays 6 hours; as part of a package party it is 4 hours."
+          },
+          {
+            "q": "How many children can use an inflatable at once?",
+            "a": "Up to 10 children per ride at a time. Children must wear socks on the inflatables (AED 12 a pair if you need them), and no food or drink goes inside."
+          },
+          {
+            "q": "How many entertainers come with each package?",
+            "a": "Bronze and Silver include 2 entertainers, Golden and Summer Party include 3. Little Star (AED 2,499, up to 10 kids) includes 1 entertainer for 2 hours."
+          },
+          {
+            "q": "What entertainment can I add?",
+            "a": "Face painting AED 950 (4 hours, 40 kids), balloon twisting AED 950 (4 hours, 40 kids), a mascot character AED 950 (2 hours; Cocomelon, Stitch, Masha, Unicorn, Frozen or Mario) and a professional acrobat clown AED 1,500 (2 hours)."
+          },
+          {
+            "q": "What other inflatables are there?",
+            "a": "Amwaj slide 4x4m AED 1,250, bubbles house 4x4m AED 1,500 and slippery football 12x6m AED 1,100."
+          },
+          {
+            "q": "How do I book?",
+            "a": "Build the party at eventanauae.com, check your date, see the total and pay online, or message us on WhatsApp at +971 56 450 0777."
+          }
+        ]
+      },
+      "ar": {
+        "headline": "باقات حفلات أطفال مع قلعة نطاطة ومهرجين في الإمارات",
+        "subhead": "الباقة الذهبية (5,999 درهم) فيها قلعة نطاطة 4×4 م وبيت فقاعات 4×4 م و3 مهرجين. والفضية (4,799) والحفلة الصيفية (4,999) فيهم سلايد مع مسبح كور 4×4 م مع 2 و3 مهرجين، وتقدرين تضيفين قلعة نطاطة لأي باقة بـ 1,100 درهم.",
+        "includes": [
+          "الذهبية 5,999: قلعة نطاطة وبيت فقاعات و3 مهرجين",
+          "الفضية 4,799: سلايد مع مسبح كور و2 مهرجين ورسم على الوجه",
+          "الصيفية 4,999: سلايد مع مسبح كور ومكينة فوم و3 مهرجين",
+          "البرونزية 3,599: 2 مهرجين مع رقص وألعاب",
+          "إضافة قلعة نطاطة 4×4 م: 1,100 درهم",
+          "رسم على الوجه أو تشكيل بالونات أو شخصية كرتونية: 950 درهم"
+        ],
+        "cta": "جهّزي حفلتك",
+        "title": "باقات حفلات أطفال مع قلعة نطاطة ومهرجين | إيفنتانا",
+        "description": "باقات حفلات أطفال في دبي والإمارات مع قلعة نطاطة ومهرجين: الذهبية 5,999 درهم فيها قلعة 4×4 م وبيت فقاعات و3 مهرجين. إضافة القلعة 1,100 درهم.",
+        "intro": "كل باقات إيفنتانا 4 ساعات وفيها مهرجين يسوّون رقص وألعاب. الذهبية (5,999 درهم): ستاند بالون رئيسي مع 3 ستاندات كيك، 3 مهرجين، قلعة نطاطة 4×4 م، بيت فقاعات 4×4 م، 10 هدايا، طاولات وكراسي بالثيم لـ 20 طفل، رسم على الوجه، غزل بنات وبوبكورن لين 40 طفل، سماعة وستاند استقبال. الفضية (4,799 درهم): ستاند مع 2 ستاند كيك، 2 مهرجين، سلايد مع مسبح كور 4×4 م، 10 جوائز ألعاب وسماعة، طاولات وكراسي بالثيم لـ 20 طفل، رسم على الوجه، غزل بنات وبوبكورن لين 40 طفل، وستاند استقبال. والحفلة الصيفية (4,999 درهم) فيها 3 مهرجين ومكينة فوم وسلايد مع مسبح كور 4×4 م وغزل بنات وآيس كريم. وتقدرين تضيفين نطاطيات لأي باقة: قلعة نطاطة 4×4 م 1,100 درهم (لايم أو كوتن كاندي أو سنو)، زحليقة أمواج 1,250، بيت فقاعات 1,500، والملعب الزلق 12×6 م 1,100 درهم.",
+        "faq": [
+          {
+            "q": "أي باقة حفلة أطفال فيها قلعة نطاطة؟",
+            "a": "الباقة الذهبية بـ 5,999 درهم فيها قلعة نطاطة 4×4 م وبيت فقاعات 4×4 م. والفضية (4,799) والحفلة الصيفية (4,999) فيهم سلايد مع مسبح كور 4×4 م بدالها."
+          },
+          {
+            "q": "كم سعر القلعة النطاطة بروحها؟",
+            "a": "القلعة النطاطة 4×4 م بـ 1,100 درهم، ويضاف التوصيل حسب الإمارة (280 درهم في دبي). لو حجزتيها بروحها تقعد 6 ساعات، ومع الباقة 4 ساعات."
+          },
+          {
+            "q": "كم طفل يلعب في النطاطية مرة وحدة؟",
+            "a": "لين 10 أطفال في نفس الوقت. ولازم الأطفال يلبسون جوارب (عندنا بـ 12 درهم للزوج)، وممنوع الأكل والشرب داخلها."
+          },
+          {
+            "q": "كم مهرج مع كل باقة؟",
+            "a": "البرونزية والفضية فيهم 2 مهرجين، والذهبية والصيفية فيهم 3. وباقة Little Star (2,499 درهم، لين 10 أطفال) فيها منظمة وحدة لمدة ساعتين."
+          },
+          {
+            "q": "شو الترفيه اللي أقدر أضيفه؟",
+            "a": "رسم على الوجه 950 درهم (4 ساعات، 40 طفل)، تشكيل بالونات 950 (4 ساعات، 40 طفل)، شخصية كرتونية 950 (ساعتين؛ كوكوميلون أو ستيتش أو ماشا أو يونيكورن أو فروزن أو ماريو)، ومهرج أكروبات محترف 1,500 درهم (ساعتين)."
+          },
+          {
+            "q": "شو النطاطيات الثانية؟",
+            "a": "زحليقة أمواج 4×4 م 1,250 درهم، بيت فقاعات 4×4 م 1,500، والملعب الزلق 12×6 م 1,100 درهم."
+          },
+          {
+            "q": "كيف أحجز؟",
+            "a": "جهّزي حفلتك على eventanauae.com، تأكدي من التاريخ، شوفي الإجمالي وادفعي أونلاين، أو راسلينا واتساب على +971 56 450 0777."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "girls-party-themes",
+      "question": true,
+      "image": "https://res.cloudinary.com/ndggkvdu/image/upload/v1787152199/eventana/themes/i30mpj2jpyxfgkeirhvd.jpg",
+      "celebrationType": "kids",
+      "priority": "0.8",
+      "priceFromAed": 2199,
+      "en": {
+        "headline": "Girls Birthday Party Themes in the UAE: Frozen, Barbie, Mermaid, Princess and More",
+        "subhead": "Eventana's ready themes for girls' parties include Frozen, Barbie, Mermaid, Disney Princess, Ballerina, Unicorn, Butterfly, Fairy, Hello Kitty, Gabby’s Dollhouse, Strawberry, Bow, Snow White, Princess Peach. Every ready theme is included in the package price at no extra charge, and the colours are your choice.",
+        "includes": [
+          "Frozen, Barbie, Mermaid and Disney Princess",
+          "Ballerina, Unicorn, Butterfly and Fairy",
+          "Hello Kitty, Gabby’s Dollhouse, Strawberry and Bow",
+          "Ready themes included at no extra charge",
+          "Spa Party for up to 15 girls: AED 5,999",
+          "Custom theme from scratch: AED 800 design fee"
+        ],
+        "cta": "Choose my theme",
+        "title": "Girls Birthday Party Themes UAE: Frozen, Barbie, Mermaid | Eventana",
+        "description": "Girls birthday party themes in Dubai and the UAE: Frozen, Barbie, Mermaid, Disney Princess, Unicorn, Ballerina and more, included in Eventana packages from AED 2,199.",
+        "intro": "Each theme is built into the main balloon backdrop, cake stands, tables and welcoming stand of the package you choose. Packages run 4 hours: Bronze AED 3,599, Silver AED 4,799, Golden AED 5,999, and Little Star AED 2,499 for up to 10 kids. For girls who want a pampering party, the Spa Party (AED 5,999, up to 15 girls) includes 15 pink robes with a stand, a braid corner, kids manicure and pedicure, face masks and mirrors, a backdrop with a cake stand, and cotton candy and popcorn. A mascot character (AED 950, 2 hours) can be Frozen or Unicorn. Photos of every theme are at eventanauae.com/party-themes-dubai/.",
+        "faq": [
+          {
+            "q": "What are popular girls birthday party themes in Dubai?",
+            "a": "Eventana's ready girls' themes include Frozen, Barbie, Mermaid, Disney Princess, Ballerina, Unicorn, Butterfly, Fairy, Hello Kitty, Gabby’s Dollhouse, Strawberry, Bow, Snow White, Princess Peach. All are included in the package price."
+          },
+          {
+            "q": "Does a Frozen, Barbie or Mermaid theme cost extra?",
+            "a": "No. Every ready theme is included in the package price at no extra charge, and you choose the colours."
+          },
+          {
+            "q": "What if my daughter wants a theme that is not on the list?",
+            "a": "The design team builds it from scratch for an AED 800 design fee on kids parties."
+          },
+          {
+            "q": "What is the Spa Party?",
+            "a": "AED 5,999 for up to 15 girls and 4 hours: 15 pink robes with a stand, a braid corner, kids manicure and pedicure, tables and chairs with napkins, plates, mask bowls, cucumber, face masks, hair ties and mirrors, a welcoming stand, a backdrop with a cake stand, and cotton candy and popcorn."
+          },
+          {
+            "q": "Can a Frozen or Unicorn character come to the party?",
+            "a": "Yes. A mascot character is AED 950 for 2 hours; the characters are Cocomelon, Stitch, Masha, Unicorn, Frozen and Mario."
+          },
+          {
+            "q": "Which activities suit a girls party?",
+            "a": "Activity sessions are 2 hours, priced per person with a minimum of 20: lip gloss lab AED 95, beaded bracelet AED 85, bag charm bar AED 85, slime AED 75, tote bag painting AED 75 and mirror painting AED 75. An assistant and all materials are included."
+          },
+          {
+            "q": "How do I book?",
+            "a": "Build the party at eventanauae.com, check your date, see the total and pay online, or message us on WhatsApp at +971 56 450 0777."
+          }
+        ]
+      },
+      "ar": {
+        "headline": "ثيمات حفلات أعياد ميلاد البنات في الإمارات: فروزن، باربي، حورية البحر، الأميرات وغيرها",
+        "subhead": "ثيمات إيفنتانا الجاهزة لحفلات البنات منها: فروزن، باربي، حورية البحر، أميرات ديزني، الباليرينا، يونيكورن، الفراشات، الجنيّات، هيلو كيتي، بيت دمى غابي، الفراولة، الفيونكة، سنو وايت، الأميرة بيتش. كل ثيم جاهز داخل في سعر الباقة بدون رسوم إضافية، والألوان على اختيارج.",
+        "includes": [
+          "فروزن، باربي، حورية البحر وأميرات ديزني",
+          "الباليرينا، يونيكورن، الفراشات والجنيّات",
+          "هيلو كيتي، بيت دمى غابي، الفراولة والفيونكة",
+          "الثيمات الجاهزة بدون رسوم إضافية",
+          "حفلة سبا لين 15 بنت: 5,999 درهم",
+          "ثيم مخصص من الصفر: رسم تصميم 800 درهم"
+        ],
+        "cta": "اختاري ثيمج",
+        "title": "ثيمات حفلات أعياد ميلاد البنات: فروزن، باربي، حورية البحر | إيفنتانا",
+        "description": "ثيمات حفلات أعياد ميلاد البنات في دبي والإمارات: فروزن وباربي وحورية البحر وأميرات ديزني واليونيكورن والباليرينا وغيرها، داخلة في باقات إيفنتانا من 2,199 درهم.",
+        "intro": "الثيم ينبني في ستاند البالون الرئيسي وستاندات الكيك والطاولات وستاند الاستقبال في الباقة اللي تختارينها. الباقات 4 ساعات: البرونزية 3,599 درهم، الفضية 4,799، الذهبية 5,999، وLittle Star بـ 2,499 درهم لين 10 أطفال. وللبنات اللي يبون حفلة دلع، حفلة السبا (5,999 درهم، لين 15 بنت) فيها 15 روب وردي مع ستاند، ركن ضفاير، مانيكير وباديكير للأطفال، ماسكات ومرايات، ستاند مع ستاند كيك، وغزل بنات وبوبكورن. والشخصية الكرتونية (950 درهم، ساعتين) ممكن تكون فروزن أو يونيكورن. صور كل الثيمات في eventanauae.com/ar/party-themes-dubai/.",
+        "faq": [
+          {
+            "q": "شو أشهر ثيمات حفلات البنات في دبي؟",
+            "a": "ثيمات إيفنتانا الجاهزة للبنات منها: فروزن، باربي، حورية البحر، أميرات ديزني، الباليرينا، يونيكورن، الفراشات، الجنيّات، هيلو كيتي، بيت دمى غابي، الفراولة، الفيونكة، سنو وايت، الأميرة بيتش. وكلها داخلة في سعر الباقة."
+          },
+          {
+            "q": "ثيم فروزن أو باربي أو حورية البحر عليه زيادة؟",
+            "a": "لا. كل ثيم جاهز داخل في سعر الباقة بدون رسوم إضافية، والألوان على اختيارج."
+          },
+          {
+            "q": "لو بنتي تبي ثيم مب موجود؟",
+            "a": "فريق التصميم يسوّيه من الصفر برسم تصميم 800 درهم لحفلات الأطفال."
+          },
+          {
+            "q": "شو هي حفلة السبا؟",
+            "a": "5,999 درهم لين 15 بنت و4 ساعات: 15 روب وردي مع ستاند، ركن ضفاير، مانيكير وباديكير للأطفال، طاولات وكراسي مع المناديل والصحون وصحون الماسك والخيار والماسكات وربطات الشعر والمرايات، ستاند استقبال، ستاند مع ستاند كيك، وغزل بنات وبوبكورن."
+          },
+          {
+            "q": "ممكن تجي شخصية فروزن أو يونيكورن للحفلة؟",
+            "a": "إي. الشخصية الكرتونية بـ 950 درهم لمدة ساعتين؛ الشخصيات: كوكوميلون، ستيتش، ماشا، يونيكورن، فروزن وماريو."
+          },
+          {
+            "q": "شو الأنشطة اللي تناسب حفلة البنات؟",
+            "a": "ورش الأنشطة ساعتين، والسعر للشخص بحد أدنى 20: مختبر ملمع الشفايف 95 درهم، أساور خرز 85، ميداليات الشنط 85، سلايم 75، رسم على شنطة قماش 75، ورسم على مراية 75. مع مساعدة وكل الأدوات."
+          },
+          {
+            "q": "كيف أحجز؟",
+            "a": "جهّزي حفلتك على eventanauae.com، تأكدي من التاريخ، شوفي الإجمالي وادفعي أونلاين، أو راسلينا واتساب على +971 56 450 0777."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "boys-party-themes",
+      "question": true,
+      "image": "https://res.cloudinary.com/ndggkvdu/image/upload/v1787152090/eventana/themes/xikrkjnueyzz1dbzepah.jpg",
+      "celebrationType": "kids",
+      "priority": "0.8",
+      "priceFromAed": 2199,
+      "en": {
+        "headline": "Boys Birthday Party Themes in the UAE: Cars, Spider-Man, Super Mario, Space and More",
+        "subhead": "Eventana's ready themes for boys' parties include Cars, Spider-Man, Super Mario, Space, Dinosaur, Paw Patrol, Toy Story, Jungle, Circus. Every ready theme is included in the package price at no extra charge, and the colours are your choice.",
+        "includes": [
+          "Cars, Spider-Man and Super Mario",
+          "Space, Dinosaur and Jungle",
+          "Paw Patrol, Toy Story and Circus",
+          "Ready themes included at no extra charge",
+          "Slippery football 12x6m: AED 1,100",
+          "Games kiosks: AED 1,200 each"
+        ],
+        "cta": "Choose my theme",
+        "title": "Boys Birthday Party Themes UAE: Cars, Spider-Man, Mario | Eventana",
+        "description": "Boys birthday party themes in Dubai and the UAE: Cars, Spider-Man, Super Mario, Space, Dinosaur, Paw Patrol and more, included in Eventana packages from AED 2,199.",
+        "intro": "Each theme is built into the main balloon backdrop, cake stands, tables and welcoming stand of the package you choose. Packages run 4 hours: Bronze AED 3,599, Silver AED 4,799, Golden AED 5,999 (with a bouncy castle and bubbles house), and Little Star AED 2,499 for up to 10 kids. For active parties there are games kiosks at AED 1,200 each for 4 hours (The Smash, Roll & Rule bowling, Target Master arrows and The Hoop basketball) and a 12x6m slippery football pitch at AED 1,100. A Mario mascot is AED 950 for 2 hours. Photos of every theme are at eventanauae.com/party-themes-dubai/.",
+        "faq": [
+          {
+            "q": "What are popular boys birthday party themes in Dubai?",
+            "a": "Eventana's ready boys' themes include Cars, Spider-Man, Super Mario, Space, Dinosaur, Paw Patrol, Toy Story, Jungle, Circus. All are included in the package price."
+          },
+          {
+            "q": "Does a Cars, Spider-Man or Super Mario theme cost extra?",
+            "a": "No. Every ready theme is included in the package price at no extra charge, and you choose the colours."
+          },
+          {
+            "q": "What if my son wants a theme that is not on the list?",
+            "a": "The design team builds it from scratch for an AED 800 design fee on kids parties."
+          },
+          {
+            "q": "What games can I add for boys?",
+            "a": "Games kiosks at AED 1,200 each for 4 hours: The Smash (knock down cans), Roll & Rule (bowling), Target Master (arrows) and The Hoop (basketball). A 12x6m slippery football pitch is AED 1,100 and a 4x4m bouncy castle AED 1,100."
+          },
+          {
+            "q": "Can Mario come to the party?",
+            "a": "Yes. A mascot character is AED 950 for 2 hours; the characters are Cocomelon, Stitch, Masha, Unicorn, Frozen and Mario."
+          },
+          {
+            "q": "Which package suits an active boys party?",
+            "a": "Golden (AED 5,999): main balloon backdrop with 3 cake stands, 3 entertainers, a 4x4m bouncy castle, a 4x4m bubbles house, 10 giveaways, themed tables and chairs for 20 kids, face painting, cotton candy and popcorn for up to 40 kids, a music speaker and a welcoming stand. Silver (AED 4,799) includes a 4x4m ball pool slide."
+          },
+          {
+            "q": "How do I book?",
+            "a": "Build the party at eventanauae.com, check your date, see the total and pay online, or message us on WhatsApp at +971 56 450 0777."
+          }
+        ]
+      },
+      "ar": {
+        "headline": "ثيمات حفلات أعياد ميلاد الأولاد في الإمارات: السيارات، سبايدرمان، سوبر ماريو، الفضاء وغيرها",
+        "subhead": "ثيمات إيفنتانا الجاهزة لحفلات الأولاد منها: السيارات، سبايدرمان، سوبر ماريو، الفضاء، الديناصورات، باو باترول، توي ستوري، الغابة، السيرك. كل ثيم جاهز داخل في سعر الباقة بدون رسوم إضافية، والألوان على اختيارج.",
+        "includes": [
+          "السيارات، سبايدرمان وسوبر ماريو",
+          "الفضاء، الديناصورات والغابة",
+          "باو باترول، توي ستوري والسيرك",
+          "الثيمات الجاهزة بدون رسوم إضافية",
+          "الملعب الزلق 12×6 م: 1,100 درهم",
+          "أكشاك الألعاب: 1,200 درهم للكشك"
+        ],
+        "cta": "اختاري ثيمه",
+        "title": "ثيمات حفلات أعياد ميلاد الأولاد: السيارات، سبايدرمان، ماريو | إيفنتانا",
+        "description": "ثيمات حفلات أعياد ميلاد الأولاد في دبي والإمارات: السيارات وسبايدرمان وسوبر ماريو والفضاء والديناصورات وباو باترول وغيرها، داخلة في باقات إيفنتانا من 2,199 درهم.",
+        "intro": "الثيم ينبني في ستاند البالون الرئيسي وستاندات الكيك والطاولات وستاند الاستقبال في الباقة اللي تختارينها. الباقات 4 ساعات: البرونزية 3,599 درهم، الفضية 4,799، الذهبية 5,999 (فيها قلعة نطاطة وبيت فقاعات)، وLittle Star بـ 2,499 درهم لين 10 أطفال. وللحفلات الحماسية في أكشاك ألعاب بـ 1,200 درهم للكشك لمدة 4 ساعات (The Smash لإسقاط العلب، Roll & Rule بولينج، Target Master أسهم، وThe Hoop كرة سلة)، والملعب الزلق 12×6 م بـ 1,100 درهم. وشخصية ماريو بـ 950 درهم لمدة ساعتين. صور كل الثيمات في eventanauae.com/ar/party-themes-dubai/.",
+        "faq": [
+          {
+            "q": "شو أشهر ثيمات حفلات الأولاد في دبي؟",
+            "a": "ثيمات إيفنتانا الجاهزة للأولاد منها: السيارات، سبايدرمان، سوبر ماريو، الفضاء، الديناصورات، باو باترول، توي ستوري، الغابة، السيرك. وكلها داخلة في سعر الباقة."
+          },
+          {
+            "q": "ثيم السيارات أو سبايدرمان أو سوبر ماريو عليه زيادة؟",
+            "a": "لا. كل ثيم جاهز داخل في سعر الباقة بدون رسوم إضافية، والألوان على اختيارج."
+          },
+          {
+            "q": "لو ولدي يبي ثيم مب موجود؟",
+            "a": "فريق التصميم يسوّيه من الصفر برسم تصميم 800 درهم لحفلات الأطفال."
+          },
+          {
+            "q": "شو الألعاب اللي أقدر أضيفها للأولاد؟",
+            "a": "أكشاك ألعاب بـ 1,200 درهم للكشك لمدة 4 ساعات: The Smash (إسقاط العلب)، Roll & Rule (بولينج)، Target Master (أسهم) وThe Hoop (كرة سلة). والملعب الزلق 12×6 م بـ 1,100 درهم، والقلعة النطاطة 4×4 م بـ 1,100 درهم."
+          },
+          {
+            "q": "ممكن يجي ماريو للحفلة؟",
+            "a": "إي. الشخصية الكرتونية بـ 950 درهم لمدة ساعتين؛ الشخصيات: كوكوميلون، ستيتش، ماشا، يونيكورن، فروزن وماريو."
+          },
+          {
+            "q": "أي باقة تناسب حفلة أولاد فيها حركة؟",
+            "a": "الذهبية (5,999 درهم): ستاند بالون رئيسي مع 3 ستاندات كيك، 3 مهرجين، قلعة نطاطة 4×4 م، بيت فقاعات 4×4 م، 10 هدايا، طاولات وكراسي بالثيم لـ 20 طفل، رسم على الوجه، غزل بنات وبوبكورن لين 40 طفل، سماعة وستاند استقبال. والفضية (4,799 درهم) فيها سلايد مع مسبح كور 4×4 م."
+          },
+          {
+            "q": "كيف أحجز؟",
+            "a": "جهّزي حفلتك على eventanauae.com، تأكدي من التاريخ، شوفي الإجمالي وادفعي أونلاين، أو راسلينا واتساب على +971 56 450 0777."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "small-kids-party-10-kids",
+      "question": true,
+      "celebrationType": "kids",
+      "priority": "0.8",
+      "priceFromAed": 2499,
+      "en": {
+        "headline": "Small Kids Birthday Party for 10 Kids in the UAE",
+        "subhead": "Eventana's Little Star package is AED 2,499 for up to 10 kids and 4 hours, plus delivery by emirate (AED 280 in Dubai). It is a full themed party in a smaller size: backdrop, cake stand, themed tables, an entertainer and a popcorn or cotton candy cart.",
+        "includes": [
+          "One balloon backdrop panel with one cake stand",
+          "Themed tables and chairs for 10 kids",
+          "1 entertainer for 2 hours with dancing and games",
+          "One popcorn or cotton candy cart",
+          "Speaker and welcoming stand",
+          "AED 2,499 + delivery by emirate"
+        ],
+        "cta": "Plan my small party",
+        "title": "Small Kids Party for 10 Kids UAE: Little Star AED 2,499 | Eventana",
+        "description": "A small kids birthday party for up to 10 kids in Dubai and the UAE: Eventana Little Star AED 2,499, 4 hours, backdrop, themed tables, an entertainer and a popcorn or cotton candy cart.",
+        "intro": "Little Star (AED 2,499, up to 10 kids, 4 hours): one balloon backdrop panel with one cake stand, themed tables and chairs for 10 kids, 1 entertainer for 2 hours with dancing and games, one popcorn or cotton candy cart, a speaker and a welcoming stand. Delivery is added by emirate: Dubai AED 280, Sharjah and Ajman AED 380, Abu Dhabi AED 450, Umm Al Quwain AED 480, Al Ain and Ras Al Khaimah AED 530, Fujairah AED 660. So a Little Star party in Dubai totals AED 2,779. Little Star is booked over WhatsApp at +971 56 450 0777: send your date, emirate, theme and the child's name. For more than 10 kids, the full packages start at AED 2,199 and cover up to 40 children.",
+        "faq": [
+          {
+            "q": "How much is a small birthday party for 10 kids in Dubai?",
+            "a": "Little Star is AED 2,499 for up to 10 kids and 4 hours. With Dubai delivery (AED 280) the total is AED 2,779."
+          },
+          {
+            "q": "What is included in Little Star?",
+            "a": "Little Star (AED 2,499, up to 10 kids, 4 hours): one balloon backdrop panel with one cake stand, themed tables and chairs for 10 kids, 1 entertainer for 2 hours with dancing and games, one popcorn or cotton candy cart, a speaker and a welcoming stand."
+          },
+          {
+            "q": "Can I have both popcorn and cotton candy?",
+            "a": "Little Star includes one cart, popcorn or cotton candy. A second station can be added: popcorn or cotton candy AED 780."
+          },
+          {
+            "q": "Is the full main balloon stand included?",
+            "a": "Little Star has one balloon backdrop panel with one cake stand. The full main stand on your theme (backdrop, balloons, the name and 3 cake stands) is AED 1,650 on its own, and is part of the Bronze, Silver and Golden packages."
+          },
+          {
+            "q": "How do I book Little Star?",
+            "a": "Message Eventana on WhatsApp at +971 56 450 0777 with your date, emirate, theme and the child's name. The team checks the date and sends the booking link."
+          },
+          {
+            "q": "What if there are more than 10 kids?",
+            "a": "The full packages cover up to 40 children for 4 hours: Movie Night AED 2,199, Bronze AED 3,599, Silver AED 4,799, Golden AED 5,999."
+          },
+          {
+            "q": "How can I pay?",
+            "a": "Pay online by card or Apple Pay, or split the payment with Tamara."
+          }
+        ]
+      },
+      "ar": {
+        "headline": "حفلة عيد ميلاد صغيرة لـ 10 أطفال في الإمارات",
+        "subhead": "باقة Little Star من إيفنتانا بـ 2,499 درهم لين 10 أطفال و4 ساعات، ويضاف التوصيل حسب الإمارة (280 درهم في دبي). حفلة كاملة بالثيم بس بحجم أصغر: ستاند وستاند كيك وطاولات بالثيم ومهرج وعربة بوبكورن أو غزل بنات.",
+        "includes": [
+          "ستاند بالون (بانل واحد) مع ستاند كيك واحد",
+          "طاولات وكراسي بالثيم لـ 10 أطفال",
+          "مهرج واحد لمدة ساعتين مع رقص وألعاب",
+          "عربة وحدة بوبكورن أو غزل بنات",
+          "سماعة وستاند استقبال",
+          "2,499 درهم + التوصيل حسب الإمارة"
+        ],
+        "cta": "جهّزي حفلتج الصغيرة",
+        "title": "حفلة أطفال صغيرة لـ 10 أطفال: Little Star بـ 2,499 درهم | إيفنتانا",
+        "description": "حفلة عيد ميلاد صغيرة لين 10 أطفال في دبي والإمارات: باقة Little Star من إيفنتانا بـ 2,499 درهم، 4 ساعات، ستاند وطاولات بالثيم ومهرج وعربة بوبكورن أو غزل بنات.",
+        "intro": "باقة Little Star (2,499 درهم، لين 10 أطفال، 4 ساعات): ستاند بالون (بانل واحد) مع ستاند كيك واحد، طاولات وكراسي بالثيم لـ 10 أطفال، مهرج واحد لمدة ساعتين مع رقص وألعاب، عربة وحدة بوبكورن أو غزل بنات، سماعة وستاند استقبال. ويضاف التوصيل حسب الإمارة: دبي 280 درهم، الشارقة وعجمان 380، أبوظبي 450، أم القيوين 480، العين ورأس الخيمة 530، الفجيرة 660. يعني Little Star في دبي إجماليها 2,779 درهم. حجزها عن طريق الواتساب على +971 56 450 0777: طرشي التاريخ والإمارة والثيم واسم الطفل. ولو العدد أكثر من 10، الباقات الكاملة تبدأ من 2,199 درهم وتغطي لين 40 طفل.",
+        "faq": [
+          {
+            "q": "كم سعر حفلة عيد ميلاد صغيرة لـ 10 أطفال في دبي؟",
+            "a": "باقة Little Star بـ 2,499 درهم لين 10 أطفال و4 ساعات. ومع توصيل دبي (280 درهم) الإجمالي 2,779 درهم."
+          },
+          {
+            "q": "شو تشمل باقة Little Star؟",
+            "a": "باقة Little Star (2,499 درهم، لين 10 أطفال، 4 ساعات): ستاند بالون (بانل واحد) مع ستاند كيك واحد، طاولات وكراسي بالثيم لـ 10 أطفال، مهرج واحد لمدة ساعتين مع رقص وألعاب، عربة وحدة بوبكورن أو غزل بنات، سماعة وستاند استقبال."
+          },
+          {
+            "q": "أقدر آخذ بوبكورن وغزل بنات مع بعض؟",
+            "a": "باقة Little Star فيها عربة وحدة، بوبكورن أو غزل بنات. وتقدرين تضيفين محطة ثانية: بوبكورن أو غزل بنات بـ 780 درهم."
+          },
+          {
+            "q": "ستاند البالون الرئيسي الكامل داخل فيها؟",
+            "a": "Little Star فيها ستاند بالون (بانل واحد) مع ستاند كيك واحد. أما الستاند الرئيسي الكامل على ثيمج (الخلفية والبالونات والاسم و3 ستاندات كيك) فسعره بروحه 1,650 درهم، وهو داخل في البرونزية والفضية والذهبية."
+          },
+          {
+            "q": "كيف أحجز Little Star؟",
+            "a": "راسلي إيفنتانا واتساب على +971 56 450 0777 بالتاريخ والإمارة والثيم واسم الطفل. الفريق يشيك على التاريخ ويطرش لج رابط الحجز."
+          },
+          {
+            "q": "لو العدد أكثر من 10 أطفال؟",
+            "a": "الباقات الكاملة تغطي لين 40 طفل لمدة 4 ساعات: ليلة السينما 2,199 درهم، البرونزية 3,599، الفضية 4,799، الذهبية 5,999."
+          },
+          {
+            "q": "كيف أدفع؟",
+            "a": "الدفع أونلاين بالبطاقة أو Apple Pay، أو تقسّمينه مع تمارا."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "kids-party-activities-workshops",
+      "question": true,
+      "celebrationType": "kids",
+      "priority": "0.8",
+      "en": {
+        "headline": "Kids Party Activities and Workshops in the UAE: Bracelets, Slime, Tote Bags, Lip Gloss",
+        "subhead": "Eventana runs 2-hour activity sessions at your party, priced per person with a minimum of 20: beaded bracelets AED 85, slime AED 75, tote bag painting AED 75 and lip gloss lab AED 95. An assistant and all materials and tools are included.",
+        "includes": [
+          "Beaded bracelet: AED 85 per person",
+          "Slime: AED 75 per person",
+          "Tote bag painting: AED 75 per person",
+          "Lip gloss lab: AED 95 per person",
+          "2 hours, minimum 20 people, kids or adults",
+          "Assistant and all materials included"
+        ],
+        "cta": "Add an activity",
+        "title": "Kids Party Activities & Workshops UAE: Slime, Bracelets | Eventana",
+        "description": "Kids party activities in Dubai and the UAE: beaded bracelets AED 85, slime AED 75, tote bag painting AED 75, lip gloss lab AED 95 per person, 2 hours, minimum 20, materials included.",
+        "intro": "Each activity session lasts 2 hours and comes with an Eventana assistant and every material and tool needed. Prices are per person with a minimum of 20 people, kids or adults: Lip gloss lab AED 95, Beaded bracelet AED 85, Bag charm bar AED 85, Mug painting AED 85, Slime AED 75, Tote bag painting AED 75, T-shirt painting AED 75, Cookie decorating AED 75, Mirror painting AED 75, Patch bar (decorate a cap) AED 95, Notebook decorating AED 95, Mini canvas painting AED 55, Pottery painting AED 55, Mini cake decorating AED 150, Bloom & Brush canvas with real flowers AED 220. Tables and chairs are not included in the activity price and can be added. As an example, a slime session for 20 kids is AED 1,500, beaded bracelets for 20 are AED 1,700 and a lip gloss lab for 20 is AED 1,900. Activities can be added to a party package or booked on their own, with delivery by emirate.",
+        "faq": [
+          {
+            "q": "How much is a slime or bracelet workshop for a kids party?",
+            "a": "Slime is AED 75 per person and beaded bracelets AED 85 per person, minimum 20 people. For 20 kids that is AED 1,500 for slime or AED 1,700 for bracelets, for a 2-hour session with an assistant and all materials."
+          },
+          {
+            "q": "What activities are available?",
+            "a": "Lip gloss lab AED 95, Beaded bracelet AED 85, Bag charm bar AED 85, Mug painting AED 85, Slime AED 75, Tote bag painting AED 75, T-shirt painting AED 75, Cookie decorating AED 75, Mirror painting AED 75, Patch bar (decorate a cap) AED 95, Notebook decorating AED 95, Mini canvas painting AED 55, Pottery painting AED 55, Mini cake decorating AED 150, Bloom & Brush canvas with real flowers AED 220. All are per person, 2 hours, minimum 20."
+          },
+          {
+            "q": "What is the minimum number of guests?",
+            "a": "20 people per activity, kids or adults."
+          },
+          {
+            "q": "Are tables and chairs included?",
+            "a": "No. The activity price covers the assistant, materials and tools for 2 hours. Tables and chairs can be added."
+          },
+          {
+            "q": "Can I add an activity to a birthday package?",
+            "a": "Yes. Activities can be added to any package (Bronze AED 3,599, Silver AED 4,799, Golden AED 5,999) or booked on their own."
+          },
+          {
+            "q": "How do I book?",
+            "a": "Build the party at eventanauae.com, check your date, see the total and pay online, or message us on WhatsApp at +971 56 450 0777."
+          }
+        ]
+      },
+      "ar": {
+        "headline": "أنشطة وورش لحفلات الأطفال في الإمارات: أساور، سلايم، شنط قماش، ملمع شفايف",
+        "subhead": "إيفنتانا تسوّي ورش أنشطة مدتها ساعتين في حفلتج، والسعر للشخص بحد أدنى 20: أساور خرز 85 درهم، سلايم 75، رسم على شنطة قماش 75، ومختبر ملمع الشفايف 95. مع مساعدة وكل الأدوات والمواد.",
+        "includes": [
+          "أساور خرز: 85 درهم للشخص",
+          "سلايم: 75 درهم للشخص",
+          "رسم على شنطة قماش: 75 درهم للشخص",
+          "مختبر ملمع الشفايف: 95 درهم للشخص",
+          "ساعتين، حد أدنى 20 شخص، أطفال أو كبار",
+          "مع مساعدة وكل المواد"
+        ],
+        "cta": "أضيفي نشاط",
+        "title": "أنشطة وورش حفلات الأطفال: سلايم، أساور، ملمع شفايف | إيفنتانا",
+        "description": "أنشطة حفلات الأطفال في دبي والإمارات: أساور خرز 85 درهم، سلايم 75، رسم على شنطة قماش 75، مختبر ملمع الشفايف 95 للشخص، ساعتين، حد أدنى 20، مع المواد.",
+        "intro": "كل ورشة مدتها ساعتين ومعاها مساعدة من إيفنتانا وكل الأدوات والمواد. السعر للشخص بحد أدنى 20 شخص، أطفال أو كبار: مختبر ملمع الشفايف 95، أساور خرز 85، ميداليات الشنط 85، رسم على الكوب 85، سلايم 75، رسم على شنطة قماش 75، رسم على تيشيرت 75، تزيين الكوكيز 75، رسم على مراية 75، باتشات على كاب 95، تزيين دفتر 95، رسم على كانفس صغير 55، رسم على الفخار 55، تزيين كيكة صغيرة 150، Bloom & Brush كانفس مع ورد طبيعي 220 درهم. الطاولات والكراسي مب داخلة في سعر النشاط وتقدرين تضيفينها. مثال: ورشة سلايم لـ 20 طفل بـ 1,500 درهم، أساور الخرز لـ 20 بـ 1,700، ومختبر ملمع الشفايف لـ 20 بـ 1,900. وتقدرين تضيفين النشاط على باقة الحفلة أو تحجزينه بروحه، مع التوصيل حسب الإمارة.",
+        "faq": [
+          {
+            "q": "كم سعر ورشة السلايم أو الأساور لحفلة أطفال؟",
+            "a": "السلايم 75 درهم للشخص وأساور الخرز 85 درهم للشخص، بحد أدنى 20. يعني لـ 20 طفل: 1,500 درهم للسلايم أو 1,700 للأساور، لورشة ساعتين مع مساعدة وكل المواد."
+          },
+          {
+            "q": "شو الأنشطة الموجودة؟",
+            "a": "مختبر ملمع الشفايف 95، أساور خرز 85، ميداليات الشنط 85، رسم على الكوب 85، سلايم 75، رسم على شنطة قماش 75، رسم على تيشيرت 75، تزيين الكوكيز 75، رسم على مراية 75، باتشات على كاب 95، تزيين دفتر 95، رسم على كانفس صغير 55، رسم على الفخار 55، تزيين كيكة صغيرة 150، Bloom & Brush كانفس مع ورد طبيعي 220 درهم. كلها للشخص، ساعتين، وحد أدنى 20."
+          },
+          {
+            "q": "كم أقل عدد؟",
+            "a": "20 شخص للنشاط، أطفال أو كبار."
+          },
+          {
+            "q": "الطاولات والكراسي داخلة؟",
+            "a": "لا. سعر النشاط يشمل المساعدة والمواد والأدوات لمدة ساعتين. والطاولات والكراسي تنضاف."
+          },
+          {
+            "q": "أقدر أضيف نشاط على باقة عيد الميلاد؟",
+            "a": "إي. تقدرين تضيفين النشاط على أي باقة (البرونزية 3,599 درهم، الفضية 4,799، الذهبية 5,999) أو تحجزينه بروحه."
+          },
+          {
+            "q": "كيف أحجز؟",
+            "a": "جهّزي حفلتك على eventanauae.com، تأكدي من التاريخ، شوفي الإجمالي وادفعي أونلاين، أو راسلينا واتساب على +971 56 450 0777."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "gender-reveal-baby-shower-setup-cost",
+      "question": true,
+      "celebrationType": "baby",
+      "priority": "0.8",
+      "priceFromAed": 1650,
+      "en": {
+        "headline": "How Much Does a Gender Reveal or Baby Shower Setup Cost in the UAE?",
+        "subhead": "The main balloon stand on your theme is AED 1,650 (backdrop, balloons, the name and 3 cake stands) and a giant backdrop is AED 2,200, plus delivery by emirate (AED 280 in Dubai). Styled tables and chairs for adult guests start at AED 2,200 for 20 guests.",
+        "includes": [
+          "Main balloon stand on your theme: AED 1,650",
+          "Giant backdrop: AED 2,200",
+          "Styled adult tables and chairs: from AED 2,200 for 20 guests",
+          "Food stations from AED 780",
+          "Theme designed from scratch, no design fee",
+          "Delivery from AED 280 in Dubai"
+        ],
+        "cta": "Plan my celebration",
+        "title": "Gender Reveal & Baby Shower Setup Cost UAE | Eventana",
+        "description": "What a gender reveal or baby shower setup costs in Dubai and the UAE: main balloon stand AED 1,650, giant backdrop AED 2,200, styled tables for 20 guests AED 2,200, plus delivery.",
+        "intro": "Gender reveals and baby showers are built around the main balloon stand: AED 1,650 for the backdrop, balloons, the name and 3 cake stands, or AED 2,200 for a giant backdrop. These celebrations have no ready-theme library: the design team creates the theme from scratch in your colours, with no design fee. Styled tables and chairs for adult guests come with tables, chairs, plates, spoons, themed water and plate cards, napkins, flower vases and candles: AED 2,200 for 20 guests, 3,000 for 30, 4,000 for 40 and 5,000 for 50. Food stations run 4 hours for up to 40 guests with Eventana staff: popcorn or cotton candy AED 780, chocolate fountain AED 1,500. Delivery is added by emirate, from AED 280 in Dubai to AED 660 in Fujairah. The Eventana team arrives 2 hours before the party, sets everything up so it is ready about half an hour before the start, and takes it all down afterwards.",
+        "faq": [
+          {
+            "q": "How much is a gender reveal setup in Dubai?",
+            "a": "The main balloon stand on your theme is AED 1,650 with the backdrop, balloons, the name and 3 cake stands, plus AED 280 delivery in Dubai: AED 1,930 in total. A giant backdrop is AED 2,200."
+          },
+          {
+            "q": "How much is a baby shower setup with tables for guests?",
+            "a": "Main balloon stand AED 1,650 plus styled adult tables and chairs: AED 2,200 for 20 guests, AED 3,000 for 30, AED 4,000 for 40, AED 5,000 for 50, plus delivery by emirate."
+          },
+          {
+            "q": "Is there a design fee for a gender reveal or baby shower theme?",
+            "a": "No. These celebrations have no ready-theme library; the design team creates the theme from scratch in your colours, with no design fee."
+          },
+          {
+            "q": "Can I add food stations?",
+            "a": "Yes. Each runs 4 hours for up to 40 guests and is operated by Eventana staff: popcorn AED 780, cotton candy AED 780, ice cream AED 1,200, chocolate fountain AED 1,500, pancake AED 1,600."
+          },
+          {
+            "q": "What does delivery cost?",
+            "a": "Dubai AED 280, Sharjah and Ajman AED 380, Abu Dhabi AED 450, Umm Al Quwain AED 480, Al Ain and Ras Al Khaimah AED 530, Fujairah AED 660."
+          },
+          {
+            "q": "When does the team set up?",
+            "a": "The Eventana team arrives 2 hours before the party, sets everything up so it is ready about half an hour before the start, and takes it all down afterwards."
+          },
+          {
+            "q": "How do I book?",
+            "a": "Message Eventana on WhatsApp at +971 56 450 0777 or book online at eventanauae.com. Pay online by card or Apple Pay, or split the payment with Tamara."
+          }
+        ]
+      },
+      "ar": {
+        "headline": "كم تكلفة تجهيز حفلة تحديد جنس المولود أو بيبي شاور في الإمارات؟",
+        "subhead": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم (الخلفية والبالونات والاسم و3 ستاندات كيك)، والستاند العملاق 2,200 درهم، ويضاف التوصيل حسب الإمارة (280 درهم في دبي). وطاولات وكراسي الضيوف الكبار المنسّقة تبدأ من 2,200 درهم لـ 20 ضيف.",
+        "includes": [
+          "ستاند البالون الرئيسي على ثيمج: 1,650 درهم",
+          "الستاند العملاق: 2,200 درهم",
+          "طاولات وكراسي الكبار المنسّقة: من 2,200 درهم لـ 20 ضيف",
+          "محطات أكل من 780 درهم",
+          "الثيم ينصمم من الصفر بدون رسم تصميم",
+          "التوصيل من 280 درهم في دبي"
+        ],
+        "cta": "جهّزي مناسبتج",
+        "title": "كم تكلفة تجهيز جندر ريفيل وبيبي شاور في الإمارات | إيفنتانا",
+        "description": "تكلفة تجهيز حفلة تحديد جنس المولود أو البيبي شاور في دبي والإمارات: ستاند البالون الرئيسي 1,650 درهم، الستاند العملاق 2,200، طاولات 20 ضيف 2,200 درهم، والتوصيل على حدة.",
+        "intro": "حفلات تحديد جنس المولود والبيبي شاور تنبني على ستاند البالون الرئيسي: 1,650 درهم للخلفية والبالونات والاسم و3 ستاندات كيك، أو 2,200 درهم للستاند العملاق. هالمناسبات ما لها ثيمات جاهزة: فريق التصميم يصمم الثيم من الصفر بألوانج، بدون رسم تصميم. وطاولات وكراسي الضيوف الكبار المنسّقة تجي مع الطاولات والكراسي والصحون والملاعق والماي على الثيم وكروت الصحون والمناديل ومزهريات الورد والشموع: 2,200 درهم لـ 20 ضيف، 3,000 لـ 30، 4,000 لـ 40، و5,000 لـ 50. ومحطات الأكل 4 ساعات لين 40 ضيف ويشغّلها فريق إيفنتانا: بوبكورن أو غزل بنات 780 درهم، نافورة شوكولاتة 1,500. ويضاف التوصيل حسب الإمارة، من 280 درهم في دبي إلى 660 في الفجيرة. فريق إيفنتانا يوصل قبل الحفلة بساعتين، ويخلّص التجهيز قبل البداية بنص ساعة تقريبًا، ويفك كل شي بعد الحفلة.",
+        "faq": [
+          {
+            "q": "كم تكلفة تجهيز جندر ريفيل في دبي؟",
+            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم مع الخلفية والبالونات والاسم و3 ستاندات كيك، ويضاف 280 درهم توصيل في دبي: الإجمالي 1,930 درهم. والستاند العملاق 2,200 درهم."
+          },
+          {
+            "q": "كم تكلفة بيبي شاور مع طاولات للضيوف؟",
+            "a": "ستاند البالون الرئيسي 1,650 درهم وطاولات وكراسي الكبار المنسّقة: 2,200 درهم لـ 20 ضيف، 3,000 لـ 30، 4,000 لـ 40، 5,000 لـ 50، ويضاف التوصيل حسب الإمارة."
+          },
+          {
+            "q": "في رسم تصميم لثيم الجندر ريفيل أو البيبي شاور؟",
+            "a": "لا. هالمناسبات ما لها ثيمات جاهزة؛ فريق التصميم يصمم الثيم من الصفر بألوانج، بدون رسم تصميم."
+          },
+          {
+            "q": "أقدر أضيف محطات أكل؟",
+            "a": "إي. كل محطة 4 ساعات لين 40 ضيف ويشغّلها فريق إيفنتانا: بوبكورن 780 درهم، غزل بنات 780، آيس كريم 1,200، نافورة شوكولاتة 1,500، بان كيك 1,600."
+          },
+          {
+            "q": "كم التوصيل؟",
+            "a": "دبي 280 درهم، الشارقة وعجمان 380، أبوظبي 450، أم القيوين 480، العين ورأس الخيمة 530، الفجيرة 660."
+          },
+          {
+            "q": "متى يجهّز الفريق؟",
+            "a": "فريق إيفنتانا يوصل قبل الحفلة بساعتين، ويخلّص التجهيز قبل البداية بنص ساعة تقريبًا، ويفك كل شي بعد الحفلة."
+          },
+          {
+            "q": "كيف أحجز؟",
+            "a": "راسلي إيفنتانا واتساب على +971 56 450 0777 أو احجزي أونلاين من eventanauae.com. الدفع أونلاين بالبطاقة أو Apple Pay، أو تقسّمينه مع تمارا."
+          }
+        ]
+      }
+    }
   ]
 }

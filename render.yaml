@@ -228,6 +228,30 @@ services:
       - { type: redirect, source: /ar/party-organizer-mirdif-dubai, destination: /ar/party-organizer-mirdif-dubai/ }
       - { type: redirect, source: /party-organizer-business-bay, destination: /party-organizer-business-bay/ }
       - { type: redirect, source: /ar/party-organizer-business-bay, destination: /ar/party-organizer-business-bay/ }
+      - { type: redirect, source: /kids-party-cost-abu-dhabi, destination: /kids-party-cost-abu-dhabi/ }
+      - { type: redirect, source: /ar/kids-party-cost-abu-dhabi, destination: /ar/kids-party-cost-abu-dhabi/ }
+      - { type: redirect, source: /kids-party-cost-sharjah, destination: /kids-party-cost-sharjah/ }
+      - { type: redirect, source: /ar/kids-party-cost-sharjah, destination: /ar/kids-party-cost-sharjah/ }
+      - { type: redirect, source: /kids-party-cost-al-ain, destination: /kids-party-cost-al-ain/ }
+      - { type: redirect, source: /ar/kids-party-cost-al-ain, destination: /ar/kids-party-cost-al-ain/ }
+      - { type: redirect, source: /kids-party-cost-ajman, destination: /kids-party-cost-ajman/ }
+      - { type: redirect, source: /ar/kids-party-cost-ajman, destination: /ar/kids-party-cost-ajman/ }
+      - { type: redirect, source: /kids-party-cost-ras-al-khaimah, destination: /kids-party-cost-ras-al-khaimah/ }
+      - { type: redirect, source: /ar/kids-party-cost-ras-al-khaimah, destination: /ar/kids-party-cost-ras-al-khaimah/ }
+      - { type: redirect, source: /kids-party-organiser-uae, destination: /kids-party-organiser-uae/ }
+      - { type: redirect, source: /ar/kids-party-organiser-uae, destination: /ar/kids-party-organiser-uae/ }
+      - { type: redirect, source: /kids-party-packages-bouncy-castle, destination: /kids-party-packages-bouncy-castle/ }
+      - { type: redirect, source: /ar/kids-party-packages-bouncy-castle, destination: /ar/kids-party-packages-bouncy-castle/ }
+      - { type: redirect, source: /girls-party-themes, destination: /girls-party-themes/ }
+      - { type: redirect, source: /ar/girls-party-themes, destination: /ar/girls-party-themes/ }
+      - { type: redirect, source: /boys-party-themes, destination: /boys-party-themes/ }
+      - { type: redirect, source: /ar/boys-party-themes, destination: /ar/boys-party-themes/ }
+      - { type: redirect, source: /small-kids-party-10-kids, destination: /small-kids-party-10-kids/ }
+      - { type: redirect, source: /ar/small-kids-party-10-kids, destination: /ar/small-kids-party-10-kids/ }
+      - { type: redirect, source: /kids-party-activities-workshops, destination: /kids-party-activities-workshops/ }
+      - { type: redirect, source: /ar/kids-party-activities-workshops, destination: /ar/kids-party-activities-workshops/ }
+      - { type: redirect, source: /gender-reveal-baby-shower-setup-cost, destination: /gender-reveal-baby-shower-setup-cost/ }
+      - { type: redirect, source: /ar/gender-reveal-baby-shower-setup-cost, destination: /ar/gender-reveal-baby-shower-setup-cost/ }
       # App deep paths: the payment return (/pay/return?order=...) and the
       # office TV short link (/tv/1234) are handled by the app.
       - type: rewrite
