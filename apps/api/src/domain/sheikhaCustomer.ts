@@ -1547,8 +1547,14 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       // Owner, 9 Dec (+971 52 800 9080, a girls sports day for 200 a day over 2 days): a custom event goes to Marsha
       // to prepare a proposal; she sends it to Sheikha, and Sheikha sends it to the customer.
       const sh = await import('./sheikha.js');
-      const said = String(msg.text ?? '').replace(/\s+/g, ' ').slice(0, 400);
-      const told = await sh.sendBrief(`📝 Please prepare a proposal for this customer\n🔸 ${sh.tapNumber(String(msg.phone))}\n🔸 She wrote: «${said}»\n🔸 What fits (setup, activities, staff, snacks) and the price, then send it to me and I'll send it to her`, 'Proposal needed 📝').catch(() => false);
+      // Owner, 10 Dec («حاطط لنا كأنه باراجراف… لازم يكون في نقاط»): her list stays a list, one point per item.
+      const lines = String(msg.text ?? '').split(/\n+/).map((l) => l.replace(/[\u2060]/g, '').trim()).filter(Boolean);
+      const numbered = lines.filter((l) => /^(\d+[.)\-]|[-•*])/.test(l));
+      const rows = (numbered.length >= 3 ? numbered : lines).map((l) => l.replace(/^(\d+[.)\-]|[-•*])\s*/, '').trim()).filter(Boolean);
+      const said = isItemizedRequest(String(msg.text ?? ''))
+        ? `She asked for:\n${rows.filter((l) => !/^(hi|hello|hey)\b/i.test(l)).slice(0, 15).map((l) => `   ▫️ ${l.slice(0, 120)}`).join('\n')}`
+        : `She wrote: «${String(msg.text ?? '').replace(/\s+/g, ' ').slice(0, 400)}»`;
+      const told = await sh.sendBrief(`📝 Please prepare a proposal for this customer\n🔸 ${sh.tapNumber(String(msg.phone))}\n🔸 ${said}\n🔸 What fits and the price, then send it to me and I'll send her the full list in one message`, 'Proposal needed 📝').catch(() => false);
       if (!told) await (await import('./sheemQuestions.js')).askSheem(String(msg.phone), msg.text, escalate).catch((e) => console.error('[sheikha-customer] ask Sheem failed:', (e as Error).message));
     } else if (escalate) {
       // Owner, 8 Dec: «أي شيء ما عرفت ترد عليه تكتب لي أنا… تقول إن الكاستمر سألتني كذا… شو أرد»: to Sheem,
