@@ -15,6 +15,28 @@ import { formatAed } from '@eventana/shared';
 import { pool } from '../db/pool.js';
 import { loadConfig } from './settings.js';
 import { config } from '../config.js';
+import { allProviders } from '../payments/index.js';
+
+/**
+ * The payment answer is built from the LIVE provider list, with the same
+ * filter as /api/catalogue: Tabby is named only when it is live (audit 11 Dec —
+ * the old fixed text offered Tabby, which the site hides and checkout refuses,
+ * and left out card / Apple Pay). English + Arabic, and discounted links are
+ * full payment only (owner rule).
+ */
+export function paymentReply(holdMinutes: number): string {
+  const names = new Set(allProviders().filter((p) => p.name !== 'tabby' || p.mode === 'live').map((p) => p.name));
+  const en: string[] = [];
+  const ar: string[] = [];
+  if (names.has('stripe') || names.has('ziina')) { en.push('card or Apple Pay'); ar.push('البطاقة أو Apple Pay'); }
+  if (names.has('tamara')) { en.push('Tamara'); ar.push('تمارا'); }
+  if (names.has('tabby')) { en.push('Tabby'); ar.push('تابي'); }
+  const list = (xs: string[], and: string) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} ${and} ${xs[xs.length - 1]}` : xs[0] ?? '');
+  return (
+    `You can pay with ${list(en, 'or')}. A discounted link is full payment only (card or Apple Pay). Your booking is only confirmed once the provider verifies the payment — we hold your inventory for ${holdMinutes} minutes while you check out.\n\n` +
+    `تقدرين تدفعين ب${list(ar, 'أو')}. الرابط اللي فيه خصم دفع كامل بس (بطاقة أو Apple Pay). الحجز يتأكد بس بعد ما تتأكد الدفعة — نحجز لج الأغراض ${holdMinutes} دقيقة وانتي تدفعين.`
+  );
+}
 
 export interface AssistantAnswer {
   reply: string;
@@ -65,9 +87,9 @@ export async function answerAssistant(
   }
 
   // Payment
-  if (/pay|tabby|tamara|ziina|instal|installment/.test(q)) {
+  if (/pay|tabby|tamara|ziina|instal|installment|card|دفع|تابي|تمارا|أقساط|اقساط/.test(q)) {
     return {
-      reply: `You can pay with Tabby, Tamara or Ziina. Your booking is only confirmed once the provider verifies the payment — we hold your inventory for ${cfg.rules.inventoryHoldMinutes} minutes while you check out.`,
+      reply: paymentReply(cfg.rules.inventoryHoldMinutes),
       escalated: false,
       references: [],
     };

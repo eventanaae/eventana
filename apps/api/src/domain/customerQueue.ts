@@ -7,10 +7,11 @@ import { pool } from '../db/pool.js';
  */
 const dubai = (d = new Date()) => new Date(d.getTime() + 4 * 3600 * 1000);
 
-/** Too late or too early to message customers (Dubai 22:00–09:00). */
+/** Too late or too early to message customers (Dubai 22:00–09:30; audit 11 Dec: the owner's window starts at 9:30 AM, sends went at 09:02). */
 export function quietHours(now = new Date()): boolean {
-  const h = dubai(now).getUTCHours();
-  return h < 9 || h >= 22;
+  const d = dubai(now);
+  const m = d.getUTCHours() * 60 + d.getUTCMinutes();
+  return m < 9 * 60 + 30 || m >= 22 * 60;
 }
 
 /** Next 10:00 Dubai time. */
@@ -50,10 +51,12 @@ export async function queueCustomer(phone: string, name: string, text: string, d
  * resent after WhatsApp's 24 hours, they never went through Sheikha's reply checks. 8 Dec 11:47 four customers
  * got «متى تاريخ الحفلة وكم طفل تقريباً؟». The owner's rule (8 Dec): never the kids count, age or boy/girl.
  */
-export async function followUpWords(message: string): Promise<string> {
+export async function followUpWords(message: string, lang: 'en' | 'ar' = 'ar'): Promise<string> {
   const { noKidsCount } = await import('./sheikhaCustomer.js');
   const { cleanFollowUpMessage } = await import('../integrations/d360.js');
-  return noKidsCount(cleanFollowUpMessage(message));
+  // Audit 11 Dec: when the whole message was the kids-count question, a short safe line goes instead
+  // (the template needs a non-empty text).
+  return noKidsCount(cleanFollowUpMessage(message)) || (lang === 'en' ? 'Let me know if you need anything 💕' : 'خبريني إذا تحتاجين أي شي 💕');
 }
 
 /** Every few minutes: send what is due, then tell Marsha the real result in one short message. */
@@ -129,7 +132,7 @@ async function sweepCustomerQueueOnce(onlyIds?: string[]): Promise<void> {
         const t = JSON.parse(m.text) as { kind?: string; lang: 'en' | 'ar'; name: string; offer: string; date?: string; question?: string; message?: string };
         if (t.kind === 'follow_up') {
           const { sendFollowUp0777 } = await import('../integrations/d360.js');
-          const o = await sendFollowUp0777(m.phone, t.lang, t.name, await followUpWords(String(t.message ?? ''))); r = o; body = o.text;
+          const o = await sendFollowUp0777(m.phone, t.lang, t.name, await followUpWords(String(t.message ?? ''), t.lang)); r = o; body = o.text;
         } else if (t.kind === 'booking_q') {
           const { sendBookingQuestion0777 } = await import('../integrations/d360.js');
           const o = await sendBookingQuestion0777(m.phone, t.lang, t.name, String(t.date ?? ''), String(t.question ?? '')); r = o; body = o.text;
