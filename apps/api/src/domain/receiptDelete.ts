@@ -36,6 +36,6 @@ export async function deleteReceiptByNumber(number: unknown, reason = 'Deleted b
       }
       await deleteReceipt(Number(rc.id), db);
     });
-  } catch (e) { return `⚠️ Receipt ${num} wasn't deleted (${(e as Error).message}).`; }
+  } catch (e) { return `⚠️ Receipt ${num} wasn't deleted (${(e as Error).message})${ev ? '; its party is left as it was' : ''}.`; }
   return `🗑️ Receipt ${num} (${rc.customer_name}, AED ${(Number(rc.total_fils) / 100).toLocaleString('en-US')}) deleted${ev ? `, and its party ${ev} removed from the schedule (no refund, nothing sent to the customer)` : ''}.`;
 }
