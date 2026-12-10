@@ -1750,3 +1750,28 @@ export async function sendToSheem(text: string): Promise<boolean> {
   }
   return r.ok;
 }
+
+
+/**
+ * Owner, 10 Dec (+971 52 101 0601: Sheem answered at 7:49 PM, the customer asked something new at 7:52 PM and nobody
+ * replied): Sheikha stays out while the team is answering, but when the customer's newest message is still unanswered
+ * 20 minutes later (no staff reply after it), she answers it herself.
+ */
+export async function sweepPausedHuman(): Promise<number> {
+  const h = new Date(Date.now() + 4 * 3600 * 1000);
+  const hm = h.getUTCHours() * 60 + h.getUTCMinutes();
+  if (hm < 9 * 60 + 30 || hm >= 22 * 60) return 0;
+  const { rows } = await pool.query<{ inbound_id: string; phone: string; body: string }>(`
+    SELECT r.inbound_id, w.phone, w.body FROM ai_customer_replies r JOIN whatsapp_messages w ON w.wa_message_id = r.inbound_id AND w.direction = 'in'
+     WHERE r.status = 'paused_human' AND r.created_at < now() - interval '20 minutes' AND r.created_at > now() - interval '3 hours'
+       AND NOT EXISTS (SELECT 1 FROM whatsapp_messages n WHERE right(n.phone,9) = right(w.phone,9) AND n.direction = 'in' AND n.created_at > w.created_at)
+       AND NOT EXISTS (SELECT 1 FROM whatsapp_messages o WHERE right(o.phone,9) = right(w.phone,9) AND o.direction = 'out' AND o.created_at > w.created_at)
+     ORDER BY r.created_at LIMIT 3`).catch(() => ({ rows: [] as { inbound_id: string; phone: string; body: string }[] }));
+  let n = 0;
+  for (const m of rows) {
+    await pool.query(`DELETE FROM ai_customer_replies WHERE inbound_id = $1 AND status = 'paused_human'`, [m.inbound_id]).catch(() => {});
+    await sheikhaCustomerInbound({ phone: m.phone, name: null, messageId: m.inbound_id, text: m.body, timestamp: new Date() } as any, { late: true, force: true }).catch((e) => console.error('[sheikha-customer] resume failed:', (e as Error).message));
+    n++;
+  }
+  return n;
+}
