@@ -169,7 +169,7 @@ ENTERTAINMENT: Professional acrobat clown 1,500 (2 hours), Balloon twisting 950 
 ACTIVITY SESSIONS (2 hours, price per child, minimum 20 kids, assistant + all materials): beaded bracelet 85, notebook decorating 95, slime 75, cupcake decorating 75, mini canvas painting 55, T-shirt painting 75, mirror decorating 75, pottery painting 55, cookie decorating 75, fresh flower bouquet 220, piggy bank painting 75, fabric doll 160, tote bag painting 75, hat painting 75.
 GIVEAWAYS: customised water bottle 35, customised surprise box 35 (each; minimum order 20 pieces). The 10 giveaways inside the packages are drawing tablets; extra tablets 35 each with no minimum.
 CUSTOM CREATIONS: digital drawing 350 (with a free matching invitation card; free printing on plates, welcome stand and main stand with a full package), customised hat 12 each (minimum 24), 100 customised "100$" notes 350, 50 VIP wristbands 120, face banner (10 faces) 50, customised T-shirt 39 (minimum 10).
-MORE (Ops prices): main balloon backdrop without a package: 1,650 (owner, 9 Dec: no 1,500 option), giant 2,200. Digital invitation: image 150, video 250. Extra tables & chairs fully styled for 10 more kids 550. ADULT tables & chairs (owner, 8 Dec): 20 guests AED 2,200 (the minimum), 30 guests 3,000, 40 guests 4,000, 50 guests 5,000, 60 guests 6,000, 70 guests 7,000 (above 20: AED 100 a guest, rounded up to the next 10 guests), with the full table styling: tables, chairs, plates, spoons, water on the theme, plate cards on the theme, napkins, flower vases and candles. Slush station 950 (two flavours, 4 hours). Glam Dolls 1,200 (2 hours). Kids socks 12 a pair (needed on inflatables). Activity sessions come with an assistant and all materials (2 hours, minimum 20 kids).
+MORE (Ops prices): main balloon backdrop without a package: 1,650 (owner, 10 Dec: «how much is the X theme backdrop / the stand» → answer this price right away: the main stand on her theme is AED 1,650 with the backdrop, balloons, the name and 3 cake stands; never answer it with the package cards) (owner, 9 Dec: no 1,500 option), giant 2,200. Digital invitation: image 150, video 250. Extra tables & chairs fully styled for 10 more kids 550. ADULT tables & chairs (owner, 8 Dec): 20 guests AED 2,200 (the minimum), 30 guests 3,000, 40 guests 4,000, 50 guests 5,000, 60 guests 6,000, 70 guests 7,000 (above 20: AED 100 a guest, rounded up to the next 10 guests), with the full table styling: tables, chairs, plates, spoons, water on the theme, plate cards on the theme, napkins, flower vases and candles. Slush station 950 (two flavours, 4 hours). Glam Dolls 1,200 (2 hours). Kids socks 12 a pair (needed on inflatables). Activity sessions come with an assistant and all materials (2 hours, minimum 20 kids).
 PAYMENT: all packages are paid in full on the booking confirmation link, or split with Tabby or Tamara (not with any offer or the delivery discount).`;
 
 /** Catalogue prices per service id, to stop a payment link that would not match the catalogue (owner, 7 Dec). */
@@ -851,12 +851,16 @@ export const PACKAGES_Q = new RegExp(`((${KAM_WORD}|سعر|اسعار|أسعار
  * Night review 9 Dec (a customer, 8 Dec 20:08: «شو الاوفر للباقه الذهبيه ومع شوه نطلب» got the 3 cards and all
  * 30 themes): a question about ONE package, an offer or a booking is not «send me your packages»; the full answer takes it.
  */
+export const BACKDROP_Q = /back ?drop|backdrop|ستاند|استاند|خلفي|خلفية|باك ?دروب|\bstand\b|balloon arch|قوس/i;
 export const ONE_PACKAGE_Q = /برونز|فضي|ذهبي|\bbronze\b|\bsilver\b|\bgold(en)?\b|اوفر|أوفر|عرض|خصم|\boffers?\b|discount|احجز|أحجز|نحجز|بحجز|\bbook(ing)?\b/iu;
 async function packagesFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
   const p9 = tail9(msg.phone);
   // Messages come in bursts («شو الثيمات المتوفرة» then «و شو البكجات المتوفرة»): look at the last few minutes.
   const burst = await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(regexp_replace(phone,'\\D','','g'),9) = $1 AND direction = 'in'
       AND created_at > now() - interval '10 minutes' ORDER BY created_at DESC LIMIT 4`, [p9]).catch(() => ({ rows: [] as { b: string }[] }));
+  // Owner, 10 Dec («قالت ثيم باك دروب، ما عطتها سعر الباك دروب 1650، عطتها باقات»): a question about the backdrop /
+  // main stand alone is answered with its price by the full answer, never with the package cards.
+  if (BACKDROP_Q.test(msg.text)) return false;
   const asked = askedThemeName(msg.text);
   if (!asked && !PACKAGES_Q.test(msg.text) && !burst.rows.some((r) => PACKAGES_Q.test(r.b ?? ''))) return false;
   if ([msg.text, ...burst.rows.map((r) => r.b ?? '')].some((t) => ONE_PACKAGE_Q.test(t))) return false;
