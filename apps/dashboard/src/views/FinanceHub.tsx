@@ -1169,6 +1169,14 @@ function EditExpenseForm({ expense, categories = [], onClose, onSaved }: { expen
 }
 
 // ── Shared: invoice / receipt create form ────────────────────────────────────
+
+/** Payment methods we take: Tabby / Tamara / Debit (owner rule — Debit covers
+ *  card). Audit 11 Dec: an older receipt saved as e.g. 'Card' or
+ *  'Complimentary' keeps showing its real method in Edit instead of the select
+ *  silently falling back to 'Tabby'. */
+const PAID_WITH = ['Tabby', 'Tamara', 'Debit'];
+const paidWithOptions = (current: string) => (current && !PAID_WITH.includes(current) ? [...PAID_WITH, current] : PAID_WITH);
+
 function DocForm({ kind, onClose, onSaved, initial, editId, isOwner }: { kind: 'invoice' | 'receipt'; onClose: () => void; onSaved: () => void; initial?: any; editId?: number; isOwner?: boolean }) {
   const [customer, setCustomer] = useState<{ id: number | null; name: string } | null>(initial?.customer ?? null);
   const [items, setItems] = useState<Array<{ name: string; qty: number; priceFils: number; description?: string }>>(initial?.items ?? []);
@@ -1336,7 +1344,7 @@ function DocForm({ kind, onClose, onSaved, initial, editId, isOwner }: { kind: '
             </div>
             <Field label="Payment method">
               <select value={paidWith} onChange={(e) => setPaidWith(e.target.value)} style={input}>
-                {['Tabby', 'Tamara', 'Debit'].map((m) => <option key={m} value={m}>{m}</option>)}
+                {paidWithOptions(paidWith).map((m) => <option key={m} value={m}>{m}</option>)}
               </select>
             </Field>
             <Field label="Message to customer (optional)"><input value={message} onChange={(e) => setMessage(e.target.value)} style={input} /></Field>
@@ -1408,7 +1416,7 @@ function DocForm({ kind, onClose, onSaved, initial, editId, isOwner }: { kind: '
       {kind === 'receipt' && (
         <Field label="Payment method">
           <select value={paidWith} onChange={(e) => setPaidWith(e.target.value)} style={input}>
-            {['Tabby', 'Tamara', 'Debit'].map((m) => <option key={m} value={m}>{m}</option>)}
+            {paidWithOptions(paidWith).map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
         </Field>
       )}

@@ -26,6 +26,12 @@ const GROUPS: Array<{ label: string; items: Item[] }> = [
     { id: 'ai', icon: '✨', label: 'AI Studio' },
     { id: 'discounts', icon: '🏷️', label: 'Discount Codes' },
   ] },
+  // Audit 11 Dec: the owner had no way to these on her phone.
+  { label: 'Business', items: [
+    { id: 'reports', icon: '📑', label: 'Reports & Audit' },
+    { id: 'kpis', icon: '🏆', label: 'Achievements' },
+    { id: 'reviews', icon: '⭐', label: 'Google Reviews' },
+  ] },
   { label: 'Staff', items: [
     { id: 'team', icon: '😊', label: 'Team' },
     { id: 'theweek', icon: '🗓️', label: 'The Eventana Week' },
