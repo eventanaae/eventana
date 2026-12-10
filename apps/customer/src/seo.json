@@ -67,7 +67,6 @@
     { "name": "Balloons Twisting", "ar": "تشكيل البالونات", "priceAed": 950 },
     { "name": "Mascot Character", "ar": "شخصية كرتونية", "priceAed": 950 },
     { "name": "Acrobat Clown", "ar": "مهرج أكروبات", "priceAed": 1500 },
-    { "name": "Small Main Backdrop", "ar": "ستاند بالون فخم صغير", "priceAed": 1500 },
     { "name": "Medium Main Backdrop", "ar": "ستاند بالون فخم متوسط", "priceAed": 1650 },
     { "name": "Giant Backdrop", "ar": "ستاند بالون فخم عملاق", "priceAed": 2200 }
   ],
@@ -186,7 +185,7 @@
       "image": "https://res.cloudinary.com/ndggkvdu/image/upload/v1787152048/eventana/themes/vjhw6ryjq98fudiedstv.jpg",
       "celebrationType": "kids",
       "priority": "0.9",
-      "priceFromAed": 1500,
+      "priceFromAed": 1650,
       "en": {
         "headline": "Balloon Decoration in Dubai",
         "subhead": "Balloon arches, stands and custom backdrops, styled in your colours and installed at your venue.",
@@ -200,10 +199,10 @@
         ],
         "cta": "Design my decor",
         "title": "Balloon Decoration Dubai | Eventana",
-        "description": "Balloon arches, stands and custom backdrops for birthdays and celebrations in Dubai. Backdrops from AED 1,500, installed at your venue.",
-        "intro": "Eventana styles balloon decor and custom backdrops for birthdays, baby showers, gender reveals, graduations and corporate events across the UAE. A small main backdrop is AED 1,500, a medium AED 1,650 and a giant backdrop AED 2,200, each built in the colours and theme you pick. The team installs on site before your guests arrive and takes everything down afterwards, so nothing is left for you to deal with.",
+        "description": "Balloon arches, stands and custom backdrops for birthdays and celebrations in Dubai. Backdrops from AED 1,650, installed at your venue.",
+        "intro": "Eventana styles balloon decor and custom backdrops for birthdays, baby showers, gender reveals, graduations and corporate events across the UAE. The main backdrop is AED 1,650 and a giant backdrop AED 2,200, each built in the colours and theme you pick. The team installs on site before your guests arrive and takes everything down afterwards, so nothing is left for you to deal with.",
         "faq": [
-          { "q": "How much does balloon decoration cost in Dubai?", "a": "A small main backdrop with balloon styling is AED 1,500, a medium backdrop AED 1,650 and a giant backdrop AED 2,200. Balloon decor is also included inside the full party packages, which start at AED 2,199." },
+          { "q": "How much does balloon decoration cost in Dubai?", "a": "The main backdrop with balloon styling is AED 1,650 and a giant backdrop AED 2,200. Balloon decor is also included inside the full party packages, which start at AED 2,199." },
           { "q": "Can I choose my own colours?", "a": "Yes. The backdrop and balloon work are built in the theme and colour palette you choose. Eventana has 40 ready themes including Jungle, Mermaid, Fairy, Frozen, Barbie, Spider-Man and Space, and can also work to your own colours." },
           { "q": "Do you install the decoration?", "a": "Yes. Installation and takedown are done by the Eventana team. You do not assemble anything and you do not clear it away." },
           { "q": "Can you decorate outdoors or in a garden?", "a": "Yes — indoor rooms, gardens, majlis and venues are all covered. Outdoor setups are planned around the weather and the season." },
@@ -223,10 +222,10 @@
         ],
         "cta": "صمّمي ديكورك",
         "title": "ديكور وتزيين بالونات في دبي | إيفنتانا",
-        "description": "أقواس وستاندات بالونات وستاندات بالون فخمة مخصصة لأعياد الميلاد والمناسبات في دبي. ستاندات البالون الفخمة من 1,500 درهم، ونركّبها في موقعك.",
-        "intro": "إيفنتانا تنسّق ديكور البالونات وستاندات البالون الالفخمة المخصصة لأعياد الميلاد والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وفعاليات الشركات في الإمارات. ستاند البالون الفخم الصغير 1,500 درهم، المتوسطة 1,650 درهم، والعملاقة 2,200 درهم، وكلها تُبنى بالألوان والثيم اللي تختارينه. الفريق يركّب في الموقع قبل وصول ضيوفك ويفكّ كل شيء بعدها، فما يبقى عليك شيء.",
+        "description": "أقواس وستاندات بالونات وستاندات بالون فخمة مخصصة لأعياد الميلاد والمناسبات في دبي. ستاندات البالون الفخمة من 1,650 درهم، ونركّبها في موقعك.",
+        "intro": "إيفنتانا تنسّق ديكور البالونات وستاندات البالون الالفخمة المخصصة لأعياد الميلاد والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وفعاليات الشركات في الإمارات. ستاند البالون الرئيسي 1,650 درهم، والعملاقة 2,200 درهم، وكلها تُبنى بالألوان والثيم اللي تختارينه. الفريق يركّب في الموقع قبل وصول ضيوفك ويفكّ كل شيء بعدها، فما يبقى عليك شيء.",
         "faq": [
-          { "q": "كم سعر ديكور البالونات في دبي؟", "a": "ستاند البالون الفخم الصغير مع تنسيق البالونات 1,500 درهم، المتوسطة 1,650 درهم، والعملاقة 2,200 درهم. وديكور البالونات مشمول أصلًا في باقات الحفلات الكاملة اللي تبدأ من 2,199 درهم." },
+          { "q": "كم سعر ديكور البالونات في دبي؟", "a": "ستاند البالون الرئيسي مع تنسيق البالونات 1,650 درهم، والعملاقة 2,200 درهم. وديكور البالونات مشمول أصلًا في باقات الحفلات الكاملة اللي تبدأ من 2,199 درهم." },
           { "q": "أقدر أختار ألواني؟", "a": "نعم. ستاند البالون الرئيسي الفخم وشغل البالونات يُنفّذان بالثيم ولوحة الألوان اللي تختارينها. عند إيفنتانا 40 ثيم جاهز منها الغابة والحورية والفيري وفروزن وباربي وسبايدرمان والفضاء، وتقدرين تعطينا ألوانك الخاصة." },
           { "q": "هل تركّبون الديكور؟", "a": "نعم. التركيب والفكّ من فريق إيفنتانا. ما تركّبين شيء بنفسك وما ترتّبين بعد المناسبة." },
           { "q": "تقدرون تزيّنون في الحديقة أو الخارج؟", "a": "نعم — الغرف الداخلية والحدائق والمجالس والقاعات كلها مغطاة. التجهيزات الخارجية نخطّطها حسب الجو والموسم." },
@@ -239,7 +238,7 @@
       "image": "https://res.cloudinary.com/ndggkvdu/image/upload/v1787152085/eventana/themes/dsovfxoeyelwrxdmvfxi.jpg",
       "celebrationType": "baby",
       "priority": "0.8",
-      "priceFromAed": 1500,
+      "priceFromAed": 1650,
       "en": {
         "headline": "Baby Shower Decoration & Gender Reveal Setups in Dubai",
         "subhead": "A styled celebration at home or at your venue, planned end to end and set up before your guests arrive.",
@@ -253,10 +252,10 @@
         ],
         "cta": "Plan my celebration",
         "title": "Baby Shower Decoration Dubai & Gender Reveal Setup | Eventana",
-        "description": "Baby shower decoration and gender reveal setups in Dubai and across the UAE: balloon styling, custom backdrops from AED 1,500 and dessert tables, set up before your guests arrive.",
-        "intro": "Eventana styles baby showers and gender reveal celebrations at homes and venues across the UAE. Setups are built around a custom backdrop — AED 1,500 for a small, AED 1,650 medium, AED 2,200 giant — with balloon styling in your palette, a styled dessert and gift table, and signage. For a gender reveal the reveal moment itself is planned with you in advance so it happens the way you pictured it. The team sets up before your guests arrive and clears everything afterwards.",
+        "description": "Baby shower decoration and gender reveal setups in Dubai and across the UAE: balloon styling, custom backdrops from AED 1,650 and dessert tables, set up before your guests arrive.",
+        "intro": "Eventana styles baby showers and gender reveal celebrations at homes and venues across the UAE. Setups are built around a custom backdrop — AED 1,650 for the main backdrop, AED 2,200 giant — with balloon styling in your palette, a styled dessert and gift table, and signage. For a gender reveal the reveal moment itself is planned with you in advance so it happens the way you pictured it. The team sets up before your guests arrive and clears everything afterwards.",
         "faq": [
-          { "q": "How much does a baby shower setup cost in Dubai?", "a": "Setups start from AED 1,500 for a small styled backdrop with balloon decor, AED 1,650 for a medium and AED 2,200 for a giant backdrop, plus delivery from AED 280 in Dubai. Food stations, a chocolate fountain (AED 1,500) and other extras can be added." },
+          { "q": "How much does a baby shower setup cost in Dubai?", "a": "Setups start from AED 1,650 for a styled main backdrop with balloon decor, and AED 2,200 for a giant backdrop, plus delivery from AED 280 in Dubai. Food stations, a chocolate fountain (AED 1,500) and other extras can be added." },
           { "q": "Do you do gender reveals as well?", "a": "Yes. Gender reveal celebrations are one of Eventana's celebration types, and the reveal moment is planned with you beforehand — the setup, the colours and how the reveal happens." },
           { "q": "Can you set up at a restaurant or a hall rather than a home?", "a": "Yes. Eventana sets up at homes, villas, gardens, majlis and booked venues. Confirm with the venue that outside styling is allowed and give us the access time." },
           { "q": "How far in advance should a baby shower be booked?", "a": "As early as your date is fixed. Weekend dates fill up first. You can check the date and see the full price online before paying." },
@@ -276,10 +275,10 @@
         ],
         "cta": "جهّزي مناسبتك",
         "title": "ديكور بيبي شاور في دبي وتجهيز تحديد جنس المولود | إيفنتانا",
-        "description": "تنسيق بيبي شاور وحفلات تحديد جنس المولود في دبي: بالونات وستاندات بالون فخمة وطاولات حلويات من 1,500 درهم، نجهّزها قبل وصول الضيوف.",
-        "intro": "إيفنتانا تنسّق حفلات البيبي شاور وتحديد جنس المولود في البيوت والقاعات في الإمارات. التجهيز يُبنى حول ستاند بالون رئيسي فخم مخصص — 1,500 درهم للصغيرة، 1,650 للمتوسطة، 2,200 للعملاقة — مع تنسيق بالونات بألوانك وطاولة حلويات وهدايا منسّقة ولوحات باسمك. وفي حفلات تحديد الجنس نخطّط لحظة الكشف معك مسبقًا عشان تصير بالضبط مثل ما تخيّلتيها. الفريق يجهّز قبل وصول ضيوفك ويرتّب كل شيء بعدها.",
+        "description": "تنسيق بيبي شاور وحفلات تحديد جنس المولود في دبي: بالونات وستاندات بالون فخمة وطاولات حلويات من 1,650 درهم، نجهّزها قبل وصول الضيوف.",
+        "intro": "إيفنتانا تنسّق حفلات البيبي شاور وتحديد جنس المولود في البيوت والقاعات في الإمارات. التجهيز يُبنى حول ستاند بالون رئيسي فخم مخصص — 1,650 درهم للستاند الرئيسي، 2,200 للعملاقة — مع تنسيق بالونات بألوانك وطاولة حلويات وهدايا منسّقة ولوحات باسمك. وفي حفلات تحديد الجنس نخطّط لحظة الكشف معك مسبقًا عشان تصير بالضبط مثل ما تخيّلتيها. الفريق يجهّز قبل وصول ضيوفك ويرتّب كل شيء بعدها.",
         "faq": [
-          { "q": "كم تكلفة تجهيز بيبي شاور في دبي؟", "a": "التجهيزات تبدأ من 1,500 درهم لستاند بالون صغير منسّق مع ديكور بالونات، 1,650 درهم للمتوسطة و2,200 درهم للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. وتقدرين تضيفين محطات أكل ونافورة شوكولاتة (1,500 درهم) وغيرها." },
+          { "q": "كم تكلفة تجهيز بيبي شاور في دبي؟", "a": "التجهيزات تبدأ من 1,650 درهم لستاند بالون رئيسي منسّق مع ديكور بالونات، و2,200 درهم للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. وتقدرين تضيفين محطات أكل ونافورة شوكولاتة (1,500 درهم) وغيرها." },
           { "q": "تسوّون حفلات تحديد جنس المولود؟", "a": "نعم. تحديد جنس المولود من أنواع المناسبات اللي تجهّزها إيفنتانا، ولحظة الكشف نخطّطها معك مسبقًا — التجهيز والألوان وطريقة الكشف." },
           { "q": "تقدرون تجهّزون في مطعم أو قاعة بدل البيت؟", "a": "نعم. إيفنتانا تجهّز في البيوت والفلل والحدائق والمجالس والقاعات المحجوزة. تأكدي من القاعة أنها تسمح بتنسيق خارجي وأعطينا وقت الدخول." },
           { "q": "متى لازم أحجز البيبي شاور؟", "a": "بأبكر وقت بعد ما يتحدد تاريخك. تواريخ نهاية الأسبوع تنحجز أول. تقدرين تتأكدين من التاريخ وتشوفين السعر الكامل أونلاين قبل الدفع." },
@@ -291,7 +290,7 @@
       "slug": "graduation",
       "celebrationType": "graduation",
       "priority": "0.8",
-      "priceFromAed": 1500,
+      "priceFromAed": 1650,
       "en": {
         "headline": "Graduation Party Setup in Dubai",
         "subhead": "Celebrate the result at home — styled decor, a photo moment, and everything set up before the family arrives.",
@@ -305,10 +304,10 @@
         ],
         "cta": "Plan the celebration",
         "title": "Graduation Party Setup Dubai | Eventana",
-        "description": "Graduation party styling in Dubai: balloons in your colours, a photo backdrop and dessert table from AED 1,500, set up at home before the family arrives.",
-        "intro": "Eventana sets up graduation celebrations at home and at venues across the UAE — for school leavers, university graduates and adult graduations. The setup is built around a custom backdrop in the school or university colours, from AED 1,500, with a photo corner, congratulations signage carrying the graduate's name, and a styled dessert table. Food stations and entertainment can be added. The team installs before the family arrives and takes everything down afterwards.",
+        "description": "Graduation party styling in Dubai: balloons in your colours, a photo backdrop and dessert table from AED 1,650, set up at home before the family arrives.",
+        "intro": "Eventana sets up graduation celebrations at home and at venues across the UAE — for school leavers, university graduates and adult graduations. The setup is built around a custom backdrop in the school or university colours, from AED 1,650, with a photo corner, congratulations signage carrying the graduate's name, and a styled dessert table. Food stations and entertainment can be added. The team installs before the family arrives and takes everything down afterwards.",
         "faq": [
-          { "q": "How much does a graduation party setup cost?", "a": "From AED 1,500 for a small styled backdrop, AED 1,650 medium and AED 2,200 for a giant backdrop, plus delivery from AED 280 in Dubai. Food stations start at AED 780 and can be added to the setup." },
+          { "q": "How much does a graduation party setup cost?", "a": "From AED 1,650 for a styled main backdrop and AED 2,200 for a giant backdrop, plus delivery from AED 280 in Dubai. Food stations start at AED 780 and can be added to the setup." },
           { "q": "Can the decor match my university colours?", "a": "Yes. The backdrop and balloon work are built in the colours you give us, and the signage carries the graduate's name." },
           { "q": "Do you cater graduation parties?", "a": "Eventana provides food stations rather than catered meals — popcorn (AED 780), cotton candy (AED 780), slush (AED 950), ice cream (AED 1,200), hot dog (AED 900), pancake (AED 1,600), burger sliders (AED 2,200), nachos (AED 1,500) and a chocolate fountain (AED 1,500). Each is operated by Eventana staff." },
           { "q": "Is this only for children?", "a": "No. Graduation setups are done for school, university and adult graduations, and Eventana also has a separate Adult Birthday celebration type for grown-up parties." },
@@ -328,10 +327,10 @@
         ],
         "cta": "جهّزي الاحتفال",
         "title": "تجهيز حفلات التخرّج في دبي | إيفنتانا",
-        "description": "تنسيق حفلات التخرّج في دبي: بالونات بألوانك، ستاند بالون للتصوير وطاولة حلويات من 1,500 درهم، نجهّزها قبل وصول الأهل.",
-        "intro": "إيفنتانا تجهّز احتفالات التخرّج في البيوت والقاعات في الإمارات — لخريجي المدارس والجامعات وللكبار. التجهيز يُبنى حول ستاند بالون رئيسي فخم مخصص بألوان المدرسة أو الجامعة، من 1,500 درهم، مع ركن تصوير ولوحة تهنئة تحمل اسم الخريج وطاولة حلويات منسّقة. وتقدرين تضيفين محطات أكل وفقرات ترفيه. الفريق يركّب قبل وصول الأهل ويفكّ كل شيء بعدها.",
+        "description": "تنسيق حفلات التخرّج في دبي: بالونات بألوانك، ستاند بالون للتصوير وطاولة حلويات من 1,650 درهم، نجهّزها قبل وصول الأهل.",
+        "intro": "إيفنتانا تجهّز احتفالات التخرّج في البيوت والقاعات في الإمارات — لخريجي المدارس والجامعات وللكبار. التجهيز يُبنى حول ستاند بالون رئيسي فخم مخصص بألوان المدرسة أو الجامعة، من 1,650 درهم، مع ركن تصوير ولوحة تهنئة تحمل اسم الخريج وطاولة حلويات منسّقة. وتقدرين تضيفين محطات أكل وفقرات ترفيه. الفريق يركّب قبل وصول الأهل ويفكّ كل شيء بعدها.",
         "faq": [
-          { "q": "كم تكلفة تجهيز حفلة تخرّج؟", "a": "من 1,500 درهم لستاند بالون صغير منسّق، 1,650 للمتوسطة و2,200 للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. ومحطات الأكل تبدأ من 780 درهم وتقدرين تضيفينها." },
+          { "q": "كم تكلفة تجهيز حفلة تخرّج؟", "a": "من 1,650 درهم لستاند بالون رئيسي منسّق، و2,200 للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. ومحطات الأكل تبدأ من 780 درهم وتقدرين تضيفينها." },
           { "q": "يقدر الديكور يكون بألوان جامعتي؟", "a": "نعم. ستاند البالون الرئيسي الفخم وشغل البالونات يُنفّذان بالألوان اللي تعطينا إياها، واللوحة تحمل اسم الخريج." },
           { "q": "توفّرون ضيافة لحفلات التخرّج؟", "a": "إيفنتانا توفّر محطات أكل وليس وجبات ضيافة كاملة — بوبكورن (780 درهم)، غزل بنات (780)، سلاش (950)، آيس كريم (1,200)، هوت دوق (900)، بان كيك (1,600)، برجر سلايدر (2,200)، ناتشوز (1,500)، ونافورة شوكولاتة (1,500). وكل محطة يشغّلها فريق إيفنتانا." },
           { "q": "هذا للأطفال بس؟", "a": "لا. تجهيزات التخرّج تُنفّذ لخريجي المدارس والجامعات وللكبار، وعند إيفنتانا كذلك نوع مناسبة مستقل لأعياد ميلاد الكبار." },
@@ -344,7 +343,7 @@
       "image": "https://res.cloudinary.com/ndggkvdu/image/upload/v1787152448/eventana/themes/lahwo4bmdiem72jmfnw6.jpg",
       "celebrationType": "bride",
       "priority": "0.8",
-      "priceFromAed": 1500,
+      "priceFromAed": 1650,
       "en": {
         "headline": "Bride to Be & Bridal Shower Setups in Dubai",
         "subhead": "A styled bridal celebration at home or at your venue — decor, backdrop and dessert table, installed before your guests arrive.",
@@ -358,10 +357,10 @@
         ],
         "cta": "Plan my bridal shower",
         "title": "Bride to Be & Bridal Shower Setup Dubai | Eventana",
-        "description": "Bride to be and bridal shower styling in Dubai: custom backdrop, balloon decor and dessert table from AED 1,500, set up at your home or venue.",
-        "intro": "Eventana styles bride-to-be celebrations and bridal showers at homes and venues across the UAE. Setups start from AED 1,500 for a small custom backdrop, AED 1,650 medium and AED 2,200 giant, built in the palette you choose, with balloon styling, signage carrying the bride's name and a styled dessert and gift table. Food stations, a chocolate fountain and giveaways for the guests can be added. Everything is installed before your guests arrive and taken down afterwards.",
+        "description": "Bride to be and bridal shower styling in Dubai: custom backdrop, balloon decor and dessert table from AED 1,650, set up at your home or venue.",
+        "intro": "Eventana styles bride-to-be celebrations and bridal showers at homes and venues across the UAE. Setups start from AED 1,650 for a custom main backdrop and AED 2,200 for a giant one, built in the palette you choose, with balloon styling, signage carrying the bride's name and a styled dessert and gift table. Food stations, a chocolate fountain and giveaways for the guests can be added. Everything is installed before your guests arrive and taken down afterwards.",
         "faq": [
-          { "q": "How much does a bridal shower setup cost in Dubai?", "a": "From AED 1,500 for a small styled backdrop, AED 1,650 medium and AED 2,200 giant, plus delivery from AED 280 in Dubai. Extras such as a chocolate fountain (AED 1,500) or a pancake station (AED 1,600) are priced separately." },
+          { "q": "How much does a bridal shower setup cost in Dubai?", "a": "From AED 1,650 for a styled main backdrop and AED 2,200 for a giant one, plus delivery from AED 280 in Dubai. Extras such as a chocolate fountain (AED 1,500) or a pancake station (AED 1,600) are priced separately." },
           { "q": "Can the setup be done in a hotel or a venue?", "a": "Yes. Eventana sets up at homes, villas, majlis and booked venues. Check that the venue permits outside styling and share the access time with us." },
           { "q": "Do you provide giveaways for the guests?", "a": "Yes — personalised keepsakes for guests are one of the catalogue categories and can be added to the setup." },
           { "q": "Can I choose the colours and the theme?", "a": "Yes. The backdrop and decor are built in your palette, and the signage carries the bride's name." },
@@ -381,10 +380,10 @@
         ],
         "cta": "جهّزي حفلة العروس",
         "title": "تجهيز حفلات العروس وبرايدل شاور في دبي | إيفنتانا",
-        "description": "تنسيق حفلات العروس والبرايدل شاور في دبي: ستاند بالون رئيسي فخم مخصص وديكور بالونات وطاولة حلويات من 1,500 درهم، نجهّزها في بيتك أو موقعك.",
-        "intro": "إيفنتانا تنسّق حفلات العروس والبرايدل شاور في البيوت والقاعات في الإمارات. التجهيزات تبدأ من 1,500 درهم لستاند بالون رئيسي فخم مخصص صغيرة، 1,650 للمتوسطة و2,200 للعملاقة، تُبنى باللوحة اللونية اللي تختارينها، مع تنسيق بالونات ولوحة تحمل اسم العروس وطاولة حلويات وهدايا منسّقة. وتقدرين تضيفين محطات أكل ونافورة شوكولاتة وتوزيعات للضيوف. كل شيء يُركّب قبل وصول ضيوفك ويُفكّ بعدها.",
+        "description": "تنسيق حفلات العروس والبرايدل شاور في دبي: ستاند بالون رئيسي فخم مخصص وديكور بالونات وطاولة حلويات من 1,650 درهم، نجهّزها في بيتك أو موقعك.",
+        "intro": "إيفنتانا تنسّق حفلات العروس والبرايدل شاور في البيوت والقاعات في الإمارات. التجهيزات تبدأ من 1,650 درهم لستاند بالون رئيسي فخم مخصص، و2,200 للعملاقة، تُبنى باللوحة اللونية اللي تختارينها، مع تنسيق بالونات ولوحة تحمل اسم العروس وطاولة حلويات وهدايا منسّقة. وتقدرين تضيفين محطات أكل ونافورة شوكولاتة وتوزيعات للضيوف. كل شيء يُركّب قبل وصول ضيوفك ويُفكّ بعدها.",
         "faq": [
-          { "q": "كم تكلفة تجهيز برايدل شاور في دبي؟", "a": "من 1,500 درهم لستاند بالون صغير منسّق، 1,650 للمتوسطة و2,200 للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. والإضافات مثل نافورة الشوكولاتة (1,500 درهم) أو محطة البان كيك (1,600 درهم) تُحسب منفصلة." },
+          { "q": "كم تكلفة تجهيز برايدل شاور في دبي؟", "a": "من 1,650 درهم لستاند بالون رئيسي منسّق، و2,200 للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. والإضافات مثل نافورة الشوكولاتة (1,500 درهم) أو محطة البان كيك (1,600 درهم) تُحسب منفصلة." },
           { "q": "يقدر التجهيز يكون في فندق أو قاعة؟", "a": "نعم. إيفنتانا تجهّز في البيوت والفلل والمجالس والقاعات المحجوزة. تأكدي أن المكان يسمح بتنسيق خارجي وشاركينا وقت الدخول." },
           { "q": "توفّرون توزيعات للضيوف؟", "a": "نعم — التوزيعات والهدايا التذكارية المخصصة من فئات الكتالوج وتقدرين تضيفينها للتجهيز." },
           { "q": "أقدر أختار الألوان والثيم؟", "a": "نعم. ستاند البالون الرئيسي الفخم والديكور يُنفّذان بلوحتك اللونية، واللوحة تحمل اسم العروس." },
@@ -449,7 +448,7 @@
       "image": "https://res.cloudinary.com/ndggkvdu/image/upload/v1787157781/eventana/themes/cggonmvalujnna1jytec.jpg",
       "celebrationType": "adult",
       "priority": "0.7",
-      "priceFromAed": 1500,
+      "priceFromAed": 1650,
       "en": {
         "headline": "Adult Birthday Party Setup in Dubai",
         "subhead": "A grown-up celebration styled at home or at your venue — backdrop, decor and dessert table, set up before your guests arrive.",
@@ -463,11 +462,11 @@
         ],
         "cta": "Plan my celebration",
         "title": "Adult Birthday Party Setup Dubai | Eventana",
-        "description": "Adult birthday party styling in Dubai: custom backdrop, elegant balloon decor and dessert table from AED 1,500, set up at your home or venue.",
-        "intro": "Eventana styles grown-up birthday celebrations at homes and venues across the UAE. Setups start from AED 1,500 for a small custom backdrop, AED 1,650 medium and AED 2,200 giant, built in the palette you choose, with balloon styling and a styled dessert and gift table. Food stations operated by Eventana staff can be added — a chocolate fountain at AED 1,500, hot chocolate at AED 1,500, nachos at AED 1,500 or burger sliders at AED 2,200. Everything is installed before your guests arrive and taken down afterwards.",
+        "description": "Adult birthday party styling in Dubai: custom backdrop, elegant balloon decor and dessert table from AED 1,650, set up at your home or venue.",
+        "intro": "Eventana styles grown-up birthday celebrations at homes and venues across the UAE. Setups start from AED 1,650 for a custom main backdrop and AED 2,200 for a giant one, built in the palette you choose, with balloon styling and a styled dessert and gift table. Food stations operated by Eventana staff can be added — a chocolate fountain at AED 1,500, hot chocolate at AED 1,500, nachos at AED 1,500 or burger sliders at AED 2,200. Everything is installed before your guests arrive and taken down afterwards.",
         "faq": [
           { "q": "Do you do birthday setups for adults, not just children?", "a": "Yes. Adult Birthday is one of Eventana's celebration types, styled for grown-up parties rather than children's themes." },
-          { "q": "How much does an adult birthday setup cost?", "a": "From AED 1,500 for a small styled backdrop, AED 1,650 medium and AED 2,200 giant, plus delivery from AED 280 in Dubai. Food stations and extras are priced separately." },
+          { "q": "How much does an adult birthday setup cost?", "a": "From AED 1,650 for a styled main backdrop and AED 2,200 for a giant one, plus delivery from AED 280 in Dubai. Food stations and extras are priced separately." },
           { "q": "Can you set up at a restaurant or a rented venue?", "a": "Yes — homes, villas, gardens, majlis and booked venues. Confirm the venue allows outside styling and give us the access time." },
           { "q": "What food stations suit an adult party?", "a": "A chocolate fountain (AED 1,500), hot chocolate (AED 1,500), nachos (AED 1,500), burger sliders (AED 2,200) or a pancake station (AED 1,600). Each is run by Eventana staff for 4 hours and serves up to 40 guests." },
           { "q": "Which emirates do you cover?", "a": "Dubai, Sharjah, Ajman, Abu Dhabi, Al Ain, Umm Al Quwain, Ras Al Khaimah and Fujairah." }
@@ -486,11 +485,11 @@
         ],
         "cta": "جهّزي احتفالك",
         "title": "تجهيز أعياد ميلاد الكبار في دبي | إيفنتانا",
-        "description": "تنسيق أعياد ميلاد الكبار في دبي: ستاند بالون رئيسي فخم مخصص وديكور بالونات أنيق وطاولة حلويات من 1,500 درهم، نجهّزها في بيتك أو موقعك.",
-        "intro": "إيفنتانا تنسّق احتفالات أعياد ميلاد الكبار في البيوت والقاعات في الإمارات. التجهيزات تبدأ من 1,500 درهم لستاند بالون رئيسي فخم مخصص صغيرة، 1,650 للمتوسطة و2,200 للعملاقة، تُبنى باللوحة اللونية اللي تختارينها، مع تنسيق بالونات وطاولة حلويات وهدايا منسّقة. وتقدرين تضيفين محطات أكل يشغّلها فريق إيفنتانا — نافورة شوكولاتة بـ1,500 درهم، شوكولاتة ساخنة 1,500، ناتشوز 1,500، أو برجر سلايدر 2,200. كل شيء يُركّب قبل وصول ضيوفك ويُفكّ بعدها.",
+        "description": "تنسيق أعياد ميلاد الكبار في دبي: ستاند بالون رئيسي فخم مخصص وديكور بالونات أنيق وطاولة حلويات من 1,650 درهم، نجهّزها في بيتك أو موقعك.",
+        "intro": "إيفنتانا تنسّق احتفالات أعياد ميلاد الكبار في البيوت والقاعات في الإمارات. التجهيزات تبدأ من 1,650 درهم لستاند بالون رئيسي فخم مخصص، و2,200 للعملاقة، تُبنى باللوحة اللونية اللي تختارينها، مع تنسيق بالونات وطاولة حلويات وهدايا منسّقة. وتقدرين تضيفين محطات أكل يشغّلها فريق إيفنتانا — نافورة شوكولاتة بـ1,500 درهم، شوكولاتة ساخنة 1,500، ناتشوز 1,500، أو برجر سلايدر 2,200. كل شيء يُركّب قبل وصول ضيوفك ويُفكّ بعدها.",
         "faq": [
           { "q": "تسوّون تجهيزات أعياد ميلاد للكبار مو بس للأطفال؟", "a": "نعم. أعياد ميلاد الكبار نوع مناسبة مستقل عند إيفنتانا، ويُنسّق بأسلوب يناسب الكبار لا بثيمات الأطفال." },
-          { "q": "كم تكلفة تجهيز عيد ميلاد للكبار؟", "a": "من 1,500 درهم لستاند بالون صغير منسّق، 1,650 للمتوسطة و2,200 للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. ومحطات الأكل والإضافات تُسعّر منفصلة." },
+          { "q": "كم تكلفة تجهيز عيد ميلاد للكبار؟", "a": "من 1,650 درهم لستاند بالون رئيسي منسّق، و2,200 للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. ومحطات الأكل والإضافات تُسعّر منفصلة." },
           { "q": "تقدرون تجهّزون في مطعم أو قاعة مستأجرة؟", "a": "نعم — بيوت وفلل وحدائق ومجالس وقاعات محجوزة. تأكدي أن المكان يسمح بتنسيق خارجي وأعطينا وقت الدخول." },
           { "q": "أي محطات أكل تناسب حفلة كبار؟", "a": "نافورة شوكولاتة (1,500 درهم)، شوكولاتة ساخنة (1,500)، ناتشوز (1,500)، برجر سلايدر (2,200)، أو محطة بان كيك (1,600). وكل واحدة يشغّلها فريق إيفنتانا 4 ساعات وتخدم حتى 40 ضيف." },
           { "q": "أي إمارات تغطون؟", "a": "دبي، الشارقة، عجمان، أبوظبي، العين، أم القيوين، رأس الخيمة، والفجيرة." }
@@ -519,11 +518,11 @@
         "cta": "Plan my event",
         "title": "Kids Party Organizers in Dubai — Birthdays & Events | Eventana",
         "description": "Kids party organizers in Dubai for birthdays, baby showers, graduations and corporate events. Packages from AED 2,199, delivery across Dubai AED 280. Book and pay online.",
-        "intro": "Eventana Events is a party and event organiser based in Al Barsha 2, Dubai. We plan and set up kids birthdays, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays, corporate family days and school events at homes, villas, gardens, majlis and venues across Dubai. Full party packages run 4 hours for up to 40 children and start at AED 2,199; decor-only setups start at AED 1,500. Delivery within Dubai is AED 280. Book, see the total price and pay online.",
+        "intro": "Eventana Events is a party and event organiser based in Al Barsha 2, Dubai. We plan and set up kids birthdays, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays, corporate family days and school events at homes, villas, gardens, majlis and venues across Dubai. Full party packages run 4 hours for up to 40 children and start at AED 2,199; decor-only setups start at AED 1,650. Delivery within Dubai is AED 280. Book, see the total price and pay online.",
         "faq": [
           { "q": "Where in Dubai do you operate?", "a": "Eventana Events is based in Al Barsha 2, Dubai, and sets up across the whole emirate — homes, villas, gardens, majlis, nurseries, schools and venues. Delivery within Dubai is AED 280." },
           { "q": "What kinds of events do you organise in Dubai?", "a": "Kids birthdays, baby showers, gender reveals, graduations, bride-to-be and bridal showers, adult birthdays, corporate family days, staff celebrations and school and nursery events." },
-          { "q": "How much does a party in Dubai cost?", "a": "Full packages start at AED 2,199 (Movie Night) and go to AED 5,999 (Golden Birthday and Spa Party), each covering 4 hours. Decor-only setups start at AED 1,500. Delivery in Dubai is AED 280." },
+          { "q": "How much does a party in Dubai cost?", "a": "Full packages start at AED 2,199 (Movie Night) and go to AED 5,999 (Golden Birthday and Spa Party), each covering 4 hours. Decor-only setups start at AED 1,650. Delivery in Dubai is AED 280." },
           { "q": "How do I book?", "a": "Choose your celebration type and theme on eventanauae.com, add the packages and extras you want, check your date, see the total and pay online. Confirmation is immediate. You can also call or WhatsApp 056 450 0777." },
           { "q": "What are your working hours?", "a": "Eventana is open every day from 10:00 to 22:00." }
         ]
@@ -542,11 +541,11 @@
         "cta": "جهّزي مناسبتك",
         "title": "منظمين حفلات أطفال في دبي — أعياد ميلاد ومناسبات | إيفنتانا",
         "description": "تنظيم حفلات أطفال في دبي لأعياد الميلاد والبيبي شاور والتخرّج وفعاليات الشركات. الباقات من 2,199 درهم، والتوصيل داخل دبي 280 درهم. احجزي وادفعي أونلاين.",
-        "intro": "إيفنتانا إيفنتس شركة تنظيم حفلات ومناسبات مقرّها البرشاء الثانية في دبي. نخطّط ونجهّز أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار والأيام العائلية للشركات وفعاليات المدارس، في البيوت والفلل والحدائق والمجالس والقاعات بكل دبي. باقات الحفلات الكاملة مدّتها 4 ساعات وتغطي حتى 40 طفل وتبدأ من 2,199 درهم؛ وتجهيزات الديكور فقط تبدأ من 1,500 درهم. التوصيل داخل دبي 280 درهم. احجزي وشوفي السعر الإجمالي وادفعي أونلاين.",
+        "intro": "إيفنتانا إيفنتس شركة تنظيم حفلات ومناسبات مقرّها البرشاء الثانية في دبي. نخطّط ونجهّز أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار والأيام العائلية للشركات وفعاليات المدارس، في البيوت والفلل والحدائق والمجالس والقاعات بكل دبي. باقات الحفلات الكاملة مدّتها 4 ساعات وتغطي حتى 40 طفل وتبدأ من 2,199 درهم؛ وتجهيزات الديكور فقط تبدأ من 1,650 درهم. التوصيل داخل دبي 280 درهم. احجزي وشوفي السعر الإجمالي وادفعي أونلاين.",
         "faq": [
           { "q": "وين تشتغلون في دبي؟", "a": "إيفنتانا إيفنتس مقرّها البرشاء الثانية في دبي، وتجهّز في كل الإمارة — بيوت وفلل وحدائق ومجالس وحضانات ومدارس وقاعات. التوصيل داخل دبي 280 درهم." },
           { "q": "أي مناسبات تنظّمون في دبي؟", "a": "أعياد ميلاد الأطفال، بيبي شاور، تحديد جنس المولود، حفلات التخرّج، حفلات العروس والبرايدل شاور، أعياد ميلاد الكبار، الأيام العائلية للشركات، فعاليات الموظفين، ومناسبات المدارس والحضانات." },
-          { "q": "كم تكلفة حفلة في دبي؟", "a": "الباقات الكاملة تبدأ من 2,199 درهم (ليلة سينما) وتصل إلى 5,999 درهم (الباقة الذهبية وحفلة السبا)، وكل واحدة 4 ساعات. وتجهيزات الديكور فقط تبدأ من 1,500 درهم. والتوصيل داخل دبي 280 درهم." },
+          { "q": "كم تكلفة حفلة في دبي؟", "a": "الباقات الكاملة تبدأ من 2,199 درهم (ليلة سينما) وتصل إلى 5,999 درهم (الباقة الذهبية وحفلة السبا)، وكل واحدة 4 ساعات. وتجهيزات الديكور فقط تبدأ من 1,650 درهم. والتوصيل داخل دبي 280 درهم." },
           { "q": "كيف أحجز؟", "a": "اختاري نوع المناسبة والثيم على eventanauae.com، أضيفي الباقات والإضافات اللي تبينها، تأكدي من تاريخك، شوفي الإجمالي وادفعي أونلاين. التأكيد فوري. وتقدرين كذلك تتصلين أو ترسلين واتساب على 056 450 0777." },
           { "q": "شنو ساعات العمل؟", "a": "إيفنتانا مفتوحة كل يوم من 10:00 صباحًا حتى 10:00 مساءً." }
         ]
@@ -573,10 +572,10 @@
         "cta": "Plan my event",
         "title": "Kids Party Organizers in Sharjah — Birthday Setups | Eventana",
         "description": "Kids party organizers serving Sharjah: birthday party setups, baby showers and celebrations at your home. Packages from AED 2,199, delivery to Sharjah AED 380.",
-        "intro": "Eventana Events sets up parties and celebrations across Sharjah — kids birthdays, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays and school events. The team travels from Dubai, installs everything before your guests arrive and takes it down afterwards. Full packages run 4 hours for up to 40 children from AED 2,199; decor-only setups start at AED 1,500. Delivery to Sharjah is AED 380.",
+        "intro": "Eventana Events sets up parties and celebrations across Sharjah — kids birthdays, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays and school events. The team travels from Dubai, installs everything before your guests arrive and takes it down afterwards. Full packages run 4 hours for up to 40 children from AED 2,199; decor-only setups start at AED 1,650. Delivery to Sharjah is AED 380.",
         "faq": [
           { "q": "Do you cover Sharjah?", "a": "Yes. Eventana delivers, sets up and collects across Sharjah for a delivery fee of AED 380." },
-          { "q": "How much is a birthday party in Sharjah?", "a": "Packages start at AED 2,199 and run to AED 5,999, each 4 hours for up to 40 children, plus the AED 380 Sharjah delivery fee. Decor-only setups start at AED 1,500." },
+          { "q": "How much is a birthday party in Sharjah?", "a": "Packages start at AED 2,199 and run to AED 5,999, each 4 hours for up to 40 children, plus the AED 380 Sharjah delivery fee. Decor-only setups start at AED 1,650." },
           { "q": "Do you set up at home in Sharjah?", "a": "Yes — homes, villas, gardens, majlis, nurseries, schools and venues." },
           { "q": "Can I add a bouncy castle in Sharjah?", "a": "Yes. A 4x4m bouncy castle is AED 1,100 and a bubbles house AED 1,500, delivered and installed with the rest of the setup." },
           { "q": "How do I book?", "a": "Book online at eventanauae.com — pick your celebration, theme and extras, check your date, see the total and pay. Or call and WhatsApp 056 450 0777." }
@@ -596,10 +595,10 @@
         "cta": "جهّزي مناسبتك",
         "title": "منظمين حفلات أطفال في الشارقة — تجهيز أعياد ميلاد | إيفنتانا",
         "description": "تنظيم حفلات أطفال في الشارقة: تجهيز أعياد ميلاد وبيبي شاور ومناسبات في بيتك. الباقات من 2,199 درهم، والتوصيل للشارقة 380 درهم.",
-        "intro": "إيفنتانا إيفنتس تجهّز الحفلات والمناسبات في كل الشارقة — أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار وفعاليات المدارس. الفريق يجي من دبي، يركّب كل شيء قبل وصول ضيوفك ويفكّه بعدها. الباقات الكاملة 4 ساعات وحتى 40 طفل من 2,199 درهم؛ وتجهيزات الديكور فقط من 1,500 درهم. التوصيل للشارقة 380 درهم.",
+        "intro": "إيفنتانا إيفنتس تجهّز الحفلات والمناسبات في كل الشارقة — أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار وفعاليات المدارس. الفريق يجي من دبي، يركّب كل شيء قبل وصول ضيوفك ويفكّه بعدها. الباقات الكاملة 4 ساعات وحتى 40 طفل من 2,199 درهم؛ وتجهيزات الديكور فقط من 1,650 درهم. التوصيل للشارقة 380 درهم.",
         "faq": [
           { "q": "تغطون الشارقة؟", "a": "نعم. إيفنتانا توصّل وتركّب وتستلم في كل الشارقة برسم توصيل 380 درهم." },
-          { "q": "كم تكلفة حفلة عيد ميلاد في الشارقة؟", "a": "الباقات تبدأ من 2,199 درهم وتصل إلى 5,999 درهم، وكل واحدة 4 ساعات وحتى 40 طفل، بالإضافة إلى 380 درهم توصيل الشارقة. وتجهيزات الديكور فقط تبدأ من 1,500 درهم." },
+          { "q": "كم تكلفة حفلة عيد ميلاد في الشارقة؟", "a": "الباقات تبدأ من 2,199 درهم وتصل إلى 5,999 درهم، وكل واحدة 4 ساعات وحتى 40 طفل، بالإضافة إلى 380 درهم توصيل الشارقة. وتجهيزات الديكور فقط تبدأ من 1,650 درهم." },
           { "q": "تجهّزون في البيت بالشارقة؟", "a": "نعم — بيوت وفلل وحدائق ومجالس وحضانات ومدارس وقاعات." },
           { "q": "أقدر أضيف قلعة نطاطة بالشارقة؟", "a": "نعم. القلعة النطاطة 4×4 م بـ1,100 درهم وبيت الفقاعات 1,500 درهم، تُوصّل وتُركّب مع باقي التجهيز." },
           { "q": "كيف أحجز؟", "a": "احجزي أونلاين من eventanauae.com — اختاري المناسبة والثيم والإضافات، تأكدي من تاريخك، شوفي الإجمالي وادفعي. أو اتصلي وراسلينا واتساب على 056 450 0777." }
@@ -627,10 +626,10 @@
         "cta": "Plan my event",
         "title": "Kids Party Organizers in Abu Dhabi — Birthday Setups | Eventana",
         "description": "Kids party organizers serving Abu Dhabi: birthday party setups, baby showers and celebrations at your home. Packages from AED 2,199, delivery to Abu Dhabi AED 450.",
-        "intro": "Eventana Events sets up parties and celebrations across Abu Dhabi — kids birthdays, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays, corporate family days and school events. The team delivers, installs before your guests arrive and clears everything afterwards. Full packages run 4 hours for up to 40 children from AED 2,199; decor-only setups start at AED 1,500. Delivery to Abu Dhabi is AED 450. Al Ain is also served at AED 530.",
+        "intro": "Eventana Events sets up parties and celebrations across Abu Dhabi — kids birthdays, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays, corporate family days and school events. The team delivers, installs before your guests arrive and clears everything afterwards. Full packages run 4 hours for up to 40 children from AED 2,199; decor-only setups start at AED 1,650. Delivery to Abu Dhabi is AED 450. Al Ain is also served at AED 530.",
         "faq": [
           { "q": "Do you cover Abu Dhabi?", "a": "Yes. Eventana delivers, sets up and collects across Abu Dhabi for a delivery fee of AED 450, and Al Ain for AED 530. The Al Gharbia region is not currently served." },
-          { "q": "How much is a birthday party in Abu Dhabi?", "a": "Packages start at AED 2,199 and run to AED 5,999, each 4 hours for up to 40 children, plus the AED 450 Abu Dhabi delivery fee. Decor-only setups start at AED 1,500." },
+          { "q": "How much is a birthday party in Abu Dhabi?", "a": "Packages start at AED 2,199 and run to AED 5,999, each 4 hours for up to 40 children, plus the AED 450 Abu Dhabi delivery fee. Decor-only setups start at AED 1,650." },
           { "q": "Do you set up at home in Abu Dhabi?", "a": "Yes — homes, villas, gardens, majlis, nurseries, schools and venues." },
           { "q": "Can you handle corporate events in Abu Dhabi?", "a": "Yes — family days, staff celebrations and school events, with decor, entertainment and food stations from one team, and invoicing arranged with your company." },
           { "q": "How do I book?", "a": "Book online at eventanauae.com, or call and WhatsApp 056 450 0777." }
@@ -650,10 +649,10 @@
         "cta": "جهّزي مناسبتك",
         "title": "منظمين حفلات أطفال في أبوظبي — تجهيز أعياد ميلاد | إيفنتانا",
         "description": "تنظيم حفلات أطفال في أبوظبي: تجهيز أعياد ميلاد وبيبي شاور ومناسبات في بيتك. الباقات من 2,199 درهم، والتوصيل لأبوظبي 450 درهم.",
-        "intro": "إيفنتانا إيفنتس تجهّز الحفلات والمناسبات في كل أبوظبي — أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار والأيام العائلية للشركات وفعاليات المدارس. الفريق يوصّل ويركّب قبل وصول ضيوفك ويرتّب كل شيء بعدها. الباقات الكاملة 4 ساعات وحتى 40 طفل من 2,199 درهم؛ وتجهيزات الديكور فقط من 1,500 درهم. التوصيل لأبوظبي 450 درهم، والعين كذلك مغطاة بـ530 درهم.",
+        "intro": "إيفنتانا إيفنتس تجهّز الحفلات والمناسبات في كل أبوظبي — أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار والأيام العائلية للشركات وفعاليات المدارس. الفريق يوصّل ويركّب قبل وصول ضيوفك ويرتّب كل شيء بعدها. الباقات الكاملة 4 ساعات وحتى 40 طفل من 2,199 درهم؛ وتجهيزات الديكور فقط من 1,650 درهم. التوصيل لأبوظبي 450 درهم، والعين كذلك مغطاة بـ530 درهم.",
         "faq": [
           { "q": "تغطون أبوظبي؟", "a": "نعم. إيفنتانا توصّل وتركّب وتستلم في كل أبوظبي برسم توصيل 450 درهم، والعين بـ530 درهم. ومنطقة الغربية غير مغطاة حاليًا." },
-          { "q": "كم تكلفة حفلة عيد ميلاد في أبوظبي؟", "a": "الباقات تبدأ من 2,199 درهم وتصل إلى 5,999 درهم، وكل واحدة 4 ساعات وحتى 40 طفل، بالإضافة إلى 450 درهم توصيل أبوظبي. وتجهيزات الديكور فقط تبدأ من 1,500 درهم." },
+          { "q": "كم تكلفة حفلة عيد ميلاد في أبوظبي؟", "a": "الباقات تبدأ من 2,199 درهم وتصل إلى 5,999 درهم، وكل واحدة 4 ساعات وحتى 40 طفل، بالإضافة إلى 450 درهم توصيل أبوظبي. وتجهيزات الديكور فقط تبدأ من 1,650 درهم." },
           { "q": "تجهّزون في البيت بأبوظبي؟", "a": "نعم — بيوت وفلل وحدائق ومجالس وحضانات ومدارس وقاعات." },
           { "q": "تقدرون تنظّمون فعاليات شركات في أبوظبي؟", "a": "نعم — أيام عائلية وفعاليات موظفين ومناسبات مدارس، بديكور وترفيه ومحطات أكل من فريق واحد، والفواتير تُرتّب مع شركتكم." },
           { "q": "كيف أحجز؟", "a": "احجزي أونلاين من eventanauae.com، أو اتصلي وراسلينا واتساب على 056 450 0777." }
@@ -681,10 +680,10 @@
         "cta": "Plan my event",
         "title": "Kids Party Organizers in Ajman — Birthday Setups | Eventana",
         "description": "Kids party organizers serving Ajman: birthday party setups, baby showers and celebrations at your home. Packages from AED 2,199, delivery to Ajman AED 380.",
-        "intro": "Eventana Events sets up parties and celebrations across Ajman — kids birthdays, baby showers, gender reveals, graduations, bride-to-be celebrations and adult birthdays. The team travels from Dubai, installs everything before your guests arrive and takes it down afterwards. Full packages run 4 hours for up to 40 children from AED 2,199; decor-only setups start at AED 1,500. Delivery to Ajman is AED 380, and Umm Al Quwain is served at AED 480.",
+        "intro": "Eventana Events sets up parties and celebrations across Ajman — kids birthdays, baby showers, gender reveals, graduations, bride-to-be celebrations and adult birthdays. The team travels from Dubai, installs everything before your guests arrive and takes it down afterwards. Full packages run 4 hours for up to 40 children from AED 2,199; decor-only setups start at AED 1,650. Delivery to Ajman is AED 380, and Umm Al Quwain is served at AED 480.",
         "faq": [
           { "q": "Do you cover Ajman?", "a": "Yes. Eventana delivers, sets up and collects across Ajman for a delivery fee of AED 380. Umm Al Quwain is AED 480 and Ras Al Khaimah AED 530." },
-          { "q": "How much is a birthday party in Ajman?", "a": "Packages start at AED 2,199 and run to AED 5,999, each 4 hours for up to 40 children, plus the AED 380 Ajman delivery fee. Decor-only setups start at AED 1,500." },
+          { "q": "How much is a birthday party in Ajman?", "a": "Packages start at AED 2,199 and run to AED 5,999, each 4 hours for up to 40 children, plus the AED 380 Ajman delivery fee. Decor-only setups start at AED 1,650." },
           { "q": "Do you set up at home in Ajman?", "a": "Yes — homes, villas, gardens, majlis, nurseries, schools and venues." },
           { "q": "Can I rent equipment only?", "a": "Yes. A 4x4m bouncy castle is AED 1,100, a popcorn or cotton candy station AED 780 each and a slush station AED 950, delivered and set up." },
           { "q": "How do I book?", "a": "Book online at eventanauae.com, or call and WhatsApp 056 450 0777." }
@@ -704,10 +703,10 @@
         "cta": "جهّزي مناسبتك",
         "title": "منظمين حفلات أطفال في عجمان — تجهيز أعياد ميلاد | إيفنتانا",
         "description": "تنظيم حفلات أطفال في عجمان: تجهيز أعياد ميلاد وبيبي شاور ومناسبات في بيتك. الباقات من 2,199 درهم، والتوصيل لعجمان 380 درهم.",
-        "intro": "إيفنتانا إيفنتس تجهّز الحفلات والمناسبات في كل عجمان — أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار. الفريق يجي من دبي، يركّب كل شيء قبل وصول ضيوفك ويفكّه بعدها. الباقات الكاملة 4 ساعات وحتى 40 طفل من 2,199 درهم؛ وتجهيزات الديكور فقط من 1,500 درهم. التوصيل لعجمان 380 درهم، وأم القيوين 480 درهم.",
+        "intro": "إيفنتانا إيفنتس تجهّز الحفلات والمناسبات في كل عجمان — أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار. الفريق يجي من دبي، يركّب كل شيء قبل وصول ضيوفك ويفكّه بعدها. الباقات الكاملة 4 ساعات وحتى 40 طفل من 2,199 درهم؛ وتجهيزات الديكور فقط من 1,650 درهم. التوصيل لعجمان 380 درهم، وأم القيوين 480 درهم.",
         "faq": [
           { "q": "تغطون عجمان؟", "a": "نعم. إيفنتانا توصّل وتركّب وتستلم في كل عجمان برسم توصيل 380 درهم. وأم القيوين 480 درهم ورأس الخيمة 530 درهم." },
-          { "q": "كم تكلفة حفلة عيد ميلاد في عجمان؟", "a": "الباقات تبدأ من 2,199 درهم وتصل إلى 5,999 درهم، وكل واحدة 4 ساعات وحتى 40 طفل، بالإضافة إلى 380 درهم توصيل عجمان. وتجهيزات الديكور فقط تبدأ من 1,500 درهم." },
+          { "q": "كم تكلفة حفلة عيد ميلاد في عجمان؟", "a": "الباقات تبدأ من 2,199 درهم وتصل إلى 5,999 درهم، وكل واحدة 4 ساعات وحتى 40 طفل، بالإضافة إلى 380 درهم توصيل عجمان. وتجهيزات الديكور فقط تبدأ من 1,650 درهم." },
           { "q": "تجهّزون في البيت بعجمان؟", "a": "نعم — بيوت وفلل وحدائق ومجالس وحضانات ومدارس وقاعات." },
           { "q": "أقدر أستأجر معدات بس؟", "a": "نعم. القلعة النطاطة 4×4 م بـ1,100 درهم، ومحطة البوبكورن أو غزل البنات 780 درهم لكل واحدة، ومحطة السلاش 950 درهم، مع التوصيل والتركيب." },
           { "q": "كيف أحجز؟", "a": "احجزي أونلاين من eventanauae.com، أو اتصلي وراسلينا واتساب على 056 450 0777." }
@@ -725,7 +724,7 @@
         "subhead": "The real numbers — packages, add-ons and delivery — so you can budget before you enquire.",
         "includes": [
           "Full party packages: AED 2,199 to AED 5,999",
-          "Decor-only setups: from AED 1,500",
+          "Decor-only setups: from AED 1,650",
           "Delivery: AED 280 Dubai, AED 380 Sharjah and Ajman",
           "Food stations: from AED 780 each",
           "Bouncy castle: AED 1,100",
@@ -733,12 +732,12 @@
         ],
         "cta": "Build my party and see the total",
         "title": "Kids Birthday Party Cost in Dubai 2026 | Eventana",
-        "description": "What a kids birthday party actually costs in Dubai: packages AED 2,199–5,999 for 4 hours and 40 children, decor from AED 1,500, delivery AED 280. Real prices, no enquiry needed.",
-        "intro": "Most party companies in Dubai make you enquire before they tell you a price. Here is Eventana's, in full. A complete party package runs 4 hours and covers up to 40 children, and costs between AED 2,199 and AED 5,999 depending on what is included. Decor-only setups — a styled backdrop with balloon work, no food stations or entertainers — start at AED 1,500. On top of the package there is one delivery fee that depends on the emirate, from AED 280 in Dubai to AED 660 in Fujairah. Everything else is optional and priced individually, so a party is as simple or as full as you want it. Note that some companies advertise from AED 299 or AED 499: those are decor-only prices for a backdrop, not a staffed four-hour party — worth checking what a quote actually covers before comparing.",
+        "description": "What a kids birthday party actually costs in Dubai: packages AED 2,199–5,999 for 4 hours and 40 children, decor from AED 1,650, delivery AED 280. Real prices, no enquiry needed.",
+        "intro": "Most party companies in Dubai make you enquire before they tell you a price. Here is Eventana's, in full. A complete party package runs 4 hours and covers up to 40 children, and costs between AED 2,199 and AED 5,999 depending on what is included. Decor-only setups — a styled backdrop with balloon work, no food stations or entertainers — start at AED 1,650. On top of the package there is one delivery fee that depends on the emirate, from AED 280 in Dubai to AED 660 in Fujairah. Everything else is optional and priced individually, so a party is as simple or as full as you want it. Note that some companies advertise from AED 299 or AED 499: those are decor-only prices for a backdrop, not a staffed four-hour party — worth checking what a quote actually covers before comparing.",
         "faq": [
           { "q": "What is the cheapest full party package?", "a": "Movie Night at AED 2,199. It runs 4 hours, covers up to 40 children and includes 5 items: an inflatable 3x4m movie screen, a projector and speaker, popcorn and hot chocolate for 40 children, and 10 bean bags with tables and lights." },
           { "q": "What do the six packages cost?", "a": "Movie Night AED 2,199, Bronze Birthday AED 3,599, Silver Birthday AED 4,799, Summer Party AED 4,999, Spa Party AED 5,999 (up to 15 girls) and Golden Birthday AED 5,999. All run 4 hours and, apart from Spa, cover up to 40 children." },
-          { "q": "How much is decoration on its own?", "a": "A small styled backdrop with balloon work is AED 1,500, a medium AED 1,650 and a giant backdrop AED 2,200. No package required." },
+          { "q": "How much is decoration on its own?", "a": "The main styled backdrop with balloon work is AED 1,650 and a giant backdrop AED 2,200. No package required." },
           { "q": "What does delivery cost?", "a": "Dubai AED 280, Sharjah and Ajman AED 380, Abu Dhabi AED 450, Umm Al Quwain AED 480, Al Ain and Ras Al Khaimah AED 530, Fujairah AED 660. One fee per booking, covering delivery, setup and collection." },
           { "q": "How much are the food stations?", "a": "Popcorn AED 780, cotton candy AED 780, ice cream AED 1,200, corn AED 1,200, slush AED 950, hot dog AED 900, pancake AED 1,600, burger sliders AED 2,200, hot chocolate AED 1,500, nachos AED 1,500, chocolate fountain AED 1,500. Each runs 4 hours for up to 40 guests and is operated by Eventana staff." },
           { "q": "How much do entertainers and inflatables add?", "a": "Face painting AED 950, balloon twisting AED 950, a costumed mascot AED 950, an acrobat clown AED 1,500. A 4x4m bouncy castle is AED 1,100, a bubbles house AED 1,500, the Amwaj slide AED 1,250 and a 12x6m slippery football pitch AED 1,100." },
@@ -755,7 +754,7 @@
         "subhead": "الأرقام الحقيقية — الباقات والإضافات والتوصيل — عشان تعرفين ميزانيتك قبل ما تسألين.",
         "includes": [
           "الباقات الكاملة: من 2,199 إلى 5,999 درهم",
-          "الديكور فقط: من 1,500 درهم",
+          "الديكور فقط: من 1,650 درهم",
           "التوصيل: 280 دبي · 380 الشارقة وعجمان",
           "محطات الأكل: من 780 درهم للوحدة",
           "القلعة النطاطة: 1,100 درهم",
@@ -763,12 +762,12 @@
         ],
         "cta": "جهّزي حفلتك وشوفي الإجمالي",
         "title": "كم تكلفة حفلة عيد ميلاد أطفال في دبي ٢٠٢٦ | إيفنتانا",
-        "description": "التكلفة الحقيقية لحفلة عيد ميلاد أطفال في دبي: الباقات 2,199–5,999 درهم لـ4 ساعات و40 طفل، الديكور من 1,500، التوصيل 280. أسعار واضحة بلا استفسار.",
-        "intro": "أغلب شركات الحفلات في دبي تطلب منك تستفسرين قبل ما تعرفين السعر. هذي أسعار إيفنتانا كاملة. الباقة الكاملة مدّتها 4 ساعات وتغطي حتى 40 طفل، وسعرها بين 2,199 و5,999 درهم حسب اللي تشمله. وتجهيزات الديكور فقط — ستاند بالون رئيسي فخم منسّق مع بالونات بلا محطات أكل ولا ترفيه — تبدأ من 1,500 درهم. ويضاف على الباقة رسم توصيل واحد حسب الإمارة، من 280 درهم في دبي إلى 660 في الفجيرة. وكل شيء غير ذلك اختياري ومُسعّر على حدة، فالحفلة تصير بسيطة أو كاملة على كيفك. ملاحظة: بعض الشركات تعلن «من 299 أو 499 درهم» — هذي أسعار ديكور فقط لستاند بالون رئيسي فخم، مو حفلة كاملة بأربع ساعات وطاقم تشغيل، فيستاهل تتأكدين وش يغطي العرض قبل المقارنة.",
+        "description": "التكلفة الحقيقية لحفلة عيد ميلاد أطفال في دبي: الباقات 2,199–5,999 درهم لـ4 ساعات و40 طفل، الديكور من 1,650، التوصيل 280. أسعار واضحة بلا استفسار.",
+        "intro": "أغلب شركات الحفلات في دبي تطلب منك تستفسرين قبل ما تعرفين السعر. هذي أسعار إيفنتانا كاملة. الباقة الكاملة مدّتها 4 ساعات وتغطي حتى 40 طفل، وسعرها بين 2,199 و5,999 درهم حسب اللي تشمله. وتجهيزات الديكور فقط — ستاند بالون رئيسي فخم منسّق مع بالونات بلا محطات أكل ولا ترفيه — تبدأ من 1,650 درهم. ويضاف على الباقة رسم توصيل واحد حسب الإمارة، من 280 درهم في دبي إلى 660 في الفجيرة. وكل شيء غير ذلك اختياري ومُسعّر على حدة، فالحفلة تصير بسيطة أو كاملة على كيفك. ملاحظة: بعض الشركات تعلن «من 299 أو 499 درهم» — هذي أسعار ديكور فقط لستاند بالون رئيسي فخم، مو حفلة كاملة بأربع ساعات وطاقم تشغيل، فيستاهل تتأكدين وش يغطي العرض قبل المقارنة.",
         "faq": [
           { "q": "شنو أرخص باقة كاملة؟", "a": "باقة ليلة السينما بـ2,199 درهم. مدّتها 4 ساعات وتغطي حتى 40 طفل وتشمل 5 عناصر: شاشة سينما نفخ 3×4 م، بروجكتر وسماعة، بوبكورن وهوت شوكليت لـ 40 طفل، و10 بين باقز مع طاولات وإضاءة." },
           { "q": "كم أسعار الباقات الست؟", "a": "ليلة السينما 2,199 درهم، البرونزية 3,599، الفضية 4,799، الحفلة الصيفية 4,999، حفلة السبا 5,999 (حتى 15 طفلة)، والذهبية 5,999. كلها 4 ساعات، وكلها حتى 40 طفل ما عدا السبا." },
-          { "q": "كم سعر الديكور لحاله؟", "a": "ستاند البالون الفخم الصغير المنسّقة مع شغل البالونات 1,500 درهم، المتوسطة 1,650، والعملاقة 2,200. بدون باقة." },
+          { "q": "كم سعر الديكور لحاله؟", "a": "ستاند البالون الرئيسي المنسّق مع شغل البالونات 1,650 درهم، والعملاقة 2,200. بدون باقة." },
           { "q": "كم رسم التوصيل؟", "a": "دبي 280 درهم، الشارقة وعجمان 380، أبوظبي 450، أم القيوين 480، العين ورأس الخيمة 530، الفجيرة 660. رسم واحد للحجز يشمل التوصيل والتركيب والاستلام." },
           { "q": "كم أسعار محطات الأكل؟", "a": "بوبكورن 780 درهم، غزل بنات 780، آيس كريم 1,200، ذرة 1,200، سلاش 950، هوت دوق 900، بان كيك 1,600، برجر سلايدر 2,200، شوكولاتة ساخنة 1,500، ناتشوز 1,500، نافورة شوكولاتة 1,500. كل محطة 4 ساعات وحتى 40 ضيف ويشغّلها فريق إيفنتانا." },
           { "q": "كم يزيد الترفيه والنطاطيات؟", "a": "رسم على الوجه 950 درهم، تشكيل بالونات 950، شخصية كرتونية 950، مهرج أكروبات 1,500. والقلعة النطاطة 4×4 م بـ1,100، بيت الفقاعات 1,500، زحليقة أمواج 1,250، والملعب الزلق 12×6 م بـ1,100." },
@@ -853,10 +852,10 @@
         "cta": "Plan my event",
         "title": "Party Organizer in Al Barsha, Dubai | Eventana Events",
         "description": "Eventana Events is based in Al Barsha 2 and sets up kids birthdays, baby showers and celebrations across Al Barsha and Dubai. Packages from AED 2,199.",
-        "intro": "Eventana Events is based on 9B Street in Al Barsha 2, so Al Barsha is our own neighbourhood — Al Barsha 1, 2 and 3, Al Barsha South and Barsha Heights included. We set up kids birthdays, baby showers, gender reveals, graduations, bride-to-be celebrations and adult birthdays at villas, apartments, gardens and majlis here, as well as at the nurseries and schools in the area. Full packages run 4 hours for up to 40 children from AED 2,199; decor-only setups start at AED 1,500. Delivery within Dubai is AED 280.",
+        "intro": "Eventana Events is based on 9B Street in Al Barsha 2, so Al Barsha is our own neighbourhood — Al Barsha 1, 2 and 3, Al Barsha South and Barsha Heights included. We set up kids birthdays, baby showers, gender reveals, graduations, bride-to-be celebrations and adult birthdays at villas, apartments, gardens and majlis here, as well as at the nurseries and schools in the area. Full packages run 4 hours for up to 40 children from AED 2,199; decor-only setups start at AED 1,650. Delivery within Dubai is AED 280.",
         "faq": [
           { "q": "Where in Al Barsha are you based?", "a": "9B Street, Al Barsha 2, Dubai. We cover Al Barsha 1, 2 and 3, Al Barsha South and Barsha Heights, and the rest of Dubai." },
-          { "q": "How much is a party in Al Barsha?", "a": "Packages from AED 2,199 to AED 5,999 for 4 hours and up to 40 children, plus AED 280 delivery within Dubai. Decor-only setups start at AED 1,500." },
+          { "q": "How much is a party in Al Barsha?", "a": "Packages from AED 2,199 to AED 5,999 for 4 hours and up to 40 children, plus AED 280 delivery within Dubai. Decor-only setups start at AED 1,650." },
           { "q": "Can you set up in an apartment?", "a": "Yes — apartments, villas, gardens, majlis and building party rooms. Tell us the access and lift arrangements when you book so the team plans the setup time around them." },
           { "q": "Do you cover nurseries and schools in Al Barsha?", "a": "Yes. School and nursery events are one of our regular setups, with decor, food stations and activity corners, and invoicing arranged with the school." },
           { "q": "How do I book?", "a": "Book online at eventanauae.com, or call and WhatsApp 056 450 0777. We are open every day from 10:00 to 22:00." }
@@ -876,10 +875,10 @@
         "cta": "جهّزي مناسبتك",
         "title": "تنظيم حفلات في البرشاء، دبي | إيفنتانا إيفنتس",
         "description": "إيفنتانا إيفنتس مقرّها البرشاء الثانية وتجهّز أعياد ميلاد الأطفال والبيبي شاور والمناسبات في البرشاء وكل دبي. الباقات من 2,199 درهم.",
-        "intro": "إيفنتانا إيفنتس مقرّها شارع 9B في البرشاء الثانية بدبي، فالبرشاء منطقتنا نفسها — البرشاء الأولى والثانية والثالثة وجنوب البرشاء ومرتفعات البرشاء. نجهّز أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار في الفلل والشقق والحدائق والمجالس هنا، وكذلك في حضانات ومدارس المنطقة. الباقات الكاملة 4 ساعات وحتى 40 طفل من 2,199 درهم؛ وتجهيزات الديكور فقط من 1,500 درهم. والتوصيل داخل دبي 280 درهم.",
+        "intro": "إيفنتانا إيفنتس مقرّها شارع 9B في البرشاء الثانية بدبي، فالبرشاء منطقتنا نفسها — البرشاء الأولى والثانية والثالثة وجنوب البرشاء ومرتفعات البرشاء. نجهّز أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار في الفلل والشقق والحدائق والمجالس هنا، وكذلك في حضانات ومدارس المنطقة. الباقات الكاملة 4 ساعات وحتى 40 طفل من 2,199 درهم؛ وتجهيزات الديكور فقط من 1,650 درهم. والتوصيل داخل دبي 280 درهم.",
         "faq": [
           { "q": "وين مقرّكم في البرشاء؟", "a": "شارع 9B، البرشاء الثانية، دبي. ونغطي البرشاء الأولى والثانية والثالثة وجنوب البرشاء ومرتفعات البرشاء وباقي دبي." },
-          { "q": "كم تكلفة حفلة في البرشاء؟", "a": "الباقات من 2,199 إلى 5,999 درهم لـ4 ساعات وحتى 40 طفل، بالإضافة إلى 280 درهم توصيل داخل دبي. وتجهيزات الديكور فقط من 1,500 درهم." },
+          { "q": "كم تكلفة حفلة في البرشاء؟", "a": "الباقات من 2,199 إلى 5,999 درهم لـ4 ساعات وحتى 40 طفل، بالإضافة إلى 280 درهم توصيل داخل دبي. وتجهيزات الديكور فقط من 1,650 درهم." },
           { "q": "تقدرون تجهّزون في شقة؟", "a": "نعم — شقق وفلل وحدائق ومجالس وقاعات المباني. عرّفينا على ترتيبات الدخول والمصعد وقت الحجز عشان الفريق يحسب وقت التركيب على أساسها." },
           { "q": "تغطون حضانات ومدارس البرشاء؟", "a": "نعم. مناسبات المدارس والحضانات من تجهيزاتنا المعتادة، بديكور ومحطات أكل وأركان أنشطة، والفواتير تُرتّب مع إدارة المدرسة." },
           { "q": "كيف أحجز؟", "a": "احجزي أونلاين من eventanauae.com، أو اتصلي وراسلينا واتساب على 056 450 0777. مفتوحون كل يوم من 10:00 صباحًا حتى 10:00 مساءً." }
@@ -1007,12 +1006,12 @@
           "cta": "Plan my JVC party",
           "title": "Party Organizer JVC Dubai — Kids Birthdays & Setup | Eventana",
           "description": "Party organizer for Jumeirah Village Circle: kids birthdays, baby showers and themed setups at your villa. Packages from AED 2,199, Dubai delivery AED 280.",
-          "intro": "Eventana sets up birthday parties and celebrations across Jumeirah Village Circle. JVC mixes villas and townhouses with apartment buildings, and which one you are in decides what fits. A villa or townhouse garden takes the full setup: the bouncy castle and the bubbles house are each 4x4 m, the Amwaj slide and the ball pool slide the same, so roughly a five-by-five metre clear patch of ground is what they need. In an apartment the party works just as well without them — the themed backdrop, balloon decor, food stations and entertainers are all indoor setups. A complete package runs 4 hours for up to 40 children and starts at AED 2,199; a styled backdrop on its own starts at AED 1,500. Delivery, installation before your guests arrive and full takedown afterwards are handled by the Eventana team for AED 280 anywhere in Dubai, JVC included. Book the date, theme and extras online and the total is shown before you pay.",
+          "intro": "Eventana sets up birthday parties and celebrations across Jumeirah Village Circle. JVC mixes villas and townhouses with apartment buildings, and which one you are in decides what fits. A villa or townhouse garden takes the full setup: the bouncy castle and the bubbles house are each 4x4 m, the Amwaj slide and the ball pool slide the same, so roughly a five-by-five metre clear patch of ground is what they need. In an apartment the party works just as well without them — the themed backdrop, balloon decor, food stations and entertainers are all indoor setups. A complete package runs 4 hours for up to 40 children and starts at AED 2,199; a styled backdrop on its own starts at AED 1,650. Delivery, installation before your guests arrive and full takedown afterwards are handled by the Eventana team for AED 280 anywhere in Dubai, JVC included. Book the date, theme and extras online and the total is shown before you pay.",
           "faq": [
             { "q": "Do you deliver to JVC?", "a": "Yes. JVC is inside the Dubai delivery zone, so the fee is AED 280 and it covers delivery, setup before your guests arrive, and taking everything away afterwards." },
             { "q": "Can I have a bouncy castle at a JVC townhouse?", "a": "If the garden has about 5 x 5 m of clear flat ground, yes — the bouncy castle and bubbles house are 4x4 m each. The team checks access when you book. Children must wear socks on the inflatables, and Eventana sells them at AED 12 a pair." },
             { "q": "What if I live in a JVC apartment?", "a": "The themed backdrop, balloon decor, food stations, entertainers and activity corners all work indoors. Inflatables and water play are the only parts that need a garden. Many JVC buildings also have a function room you can book, which gives you the space for more." },
-            { "q": "How much is a kids party in JVC?", "a": "Packages start at AED 2,199 for Movie Night and go to AED 5,999 for the Golden Birthday, each 4 hours for up to 40 children, plus AED 280 Dubai delivery. Decor-only setups start at AED 1,500." },
+            { "q": "How much is a kids party in JVC?", "a": "Packages start at AED 2,199 for Movie Night and go to AED 5,999 for the Golden Birthday, each 4 hours for up to 40 children, plus AED 280 Dubai delivery. Decor-only setups start at AED 1,650." },
             { "q": "How far ahead should I book?", "a": "At least 24 hours is required, and booking more than 72 hours ahead avoids the 25% urgent surcharge. Popular weekend dates go early, so a couple of weeks is comfortable." }
           ]
         },
@@ -1030,12 +1029,12 @@
           "cta": "جهّزي حفلتك في JVC",
           "title": "تنظيم حفلات JVC دبي — أعياد ميلاد وتجهيز كامل | إيفنتانا",
           "description": "تنظيم حفلات في قرية جميرا الدائرية: أعياد ميلاد أطفال وبيبي شاور وتجهيز بالثيم في فيلتك. الباقات من 2,199 درهم والتوصيل في دبي 280.",
-          "intro": "إيفنتانا تجهّز حفلات أعياد الميلاد والمناسبات في كل قرية جميرا الدائرية. الـJVC فيها فلل وتاون هاوس وعمارات سكنية، واللي أنتِ فيه هو اللي يحدّد وش يناسب. حديقة الفيلا أو التاون هاوس تستوعب التجهيز الكامل: القلعة النطاطة وبيت الفقاعات كل واحد 4×4 م، وكذلك زحليقة أمواج وزحليقة حوض الكرات — يعني تحتاجين تقريبًا خمسة في خمسة أمتار أرض فاضية ومستوية. وفي الشقة الحفلة تنجح بدونها تمامًا — ستاند البالون الرئيسي الفخم بالثيم وديكور البالونات ومحطات الأكل والترفيه كلها تجهيزات داخلية. الباقة الكاملة 4 ساعات وحتى 40 طفل وتبدأ من 2,199 درهم، وستاند البالون الرئيسي الفخم المنسّق لوحدها تبدأ من 1,500 درهم. والتوصيل والتركيب قبل وصول ضيوفك والفك بعد الحفلة كلها على فريق إيفنتانا بـ280 درهم في أي مكان في دبي، ومنها الـJVC. احجزي التاريخ والثيم والإضافات أونلاين ويطلع لك الإجمالي قبل الدفع.",
+          "intro": "إيفنتانا تجهّز حفلات أعياد الميلاد والمناسبات في كل قرية جميرا الدائرية. الـJVC فيها فلل وتاون هاوس وعمارات سكنية، واللي أنتِ فيه هو اللي يحدّد وش يناسب. حديقة الفيلا أو التاون هاوس تستوعب التجهيز الكامل: القلعة النطاطة وبيت الفقاعات كل واحد 4×4 م، وكذلك زحليقة أمواج وزحليقة حوض الكرات — يعني تحتاجين تقريبًا خمسة في خمسة أمتار أرض فاضية ومستوية. وفي الشقة الحفلة تنجح بدونها تمامًا — ستاند البالون الرئيسي الفخم بالثيم وديكور البالونات ومحطات الأكل والترفيه كلها تجهيزات داخلية. الباقة الكاملة 4 ساعات وحتى 40 طفل وتبدأ من 2,199 درهم، وستاند البالون الرئيسي الفخم المنسّق لوحدها تبدأ من 1,650 درهم. والتوصيل والتركيب قبل وصول ضيوفك والفك بعد الحفلة كلها على فريق إيفنتانا بـ280 درهم في أي مكان في دبي، ومنها الـJVC. احجزي التاريخ والثيم والإضافات أونلاين ويطلع لك الإجمالي قبل الدفع.",
           "faq": [
             { "q": "توصلون JVC؟", "a": "نعم. الـJVC داخل نطاق توصيل دبي، فالرسم 280 درهم ويشمل التوصيل والتركيب قبل وصول ضيوفك وفك كل شيء بعد الحفلة." },
             { "q": "أقدر أحط قلعة نطاطة في تاون هاوس بالـJVC؟", "a": "إذا كانت الحديقة فيها تقريبًا 5×5 م أرض فاضية ومستوية، نعم — القلعة النطاطة وبيت الفقاعات كل واحد 4×4 م. والفريق يتأكد من المدخل وقت الحجز. والأطفال لازم يلبسون جوارب على النطاطيات، وإيفنتانا توفّرها بـ12 درهم للزوج." },
             { "q": "وإذا كنت ساكنة في شقة بالـJVC؟", "a": "ستاند البالون الرئيسي الفخم بالثيم وديكور البالونات ومحطات الأكل والترفيه وأركان الأنشطة كلها تشتغل داخل الشقة. النطاطيات والألعاب المائية هي الوحيدة اللي تحتاج حديقة. وكثير من عمارات الـJVC فيها قاعة مناسبات تقدرين تحجزينها وتعطيك مساحة أوسع." },
-            { "q": "كم تكلفة حفلة أطفال في JVC؟", "a": "الباقات تبدأ من 2,199 درهم لليلة السينما وتوصل 5,999 للباقة الذهبية، كل وحدة 4 ساعات وحتى 40 طفل، مع 280 درهم توصيل دبي. وتجهيز الديكور فقط يبدأ من 1,500 درهم." },
+            { "q": "كم تكلفة حفلة أطفال في JVC؟", "a": "الباقات تبدأ من 2,199 درهم لليلة السينما وتوصل 5,999 للباقة الذهبية، كل وحدة 4 ساعات وحتى 40 طفل، مع 280 درهم توصيل دبي. وتجهيز الديكور فقط يبدأ من 1,650 درهم." },
             { "q": "كم لازم أحجز قبل الحفلة؟", "a": "24 ساعة على الأقل، والحجز قبل أكثر من 72 ساعة يتفادى رسم الاستعجال 25%. ومواعيد نهاية الأسبوع تنحجز بدري، فأسبوعين مريحة." }
           ]
         }
@@ -1046,7 +1045,7 @@
         "priority": "0.7",
         "areaName": "Dubai Marina",
         "deliveryFeeAed": 280,
-        "priceFromAed": 1500,
+        "priceFromAed": 1650,
         "image": "https://res.cloudinary.com/ndggkvdu/image/upload/v1787157781/eventana/themes/cggonmvalujnna1jytec.jpg",
         "en": {
           "headline": "Party Organizer in Dubai Marina",
@@ -1057,14 +1056,14 @@
             "Food stations operated by Eventana staff",
             "Entertainers, face painting and activity corners",
             "Delivery, setup and takedown across Dubai AED 280",
-            "Decor-only setups from AED 1,500"
+            "Decor-only setups from AED 1,650"
           ],
           "cta": "Plan my Marina party",
           "title": "Party Organizer Dubai Marina — Apartment Setups | Eventana",
-          "description": "Party organizer for Dubai Marina: birthdays and celebrations in apartments and building function rooms. Decor from AED 1,500, packages from AED 2,199.",
-          "intro": "Dubai Marina is a tower community, so a party here is an indoor job and Eventana plans it that way. The themed backdrop, balloon decor, food stations, entertainers and activity corners are all designed to be carried up in a service lift and installed inside an apartment or a building's function room. What does not travel well is the outdoor equipment: the bouncy castle, bubbles house and slides are 4x4 m each and need clear flat ground, so they suit a villa garden rather than a Marina flat. If your building has a function room or podium terrace you can book, that changes — tell us at booking and the setup is planned to the space. A styled backdrop with balloon work starts at AED 1,500 and a full 4-hour package at AED 2,199. Delivery, installation and takedown are AED 280 anywhere in Dubai. Most Marina towers want the building's approval and a service-lift slot booked in advance for a delivery this size, so it helps to arrange that with your building management once your date is confirmed.",
+          "description": "Party organizer for Dubai Marina: birthdays and celebrations in apartments and building function rooms. Decor from AED 1,650, packages from AED 2,199.",
+          "intro": "Dubai Marina is a tower community, so a party here is an indoor job and Eventana plans it that way. The themed backdrop, balloon decor, food stations, entertainers and activity corners are all designed to be carried up in a service lift and installed inside an apartment or a building's function room. What does not travel well is the outdoor equipment: the bouncy castle, bubbles house and slides are 4x4 m each and need clear flat ground, so they suit a villa garden rather than a Marina flat. If your building has a function room or podium terrace you can book, that changes — tell us at booking and the setup is planned to the space. A styled backdrop with balloon work starts at AED 1,650 and a full 4-hour package at AED 2,199. Delivery, installation and takedown are AED 280 anywhere in Dubai. Most Marina towers want the building's approval and a service-lift slot booked in advance for a delivery this size, so it helps to arrange that with your building management once your date is confirmed.",
           "faq": [
-            { "q": "Can you set up a party in a Marina apartment?", "a": "Yes. The backdrop, balloon decor, food stations, entertainers and activity corners are all indoor setups and the team installs and removes everything. A styled backdrop starts at AED 1,500 and a full 4-hour package at AED 2,199." },
+            { "q": "Can you set up a party in a Marina apartment?", "a": "Yes. The backdrop, balloon decor, food stations, entertainers and activity corners are all indoor setups and the team installs and removes everything. A styled backdrop starts at AED 1,650 and a full 4-hour package at AED 2,199." },
             { "q": "Can I have a bouncy castle in Dubai Marina?", "a": "Not inside an apartment — the bouncy castle and bubbles house are 4x4 m and need clear flat ground. If your building has a podium terrace or garden area you can book, it becomes possible; otherwise the indoor setup is the way to go and there is plenty in it." },
             { "q": "Do you need building permission?", "a": "Most Marina towers ask for approval and a booked service-lift slot for a delivery of this size. Arrange it with your building management once your date is set, and share any access notes when you book so the team plans around them." },
             { "q": "What does delivery to the Marina cost?", "a": "AED 280, the standard Dubai fee. It covers delivery, setting everything up before your guests arrive, and taking it all away afterwards." },
@@ -1080,14 +1079,14 @@
             "محطات أكل يشغّلها فريق إيفنتانا",
             "ترفيه ورسم على الوجه وأركان أنشطة",
             "التوصيل والتركيب والفك في دبي 280 درهم",
-            "تجهيز الديكور فقط من 1,500 درهم"
+            "تجهيز الديكور فقط من 1,650 درهم"
           ],
           "cta": "جهّزي حفلتك في المارينا",
           "title": "تنظيم حفلات دبي مارينا — تجهيز الشقق | إيفنتانا",
-          "description": "تنظيم حفلات في دبي مارينا: أعياد ميلاد ومناسبات في الشقق وقاعات المباني. الديكور من 1,500 درهم والباقات من 2,199.",
-          "intro": "دبي مارينا منطقة أبراج، فالحفلة فيها تجهيز داخلي وإيفنتانا تخطّط لها على هذا الأساس. ستاند البالون الرئيسي الفخم بالثيم وديكور البالونات ومحطات الأكل والترفيه وأركان الأنشطة كلها مصمّمة تنرفع في مصعد الخدمة وتتركّب داخل الشقة أو قاعة المناسبات في المبنى. واللي ما ينفع هو معدّات الخارج: القلعة النطاطة وبيت الفقاعات والزحاليق كل وحدة 4×4 م وتحتاج أرض فاضية ومستوية، فهي تناسب حديقة فيلا لا شقة في المارينا. وإذا كان مبناك فيه قاعة مناسبات أو تراس بوديوم تقدرين تحجزينه فالوضع يختلف — قوليلنا وقت الحجز ويُخطَّط التجهيز على المساحة. ستاند البالون الرئيسي الفخم المنسّق مع البالونات تبدأ من 1,500 درهم، والباقة الكاملة 4 ساعات من 2,199. والتوصيل والتركيب والفك 280 درهم في أي مكان في دبي. وأغلب أبراج المارينا تطلب موافقة الإدارة وحجز موعد لمصعد الخدمة لتوصيل بهذا الحجم، فيفيدك ترتّبينها مع إدارة المبنى بعد ما يتأكد تاريخك.",
+          "description": "تنظيم حفلات في دبي مارينا: أعياد ميلاد ومناسبات في الشقق وقاعات المباني. الديكور من 1,650 درهم والباقات من 2,199.",
+          "intro": "دبي مارينا منطقة أبراج، فالحفلة فيها تجهيز داخلي وإيفنتانا تخطّط لها على هذا الأساس. ستاند البالون الرئيسي الفخم بالثيم وديكور البالونات ومحطات الأكل والترفيه وأركان الأنشطة كلها مصمّمة تنرفع في مصعد الخدمة وتتركّب داخل الشقة أو قاعة المناسبات في المبنى. واللي ما ينفع هو معدّات الخارج: القلعة النطاطة وبيت الفقاعات والزحاليق كل وحدة 4×4 م وتحتاج أرض فاضية ومستوية، فهي تناسب حديقة فيلا لا شقة في المارينا. وإذا كان مبناك فيه قاعة مناسبات أو تراس بوديوم تقدرين تحجزينه فالوضع يختلف — قوليلنا وقت الحجز ويُخطَّط التجهيز على المساحة. ستاند البالون الرئيسي الفخم المنسّق مع البالونات تبدأ من 1,650 درهم، والباقة الكاملة 4 ساعات من 2,199. والتوصيل والتركيب والفك 280 درهم في أي مكان في دبي. وأغلب أبراج المارينا تطلب موافقة الإدارة وحجز موعد لمصعد الخدمة لتوصيل بهذا الحجم، فيفيدك ترتّبينها مع إدارة المبنى بعد ما يتأكد تاريخك.",
           "faq": [
-            { "q": "تقدرون تجهّزون حفلة في شقة بالمارينا؟", "a": "نعم. ستاند البالون الرئيسي الفخم وديكور البالونات ومحطات الأكل والترفيه وأركان الأنشطة كلها تجهيزات داخلية، والفريق يركّب كل شيء ويفكّه. ستاند البالون الرئيسي الفخم المنسّق تبدأ من 1,500 درهم والباقة الكاملة 4 ساعات من 2,199." },
+            { "q": "تقدرون تجهّزون حفلة في شقة بالمارينا؟", "a": "نعم. ستاند البالون الرئيسي الفخم وديكور البالونات ومحطات الأكل والترفيه وأركان الأنشطة كلها تجهيزات داخلية، والفريق يركّب كل شيء ويفكّه. ستاند البالون الرئيسي الفخم المنسّق تبدأ من 1,650 درهم والباقة الكاملة 4 ساعات من 2,199." },
             { "q": "أقدر أحط قلعة نطاطة في دبي مارينا؟", "a": "مو داخل الشقة — القلعة النطاطة وبيت الفقاعات 4×4 م وتحتاج أرض فاضية ومستوية. وإذا كان مبناك فيه تراس بوديوم أو منطقة حديقة تقدرين تحجزينها فتصير ممكنة؛ وغير كذا التجهيز الداخلي هو الخيار وفيه خيارات كثيرة." },
             { "q": "أحتاج موافقة من المبنى؟", "a": "أغلب أبراج المارينا تطلب موافقة وحجز موعد لمصعد الخدمة لتوصيل بهذا الحجم. رتّبيها مع إدارة المبنى بعد ما يتأكد تاريخك، واذكري أي ملاحظات عن المدخل وقت الحجز عشان الفريق يخطّط عليها." },
             { "q": "كم رسم التوصيل للمارينا؟", "a": "280 درهم، وهو رسم دبي المعتاد. يشمل التوصيل والتركيب قبل وصول ضيوفك وفك كل شيء بعد الحفلة." },
@@ -1156,7 +1155,7 @@
         "priority": "0.7",
         "areaName": "Business Bay",
         "deliveryFeeAed": 280,
-        "priceFromAed": 1500,
+        "priceFromAed": 1650,
         "image": "https://res.cloudinary.com/ndggkvdu/image/upload/v1787152048/eventana/themes/vjhw6ryjq98fudiedstv.jpg",
         "en": {
           "headline": "Party & Event Setup in Business Bay, Dubai",
@@ -1164,19 +1163,19 @@
           "includes": [
             "Apartment and hotel-apartment setups",
             "Office and staff celebration setups",
-            "Themed and branded backdrops from AED 1,500",
+            "Themed and branded backdrops from AED 1,650",
             "Food stations operated by Eventana staff",
             "Delivery, setup and takedown across Dubai AED 280",
             "Packages from AED 2,199"
           ],
           "cta": "Plan my Business Bay event",
           "title": "Party & Office Event Setup Business Bay Dubai | Eventana",
-          "description": "Birthdays, office celebrations and staff events in Business Bay: decor, food stations and entertainment from one team. Backdrops from AED 1,500.",
-          "intro": "Business Bay is towers and hotel apartments alongside offices, so Eventana runs two kinds of job here. At home it is an indoor party: a themed backdrop, balloon decor, food stations run by our own staff, entertainers and activity corners, all carried up and installed in the apartment. At work it is an office or staff celebration, and the same team covers the decor, the snack stations and the entertainment, with backdrops made in your colours and able to carry your branding — small AED 1,500, medium AED 1,650, giant AED 2,200. What Business Bay does not suit is the outdoor equipment: the bouncy castle, bubbles house and slides are 4x4 m and need clear flat ground. Delivery, setup and takedown are AED 280 anywhere in Dubai. Towers here usually want building approval and a service-lift booking for a delivery this size, so arrange that once your date is confirmed. For a company event, scheduling and invoicing are handled with your team — see the corporate and school page for how that works.",
+          "description": "Birthdays, office celebrations and staff events in Business Bay: decor, food stations and entertainment from one team. Backdrops from AED 1,650.",
+          "intro": "Business Bay is towers and hotel apartments alongside offices, so Eventana runs two kinds of job here. At home it is an indoor party: a themed backdrop, balloon decor, food stations run by our own staff, entertainers and activity corners, all carried up and installed in the apartment. At work it is an office or staff celebration, and the same team covers the decor, the snack stations and the entertainment, with backdrops made in your colours and able to carry your branding — main backdrop AED 1,650, giant AED 2,200. What Business Bay does not suit is the outdoor equipment: the bouncy castle, bubbles house and slides are 4x4 m and need clear flat ground. Delivery, setup and takedown are AED 280 anywhere in Dubai. Towers here usually want building approval and a service-lift booking for a delivery this size, so arrange that once your date is confirmed. For a company event, scheduling and invoicing are handled with your team — see the corporate and school page for how that works.",
           "faq": [
             { "q": "Do you set up parties in Business Bay apartments?", "a": "Yes. Backdrop, balloon decor, food stations, entertainers and activity corners are all indoor setups, installed and removed by the team. Delivery is AED 280 and a full 4-hour package starts at AED 2,199." },
             { "q": "Can you do an office celebration here?", "a": "Yes — staff celebrations, team milestones and family days. One team covers decor, snack stations and entertainment, and scheduling and invoicing are arranged with your team." },
-            { "q": "Can the backdrop carry our company branding?", "a": "Yes. Backdrops are made in your colours and can carry your branding: small AED 1,500, medium AED 1,650, giant AED 2,200." },
+            { "q": "Can the backdrop carry our company branding?", "a": "Yes. Backdrops are made in your colours and can carry your branding: main backdrop AED 1,650, giant AED 2,200." },
             { "q": "Can I have inflatables in Business Bay?", "a": "Not in an apartment or an office — they are 4x4 m and need clear flat ground. If you have booked a venue with an outdoor area, they become possible; otherwise the indoor setup covers everything else." },
             { "q": "What does it cost to deliver to Business Bay?", "a": "AED 280, the standard Dubai fee, covering delivery, setup before guests arrive and full takedown afterwards." }
           ]
@@ -1187,19 +1186,19 @@
           "includes": [
             "تجهيز الشقق والشقق الفندقية",
             "تجهيز احتفالات المكاتب والموظفين",
-            "ستاندات بالون فخمة بالثيم أو بهوية شركتك من 1,500 درهم",
+            "ستاندات بالون فخمة بالثيم أو بهوية شركتك من 1,650 درهم",
             "محطات أكل يشغّلها فريق إيفنتانا",
             "التوصيل والتركيب والفك في دبي 280 درهم",
             "الباقات من 2,199 درهم"
           ],
           "cta": "جهّزي فعاليتك في الخليج التجاري",
           "title": "تجهيز حفلات ومناسبات المكاتب في الخليج التجاري | إيفنتانا",
-          "description": "أعياد ميلاد واحتفالات مكاتب وفعاليات موظفين في الخليج التجاري: ديكور ومحطات أكل وترفيه من فريق واحد. ستاندات البالون الفخمة من 1,500 درهم.",
-          "intro": "الخليج التجاري أبراج وشقق فندقية مع مكاتب، فإيفنتانا تنفّذ فيه نوعين من الشغل. في البيت حفلة داخلية: ستاند بالون رئيسي فخم بالثيم وديكور بالونات ومحطات أكل يشغّلها فريقنا وترفيه وأركان أنشطة، كلها تنرفع وتتركّب داخل الشقة. وفي العمل احتفال مكتب أو موظفين، ونفس الفريق يغطي الديكور ومحطات التسالي والترفيه، مع ستاندات بالون فخمة تُصنع بألوانكم وتقدر تحمل هوية شركتكم — الصغيرة 1,500 درهم، والمتوسطة 1,650، والعملاقة 2,200. واللي ما يناسب الخليج التجاري هو معدّات الخارج: القلعة النطاطة وبيت الفقاعات والزحاليق 4×4 م وتحتاج أرض فاضية مستوية. والتوصيل والتركيب والفك 280 درهم في أي مكان في دبي. وأبراج المنطقة عادةً تطلب موافقة المبنى وحجز مصعد الخدمة لتوصيل بهذا الحجم، فرتّبيها بعد ما يتأكد التاريخ. ولفعاليات الشركات، الجدولة والفوترة تُرتَّب مع فريقكم — شوفي صفحة الشركات والمدارس لتفاصيلها.",
+          "description": "أعياد ميلاد واحتفالات مكاتب وفعاليات موظفين في الخليج التجاري: ديكور ومحطات أكل وترفيه من فريق واحد. ستاندات البالون الفخمة من 1,650 درهم.",
+          "intro": "الخليج التجاري أبراج وشقق فندقية مع مكاتب، فإيفنتانا تنفّذ فيه نوعين من الشغل. في البيت حفلة داخلية: ستاند بالون رئيسي فخم بالثيم وديكور بالونات ومحطات أكل يشغّلها فريقنا وترفيه وأركان أنشطة، كلها تنرفع وتتركّب داخل الشقة. وفي العمل احتفال مكتب أو موظفين، ونفس الفريق يغطي الديكور ومحطات التسالي والترفيه، مع ستاندات بالون فخمة تُصنع بألوانكم وتقدر تحمل هوية شركتكم — الرئيسي 1,650 درهم، والعملاقة 2,200. واللي ما يناسب الخليج التجاري هو معدّات الخارج: القلعة النطاطة وبيت الفقاعات والزحاليق 4×4 م وتحتاج أرض فاضية مستوية. والتوصيل والتركيب والفك 280 درهم في أي مكان في دبي. وأبراج المنطقة عادةً تطلب موافقة المبنى وحجز مصعد الخدمة لتوصيل بهذا الحجم، فرتّبيها بعد ما يتأكد التاريخ. ولفعاليات الشركات، الجدولة والفوترة تُرتَّب مع فريقكم — شوفي صفحة الشركات والمدارس لتفاصيلها.",
           "faq": [
             { "q": "تجهّزون حفلات في شقق الخليج التجاري؟", "a": "نعم. ستاند البالون الرئيسي الفخم وديكور البالونات ومحطات الأكل والترفيه وأركان الأنشطة كلها تجهيزات داخلية، يركّبها الفريق ويفكّها. التوصيل 280 درهم والباقة الكاملة 4 ساعات تبدأ من 2,199." },
             { "q": "تقدرون تسوّون احتفال مكتب هنا؟", "a": "نعم — احتفالات الموظفين وإنجازات الفريق والأيام العائلية. فريق واحد يغطي الديكور ومحطات التسالي والترفيه، والجدولة والفوترة تُرتَّب مع فريقكم." },
-            { "q": "ستاند البالون الرئيسي الفخم تقدر تحمل هوية شركتنا؟", "a": "نعم. ستاندات البالون الفخمة تُصنع بألوانكم وتقدر تحمل هويتكم: الصغيرة 1,500 درهم، والمتوسطة 1,650، والعملاقة 2,200." },
+            { "q": "ستاند البالون الرئيسي الفخم تقدر تحمل هوية شركتنا؟", "a": "نعم. ستاندات البالون الفخمة تُصنع بألوانكم وتقدر تحمل هويتكم: الرئيسي 1,650 درهم، والعملاقة 2,200." },
             { "q": "أقدر أحط نطاطيات في الخليج التجاري؟", "a": "مو في شقة ولا مكتب — هي 4×4 م وتحتاج أرض فاضية مستوية. وإذا حجزتم مكانًا فيه منطقة خارجية تصير ممكنة؛ وغير كذا التجهيز الداخلي يغطي كل شيء ثاني." },
             { "q": "كم رسم التوصيل للخليج التجاري؟", "a": "280 درهم، رسم دبي المعتاد، ويشمل التوصيل والتركيب قبل وصول الضيوف والفك بالكامل بعدها." }
           ]
