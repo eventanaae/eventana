@@ -439,12 +439,24 @@ async function deletedCol(): Promise<boolean> {
  * Owner, 10 Dec (00:05 AM: a Tabby link went to Marsha at midnight): Marsha works from 11 AM. When she is not
  * working and the customer wants to BOOK with Tabby, say when the Tabby link comes instead of «بطرش لج على طول».
  */
-async function marshaHoursHint(): Promise<string> {
-  const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
-  const off = await import('./staffDays.js').then((m) => m.marshaOff()).then((r) => r.off).catch(() => false);
+export async function marshaHoursHint(
+  now: Date = new Date(),
+  isOff: (ymd: string) => Promise<boolean> = (ymd) => import('./staffDays.js').then((m) => m.marshaOff(ymd)).then((r) => r.off).catch(() => false),
+): Promise<string> {
+  const dubai = new Date(now.getTime() + 4 * 3600 * 1000);
+  const h = dubai.getUTCHours();
+  const ymdAt = (days: number) => new Date(dubai.getTime() + days * 86400000).toISOString().slice(0, 10);
+  const off = await isOff(ymdAt(0));
   if (!off && h >= 11 && h < 22) return 'MARSHA NOW: working (a Tabby link she makes comes shortly).';
-  const when = !off && h < 11 ? '«اليوم الساعة 11 الصبح بطرش لج لينك تابي 💕»' : '«باكر الصبح الساعة 11 بطرش لج لينك تابي 💕»';
-  return `MARSHA NOW: not working (${off ? 'day off' : 'outside 11 AM–10 PM'}). If she wants to BOOK with Tabby, say ${when} (English: "I'll send you the Tabby link ${!off && h < 11 ? 'today' : 'tomorrow'} at 11 AM 💕"), never «على طول», and still escalate «Tabby link needed». Tamara, card and Apple Pay links you make yourself now.`;
+  // Audit 11 Dec: the promise names her NEXT working day (a weekly day off followed by a leave day was «tomorrow»).
+  let d = !off && h < 11 ? 0 : 1;
+  while (d < 8 && (await isOff(ymdAt(d)))) d++;
+  const AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  const EN_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const dow = new Date(`${ymdAt(d)}T12:00:00Z`).getUTCDay();
+  const ar = d === 0 ? 'اليوم الساعة 11 الصبح' : d === 1 ? 'باكر الصبح الساعة 11' : `يوم ${AR_DAYS[dow]} الساعة 11 الصبح`;
+  const en = d === 0 ? 'today' : d === 1 ? 'tomorrow' : `on ${EN_DAYS[dow]}`;
+  return `MARSHA NOW: not working (${off ? 'day off' : 'outside 11 AM–10 PM'}). If she wants to BOOK with Tabby, say «${ar} بطرش لج لينك تابي 💕» (English: "I'll send you the Tabby link ${en} at 11 AM 💕"), never «على طول», and still escalate «Tabby link needed». Tamara, card and Apple Pay links you make yourself now.`;
 }
 
 /** Owner, 10 Dec (rule 6e): her name at most once every 2 hours. */
@@ -1329,7 +1341,9 @@ const ASKING = new RegExp(`[؟?]|${KAM_WORD}|how many|how old`, 'iu');
 export function noKidsCount(text: string): string {
   const out = String(text ?? '').replace(KIDS_ASK, (m) => (ASKING.test(m) ? '' : m))
     .replace(/\s+و\s*$/u, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-  return out || String(text ?? '');
+  // Audit 11 Dec: a reply that was ONLY the kids-count / age question comes back empty (the callers skip an
+  // empty reply) — never sent as written, which broke the owner's 8 Dec rule.
+  return out;
 }
 
 /** Owner, 8 Dec: no English filler words inside an Arabic reply. */

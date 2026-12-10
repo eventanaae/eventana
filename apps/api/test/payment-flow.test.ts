@@ -460,8 +460,8 @@ describe('late success after the hold expired', () => {
 });
 
 describe('every offered provider', () => {
-  // Ziina was retired in favour of Stripe (config.ts: `disabled: true`); it is
-  // kept only to refund/reconcile historical orders and is never offered.
+  // Ziina is the card / Apple Pay rail for bookings again (config.ts; owner, 10 Dec #436) — audit 11 Dec:
+  // the old «Ziina retired» note here was wrong.
   it.each(['tabby', 'tamara', 'stripe', 'ziina'] as const)(
     'runs the whole flow through %s',
     async (provider) => {
