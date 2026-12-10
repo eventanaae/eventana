@@ -59,17 +59,18 @@ describe('ZiinaProvider.verifyWebhook', () => {
 
 describe('repeated identical status', () => {
   it('writes one audit row for the move, none for each repeat', async () => {
-    const result = await checkout({ packageId: 'movie' });
+    // audit 11 Dec: run on Ziina (the real card rail), not Tabby.
+    const result = await checkout({ packageId: 'movie' }, { provider: 'ziina' });
     const paymentId = paymentIdOf(result);
     // Still on the provider page: the provider reports 'processing'.
-    await processDelivery(null, 'tabby', paymentId);
+    await processDelivery(null, 'ziina', paymentId);
     const afterFirst = (await auditFor(result.orderId)).length;
-    for (let i = 0; i < 3; i++) await processDelivery(null, 'tabby', paymentId);
+    for (let i = 0; i < 3; i++) await processDelivery(null, 'ziina', paymentId);
     expect((await auditFor(result.orderId)).length).toBe(afterFirst);
 
     // A real change is still applied and logged.
-    sim('tabby').advance(paymentId, 'success');
-    expect((await processDelivery(null, 'tabby', paymentId)).outcome).toBe('accepted');
+    sim('ziina').advance(paymentId, 'success');
+    expect((await processDelivery(null, 'ziina', paymentId)).outcome).toBe('accepted');
     const audit = await auditFor(result.orderId);
     expect(audit.length).toBeGreaterThan(afterFirst);
   });

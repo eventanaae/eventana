@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { to12h } from '@eventana/shared';
 import { C, fredoka, Panel, Spinner } from '../ui';
 import { Empty } from './Today';
 
@@ -72,7 +73,7 @@ export function Alerts({ onOpenEvent }: { onOpenEvent: (id: string) => void }) {
                 {new Date(s.event_date).toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' })}
               </span>
               <span style={{ fontSize: 12, fontWeight: 600, color: C.muted, flex: 1 }}>
-                {s.emirate} · {s.start_time} · {(s.roles ?? []).join(', ').replace(/_/g, ' ')}
+                {s.emirate} · {to12h(s.start_time)} · {(s.roles ?? []).join(', ').replace(/_/g, ' ')}
               </span>
               <span style={{ fontSize: 11.5, fontWeight: 800, color: C.red, minWidth: 74, textAlign: 'right' }}>
                 {s.open} to confirm

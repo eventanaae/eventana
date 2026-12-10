@@ -34,9 +34,19 @@ export function questionText(n: number | string, phoneTap: string, name: string 
  * 8 Dec 13:53 one went out as «ما عرفت: Customer (no name yet, chat on 0777…». An English question is turned
  * into one short Gulf Arabic line first (the cheap model); if that fails it goes as it is, never lost.
  */
+/**
+ * Audit 11 Dec (10 Dec 16:47: «سؤالي: Photos needed: Pearl theme (لولو ومحار)…» reached her): mixed text with an
+ * English phrase (2+ English words outside «quotes») is translated too, not only all-English text.
+ */
+export function needsArabic(text: string): boolean {
+  const t = String(text ?? '').replace(/«[^»]*»|"[^"]*"/g, ' ');
+  if (!/[ء-ي]/.test(t)) return /[A-Za-z]/.test(t);
+  return /[A-Za-z]{3,}(?:[\s:,-]+[A-Za-z]{2,})+/.test(t);
+}
+
 export async function arabicForSheem(need: string, translate?: (t: string) => Promise<string | null>): Promise<string> {
   const t = String(need ?? '').trim();
-  if (!t || /[ء-ي]/.test(t)) return t;
+  if (!t || !needsArabic(t)) return t;
   const run = translate ?? (async (x: string) => {
     const { generateText } = await import('../integrations/anthropic.js');
     const { config } = await import('../config.js');
@@ -124,11 +134,13 @@ export const HOLDING_SQL = `(خليني أشوف|أشيك|اشيك|بشوف|بط
  * Owner, 8 Dec (Shamma listed 4 customers as waiting who already had their answer): a question is
  * closed once the customer got a real answer in the chat (photos, or a message that is not a holding line).
  * The answer column stays empty, so nothing is learned from it.
+ * Audit 11 Dec: Sheikha's own next line (9 Dec #21: a delivery-discount line, the theme price never given) closed
+ * 34 of 36 questions. Only a human on the team (sent_by = 'staff') closes one now; Sheikha's lines don't.
  */
 export async function closeAnsweredInChat(): Promise<number> {
   await ensureQuestions();
   const r = await pool.query(`UPDATE ai_sheem_questions q SET answered_at = now(), reply_sent = '(answered in the chat)'
-    WHERE q.answered_at IS NULL AND EXISTS (SELECT 1 FROM whatsapp_messages w WHERE right(w.phone,9) = right(q.phone,9) AND w.direction = 'out'
+    WHERE q.answered_at IS NULL AND EXISTS (SELECT 1 FROM whatsapp_messages w WHERE right(w.phone,9) = right(q.phone,9) AND w.direction = 'out' AND w.sent_by = 'staff'
       AND w.created_at > GREATEST(q.created_at, q.reopened_at) + interval '1 minute' AND (w.body = '[photo]' OR COALESCE(w.body,'') !~* '${HOLDING_SQL}'))`);
   return r.rowCount ?? 0;
 }
@@ -168,7 +180,8 @@ export async function questionFor(text: string, replyToId: string | null): Promi
   let row: { id: string; phone: string; question: string; customer_text: string | null } | undefined;
   let answer = String(text ?? '').trim();
   if (replyToId) {
-    row = (await pool.query(`SELECT id, phone, question, customer_text FROM ai_sheem_questions WHERE wa_message_id = $1 AND answered_at IS NULL`, [replyToId])).rows[0];
+    // Audit 11 Dec: a reply to the ❓ message is her answer even if the question was closed meanwhile.
+    row = (await pool.query(`SELECT id, phone, question, customer_text FROM ai_sheem_questions WHERE wa_message_id = $1 ORDER BY id DESC LIMIT 1`, [replyToId])).rows[0];
   }
   if (!row) {
     const m = answer.match(/^\s*(?:#|رقم\s*|سؤال\s*#?)?(\d{1,6})\s*[:：\-–]\s*([\s\S]+)$/) ?? answer.match(/^\s*#(\d{1,6})\s+([\s\S]+)$/);
@@ -284,6 +297,33 @@ export async function answerCustomer(phone: string, answer: string, photoUrls: s
   const r = await replyOnRequest(p, `Sheem (the owner) answered${photoUrls.length ? ` and ${photoUrls.length} photo(s) were just sent to the customer` : ''}. Her answer: «${answer}». Reply to the customer from it, warmly and correctly, in the customer's language; don't copy it word for word if it doesn't read well; never add facts she didn't give.`)
     .catch((e) => ({ ok: false, error: (e as Error).message } as { ok: boolean; sent?: string; error?: string }));
   return r.ok ? { ok: true, line: `✅ رديت على …${p.slice(-4)} وحفظت المعلومة` } : { ok: false, line: `⚠️ ما قدرت أرد على …${p.slice(-4)}: ${whyNotArabic(r.error)}` };
+}
+
+/**
+ * Audit 11 Dec (8 Dec 14:03–14:05: «رد على وعد قول لها…» became team tasks, and 20 minutes later she was asked the
+ * same customer's question again): which customer an order to answer is about. A phone number in the text wins;
+ * else a first name that matches exactly ONE customer waiting on her (open question, 2 days) or with an upcoming
+ * booking. null when it is not clear (never a guess).
+ */
+export async function customerForReply(text: string): Promise<string | null> {
+  const t = String(text ?? '');
+  const ph = t.match(/(?:\+?971|0)\s?5\d(?:[\s-]?\d){7}/)?.[0]?.replace(/\D/g, '');
+  // Our own lines (0777, Shamma's) are never the customer.
+  if (ph && ph.length >= 9 && !['564500777', '566069616'].includes(ph.slice(-9))) return `971${ph.slice(-9)}`;
+  const r = await pool.query<{ phone: string; name: string | null }>(`
+      SELECT phone, name FROM ai_sheem_questions WHERE answered_at IS NULL AND name IS NOT NULL AND created_at > now() - interval '2 days'
+      UNION ALL
+      SELECT c.phone, c.name FROM events e JOIN customers c ON c.id = e.customer_id
+       WHERE e.cancelled_at IS NULL AND COALESCE(e.phase,'') NOT IN ('Cancelled','Event Completed')
+         AND e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date AND e.event_date < (now() AT TIME ZONE 'Asia/Dubai')::date + 60
+         AND c.phone IS NOT NULL AND c.name IS NOT NULL`).catch(() => ({ rows: [] as { phone: string; name: string | null }[] }));
+  const words = new Set(t.replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter(Boolean));
+  const hits = new Set<string>();
+  for (const x of r.rows) {
+    const first = String(x.name ?? '').trim().split(/\s+/)[0] ?? '';
+    if (first.length >= 2 && words.has(first)) hits.add(String(x.phone).replace(/\D/g, '').slice(-9));
+  }
+  return hits.size === 1 ? `971${[...hits][0]}` : null;
 }
 
 /** The upcoming booking on this number (only one) gets Sheem's answer in its team note. */

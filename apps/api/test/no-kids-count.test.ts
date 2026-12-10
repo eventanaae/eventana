@@ -5,7 +5,10 @@ import { noKidsCount, shortPackagesQuestion, AWAY_SALES_RULES } from '../src/dom
 test('drops the kids-count question', () => {
   assert.equal(noKidsCount('هيه حبيبتي، يوم الأحد 3 يناير متوفر عندنا 💕 وصور موانا بطرشها لج بعد شوي.\nكم عدد الأطفال تقريباً؟'), 'هيه حبيبتي، يوم الأحد 3 يناير متوفر عندنا 💕 وصور موانا بطرشها لج بعد شوي.');
   assert.equal(noKidsCount('The date is free 💕 How many kids are you expecting?'), 'The date is free 💕');
-  assert.equal(noKidsCount('كم طفل تقريباً؟'), 'كم طفل تقريباً؟'); // never empties a reply
+  // Audit 11 Dec: a reply that is only the question is emptied (the callers skip it), never sent as written.
+  assert.equal(noKidsCount('كم طفل تقريباً؟'), '');
+  assert.equal(noKidsCount('كم عمر هلال إن شاء الله في الحفلة؟'), '');
+  assert.equal(noKidsCount('حبيبتي جود 🌸 كم عمر هلال إن شاء الله في الحفلة؟'), 'حبيبتي جود 🌸');
 });
 test('keeps statements about tables by number of kids', () => {
   const t = '🪑 والطاولات والكراسي بروحها، وسعرها على حسب عدد الأطفال';

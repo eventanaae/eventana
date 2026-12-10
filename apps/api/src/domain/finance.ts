@@ -1190,7 +1190,7 @@ export async function listReceipts(role?: string) {
   return { receipts: list, totalFils: total, totalDisplay: formatAed(total) };
 }
 
-export async function deleteReceipt(id: number) {
+export async function deleteReceipt(id: number, outer?: PoolClient) {
   // Deleting only the receipt row would leave the order and any refunds behind —
   // an orphan refund keeps subtracting from Cash on hand even though the sale is
   // gone. So when the receipt's order has NO event (a defunct standalone sale,
@@ -1203,7 +1203,9 @@ export async function deleteReceipt(id: number) {
   // leave the receipt gone but the refund still subtracting from cash. The deletes
   // are plain (not savepoint-swallowed): a genuine failure aborts and rolls back,
   // rather than silently orphaning a refund.
-  await withTransaction(async (db) => {
+  // Audit 11 Dec: `outer` lets a caller (Sheikha's receipt delete) run its party cancel and this teardown in ONE
+  // transaction, so a refusal here also undoes the cancel.
+  const run = async (db: PoolClient) => {
     // Refuse to delete a sale that still carries money movements or a live party:
     // removing it would drop a refund from the books / leave a paid booking with
     // no receipt (every paid booking has exactly one). Nothing is removed.
@@ -1269,7 +1271,9 @@ export async function deleteReceipt(id: number) {
     await db.query(`DELETE FROM event_services WHERE order_id = $1`, [oid]);
     await db.query(`UPDATE notifications SET cancelled_at = now() WHERE payload->>'orderId' = $1 AND sent_at IS NULL AND cancelled_at IS NULL`, [oid]);
     await db.query(`DELETE FROM orders WHERE id = $1`, [oid]);
-  });
+  };
+  if (outer) await run(outer);
+  else await withTransaction(run);
   return { deleted: true };
 }
 

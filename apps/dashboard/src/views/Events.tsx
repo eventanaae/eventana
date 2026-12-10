@@ -717,15 +717,17 @@ export function EventDrawer({ eventId, onClose, role }: { eventId: string; onClo
                   <>
                     {data.event.chat_open && (
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                        {/* Audit 11 Dec: customers get short Gulf Arabic; the English is
+                            only a tooltip for the team. */}
                         {[
-                          'We’re on our way 🚐',
-                          'We’ve arrived 🎉',
-                          'Please open the gate 🙏',
-                          'Where should we park?',
-                          'We’re setting up now ✨',
-                        ].map((q) => (
+                          { q: 'احنا في الطريق 🚐', en: 'We’re on our way' },
+                          { q: 'وصلنا 🎉', en: 'We’ve arrived' },
+                          { q: 'لو سمحتي افتحي البوابة 🙏', en: 'Please open the gate' },
+                          { q: 'وين نوقف السيارة؟', en: 'Where should we park?' },
+                          { q: 'قاعدين نجهز ✨', en: 'We’re setting up now' },
+                        ].map(({ q, en }) => (
+                          <span key={q} title={en}>
                           <Button
-                            key={q}
                             tone="ghost"
                             disabled={replyBusy}
                             onClick={async () => {
@@ -738,6 +740,7 @@ export function EventDrawer({ eventId, onClose, role }: { eventId: string; onClo
                           >
                             {q}
                           </Button>
+                          </span>
                         ))}
                       </div>
                     )}

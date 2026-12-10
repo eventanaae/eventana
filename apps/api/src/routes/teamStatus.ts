@@ -96,7 +96,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
          FROM ai_team_notify_log ORDER BY created_at DESC LIMIT 30`).catch(() => ({ rows: [] }));
     const open = await pool.query(
       `SELECT id, text, marsha_said, to_char(created_at AT TIME ZONE 'Asia/Dubai','YYYY-MM-DD HH24:MI') AS at
-         FROM ai_team_requests WHERE status = 'open' ORDER BY created_at LIMIT 30`).catch(() => ({ rows: [] }));
+         FROM ai_team_requests WHERE status = 'open' ORDER BY created_at DESC LIMIT 100`).catch(() => ({ rows: [] })); // audit 11 Dec: newest first (was the 30 oldest)
     return { fromMarsha: r.rows, sentByTeam: sent.rows, openRequests: open.rows };
   });
 
@@ -263,7 +263,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
         WHERE id = (SELECT id FROM customers WHERE right(regexp_replace(COALESCE(phone,''),'\\D','','g'),9) = $1 ORDER BY registered_at DESC NULLS LAST LIMIT 1)
         RETURNING id, name, referral_credit_fils`, [p9, Math.round(aed * 100)]);
     if (!r.rows[0]) return reply.code(404).send({ error: 'no customer with that number' });
-    console.log(`[customer-credit] +AED ${aed} for ${r.rows[0].name} (${String(b.reason ?? '').slice(0, 120)})`);
+    console.log(`[customer-credit] +AED ${aed} for customer ${r.rows[0].id} (${String(b.reason ?? '').slice(0, 120)})`);
     return { ok: true, customer: r.rows[0].name, balanceAed: Number(r.rows[0].referral_credit_fils) / 100 };
   });
   // Owner, 7 Dec: Sheikha's self-learning. POST runs a round now (uses the Sonnet model); GET shows the lessons and the week's numbers.
@@ -966,8 +966,11 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.get('/tv/:code', async (request, reply) => {
     const { code } = request.params as { code: string };
     const m = await import('../domain/officeBoard.js');
+    const { clientIp } = await import('../util/clientIp.js');
+    const ip = clientIp(request);
+    if (!m.tvTryAllowed(ip)) return reply.code(429).header('retry-after', '600').send('Too many tries, wait 10 minutes');
     const t = await m.boardToken(false);
-    if (!t || !/^\d{4}$/.test(code) || m.boardShortCode(t) !== code) return reply.code(404).send('Not found');
+    if (!t || !/^\d{4}$/.test(code) || m.boardShortCode(t) !== code) { m.tvTryFailed(ip); return reply.code(404).send('Not found'); }
     return reply.header('cache-control', 'no-store').redirect(`/board/${t}`);
   });
   app.get('/board/:t', async (request, reply) => {
@@ -1436,10 +1439,16 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const title = String(b.title ?? '').trim();
     if (!title) return reply.code(400).send({ error: 'title required' });
     const { createTask } = await import('../domain/ownerTasks.js');
-    const task = await createTask({ title, detail: b.detail == null ? null : String(b.detail), source: String(b.source ?? 'chat'),
-      assignee: b.assignee == null ? undefined : String(b.assignee), department: b.department == null ? undefined : String(b.department),
-      dueHours: b.dueHours == null ? undefined : Number(b.dueHours) });
-    return { task };
+    try {
+      const task = await createTask({ title, detail: b.detail == null ? null : String(b.detail), source: String(b.source ?? 'chat'),
+        assignee: b.assignee == null ? undefined : String(b.assignee), department: b.department == null ? undefined : String(b.department),
+        dueHours: b.dueHours == null ? undefined : Number(b.dueHours) });
+      return { task };
+    } catch (err) {
+      // Audit 11 Dec: an assignee outside the roster is refused, not stored where nobody reads it.
+      if (/unknown assignee/.test((err as Error).message)) return reply.code(400).send({ error: (err as Error).message });
+      throw err;
+    }
   });
   app.post('/api/team/tasks/:id', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);

@@ -23,6 +23,9 @@ export async function buildMeeting(): Promise<Meeting> {
   const missed = (health as any[]).filter((j) => j.enabled && j.expected > 0 && !j.verified).map((j) => `${j.employee}: ${j.title}`);
   const newsIds = d.news.map((n) => n.id);
   const taskIds = [...d.done, ...d.stuck, ...d.late].map((t: any) => Number(t.id));
+  const { openOwnerAsks, recentlyAnsweredAsks } = await import('./ownerUpdate.js');
+  const openAsks = await openOwnerAsks().catch(() => [] as Array<{ id: number; question: string }>);
+  const answered = await recentlyAnsweredAsks().catch(() => [] as Array<{ id: number; question: string; answer: string | null }>);
 
   const facts = [
     'أخبار الفريق:', ...d.news.map((n) => `- ${n.headline}: ${n.details}`),
@@ -31,6 +34,9 @@ export async function buildMeeting(): Promise<Meeting> {
     'مهام متأخرة:', ...d.late.map((t: any) => `- رقم ${t.id} ${t.title} (${t.assignee})`),
     `عدد أوامرها المفتوحة: ${d.openCount}`, ...open.slice(0, 20).map((t: any) => `- ${t.title} · ${t.assignee} · ${t.status}`),
     'شغل اليوم اللي ما انسوى:', ...(missed.length ? missed.map((m) => `- ${m}`) : ['- كل شي انسوى']),
+    // Audit 11 Dec: the meeting re-asked the same decision every day in new words. It now sees what is already asked.
+    'أسئلة لشيم مفتوحة من قبل (لا تعيدينها):', ...(openAsks.length ? openAsks.map((a) => `- ${a.question}`) : ['- ما في']),
+    'أسئلة ردت عليها شيم آخر ٢٤ ساعة (لا تسألينها مرة ثانية):', ...(answered.length ? answered.map((a) => `- ${a.question} ← «${a.answer ?? ''}»`) : ['- ما في']),
   ].join('\n');
 
   let done: string[] = [], doing: string[] = [], ask: string[] = [];
@@ -41,7 +47,7 @@ export async function buildMeeting(): Promise<Meeting> {
       'انتي «شمّا»، سكرتيرة إيفنتانا. تكتبين محضر اجتماع اليوم لصاحبة الشركة «شيم».',
       'بالخليجي بس، ولا كلمة إنجليزية (أسماء البرامج بالعربي). كل بند سطر قصير واضح، بالأرقام الحقيقية من المعلومات بس، لا تخترعين شي.',
       'لا تكتبين مسارات ملفات ولا روابط ولا أرقام تشغيل. شيم وافقت على خطة الإصلاح كاملة بكل مراحلها، فلا تسألينها عنها مرة ثانية.',
-      'done = اللي خلص. doing = اللي شغالين عليه أو متأخر أو ما انسوى اليوم (قولي ليش). ask = بس اللي يحتاج قرار أو رد منها. كل قائمة ٦ بنود بالأكثر، الأهم أول.',
+      'done = اللي خلص. doing = اللي شغالين عليه أو متأخر أو ما انسوى اليوم (قولي ليش). ask = بس قرار يديد يحتاج رد منها: لا تعيدين سؤال من «أسئلة لشيم مفتوحة» ولا من «ردت عليها» ولو بكلام ثاني. كل قائمة ٦ بنود بالأكثر، الأهم أول.',
     ].join('\n'),
     prompt: facts.slice(0, 12000),
     maxTokens: 1500,
@@ -70,9 +76,14 @@ export async function buildMeeting(): Promise<Meeting> {
   return { date: dubaiToday(), status: 'done', done, doing, ask, newsIds, taskIds, ai };
 }
 
-/** The owner's replies typed on the office floor (inbox docs) become tracked tasks, once each. */
-export async function takeMeetingReplies(items: Array<{ id: string; text: string }>): Promise<number> {
+/**
+ * The owner's replies typed on the office floor (inbox docs) become tracked tasks, once each.
+ * Audit 11 Dec (10 Dec: «موافقة» on ask #92 became task #176, and ask #100 asked her to confirm again a minute
+ * later): a reply carries the ask it answers (askId, the floor's inbox doc is made per ask); that ask is closed first.
+ */
+export async function takeMeetingReplies(items: Array<{ id: string; text: string; askId?: number | string | null }>): Promise<number> {
   const { createTask } = await import('./ownerTasks.js');
+  const { answerOwnerAsk } = await import('./ownerUpdate.js');
   let n = 0;
   for (const it of items.slice(0, 30)) {
     const text = String(it.text ?? '').trim();
@@ -80,6 +91,8 @@ export async function takeMeetingReplies(items: Array<{ id: string; text: string
     if (!text || key === 'inbox_') continue;
     const fresh = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [key]);
     if (!fresh.rowCount) continue;
+    const askId = Number(it.askId ?? String(it.id ?? '').match(/(?:^|[^\d])ask[_-]?(\d+)/i)?.[1] ?? 0);
+    if (askId > 0) await answerOwnerAsk(askId, text).catch(() => false);
     await createTask({ title: text.slice(0, 200), detail: text, source: 'meeting' });
     n++;
   }

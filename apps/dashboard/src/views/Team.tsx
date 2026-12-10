@@ -26,7 +26,7 @@ const LEVEL_NOTE: Record<string, string> = {
 const pad = (n: number) => String(n).padStart(2, '0');
 const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 
-export function Team({ role = 'owner' }: { role?: string }) {
+export function Team({ role = 'owner', staffName = '' }: { role?: string; staffName?: string }) {
   const [team, setTeam] = useState<any[] | null>(null);
   const [schedule, setSchedule] = useState<any>(null);
   const isOwner = role === 'owner';
@@ -60,7 +60,12 @@ export function Team({ role = 'owner' }: { role?: string }) {
           <Empty>No team members configured.</Empty>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {team.map((m) => (
+            {team.map((m) => {
+              // Audit 11 Dec: a manager can't change HR data (start date, prior
+              // leave, HR note, warnings) on her own record or the owner's.
+              const canHr = isOwner || (canManage && m.access_level !== 'owner' &&
+                !(staffName && String(m.name ?? '').trim().toLowerCase() === staffName.trim().toLowerCase()));
+              return (
               <div key={m.id} style={{ border: `1px solid ${C.line}`, borderRadius: 14, padding: '13px 15px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
                   <div style={{ width: 34, height: 34, borderRadius: '50%', background: m.color, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 14, flex: 'none' }}>
@@ -92,7 +97,7 @@ export function Team({ role = 'owner' }: { role?: string }) {
                       />
                     </Row>
                   )}
-                  {canManage && (
+                  {canHr && (
                     <Row label="Start date">
                       <input
                         type="date"
@@ -103,7 +108,7 @@ export function Team({ role = 'owner' }: { role?: string }) {
                       />
                     </Row>
                   )}
-                  {canManage && (
+                  {canHr && (
                     <Row label="Prior leave used">
                       <input
                         type="number"
@@ -116,7 +121,7 @@ export function Team({ role = 'owner' }: { role?: string }) {
                       />
                     </Row>
                   )}
-                  {canManage && (
+                  {canHr && (
                     <Row label="HR note">
                       <textarea
                         title="Employment-history note (breaks, non-renewals, transfers). Documentation only."
@@ -127,13 +132,14 @@ export function Team({ role = 'owner' }: { role?: string }) {
                       />
                     </Row>
                   )}
-                  {canManage && <Row label="Warning (this month)"><WarningCell member={m} onChange={load} /></Row>}
+                  {canHr && <Row label="Warning (this month)"><WarningCell member={m} onChange={load} /></Row>}
                   {isOwner && <Row label="Access"><AccessSelect member={m} onChange={load} /></Row>}
                   {isOwner && <Row label="Invite"><InviteCell member={m} /></Row>}
                   {canManage && <PerfEditor member={m} onChange={load} />}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </Panel>

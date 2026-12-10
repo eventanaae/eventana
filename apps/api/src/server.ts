@@ -14,6 +14,7 @@ import { igCommentRoutes } from './routes/igComment.js';
 import { opsReadOnlyRoutes } from './routes/opsReadOnly.js';
 import { teamStatusRoutes } from './routes/teamStatus.js';
 import { opsWriteRoutes } from './routes/opsWrite.js';
+import { redactUrl } from './util/redactUrl.js';
 
 export async function buildServer(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -23,9 +24,7 @@ export async function buildServer(): Promise<FastifyInstance> {
       // the 360dialog webhook token is part of its path, and some links carry ?token=/key=.
       serializers: {
         req(req: { method?: string; url?: string; hostname?: string; ip?: string }) {
-          const url = String(req.url ?? '')
-            .replace(/(\/api\/webhooks\/360dialog\/)[^/?#]+/i, '$1[redacted]')
-            .replace(/([?&](?:token|key|secret|signature|sig|access_token|api_key)=)[^&#]*/gi, '$1[redacted]');
+          const url = redactUrl(req.url); // audit 11 Dec: also ?k=, ?t=, /board/<token>, /tv/<code>
           return { method: req.method, url, host: req.hostname, remoteAddress: req.ip };
         },
       },

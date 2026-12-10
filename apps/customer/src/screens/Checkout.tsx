@@ -1262,7 +1262,7 @@ export function Checkout({
 
             {authMode === 'login' ? (
               <>
-                <Field placeholder={t('checkout.phEmail')} value={reg.email} onChange={(v) => setReg((r) => ({ ...r, email: v }))} style={{ marginBottom: 9 }} />
+                <Field type="email" inputMode="email" autoComplete="email" placeholder={t('checkout.phEmail')} value={reg.email} onChange={(v) => setReg((r) => ({ ...r, email: v }))} style={{ marginBottom: 9 }} />
                 <input
                   type="password"
                   placeholder={t('checkout.phPassword')}
@@ -1289,20 +1289,20 @@ export function Checkout({
                     {lang === 'ar' ? 'ممكن الاسم الثنائي حبيبتي؟ ما عليج أمر 💕' : 'Could you write your first and last name please? 💕'}
                   </div>
                 )}
-                <Field placeholder={`${t('checkout.phEmail')} *`} value={reg.email} onChange={(v) => setReg((r) => ({ ...r, email: v }))} style={{ marginBottom: 9 }} />
+                <Field type="email" inputMode="email" autoComplete="email" placeholder={`${t('checkout.phEmail')} *`} value={reg.email} onChange={(v) => setReg((r) => ({ ...r, email: v }))} style={{ marginBottom: 9 }} />
                 {/* Say what's wrong instead of silently greying out Next. */}
                 {reg.email.trim().length > 3 && !emailOk && (
                   <div style={{ fontSize: 11, fontWeight: 600, color: C.red, margin: '-6px 0 9px 2px' }}>
                     {lang === 'ar' ? 'تأكدي من الإيميل، مثال: name@gmail.com' : 'Check the email, e.g. name@gmail.com'}
                   </div>
                 )}
-                <Field placeholder={`${t('checkout.phMobile')} *`} value={reg.phone} onChange={(v) => setReg((r) => ({ ...r, phone: v }))} style={{ marginBottom: 9 }} />
+                <Field type="tel" inputMode="tel" autoComplete="tel" placeholder={`${t('checkout.phMobile')} *`} value={reg.phone} onChange={(v) => setReg((r) => ({ ...r, phone: v }))} style={{ marginBottom: 9 }} />
                 {reg.phone.trim().length >= 4 && !phoneN && (
                   <div style={{ fontSize: 11, fontWeight: 600, color: C.red, margin: '-6px 0 9px 2px' }}>
                     {lang === 'ar' ? 'اكتبي رقم موبايل إماراتي، مثال: 050 123 4567' : 'Enter a UAE mobile, e.g. 050 123 4567'}
                   </div>
                 )}
-                <Field placeholder={`${t('checkout.phBackup')} (${lang === 'ar' ? 'اختياري' : 'optional'})`} value={reg.backupPhone} onChange={(v) => setReg((r) => ({ ...r, backupPhone: v }))} style={{ marginBottom: 9 }} />
+                <Field type="tel" inputMode="tel" placeholder={`${t('checkout.phBackup')} (${lang === 'ar' ? 'اختياري' : 'optional'})`} value={reg.backupPhone} onChange={(v) => setReg((r) => ({ ...r, backupPhone: v }))} style={{ marginBottom: 9 }} />
                 {reg.backupPhone.trim().length >= 4 && !backupOk && (
                   <div style={{ fontSize: 11, fontWeight: 600, color: C.red, margin: '-6px 0 9px 2px' }}>
                     {backupN && backupN === phoneN
@@ -1416,9 +1416,9 @@ export function Checkout({
               style={{ width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, border: `1.5px dashed ${C.pink}`, background: C.pinkSoft, borderRadius: 12, padding: '10px 12px', marginBottom: 8, cursor: 'pointer' }}
             >
               <span style={{ fontSize: 12, fontWeight: 700, color: C.pinkDeep, textAlign: lang === 'ar' ? 'right' : 'left', lineHeight: 1.4 }}>
-                🎁 {lang === 'ar' ? `عندك كود ${suggest.code}` : `You have code ${suggest.code}`}
+                🎁 {lang === 'ar' ? `عندج كود ${suggest.code}` : `You have code ${suggest.code}`}
                 {suggest.amountFils > 0
-                  ? ` — ${lang === 'ar' ? 'وفّر' : 'save'} ${t('common.aed')} ${money(suggest.amountFils)}`
+                  ? ` — ${lang === 'ar' ? 'وفّري' : 'save'} ${t('common.aed')} ${money(suggest.amountFils)}`
                   : (suggest.freeDelivery ? ` — ${lang === 'ar' ? 'توصيل مجاني' : 'free delivery'}` : '')}
               </span>
               <span style={{ flex: 'none', background: C.pink, color: '#fff', fontWeight: 800, fontSize: 11.5, borderRadius: 999, padding: '6px 12px', whiteSpace: 'nowrap' }}>{t('checkout.apply')}</span>
@@ -1486,7 +1486,7 @@ export function Checkout({
 
       {/* ---------------- payment (radio list) ---------------- */}
       <div style={{ fontWeight: 700, fontSize: 14, margin: '18px 0 10px' }}>{t('checkout.payWith')}</div>
-      <div style={{ background: '#fff', borderRadius: 16, border: `1px solid ${C.pinkLine}`, overflow: 'hidden' }}>
+      <div role="radiogroup" aria-label={t('checkout.payWith')} style={{ background: '#fff', borderRadius: 16, border: `1px solid ${C.pinkLine}`, overflow: 'hidden' }}>
         {(() => {
           // A BNPL method is offered only when the server has it live (real keys).
           const live = (name: string) => catalogue.paymentMethods.some((p) => p.name === name && p.mode !== 'disabled');
@@ -1498,7 +1498,9 @@ export function Checkout({
             { key: 'applepay', label: 'Apple Pay', logos: <ApplePayMark />, disabled: false, desc: null },
             // Owner, 9 Dec: an offer with a discount is full payment only (card / Apple Pay), no Tabby or Tamara.
             ...(draft.offerFullPaymentOnly ? [] : [
-              { key: 'tabby', label: t('checkout.pmTabby'), logos: <TabbyMark />, disabled: !live('tabby'), desc: each },
+              // Audit 11 Dec: Tabby is left out unless it is live, instead of a greyed "Coming soon" row
+              // (Sheikha sends manual Tabby links, so "coming soon" contradicted her). Tamara stays as it was.
+              ...(live('tabby') ? [{ key: 'tabby', label: t('checkout.pmTabby'), logos: <TabbyMark />, disabled: false, desc: each }] : []),
               { key: 'tamara', label: t('checkout.pmTamara'), logos: <TamaraMark />, disabled: !live('tamara'), desc: each },
             ]),
           ];
@@ -1508,11 +1510,17 @@ export function Checkout({
           // own providers (hosted redirect, handled generically in pay()).
           const providerFor = (k: string) => (k === 'tabby' || k === 'tamara') ? k : walletName;
           return (
-            <div
+            // Audit 11 Dec: a real <button role="radio"> so keyboard and screen-reader users can pick a method.
+            <button
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-disabled={row.disabled}
               key={row.key}
               onClick={row.disabled ? undefined : () => { setPayChoice(row.key as 'card' | 'applepay' | 'tabby' | 'tamara'); update({ provider: providerFor(row.key) }); }}
               style={{
-                display: 'flex', alignItems: 'center', gap: 12, padding: '14px 14px',
+                display: 'flex', alignItems: 'center', gap: 12, padding: '14px 14px', width: '100%',
+                background: 'none', borderLeft: 'none', borderRight: 'none', borderBottom: 'none', textAlign: 'start', color: 'inherit', font: 'inherit',
                 cursor: row.disabled ? 'default' : 'pointer', opacity: row.disabled ? 0.55 : 1,
                 borderTop: i === 0 ? 'none' : `1px solid ${C.pinkLine}`,
               }}
@@ -1540,7 +1548,7 @@ export function Checkout({
                 )}
                 <div style={{ display: 'flex', gap: 5, marginTop: 7, flexWrap: 'wrap', alignItems: 'center' }}>{row.logos}</div>
               </div>
-            </div>
+            </button>
           );
         })}
       </div>

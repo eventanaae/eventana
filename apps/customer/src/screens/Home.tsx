@@ -337,7 +337,7 @@ export function Home({ catalogue, draft, shopCart, update, go, customerName, t, 
             </button>
             <div style={{ background: 'linear-gradient(135deg,#E94F9C,#F7A948)', padding: '30px 22px 24px', textAlign: 'center', color: '#fff' }}>
               <div style={{ fontSize: 46, lineHeight: 1 }}>🎉</div>
-              <div style={{ ...fredoka(32), color: '#fff', marginTop: 6, lineHeight: 1.05 }}>{lang === 'ar' ? 'خصم ١٠٪' : '10% OFF'}</div>
+              <div style={{ ...fredoka(32), color: '#fff', marginTop: 6, lineHeight: 1.05 }}>{lang === 'ar' ? 'خصم 10%' : '10% OFF'}</div>
               <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4, color: 'rgba(255,255,255,.95)' }}>
                 {t('home.promoTitle').replace('🎉 ', '')}
               </div>
