@@ -84,7 +84,7 @@ export async function sweepPromiseFollowups(): Promise<number> {
     const { inWindow24h } = await import('../integrations/d360.js');
     if (!(await inWindow24h(p.phone))) { await close('skipped', 'outside 24h'); continue; }
     const { replyOnRequest } = await import('./sheikhaCustomer.js');
-    const r = await replyOnRequest(p.phone, `FOLLOW-UP (owner, 10 Dec): earlier she said «${p.promise}» and has not done it yet. Write ONE short, warm reminder in her language: what is still missing (her booking details and/or the payment), and if we sent her a payment link, paste that same link again. No pressure, no urgency, no «the date may go», no questions about the party.`).catch((e) => ({ ok: false, error: (e as Error).message }));
+    const r = await replyOnRequest(p.phone, `FOLLOW-UP (owner, 10 Dec): earlier she said «${p.promise}» and has not done it yet. Write ONE short, warm reminder in her language: what is still missing (her booking details and/or the payment), and if we sent her a payment link, paste that same link again. No pressure and no urgency, EXCEPT (owner, 10 Dec): if her party date (from the chat) is in 3 days or less, add one short line with the real number of days left, e.g. «باقي على الحفلة يومين بس 🌸 نحتاج التأكيد اليوم عشان نقدر نجهز لج الحفلة» / "Only 2 days left until the party 🌸 we need the confirmation today so we can prepare it for you". No questions about the party.`).catch((e) => ({ ok: false, error: (e as Error).message }));
     await close(r.ok ? 'sent' : 'failed', r.ok ? '' : String((r as { error?: string }).error ?? ''));
     if (r.ok) n++;
   }
