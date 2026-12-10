@@ -519,6 +519,8 @@ export async function runSheikhaSweeps(
     // didn't answer is stopped (was: owner, 8 Dec, one follow-up 2 hours later).
     // Owner, 8 Dec: Sheikha's questions to Sheem (the ones from the night go at 9 AM).
     ['sheem-questions', async () => (await import('./sheemQuestions.js')).sweepSheemQuestions()],
+    // Audit 11 Dec: owner tasks nobody touched for 48 h move to blocked (shown once in the meeting).
+    ['owner-tasks', async () => { await (await import('./ownerTasks.js')).sweepOwnerTasks(); }],
     // Owner, 8 Dec: a booked customer who didn't answer our question gets it again 2 hours later (once).
     ['question-nudge', async () => (await import('./questionNudge.js')).sweepQuestionNudges()],
     // Owner, 7 Dec: the 3,499 full-party offer, 20 hours after a customer went quiet (off until the owner switches it on).
