@@ -228,8 +228,11 @@ export async function staffWhatsApp(headline: string, details: string, memberId?
   }
 }
 
-/** The actual send (no time guard) — used for immediate sends and by the night queue sweep. */
-export async function deliverStaffWhatsApp(headline: string, details: string, memberId?: string | null): Promise<void> {
+/**
+ * The actual send (no time guard) — used for immediate sends and by the night queue sweep.
+ * Audit 11 Dec: returns how many people it was for and how many sends WhatsApp accepted, so the queue can retry.
+ */
+export async function deliverStaffWhatsApp(headline: string, details: string, memberId?: string | null): Promise<{ targets: number; ok: number }> {
   // A member on APPROVED annual leave today must not get work messages (owner's
   // rule). leave_requests holds annual leave; exclude anyone whose approved range
   // covers today.
@@ -245,7 +248,7 @@ export async function deliverStaffWhatsApp(headline: string, details: string, me
     if (who.rows[0]?.role === 'owner') {
       const { queueOwnerDigest } = await import('../domain/ownerTasks.js');
       await queueOwnerDigest(headline || 'Update', details || '').catch(() => {});
-      return;
+      return { targets: 0, ok: 0 };
     }
   }
   const { rows } = memberId
@@ -253,6 +256,7 @@ export async function deliverStaffWhatsApp(headline: string, details: string, me
     : await pool.query<{ name: string | null; phone: string | null }>(`SELECT name, phone FROM team_members WHERE active AND ${notOwner} AND phone IS NOT NULL AND phone <> '' AND ${notOnLeave}`);
   const { sendWhatsAppTemplate } = await import('./whatsapp.js');
   const seen = new Set<string>();
+  let ok = 0;
   for (const r of rows) {
     const to = waPhone(r.phone);
     if (!to || seen.has(to)) continue;
@@ -261,12 +265,14 @@ export async function deliverStaffWhatsApp(headline: string, details: string, me
     // staff_notify params: {{1}} first name, {{2}} headline, {{3}} details.
     // WhatsApp template variables may not contain newlines — collapse them.
     const oneLine = (s: string) => s.replace(/\s*\n+\s*/g, ' • ').trim();
-    await sendWhatsAppTemplate({
+    const res = await sendWhatsAppTemplate({
       to, name: 'staff_notify', language: 'en',
       params: [first, oneLine(headline) || '—', details && details.trim() ? oneLine(details) : '—'],
       fromStaff: true,
-    }).catch(() => {});
+    }).catch(() => null);
+    if (res?.ok) ok++;
   }
+  return { targets: seen.size, ok };
 }
 
 /** Deliver any staff WhatsApps that were deferred overnight and are now due. */
@@ -282,7 +288,15 @@ export async function sweepStaffWaQueue(): Promise<void> {
     );
     for (const r of rows) {
       const p = r.payload || {};
-      await deliverStaffWhatsApp(String(p.headline ?? ''), String(p.details ?? ''), p.memberId ?? null).catch(() => {});
+      const res = await deliverStaffWhatsApp(String(p.headline ?? ''), String(p.details ?? ''), p.memberId ?? null).catch(() => ({ targets: 1, ok: 0 }));
+      // Audit 11 Dec: a deferred message WhatsApp refused was marked sent and lost. It is tried again in 15 minutes,
+      // at most 3 times; nobody to send to (on leave, inactive) or a success closes the row.
+      const tries = Number(p.attempts ?? 0) + 1;
+      if (res.targets > 0 && res.ok === 0 && tries < 3) {
+        await pool.query(`UPDATE notifications SET scheduled_for = now() + interval '15 minutes', payload = payload || jsonb_build_object('attempts', $2::int) WHERE id = $1`, [r.id, tries]).catch(() => {});
+        continue;
+      }
+      if (res.targets > 0 && res.ok === 0) console.error(`[staff-wa] deferred message ${r.id} failed ${tries} times, giving up`);
       await pool.query(`UPDATE notifications SET sent_at = now() WHERE id = $1`, [r.id]).catch(() => {});
     }
     if (rows.length) console.log(`[staff-wa] delivered ${rows.length} deferred night message(s)`);

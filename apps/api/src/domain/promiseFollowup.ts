@@ -6,11 +6,25 @@
  */
 import { pool } from '../db/pool.js';
 
-export const PROMISE_RE = /(بكمل|بدفع|بادفع|أدفع|ادفع الحين|بحول|بحوّل|بسدد|بطرش|برسل|بأرسل|بارسل|باكد|بأكد|أأكد|اأكد|بأكدلك|باكدلك|بخبرج|بخبرك|برد عليج|برد عليك|ارد عليج|ارد عليك|أرد عليج|أرد عليك|برجع لج|برجع لك|ارجع لج|ارجع لك|بعبي|بعبيها|الاسبوع الياي|الأسبوع الياي|الاسبوع الجاي|الأسبوع الجاي|بشوف وارد|بكلمكم|بفكر وارد|بشوف|بجوف|بفكر|بنفكر|بنشوف|بنتواصل|بتواصل|بحجز|بنحجز|بنأكد|بنكمل|بخبركم|let you know|get back|will (pay|send|transfer|confirm|book|review|check)|i'?ll (pay|send|transfer|confirm|book|review|check|think)|going to (pay|send|book)|will think|think about it|discuss (it )?with)/i;
+// Audit 11 Dec: the Arabic verbs must be whole words (an object ending like «لج/ه» is fine, an optional «و/ف» before),
+// so «الباكدج» no longer matches «باكد», «بشوفكم» no longer matches «بشوف», «بفكرة» no longer matches «بفكر».
+const PROMISE_AR = 'بكمل|بدفع|بادفع|أدفع|ادفع الحين|بحول|بحوّل|بسدد|بطرش|برسل|بأرسل|بارسل|باكد|بأكد|أأكد|اأكد|بأكدلك|باكدلك|بخبرج|بخبرك|برد عليج|برد عليك|ارد عليج|ارد عليك|أرد عليج|أرد عليك|برجع لج|برجع لك|ارجع لج|ارجع لك|بعبي|بعبيها|الاسبوع الياي|الأسبوع الياي|الاسبوع الجاي|الأسبوع الجاي|بشوف وارد|بكلمكم|بفكر وارد|بشوف|بجوف|بفكر|بنفكر|بنشوف|بنتواصل|بتواصل|بحجز|بنحجز|بنأكد|بنكمل|بخبركم';
+const PROMISE_EN = "let you know|get back|will (pay|send|transfer|confirm|book|review|check)|i'?ll (pay|send|transfer|confirm|book|review|check|think)|going to (pay|send|book)|will think|think about it|discuss (it )?with";
+export const PROMISE_RE = new RegExp(`(?<!\\p{L})[وف]?(?:${PROMISE_AR})(?:ه|ها|هم|ج|ك|لج|لك|له|لها)?(?!\\p{L})|(?:${PROMISE_EN})`, 'iu');
+/** Audit 11 Dec: a message that is one question («بحجز التاريخ؟») is not a promise. */
+export function isPromise(text: string): boolean {
+  const t = String(text ?? '').trim();
+  if (/[?؟]$/.test(t) && !/[.!\n،]/.test(t.slice(0, -1))) return false;
+  return PROMISE_RE.test(t);
+}
 
 /** Owner, 10 Dec: we sent her the info sheet or the link and she answered «حاضر / تمام / اوكي»: that means she will fill it. */
 export const ACK_RE = /^\s*(حاضر|حاضرين|تمام|تمام قلبي|تمام حبيبتي|اوكي|أوكي|اوك|ok|okay|okey|sure|ان شاء الله|إن شاء الله|انشالله|ابشري|ابشر|زين|اوكيه|ok dear|okay dear|sure dear|yes|ايه|اي|هيه)\s*[.!🤍❤️💕🌸👍🏻]*\s*$/i;
-export const SHEET_OR_LINK_RE = /عشان نثبت لج الحجز|ممكن تعبين|We will need the below|need the below informations|Your Name:|الاسم الثنائي|pay\.ziina\.com|\?offer=|eventanauae\.com|checkout|درهم|AED|باقة|package|عرض|offer/i;
+// Audit 11 Dec (…4844: her «تمام» after OUR «3,399 درهم… خليني أشوف وبرد عليج» became HER promise): only the info sheet
+// and payment links count, never any price or package word.
+export const SHEET_OR_LINK_RE = /عشان نثبت لج الحجز|ممكن تعبين|We will need the below|need the below informations|Your Name:|الاسم الثنائي|pay\.ziina\.com|\?offer=|eventanauae\.com|checkout/i;
+/** Our own promise in our last message («خليني أشوف وبرد عليج»): her «تمام» answers that, it is not hers. */
+export const OUR_PROMISE_RE = /خليني\s*(أشوف|اشوف|أتأكد|اتأكد|أشيك|اشيك)|بشوف وبرد|برد عليج|بنرد عليج|let me (check|see|confirm)|i'?ll get back|we'?ll get back/i;
 
 function dubai(d: Date) { return new Date(d.getTime() + 4 * 3600 * 1000); }
 function fromDubai(y: number, m: number, day: number, h: number, min = 0) { return new Date(Date.UTC(y, m, day, h - 4, min)); }
@@ -49,7 +63,8 @@ export function promiseDue(text: string, at: Date): Date {
 }
 
 let ready: Promise<unknown> | null = null;
-const ensure = () => (ready ??= pool.query(`CREATE TABLE IF NOT EXISTS ai_promise_followups (
+export const ensurePromiseTable = () => ensure();
+const ensure = (): Promise<unknown> => (ready ??= pool.query(`CREATE TABLE IF NOT EXISTS ai_promise_followups (
     msg_id TEXT PRIMARY KEY, phone TEXT NOT NULL, promise TEXT NOT NULL, said_at TIMESTAMPTZ NOT NULL, due_at TIMESTAMPTZ NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending', done_at TIMESTAMPTZ, note TEXT)`));
 
@@ -65,13 +80,13 @@ export async function sweepPromiseFollowups(): Promise<number> {
        AND NOT EXISTS (SELECT 1 FROM ai_suppliers s WHERE right(s.phone,9) = right(w.phone,9))
        AND NOT EXISTS (SELECT 1 FROM team_members t WHERE right(regexp_replace(t.phone,'\\D','','g'),9) = right(w.phone,9))`).catch(() => ({ rows: [] as { id: string; phone: string; body: string; at: Date }[] }));
   for (const m of fresh.rows) {
-    let promise = PROMISE_RE.test(m.body ?? '');
+    let promise = isPromise(m.body ?? '');
     let dueAt = promise ? promiseDue(m.body, new Date(m.at)) : null;
     if (!promise && ACK_RE.test(m.body ?? '')) {
       // «حاضر» right after our info sheet / link (within 3 hours): she will fill it → reminder 2 hours later.
       const prev = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone,9) = right($1,9) AND direction = 'out'
           AND created_at < $2 AND created_at > $2::timestamptz - interval '3 hours' AND COALESCE(body,'') NOT IN ('', '[photo]') ORDER BY created_at DESC LIMIT 1`, [m.phone, m.at]).catch(() => ({ rows: [] as { body: string }[] }));
-      if (prev.rows[0] && SHEET_OR_LINK_RE.test(prev.rows[0].body)) {
+      if (prev.rows[0] && SHEET_OR_LINK_RE.test(prev.rows[0].body) && !OUR_PROMISE_RE.test(prev.rows[0].body)) {
         promise = true;
         dueAt = promiseDue('بعد ساعتين', new Date(m.at));
       }
@@ -90,13 +105,15 @@ export async function sweepPromiseFollowups(): Promise<number> {
       AND EXISTS (SELECT 1 FROM ai_promise_followups q WHERE right(q.phone,9) = right(p.phone,9) AND q.said_at > p.said_at)`).catch(() => {});
   // 2) Due ones.
   const due = await pool.query<{ msg_id: string; phone: string; promise: string; said_at: Date; due_at: Date }>(
-    `SELECT msg_id, phone, promise, said_at, due_at FROM ai_promise_followups WHERE status = 'pending' AND due_at <= now() ORDER BY due_at LIMIT 5`).catch(() => ({ rows: [] as any[] }));
+    `SELECT msg_id, phone, promise, said_at, due_at FROM ai_promise_followups WHERE status = 'pending' AND due_at <= now() ORDER BY due_at LIMIT 20`).catch(() => ({ rows: [] as any[] }));
   let n = 0;
   for (const p of due.rows) {
     const close = (status: string, note = '') => pool.query(`UPDATE ai_promise_followups SET status = $2, done_at = now(), note = $3 WHERE msg_id = $1`, [p.msg_id, status, note]).catch(() => {});
-    const h = dubai(new Date()).getUTCHours();
-    if (h < 9 || h >= 22) continue;
-    if (new Date(p.due_at).getTime() < Date.now() - 6 * 3600 * 1000) { await close('expired'); continue; }
+    const hd = dubai(new Date()), hm = hd.getUTCHours() * 60 + hd.getUTCMinutes();
+    if (hm < 9 * 60 + 30 || hm >= 22 * 60) continue;
+    // Audit 11 Dec (…9977 closed as expired at 3.5 h+ late, nobody told): a late follow-up still goes (the checks below
+    // stop it when she paid, wrote again or the team answered); only one more than 2 days late is closed, with a note.
+    if (new Date(p.due_at).getTime() < Date.now() - 48 * 3600 * 1000) { await close('expired', 'more than 2 days late'); continue; }
     // Paid since the promise?
     const paid = await pool.query(`SELECT 1 FROM customers c JOIN orders o ON o.customer_id = c.id
         WHERE right(regexp_replace(c.phone,'\\D','','g'),9) = right($1,9) AND o.status IN ('paid','partially_refunded') AND o.updated_at > $2

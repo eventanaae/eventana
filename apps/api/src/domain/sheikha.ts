@@ -235,7 +235,15 @@ export async function flushHeldBriefs(): Promise<number> {
   return n;
 }
 
-export async function sendBrief(text: string, title: string): Promise<boolean> {
+export async function sendBrief(text: string, title: string, opts: { ownerSaysNow?: boolean } = {}): Promise<boolean> {
+  // Audit 11 Dec (briefs to Marsha at 04:26 and 00:01 Dubai): staff messages only 10:00–23:00 Dubai. At night the full
+  // brief is held and goes the moment Marsha writes (flushHeldBriefs). Only the owner's explicit «now» skips this.
+  const hd = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
+  if (!opts.ownerSaysNow && (hd < 10 || hd >= 23)) {
+    await pool.query(`CREATE TABLE IF NOT EXISTS ai_held_briefs (id BIGSERIAL PRIMARY KEY, text TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), sent_at TIMESTAMPTZ)`).catch(() => {});
+    const held = await pool.query(`INSERT INTO ai_held_briefs (text) VALUES ($1)`, [text.slice(0, 1500)]).catch(() => null);
+    return Boolean(held);
+  }
   const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = '564500777'
       AND created_at > now() - interval '23 hours' LIMIT 1`);
   const { sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
@@ -1256,7 +1264,7 @@ export async function sheikhaFromShamma(request: string): Promise<{ ok: boolean;
     if (!(await addReminder(String(r.at), `${String(r.text).slice(0, 300)} (Sheem asked)`))) failed++;
   }
   const msg = String(out.messageToMarsha ?? '').trim();
-  if (msg && !(await sendBrief(`${msg.slice(0, 800)} (Sheem asked me to tell you)`, 'Message from Sheem 💌').catch(() => false))) failed++;
+  if (msg && !(await sendBrief(`${msg.slice(0, 800)} (Sheem asked me to tell you)`, 'Message from Sheem 💌', { ownerSaysNow: true }) /* owner, 10 Dec: what she asks now goes now */.catch(() => false))) failed++;
   let answer = String(out.answerToShamma ?? '').trim();
   if (failed) answer = `ما قدرت أسويها كلها: يمكن الوقت فات أو الرسالة ما وصلت مارشا. قولي لي الوقت بالضبط وأعيدها.`;
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_team_chat (id BIGSERIAL PRIMARY KEY, from_name TEXT, to_name TEXT, text TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});

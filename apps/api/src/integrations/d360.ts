@@ -15,11 +15,15 @@ export async function d360Key(): Promise<string | null> { return key(); }
 /** Sync check kept for old callers: true only when the env var is set. Prefer d360Ready(). */
 export function d360Enabled(): boolean { return Boolean(process.env.D360_API_KEY) || Boolean(dbKey); }
 
-/** True when the customer wrote to us in the last 24 hours (WhatsApp's free-text window). */
+/**
+ * True when the customer wrote to 0777 in the last 24 hours (WhatsApp's free-text window).
+ * Audit 11 Dec: only a message on 0777 opens the 0777 window (a message to the Meta line does not; …3917 on 7 Dec
+ * failed with 131047), and a database error counts as closed, never as open.
+ */
 export async function inWindow24h(phone: string): Promise<boolean> {
   const { pool } = await import('../db/pool.js');
-  const r = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(regexp_replace(phone,'\\D','','g'), 9) = right($1, 9)
-      AND created_at > now() - interval '23 hours 50 minutes' LIMIT 1`, [String(phone).replace(/\D/g, '')]).catch(() => ({ rowCount: 1 }));
+  const r = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND line = '0777' AND right(regexp_replace(phone,'\\D','','g'), 9) = right($1, 9)
+      AND created_at > now() - interval '23 hours 50 minutes' LIMIT 1`, [String(phone).replace(/\D/g, '')]).catch(() => ({ rowCount: 0 }));
   return Boolean(r.rowCount);
 }
 
@@ -117,7 +121,7 @@ export async function createBookingQuestionTemplates(): Promise<Array<{ lang: st
     const res = await fetch('https://waba-v2.360dialog.io/v1/configs/templates', {
       method: 'POST', signal: AbortSignal.timeout(20000),
       headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
-      body: JSON.stringify({ name: BOOKING_Q_TEMPLATE, category: 'UTILITY', language: lang, allow_category_change: true,
+      body: JSON.stringify({ name: BOOKING_Q_TEMPLATE, category: 'UTILITY', language: lang, allow_category_change: false,
         components: [{ type: 'BODY', text: b.text, example: { body_text: [b.example] } }] }),
     }).catch((e) => ({ ok: false, status: 0, text: async () => (e as Error).message }) as unknown as Response);
     out.push({ lang, ok: res.ok, status: res.status, body: (await res.text()).slice(0, 1200) });
@@ -170,7 +174,7 @@ export async function createBookingQShortTemplates(): Promise<Array<{ lang: stri
     const res = await fetch('https://waba-v2.360dialog.io/v1/configs/templates', {
       method: 'POST', signal: AbortSignal.timeout(20000),
       headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
-      body: JSON.stringify({ name: BOOKING_Q_SHORT_TEMPLATE, category: 'UTILITY', language: lang, allow_category_change: true,
+      body: JSON.stringify({ name: BOOKING_Q_SHORT_TEMPLATE, category: 'UTILITY', language: lang, allow_category_change: false,
         components: [{ type: 'BODY', text: b.text, example: { body_text: [b.example] } }] }),
     }).catch((e) => ({ ok: false, status: 0, text: async () => (e as Error).message }) as unknown as Response);
     out.push({ lang, ok: res.ok, status: res.status, body: (await res.text()).slice(0, 400) });
@@ -235,7 +239,7 @@ export async function createFollowUpTemplates(): Promise<Array<{ lang: string; o
     const res = await fetch('https://waba-v2.360dialog.io/v1/configs/templates', {
       method: 'POST', signal: AbortSignal.timeout(20000),
       headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
-      body: JSON.stringify({ name: FOLLOW_UP_TEMPLATE, category: 'UTILITY', language: lang, allow_category_change: true,
+      body: JSON.stringify({ name: FOLLOW_UP_TEMPLATE, category: 'UTILITY', language: lang, allow_category_change: false,
         components: [{ type: 'BODY', text: b.text, example: { body_text: [b.example] } }] }),
     }).catch((e) => ({ ok: false, status: 0, text: async () => (e as Error).message }) as unknown as Response);
     out.push({ lang, ok: res.ok, status: res.status, body: (await res.text()).slice(0, 400) });
@@ -307,10 +311,11 @@ export const WEB_LEAD_TEMPLATES: Array<{ name: string; lang: 'ar' | 'en'; header
     body: 'هلا {{1}} 🌸\nشفنا إنج تواصلتي ويانا من موقع إيفنتانا، وحابين نساعدج في التحضير لـ {{2}}.\nعندنا ثيمات للأطفال والبنات والمواليد، والتوصيل لكل الإمارات.\nولأنج من زوار الموقع، لج خصم 10% على أول حجز بكود {{3}} ✨\nتبين نرسل لج الباقات والأسعار؟' },
   { name: 'web_lead_followup', lang: 'en', header: 'Eventana', footer: 'Eventana Events', buttons: ['Send packages', 'Maybe later', 'Stop promotions'], example: ['Lisa', 'your celebration', 'WELCOME10'],
     body: "Hi {{1}} 🌸\nYou reached out to us through the Eventana website, and we'd love to help you plan {{2}}.\nWe have themes for kids, girls and newborns, with delivery across the UAE.\nAs a website visitor, you get 10% off your first booking with code {{3}} ✨\nShall we send you our packages and prices?" },
-  { name: 'web_checkout_reminder', lang: 'ar', header: 'حفلتج تنتظرج', footer: 'إيفنتانا لتنظيم الحفلات', buttons: ['أبي أكمل الحجز', 'عندي سؤال', 'إيقاف العروض'], example: ['بدريه', 'الأميرات', '27 ديسمبر'],
-    body: 'هلا {{1}} 💕\nلاحظنا إنج بديتي حجز ثيم {{2}} بتاريخ {{3}} وما كمل الدفع.\nالتاريخ للحين متوفر، بس الويكند يتعبى بسرعة.\nإذا عندج أي سؤال عن الوقت أو الدفع (تابي، تمارا أو البطاقة)، ردي علينا هني ونساعدج.' },
-  { name: 'web_checkout_reminder', lang: 'en', header: 'Your party is waiting', footer: 'Eventana Events', buttons: ['Complete my booking', 'I have a question', 'Stop promotions'], example: ['Sara', 'Frozen', '27 December'],
-    body: "Hi {{1}} 💕\nWe noticed you started booking the {{2}} theme for {{3}} but didn't finish the payment.\nThe date is still available, but weekends fill up fast.\nIf you have any question about timing or payment (Tabby, Tamara or card), just reply here and we'll help." },
+  // Audit 11 Dec: Tabby is not live on the website (owner's rule), so the wording says Tamara or card, under a new name.
+  { name: 'web_checkout_reminder_v2', lang: 'ar', header: 'حفلتج تنتظرج', footer: 'إيفنتانا لتنظيم الحفلات', buttons: ['أبي أكمل الحجز', 'عندي سؤال', 'إيقاف العروض'], example: ['بدريه', 'الأميرات', '27 ديسمبر'],
+    body: 'هلا {{1}} 💕\nلاحظنا إنج بديتي حجز ثيم {{2}} بتاريخ {{3}} وما كمل الدفع.\nالتاريخ للحين متوفر، بس الويكند يتعبى بسرعة.\nإذا عندج أي سؤال عن الوقت أو الدفع (تمارا أو البطاقة)، ردي علينا هني ونساعدج.' },
+  { name: 'web_checkout_reminder_v2', lang: 'en', header: 'Your party is waiting', footer: 'Eventana Events', buttons: ['Complete my booking', 'I have a question', 'Stop promotions'], example: ['Sara', 'Frozen', '27 December'],
+    body: "Hi {{1}} 💕\nWe noticed you started booking the {{2}} theme for {{3}} but didn't finish the payment.\nThe date is still available, but weekends fill up fast.\nIf you have any question about timing or payment (Tamara or card), just reply here and we'll help." },
 ];
 export async function createWebLeadTemplates(): Promise<Array<{ name: string; lang: string; ok: boolean; status?: number; body: string }>> {
   const k = await key();
@@ -356,7 +361,11 @@ export async function sendOffer0777(to: string, lang: 'en' | 'ar', name: string,
       if (res.ok) { const j = (await res.json()) as { messages?: Array<{ id?: string }> }; return { ok: true, messageId: j.messages?.[0]?.id, text }; }
       const err = `${res.status}: ${(await res.text()).slice(0, 300)}`;
       if (res.status !== 429 || attempt >= 4) return { ok: false, error: err, text };
-    } catch (e) { if (attempt >= 4) return { ok: false, error: (e as Error).message.slice(0, 300), text }; }
+    } catch (e) {
+      // Audit 11 Dec (as sendImage0777, audit 8 Dec): a timeout may mean WhatsApp already took the offer; retrying sent
+      // it up to 5 times. Only a 429 is retried.
+      return { ok: false, error: (e as Error).message.slice(0, 300), text };
+    }
     await new Promise((ok) => setTimeout(ok, [3000, 8000, 15000, 30000][attempt]));
   }
 }
@@ -423,7 +432,7 @@ export async function createWebReplyTemplates(): Promise<Array<{ lang: string; o
     const res = await fetch('https://waba-v2.360dialog.io/v1/configs/templates', {
       method: 'POST', signal: AbortSignal.timeout(20000),
       headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
-      body: JSON.stringify({ name: WEB_REPLY_TEMPLATE, category: 'UTILITY', language: lang, allow_category_change: true,
+      body: JSON.stringify({ name: WEB_REPLY_TEMPLATE, category: 'UTILITY', language: lang, allow_category_change: false,
         components: [{ type: 'BODY', text: b.text, example: { body_text: [b.example] } }] }),
     }).catch((e) => ({ ok: false, status: 0, text: async () => (e as Error).message }) as unknown as Response);
     out.push({ lang, ok: res.ok, status: res.status, body: (await res.text()).slice(0, 600) });
@@ -445,7 +454,7 @@ export async function createSupplier0777Template(): Promise<{ ok: boolean; statu
   const res = await fetch('https://waba-v2.360dialog.io/v1/configs/templates', {
     method: 'POST', signal: AbortSignal.timeout(20000),
     headers: { 'D360-API-KEY': k, 'content-type': 'application/json' },
-    body: JSON.stringify({ name: SUPPLIER_0777_TEMPLATE, category: 'UTILITY', language: 'en', allow_category_change: true,
+    body: JSON.stringify({ name: SUPPLIER_0777_TEMPLATE, category: 'UTILITY', language: 'en', allow_category_change: false,
       components: [{ type: 'BODY', text: SUPPLIER_0777_BODY, example: { body_text: [['spare parts for a hot chocolate machine']] } }] }),
   }).catch((e) => ({ ok: false, status: 0, text: async () => (e as Error).message }) as unknown as Response);
   return { ok: res.ok, status: res.status, body: (await res.text()).slice(0, 600) };

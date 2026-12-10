@@ -18,7 +18,7 @@ import { formatAed } from '@eventana/shared';
 import { parseInbound, parseStatuses, verifyWebhookSignature, sendWhatsAppText } from '../integrations/whatsapp.js';
 import { recordInboundMessage, normalizePhone } from '../domain/whatsappLeads.js';
 import { recordOutboundMessage } from '../domain/whatsappLeads.js';
-import { recordDeliveryStatuses, ensureDeliveryColumns } from '../domain/deliveryStatus.js';
+import { recordDeliveryStatuses, ensureDeliveryColumns, rescueOwnerAlerts } from '../domain/deliveryStatus.js';
 import { maskPhones } from '../maskLogs.js';
 
 /**
@@ -149,6 +149,8 @@ export async function webhookRoutes(app: FastifyInstance) {
     }
     // …and keep the receipt on the message (the 0777 webhook already does), so a dropped alert is visible.
     if (statuses.length) void recordDeliveryStatuses(statuses);
+    // Audit 11 Dec: an owner alert WhatsApp dropped (131049/131047) goes again from 0777, or into her digest.
+    if (statuses.some((x) => x.status === 'failed')) void rescueOwnerAlerts(statuses);
 
     // Coexistence (main number): record app echoes + history; never replies.
     void import('../domain/whatsappSync.js').then(({ syncCoexistence }) => syncCoexistence(body)).catch(() => {});
@@ -287,6 +289,8 @@ export async function webhookRoutes(app: FastifyInstance) {
           const n = await syncCoexistence(body);
           if (n) request.log.info(`[360dialog] synced ${n} echo/history messages`);
           for (const msg of messages) {
+            // Audit 11 Dec: one message that throws must not drop the later ones in the same payload.
+            try {
             const result = await recordInboundMessage(msg);
             // Owner, 29 Nov: keep the two numbers apart. Everything that came through 360dialog is the 0777 line.
             await pool.query(`UPDATE whatsapp_messages SET line = '0777' WHERE wa_message_id = $1`, [msg.messageId]).catch(() => {});
@@ -303,6 +307,9 @@ export async function webhookRoutes(app: FastifyInstance) {
             if (result) { const { staffRelayInbound } = await import('../domain/staffRelay.js'); if (await staffRelayInbound(msg, ['supplier_q']).catch(() => false)) continue; }
             // Not awaited: when covering for Marsha it waits ~20 s for the customer to finish a burst.
             if (result) { const { sheikhaCustomerInbound } = await import('../domain/sheikhaCustomer.js'); void sheikhaCustomerInbound(msg); }
+            } catch (err) {
+              request.log.error({ err, messageId: msg.messageId }, '[360dialog] one inbound message failed');
+            }
           }
         } catch (err) {
           request.log.error({ err }, '[360dialog] webhook processing failed');

@@ -7,12 +7,14 @@ import { pool } from '../db/pool.js';
  * inside the 24-hour WhatsApp window. Switch: app_kv 'question_nudge_off' turns it off.
  */
 export const NUDGE_OFF_KEY = 'question_nudge_off';
+// Audit 11 Dec: the owner's rule is booking info only («معلومات نحتاجها»), never a repeated sales/add-on question.
+const SALES_Q = /\d[\d,]*\s*(درهم|AED)|نضيف|تبين(ه|ها)? ن?ضيف|\badd\b|upgrade|ترقية/i;
 const CLOSING = /استفسار ثاني|أي شي ثاني|اي شي ثاني|anything else|خبريني|let me know|تبين أأكد|أأكد لج الحجز|confirm (the|your) booking\?/i;
 
 /** The question sentences of our message, at most two. */
 export function questionsOf(body: string): string[] {
   const parts = String(body ?? '').split(/(?<=[?؟])/).map((x) => x.trim()).filter((x) => /[?؟]$/.test(x));
-  return parts.map((q) => q.split(/(?<=[.!\n]|💕|🤍|🌸)\s*/).pop()!.trim()).filter((q) => q.length > 3 && !CLOSING.test(q)).slice(-2);
+  return parts.map((q) => q.split(/(?<=[.!\n]|💕|🤍|🌸)\s*/).pop()!.trim()).filter((q) => q.length > 3 && !CLOSING.test(q) && !SALES_Q.test(q)).slice(-2);
 }
 
 export function nudgeText(questions: string[], arabic: boolean): string {
@@ -24,7 +26,8 @@ let busy = false;
 export async function sweepQuestionNudges(): Promise<void> {
   const now = new Date(Date.now() + 4 * 3600 * 1000);
   const h = now.getUTCHours();
-  if (h < 9 || h >= 21 || busy) return;
+  // Audit 11 Dec: customer messages start at 9:30 AM (owner's rule), not 9:00.
+  if (h * 60 + now.getUTCMinutes() < 9 * 60 + 30 || h >= 21 || busy) return;
   busy = true;
   try {
     const off = await pool.query(`SELECT 1 FROM app_kv WHERE k = $1`, [NUDGE_OFF_KEY]).catch(() => ({ rowCount: 0 }));

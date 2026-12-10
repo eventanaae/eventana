@@ -48,8 +48,11 @@ export async function teamOn0777(memberId: string, headline: string, body: strin
   // Owner's rule: staff messages only 10:00–23:00 Dubai; later ones wait for
   // the morning through the staff queue.
   const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
-  if (m && last9(m.phone).length === 9 && h >= 10 && h < 23) {
-    const r = await (await import('../integrations/d360.js')).sendFrom0777(m.phone, body).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
+  // Audit 11 Dec: 360dialog accepts a text outside the 24-hour window and WhatsApp drops it later (131047; six
+  // messages to Jane on 10 Dec were lost), so a closed 0777 window goes straight to the staff template.
+  const d360 = await import('../integrations/d360.js');
+  if (m && last9(m.phone).length === 9 && h >= 10 && h < 23 && await d360.inWindow24h(m.phone)) {
+    const r = await d360.sendFrom0777(m.phone, body).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
     if (r.ok) {
       await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
         [m.phone.replace(/\D/g, ''), r.messageId ?? `team-${memberId}-${Date.now()}`, body]).catch(() => {});

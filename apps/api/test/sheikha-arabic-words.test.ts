@@ -51,3 +51,9 @@ test('the 3,499 offer goes in her language; a customer who wrote no words gets h
   expect(offerLang(false, ['[photo]', '📍 Location pin: https://maps.google.com/?q=1,2'], 'حمدالله')).toBe('ar');
   expect(offerLang(false, ['[photo]'], 'Priya')).toBe('en');
 });
+
+test('no words from her: the language we talk to her in decides before her name (audit 11 Dec)', () => {
+  expect(offerLang(false, [''], 'Noni', true)).toBe('ar');
+  expect(offerLang(false, [''], 'حمدالله', false)).toBe('en');
+  expect(offerLang(false, ['Hello'], 'Noni', true)).toBe('en');
+});

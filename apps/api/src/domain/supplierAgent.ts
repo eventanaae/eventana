@@ -148,6 +148,13 @@ export async function handleSupplierMessage(phone: string, name: string, opts: {
     const brief = row.brief ?? (await pool.query<{ brief: string }>(`SELECT brief FROM ai_suppliers WHERE need = $1 AND brief IS NOT NULL AND NOT brief_private LIMIT 1`, [row.need])).rows[0]?.brief ?? '';
     // Owner, 7 Dec: «نحن أصلاً ما نستخدم رقم النوتيفيكيشن». A supplier who answered on the system number gets ONE
     // message asking them to continue on 0777, so the owner and Marsha see the chat on the company phone.
+    // Audit 11 Dec (…8771, 10 Dec): a supplier who already writes on 0777 is on 0777, whatever the row says; never
+    // send them the «please continue on 0777» text from the other number.
+    if (row.line !== '0777') {
+      const last = await pool.query<{ line: string | null }>(`SELECT line FROM whatsapp_messages WHERE right(regexp_replace(phone,'\\D','','g'), 9) = $1 AND direction = 'in'
+          ORDER BY created_at DESC LIMIT 1`, [k]).catch(() => ({ rows: [] as { line: string | null }[] }));
+      if (last.rows[0]?.line === '0777') { await pool.query(`UPDATE ai_suppliers SET line = '0777' WHERE phone = $1`, [row.phone]).catch(() => {}); row.line = '0777'; }
+    }
     if (row.line !== '0777') {
       const moved = await pool.query(`SELECT 1 FROM ai_supplier_notes WHERE right(phone, 9) = $1 AND kind = 'moved_to_0777' LIMIT 1`, [k]);
       if (moved.rowCount) return;
