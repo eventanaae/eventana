@@ -1288,7 +1288,7 @@ export async function eventRoutes(app: FastifyInstance) {
     );
     if (!rows[0]) return reply.status(404).send({ error: 'not_found' });
     if (isCancelled(rows[0].phase)) return reply.status(409).send(CANCELLED_ERROR);
-    return signUpload('eventana/setup-photos');
+    return signUpload('eventana/setup-photos', { imagesOnly: true }); // audit 11 Dec: photos only
   });
 
   /** Optional setup-placement photos. Never blocks checkout. */

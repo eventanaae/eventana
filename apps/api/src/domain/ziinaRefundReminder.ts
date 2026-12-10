@@ -2,11 +2,27 @@
  * Owner, 10 Dec («عشان أسوي ريفند الـ 500 أحتاج حد يدفع، ما في شي في حساب زينة… من حد يدفع عن طريق زينة ذكّر مارشا على طول»):
  * a refund that waits for money in Ziina is kept here. The moment a customer pays through Ziina (a Ziina payment on
  * our own link, or a new receipt for a customer we sent a Ziina link to), Marsha is reminded to send the refund.
- * One reminder only (one payment is enough for the refund), then it is cleared.
+ * One payment is enough for the refund. Audit 11 Dec: a reminder no longer clears the list (a false «Ziina has money»
+ * on 10 Dec erased Waed's AED 500). An item stays until a refund for its order is recorded after it was added, and
+ * Marsha is reminded at most once a day, on a new Ziina payment, until then.
  */
 import { pool } from '../db/pool.js';
 
-export type ZiinaRefund = { orderId: string; receipt: string; name: string; amountAED: number };
+export type ZiinaRefund = { orderId: string; receipt: string; name: string; amountAED: number; addedAt?: string; remindedAt?: string };
+const DAY_MS = 24 * 3600_000;
+
+/** Keeps the items with no refund recorded after they were added (an item with no addedAt counts any refund in 60 days). */
+export function dropRefunded(list: ZiinaRefund[], refunds: { order_id: string; created_at: string | Date }[], now = new Date()): ZiinaRefund[] {
+  return list.filter((r) => {
+    const from = r.addedAt ? new Date(r.addedAt).getTime() : now.getTime() - 60 * DAY_MS;
+    return !refunds.some((d) => d.order_id === r.orderId && new Date(d.created_at).getTime() >= from);
+  });
+}
+
+/** The items Marsha may be reminded about now: not reminded in the last 24 hours. */
+export function dueForReminder(list: ZiinaRefund[], now = new Date()): ZiinaRefund[] {
+  return list.filter((r) => !r.remindedAt || now.getTime() - new Date(r.remindedAt).getTime() >= DAY_MS);
+}
 const KEY = 'ziina_refunds_pending';
 
 async function load(): Promise<ZiinaRefund[]> {
@@ -19,7 +35,7 @@ async function save(list: ZiinaRefund[]): Promise<void> {
 
 export async function addPendingZiinaRefund(x: ZiinaRefund): Promise<ZiinaRefund[]> {
   const list = (await load()).filter((r) => r.orderId !== x.orderId);
-  list.push(x);
+  list.push({ ...x, addedAt: x.addedAt ?? new Date().toISOString() });
   await save(list);
   return list;
 }
@@ -29,8 +45,9 @@ export async function sweepZiinaRefundReminder(): Promise<boolean> {
   let list = await load();
   if (!list.length) return false;
   // Drop the ones already refunded (recorded after they were added).
-  const done = await pool.query<{ order_id: string }>(`SELECT DISTINCT order_id FROM refunds WHERE order_id = ANY($1::text[]) AND created_at > now() - interval '60 days'`, [list.map((r) => r.orderId)]).catch(() => ({ rows: [] as { order_id: string }[] }));
-  if (done.rows.length) { list = list.filter((r) => !done.rows.some((d) => d.order_id === r.orderId)); await save(list); }
+  const done = await pool.query<{ order_id: string; created_at: Date }>(`SELECT order_id, created_at FROM refunds WHERE order_id = ANY($1::text[]) AND created_at > now() - interval '60 days'`, [list.map((r) => r.orderId)]).catch(() => ({ rows: [] as { order_id: string; created_at: Date }[] }));
+  const left = dropRefunded(list, done.rows);
+  if (left.length !== list.length) { list = left; await save(list); }
   if (!list.length) return false;
   const last = await pool.query<{ v: string }>(`SELECT value #>> '{}' v FROM settings WHERE key = 'ziina_refund_checked_at'`).catch(() => ({ rows: [] as { v: string }[] }));
   const since = last.rows[0]?.v ?? new Date().toISOString();
@@ -51,13 +68,20 @@ export async function sweepZiinaRefundReminder(): Promise<boolean> {
               AND w.direction = 'out' AND w.body ILIKE '%pay.ziina.com%' AND w.created_at > f.created_at - interval '10 days')`, [since, now]).catch(() => ({ rows: [] as { who: string; fils: string }[] }));
   const paid = [...own.rows, ...viaLink.rows];
   if (!paid.length) return false;
+  const due = dueForReminder(list);
+  if (!due.length) return false;
   const p = paid[0]!;
-  const lines = list.map((r) => `🔸 ${r.name}: AED ${r.amountAED} (receipt ${r.receipt})`);
+  const lines = due.map((r) => `🔸 ${r.name}: AED ${r.amountAED} (receipt ${r.receipt})`);
   const text = [`💳 ${p.who || 'A customer'} just paid AED ${Math.round(Number(p.fils) / 100).toLocaleString('en-US')} through Ziina, so Ziina has money now.`,
     'Please send this refund from Ziina to the customer\'s card now:', ...lines, 'Tell me when it\'s done and I\'ll record it.'].join('\n');
   const { sendBrief } = await import('./sheikha.js');
-  // Owner, 10 Dec («دفع واحد يكفي»): one payment covers it, so Marsha is reminded once, then it is cleared.
+  // Owner, 10 Dec («دفع واحد يكفي»): one payment covers it. Audit 11 Dec: keep the items (the payment signal can be
+  // wrong, e.g. Ziina already settled to the bank); mark them reminded so the next reminder waits a day.
   const ok = await sendBrief(text, 'Ziina refund 💳').catch(() => false);
-  if (ok) await save([]);
+  if (ok) {
+    const at = new Date().toISOString();
+    const ids = new Set(due.map((r) => r.orderId));
+    await save(list.map((r) => (ids.has(r.orderId) ? { ...r, remindedAt: at } : r)));
+  }
   return ok;
 }

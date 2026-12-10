@@ -155,8 +155,9 @@ export function NewOrder({ addonEventId }: { addonEventId?: string } = {}) {
 
   const waText = result
     ? (isAddon
-        ? `Hi! 🎀 Here's the secure payment link for the add-on to your Eventana booking: ${result.link}`
-        : `Hi! 🎀 Here's your Eventana order. Open the link to choose your date, location & details and pay securely: ${result.link}`)
+        // Audit 11 Dec: customers get short Gulf Arabic.
+        ? `هلا 🎀 هذا رابط دفع الإضافة على حجزج: ${result.link}`
+        : `هلا 🎀 هذا رابط طلبج من إيفنتانا، اختاري التاريخ والمكان وادفعي من هني: ${result.link}`)
     : '';
 
   return (
@@ -256,6 +257,8 @@ export function NewOrder({ addonEventId }: { addonEventId?: string } = {}) {
           <Labeled label="Delivery (AED) — blank = auto"><input value={delivery} inputMode="decimal" onChange={(e) => setDelivery(e.target.value)} style={input} placeholder="Auto from emirate" /></Labeled>
           <Labeled label="Custom theme price (AED)"><input value={customTheme} inputMode="decimal" onChange={(e) => setCustomTheme(e.target.value)} style={input} placeholder="0" /></Labeled>
         </div>
+        {/* Owner, 9 Dec: an offer with a discount is full payment only (card / Apple Pay). */}
+        {est.disc > 0 && <div style={discountNote}>{DISCOUNT_NOTE}</div>}
 
         {/* Reference images */}
         <div style={{ fontSize: 11.5, fontWeight: 700, color: C.muted, margin: '14px 0 6px' }}>Reference images (sent to the team with the order)</div>
@@ -314,6 +317,7 @@ export function NewOrder({ addonEventId }: { addonEventId?: string } = {}) {
             </div>
           </div>
           )}
+          {Number(String(result.discountDisplay ?? '0').replace(/,/g, '')) > 0 && <div style={{ ...discountNote, marginTop: 0, marginBottom: 10 }}>{DISCOUNT_NOTE}</div>}
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <input readOnly value={result.link} style={{ ...input, flex: 1, minWidth: 240, marginBottom: 0 }} onFocus={(e) => e.target.select()} />
             <Button onClick={() => { navigator.clipboard?.writeText(result.link); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>{copied ? 'Copied ✓' : 'Copy link'}</Button>
@@ -331,6 +335,9 @@ export function NewOrder({ addonEventId }: { addonEventId?: string } = {}) {
     </div>
   );
 }
+
+const DISCOUNT_NOTE = 'Discounted link: card / Apple Pay only, no Tamara, no promo codes.';
+const discountNote: CSSProperties = { marginTop: 8, fontSize: 12, fontWeight: 700, color: C.pinkDeep, background: C.pinkSoft, borderRadius: 10, padding: '8px 11px' };
 
 function Row({ label, value }: { label: React.ReactNode; value: React.ReactNode }) {
   return (
