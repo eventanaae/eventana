@@ -13,6 +13,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { pool } from '../db/pool.js';
+import { dubaiToday } from '../util/dubai.js';
 import { celebrationLabel } from '@eventana/shared';
 
 // ── Prep skills per employee (from the owner's spec) ─────────────────────────
@@ -143,7 +144,7 @@ const TEMPLATES: Template[] = [
     when: (c) => c.packageKey === 'spa' || c.has('braid') },
 ];
 
-function packageKeyOf(name?: string | null): string | null {
+export function packageKeyOf(name?: string | null): string | null {
   const n = (name ?? '').toLowerCase();
   if (/gold/.test(n)) return 'gold';
   if (/silver/.test(n)) return 'silver';
@@ -153,7 +154,25 @@ function packageKeyOf(name?: string | null): string | null {
   // A generic "AED … Offer" bundle prepares like Bronze but without the
   // welcoming stand or instant photo (owner's rule).
   if (/offer/.test(n)) return 'offer';
+  // Audit 11 Dec: "Eventana Exclusive Package" is the renamed "3500 Offer" /
+  // "Carnival Offer" bundle, so it keeps preparing exactly like it did before
+  // the rename (the Offer set). Without this a party with it got no backdrop,
+  // cake stand, tables, speaker or table setup tasks.
+  if (/exclusive/.test(n)) return 'offer';
   return null;
+}
+
+/**
+ * Due date of a prep task (audit 11 Dec): event − N days, but never before today
+ * (Dubai) — a short-notice booking used to get design tasks that were already
+ * overdue the moment they were created. Never after the party day itself.
+ */
+export function prepDueDate(eventDate: string, cat: 'design' | 'physical', today: string = dubaiToday()): string {
+  const d = new Date(`${eventDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - (cat === 'design' ? DESIGN_DUE_DAYS : PHYSICAL_DUE_DAYS));
+  const base = d.toISOString().slice(0, 10);
+  if (base >= today) return base;
+  return today < eventDate ? today : eventDate;
 }
 
 /**
@@ -227,7 +246,8 @@ async function roster(): Promise<Array<{ id: string; name: string; skills: Set<s
 export async function generatePrepTasks(eventId: string): Promise<{ eventId: string; created: number } | null> {
   const evRes = await pool.query(
     `SELECT e.id, to_char(e.event_date,'YYYY-MM-DD') AS date, e.custom_theme, o.cart, p.name AS package_name,
-            COALESCE(e.date_tbd, false) AS date_tbd
+            COALESCE(e.date_tbd, false) AS date_tbd,
+            (e.phase = 'Cancelled' OR e.cancelled_at IS NOT NULL) AS cancelled
        FROM events e JOIN orders o ON o.id = e.order_id
        LEFT JOIN packages p ON p.id = e.package_id
       WHERE e.id = $1`,
@@ -241,6 +261,12 @@ export async function generatePrepTasks(eventId: string): Promise<{ eventId: str
   if (!ev.date || !/^\d{4}-\d{2}-\d{2}$/.test(String(ev.date))) return null;
   // Postponed (date TBD) events keep a placeholder date — never prep them.
   if (ev.date_tbd) return null;
+  // Audit 11 Dec: a cancelled party is never (re)planned — a rebuild used to
+  // recreate its tasks and push them to the team. Clear its "needs assigning" alert.
+  if (ev.cancelled) {
+    await refreshPrepAssignmentAlert(eventId, String(ev.date));
+    return null;
+  }
 
   // Load the catalogue lazily so we can classify services by id/category.
   const { loadConfig } = await import('./settings.js');
@@ -303,14 +329,20 @@ export async function generatePrepTasks(eventId: string): Promise<{ eventId: str
 
   const staff = await roster();
   // Current workload = open prep tasks already assigned + day-of crew slots.
+  // Audit 11 Dec: only UPCOMING work counts — past crew slots and the leftover
+  // tasks of past / cancelled parties used to skew "lowest workload first".
   const wlRes = await pool.query(
     `SELECT member_id, count(*)::int c FROM (
         SELECT pts.member_id FROM prep_task_staff pts JOIN prep_tasks pt ON pt.id = pts.task_id
+          JOIN events pe ON pe.id = pt.event_id
           WHERE pt.status <> 'completed' AND pt.event_id <> $1
+            AND pe.phase <> 'Cancelled' AND pe.cancelled_at IS NULL
+            AND (COALESCE(pe.date_tbd, false) OR pe.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date)
         UNION ALL
         SELECT es.assignee_id AS member_id FROM event_staff es JOIN events e ON e.id = es.event_id
           WHERE es.assignee_id IS NOT NULL AND es.event_id <> $1
             AND es.is_leader IS NOT TRUE AND e.phase <> 'Cancelled'
+            AND (COALESCE(e.date_tbd, false) OR e.event_date >= (now() AT TIME ZONE 'Asia/Dubai')::date)
      ) w GROUP BY member_id`,
     [eventId],
   );
@@ -329,18 +361,31 @@ export async function generatePrepTasks(eventId: string): Promise<{ eventId: str
   // leave 5–3 days out would be free of the physical window (event−2) yet unable
   // to do the design due during their leave. Use a wider window for design work
   // so it isn't silently assigned to someone who's off when it's due.
+  // Audit 11 Dec: the window starts at the design due date (never before today),
+  // so a sick day that is already over no longer blocks Marsha from new designs.
   const offDesignRes = await pool.query(
     `SELECT DISTINCT member_id FROM staff_days_off
       WHERE status = 'approved'
-        AND start_date <= $1::date AND end_date >= ($1::date - interval '${DESIGN_DUE_DAYS} days')`,
-    [ev.date],
+        AND start_date <= $1::date AND end_date >= $2::date`,
+    [ev.date, prepDueDate(String(ev.date), 'design')],
   );
   const offDesign = new Set<string>(offDesignRes.rows.map((r: any) => r.member_id));
 
-  const dueOf = (cat: 'design' | 'physical') => {
-    const d = new Date(`${ev.date}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() - (cat === 'design' ? DESIGN_DUE_DAYS : PHYSICAL_DUE_DAYS));
-    return d.toISOString().slice(0, 10);
+  const dueOf = (cat: 'design' | 'physical') => prepDueDate(String(ev.date), cat);
+
+  // Audit 11 Dec: prefer people whose weekly day off is NOT the task's due day.
+  // Only a preference (3 of the crew share Tuesday): if nobody else has the
+  // skill, the day-off person is still picked rather than leaving a gap.
+  const wdoRes = await pool.query<{ id: string; wdo: number | null }>(
+    `SELECT id, weekly_day_off AS wdo FROM team_members WHERE active`,
+  ).catch(() => ({ rows: [] as Array<{ id: string; wdo: number | null }> }));
+  const weeklyOff = new Map<string, number>();
+  for (const r of wdoRes.rows) if (r.wdo != null) weeklyOff.set(r.id, Number(r.wdo));
+  const byFairness = (due: string) => {
+    const dow = new Date(`${due}T00:00:00Z`).getUTCDay();
+    const offDay = (id: string) => (weeklyOff.get(id) === dow ? 1 : 0);
+    return (a: { id: string }, b: { id: string }) =>
+      offDay(a.id) - offDay(b.id) || (workload.get(a.id) ?? 0) - (workload.get(b.id) ?? 0);
   };
 
   // Rebuild: recreate the tasks the order needs, but NEVER destroy work that's
@@ -422,7 +467,7 @@ export async function generatePrepTasks(eventId: string): Promise<{ eventId: str
       // as many distinct people as the task needs (two-person tasks get two).
       const cands = staff
         .filter((s) => s.skills.has(t.skill) && !offSet.has(s.id))
-        .sort((a, b) => (workload.get(a.id) ?? 0) - (workload.get(b.id) ?? 0));
+        .sort(byFairness(dueOf(t.category)));
       for (let i = 0; i < t.people && i < cands.length; i++) {
         const pick = cands[i];
         await pool.query(`INSERT INTO prep_task_staff (task_id, member_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [taskId, pick.id]);
@@ -480,7 +525,7 @@ export async function generatePrepTasks(eventId: string): Promise<{ eventId: str
       }
     } else if (skill) {
       const cand = staff.filter((s) => s.skills.has(skill) && !off.has(s.id))
-        .sort((a, b) => (workload.get(a.id) ?? 0) - (workload.get(b.id) ?? 0))[0];
+        .sort(byFairness(dueOf('physical')))[0];
       if (cand) {
         await pool.query(`INSERT INTO prep_task_staff (task_id, member_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [taskId, cand.id]);
         workload.set(cand.id, (workload.get(cand.id) ?? 0) + 1);
@@ -511,6 +556,18 @@ export async function generatePrepTasks(eventId: string): Promise<{ eventId: str
  */
 export async function refreshPrepAssignmentAlert(eventId: string, date: string): Promise<void> {
   try {
+    // Audit 11 Dec: a party that is over or cancelled has nothing left to assign —
+    // just clear its alert (it used to stay "critical" on the bell for 30 days).
+    const st = await pool.query(
+      `SELECT 1 FROM events WHERE id = $1 AND (phase = 'Cancelled' OR cancelled_at IS NOT NULL
+          OR (NOT COALESCE(date_tbd, false) AND event_date < (now() AT TIME ZONE 'Asia/Dubai')::date))`,
+      [eventId]).catch(() => ({ rowCount: 0 }));
+    if ((st.rowCount ?? 0) > 0) {
+      await pool.query(
+        `DELETE FROM notifications WHERE channel='ops_alert' AND template='prep_unassigned'
+          AND (payload->>'eventId') = $1 AND cancelled_at IS NULL`, [eventId]).catch(() => {});
+      return;
+    }
     const gaps = await pool.query<{ title: string; people_needed: number; assigned: number }>(
       `SELECT pt.title, pt.people_needed, count(pts.member_id)::int assigned
          FROM prep_tasks pt LEFT JOIN prep_task_staff pts ON pts.task_id = pt.id
@@ -838,6 +895,26 @@ export async function clearResolvedPrepIssueAlerts(): Promise<number> {
         AND NOT EXISTS (
           SELECT 1 FROM prep_tasks pt
            WHERE pt.id::text = n.payload->>'taskId' AND pt.status = 'issue'
+        )`,
+  );
+  return rowCount ?? 0;
+}
+
+/**
+ * Audit 11 Dec: drop the "prep needs assigning" alerts of parties that are
+ * already over or cancelled. These alerts are derived (refreshPrepAssignmentAlert
+ * rebuilds them from the task state), so clearing them loses nothing. Run by the
+ * reconcile sweep.
+ */
+export async function clearStalePrepAssignAlerts(): Promise<number> {
+  const { rowCount } = await pool.query(
+    `DELETE FROM notifications n
+      WHERE n.channel = 'ops_alert' AND n.template = 'prep_unassigned' AND n.cancelled_at IS NULL
+        AND EXISTS (
+          SELECT 1 FROM events e
+           WHERE e.id = n.payload->>'eventId'
+             AND (e.phase = 'Cancelled' OR e.cancelled_at IS NOT NULL
+                  OR (NOT COALESCE(e.date_tbd, false) AND e.event_date < (now() AT TIME ZONE 'Asia/Dubai')::date))
         )`,
   );
   return rowCount ?? 0;

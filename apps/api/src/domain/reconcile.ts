@@ -332,9 +332,12 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
   // self-heal any physical task left on "waiting for design" after its design
   // task was actually completed, so nothing stays blocked by a stale dependency.
   await import('./prep.js')
-    .then(async ({ sweepPrepAtRisk, releaseSatisfiedWaitingDesign }) => {
+    .then(async ({ sweepPrepAtRisk, releaseSatisfiedWaitingDesign, clearStalePrepAssignAlerts }) => {
       const released = await releaseSatisfiedWaitingDesign();
       if (released) console.log(`[prep] released ${released} task(s) whose design is done`);
+      // Audit 11 Dec: no "needs assigning" alert for a party that is over or cancelled.
+      const stale = await clearStalePrepAssignAlerts();
+      if (stale) console.log(`[prep] cleared ${stale} stale prep-assign alert(s)`);
       await sweepPrepAtRisk();
     })
     .catch((err) => console.error('[prep] at-risk sweep failed:', err));
