@@ -941,6 +941,14 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const r = await pool.query(`UPDATE ai_customer_queue SET status = 'cancelled' WHERE id = $1 AND status = 'pending'`, [id]);
     return { ok: (r.rowCount ?? 0) > 0 };
   });
+  // Owner, 10 Dec: delete a receipt (and quietly cancel its own party), the same as Sheikha's delete_receipt.
+  app.post('/api/team/receipt-delete', async (request, reply) => {
+    const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(h) ? h[0] : h)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { receipt?: unknown; reason?: unknown };
+    const line = await (await import('../domain/receiptDelete.js')).deleteReceiptByNumber(b.receipt, String(b.reason ?? 'Deleted (team)'));
+    return { ok: line.startsWith('🗑️'), result: line };
+  });
   // Owner, 10 Dec: the same invoice actions Sheikha has (invoice_paid, invoice_unpaid, update_invoice, delete_invoice, create_invoice).
   app.post('/api/team/invoice-action', async (request, reply) => {
     const h = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
