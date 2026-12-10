@@ -608,6 +608,15 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // Create a booking receipt exactly like Sheikha's create_receipt action (for the team to finish a missed booking).
+  // Owner, 10 Dec: attach a saved WhatsApp photo (wa_media id) to a receipt, as Sheikha's attach_photo does.
+  app.post('/api/team/receipt-attach', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const b = (request.body ?? {}) as { receipt?: unknown; mediaId?: unknown };
+    const { attachPhotoAction } = await import('../integrations/waMedia.js');
+    return attachPhotoAction({ receipt: b.receipt, photo: `P${String(b.mediaId ?? '').replace(/\D/g, '')}` }, '564500777');
+  });
+
   app.post('/api/team/booking/create', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
