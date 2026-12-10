@@ -7,7 +7,7 @@ type Review = {
   lang: string | null; reply_text: string | null; status: string;
   review_created_at: string | null; reply_posted_at: string | null;
 };
-type Status = { configured: boolean; connected: boolean; locationSet?: boolean; polling?: boolean; pendingDrafts?: number; autoRepliedTotal?: number };
+type Status = { configured: boolean; connected: boolean; needsReconnect?: boolean; locationSet?: boolean; polling?: boolean; pendingDrafts?: number; autoRepliedTotal?: number };
 
 const Stars = ({ n }: { n: number | null }) => (
   <span style={{ color: C.yellow, fontSize: 15, letterSpacing: 1 }}>
@@ -90,14 +90,17 @@ export function GoogleReviews() {
           <div style={{ flex: 1, minWidth: 200 }}>
             <div style={{ ...fredoka(16) }}>⭐ Google Reviews</div>
             <div style={{ fontSize: 12, fontWeight: 600, color: C.muted2, marginTop: 3 }}>
-              {status.connected
+              {status.connected && status.needsReconnect
+                ? 'Google stopped the login: please reconnect'
+                : status.connected
                 ? status.polling ? 'Connected · auto-replying to new reviews' : 'Connected · auto-reply is paused'
                 : 'Not connected yet'}
             </div>
           </div>
-          {status.connected
-            ? <Badge tone={status.polling ? 'ok' : 'warn'}>{status.polling ? 'Live' : 'Paused'}</Badge>
-            : <Button onClick={connect} disabled={busy === 'connect'}>{busy === 'connect' ? 'Opening…' : 'Connect Google'}</Button>}
+          {(!status.connected || status.needsReconnect)
+            ? <Button onClick={connect} disabled={busy === 'connect'}>{busy === 'connect' ? 'Opening…' : status.needsReconnect ? 'Reconnect Google' : 'Connect Google'}</Button>
+            : <Badge tone={status.polling ? 'ok' : 'warn'}>{status.polling ? 'Live' : 'Paused'}</Badge>
+}
         </div>
         {status.connected && (
           <div style={{ display: 'flex', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
