@@ -256,7 +256,7 @@ export async function waitingCustomersText(): Promise<string> {
   const { OWNER_PHONE } = await import('./owner.js');
   const r = await pool.query<{ body: string; at: string }>(`SELECT body, to_char(created_at AT TIME ZONE 'Asia/Dubai','HH12:MI AM') at FROM whatsapp_messages
       WHERE right(phone,9) = right($1,9) AND direction = 'out' AND created_at > now() - interval '24 hours'
-        AND (body LIKE '%زبونة تحتاج رد%' OR body LIKE '❓ سؤال #%') ORDER BY created_at DESC LIMIT 15`, [OWNER_PHONE]).catch(() => ({ rows: [] as { body: string; at: string }[] }));
+        AND (body LIKE '%زبونة تحتاج رد%' OR body LIKE '%❓ سؤال #%') ORDER BY created_at DESC LIMIT 15`, [OWNER_PHONE]).catch(() => ({ rows: [] as { body: string; at: string }[] }));
   const seen = new Set<string>();
   const lines: string[] = [];
   for (const m of r.rows) {
@@ -265,7 +265,7 @@ export async function waitingCustomersText(): Promise<string> {
     seen.add(ph.slice(-9));
     const answered = await pool.query(`SELECT 1 FROM ai_sheem_questions WHERE right(phone,9) = $1 AND answered_at > now() - interval '24 hours'
       UNION ALL SELECT 1 FROM whatsapp_messages w WHERE right(w.phone,9) = $1 AND w.direction = 'out' AND w.created_at > now() - interval '24 hours'
-        AND w.created_at > (SELECT max(created_at) FROM whatsapp_messages o WHERE right(o.phone,9) = right($2,9) AND o.direction = 'out' AND (o.body LIKE '%زبونة تحتاج رد%' OR o.body LIKE '❓ سؤال #%') AND regexp_replace(o.body,'\D','','g') LIKE '%' || $3 || '%')
+        AND w.created_at > (SELECT max(created_at) FROM whatsapp_messages o WHERE right(o.phone,9) = right($2,9) AND o.direction = 'out' AND (o.body LIKE '%زبونة تحتاج رد%' OR o.body LIKE '%❓ سؤال #%') AND regexp_replace(o.body,'\D','','g') LIKE '%' || $3 || '%')
         AND (w.body = '[photo]' OR COALESCE(w.body,'') !~* '${HOLDING_SQL}') LIMIT 1`, [ph.slice(-9), OWNER_PHONE, ph.slice(-9)]).catch(() => ({ rowCount: 0 }));
     if (answered.rowCount) continue;
     lines.push(`+${ph} (${m.at}): ${m.body.replace(/\s+/g, ' ').slice(0, 220)}`);
@@ -357,15 +357,16 @@ export async function ownerAnswerOn0777(msg: { phone: string; text: string; repl
   const row = msg.replyToId
     ? await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE wa_message_id = $1 AND direction = 'out' AND sent_by = 'agent' LIMIT 1`, [msg.replyToId])
     : await pool.query<{ body: string }>(`SELECT q.body FROM whatsapp_messages q WHERE right(q.phone,9) = $1 AND q.direction = 'out' AND q.sent_by = 'agent' AND q.line = '0777'
-        AND q.body LIKE '❓ سؤال #%' AND q.created_at > now() - interval '30 minutes'
+        AND q.body LIKE '%❓ سؤال #%' AND q.created_at > now() - interval '30 minutes'
         AND NOT EXISTS (SELECT 1 FROM whatsapp_messages s WHERE right(s.phone,9) = $1 AND s.direction = 'out' AND s.line = '0777' AND COALESCE(s.sent_by,'') <> 'agent' AND s.created_at > q.created_at)
         ORDER BY q.created_at DESC LIMIT 1`, [o9]);
   const id = /سؤال #(\d+)/.exec(String(row.rows[0]?.body ?? ''))?.[1];
   if (!id) return false;
   const q = (await pool.query<{ id: string; phone: string }>(`SELECT id, phone FROM ai_sheem_questions WHERE id = $1::bigint AND answered_at IS NULL`, [id])).rows[0];
   if (!q) return false;
-  const line = await handleOwnerAnswer({ id: q.id, phone: q.phone, answer: String(msg.text).trim() });
+  let line = await handleOwnerAnswer({ id: q.id, phone: q.phone, answer: String(msg.text).trim() });
   const { sendFrom0777 } = await import('../integrations/d360.js');
+  line = `🌸 أنا شيخة\n${line}`;
   const s = await sendFrom0777(OWNER_PHONE, line).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
   if (s.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
     [OWNER_PHONE, s.messageId ?? `owner-answer-${q.id}`, line]).catch(() => {});
