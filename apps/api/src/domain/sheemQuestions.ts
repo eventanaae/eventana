@@ -148,28 +148,25 @@ export async function closeAnsweredInChat(): Promise<number> {
 let busy = false;
 export async function sweepSheemQuestions(): Promise<void> {
   await closeAnsweredInChat().catch(() => {});
-  const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
-  if (h < 9 || h >= 23 || busy) return;
+  // Marsha's night hours are handled by briefMarsha (held until her morning).
+  if (busy) return;
   busy = true;
   try {
     await ensureQuestions();
     const r = await pool.query<{ id: string; phone: string; name: string | null; question: string; customer_text: string | null }>(
       `SELECT id, phone, name, question, customer_text FROM ai_sheem_questions WHERE sent_at IS NULL AND answered_at IS NULL AND created_at > now() - interval '2 days' ORDER BY id LIMIT 5`);
     if (!r.rows.length) return;
+    // Owner, 11 Dec («إذا كاستمر عندها سؤال لازم تطرشه لمارشا، ما تطرش لي أنا»): a customer question goes to Marsha
+    // (her chat with Sheikha on the company phone, in English), never to Sheem and never to Sheem's chat with Marsha.
     const { tapNumber } = await import('./sheikha.js');
-    const { OWNER_PHONE } = await import('./owner.js');
-    const { sendWhatsAppText, sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
-    const { recordOutboundMessage } = await import('./whatsappLeads.js');
+    const { briefMarsha } = await import('./sheikhaCustomer.js');
     for (const q of r.rows) {
-      const text = questionText(q.id, tapNumber(q.phone), q.name, q.customer_text ?? '', q.question);
-      const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = right($1, 9) AND COALESCE(line,'') <> '0777' AND created_at > now() - interval '23 hours' LIMIT 1`, [OWNER_PHONE]).catch(() => ({ rows: [] }));
-      const s = open24.rows.length
-        ? await sendWhatsAppText({ to: OWNER_PHONE, body: text, fromStaff: true })
-        // Outside the 24-hour window only a template can go, and a template line can't break: keep it to the question.
-        : await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['شيم', `❓ سؤال #${q.id}`, `${tapNumber(q.phone)} 🔸 ${q.question.replace(/\s+/g, ' ').slice(0, 200)} 🔸 ردي على هالرسالة`], fromStaff: true });
-      if (!s.ok) break;
-      await pool.query(`UPDATE ai_sheem_questions SET sent_at = now(), wa_message_id = $2 WHERE id = $1`, [q.id, s.messageId ?? null]);
-      await recordOutboundMessage({ phone: OWNER_PHONE, body: text, messageId: s.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+      const need = await englishFor0777(q.question);
+      const said = String(q.customer_text ?? '').replace(/\s+/g, ' ').slice(0, 300);
+      const text = `❓ Customer question #${q.id}${q.name ? ` (${q.name})` : ''}\n🔸 ${tapNumber(q.phone)}\n🔸 She wrote: «${said}»\n🔸 Sheikha needs: ${need}\nPlease answer her from the phone 🤍`;
+      const ok = await briefMarsha(text, 'Customer question ❓').catch(() => false);
+      if (!ok) break;
+      await pool.query(`UPDATE ai_sheem_questions SET sent_at = now() WHERE id = $1`, [q.id]);
     }
   } finally { busy = false; }
 }
@@ -364,14 +361,8 @@ export async function ownerAnswerOn0777(msg: { phone: string; text: string; repl
   if (!id) return false;
   const q = (await pool.query<{ id: string; phone: string }>(`SELECT id, phone FROM ai_sheem_questions WHERE id = $1::bigint AND answered_at IS NULL`, [id])).rows[0];
   if (!q) return false;
-  const ar = await handleOwnerAnswer({ id: q.id, phone: q.phone, answer: String(msg.text).trim() });
-  // Owner, 11 Dec: on Marsha's chat it is English, so Marsha can read it too.
-  let line = ar.startsWith('✅ Noted') ? '✅ Noted, saved.' : ar.startsWith('✅') ? '✅ I replied to her and saved it for next time.' : '⚠️ Saved it, but I could not reply to her: please send it from the phone.';
-  const { sendFrom0777 } = await import('../integrations/d360.js');
-  line = `${SHEIKHA_0777}\n${line}`;
-  const s = await sendFrom0777(OWNER_PHONE, line).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
-  if (s.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
-    [OWNER_PHONE, s.messageId ?? `owner-answer-${q.id}`, line]).catch(() => {});
+  // Owner, 11 Dec: Sheikha never writes in Sheem's chat with Marsha; the answer is only saved and used.
+  await handleOwnerAnswer({ id: q.id, phone: q.phone, answer: String(msg.text).trim() });
   return true;
 }
 

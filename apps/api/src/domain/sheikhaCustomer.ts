@@ -1984,21 +1984,9 @@ export async function sweepLateCustomers(opts: {
 
 /** Owner, 7 Dec: Sheikha's customer questions go straight to Sheem on Marsha's day off (not overnight). */
 export async function sendToSheem(text: string): Promise<boolean> {
-  const h = new Date(Date.now() + 4 * 3600 * 1000).getUTCHours();
-  if (h < 9 || h >= 23) return false; // never at night; the meeting digest takes it
-  const { OWNER_PHONE } = await import('./owner.js');
-  const { sendWhatsAppText, sendWhatsAppTemplate } = await import('../integrations/whatsapp.js');
-  // Audit 8 Dec: the window that matters is the one on the line this goes out from (not 0777).
-  const open24 = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'in' AND right(phone, 9) = right($1, 9) AND COALESCE(line,'') <> '0777' AND created_at > now() - interval '23 hours' LIMIT 1`, [OWNER_PHONE]).catch(() => ({ rows: [] }));
-  const one = (x: string) => x.replace(/\s*\n+\s*/g, ' 🔸 ').trim().slice(0, 900);
-  const r = open24.rows.length
-    ? await sendWhatsAppText({ to: OWNER_PHONE, body: text.slice(0, 1500), fromStaff: true })
-    : await sendWhatsAppTemplate({ to: OWNER_PHONE, name: 'staff_notify', language: 'en', params: ['شيم', 'شيخة 🌸', one(text)], fromStaff: true });
-  if (r.ok) {
-    const { recordOutboundMessage } = await import('./whatsappLeads.js');
-    await recordOutboundMessage({ phone: OWNER_PHONE, body: text, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
-  }
-  return r.ok;
+  // Owner, 11 Dec («إذا كاستمر عندها سؤال لازم تطرشه لمارشا، ما تطرش لي أنا»): customer questions go to Marsha, in English.
+  const en = await (await import('./sheemQuestions.js')).englishFor0777(text);
+  return briefMarsha(en, 'Customer question ❓');
 }
 
 
