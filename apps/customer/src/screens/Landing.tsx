@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { C } from '../ui';
 import type { Lang } from '../i18n';
-import { HOME_SEO, landingCopy, landingPath, type LandingRoute } from '../landing';
+import { HOME_SEO, LANDING_ROUTES, landingCopy, landingPath, type LandingRoute } from '../landing';
 
 /**
  * A search-ad landing page.
@@ -101,6 +101,12 @@ export function Landing({
   // Only ever show happy 4–5★ reviews publicly. 1–3★ feedback is private
   // (internal complaints) and must never appear here — guard on the client too,
   // so a stale/cached API response can't leak it.
+  const relatedSlugs = home ? [] : route.related ?? [];
+  const related = relatedSlugs
+    .map((s) => LANDING_ROUTES.find((r) => r.slug === s))
+    .filter((r): r is LandingRoute => Boolean(r));
+  const others = LANDING_ROUTES.filter((r) => (home || r.slug !== route.slug) && !relatedSlugs.includes(r.slug));
+
   const testimonials = (social?.testimonials ?? []).filter((x) => x.feedback && x.stars >= 4).slice(0, 3);
   const rating = social?.overall;
 
@@ -146,6 +152,14 @@ export function Landing({
         </div>
       </section>
 
+      {/* The same intro and topic sections the prerendered HTML carries.
+          Google indexes the page as rendered, after this component has
+          replaced the static markup, so anything left out here is missing
+          from the page Google ranks. */}
+      <section className="lp-wrap lp-block lp-prose">
+        <p>{copy.intro}</p>
+      </section>
+
       <section className="lp-wrap lp-block">
         <h2>{ar ? 'يشمل التجهيز' : "What's included"}</h2>
         <ul className="lp-grid">
@@ -154,6 +168,13 @@ export function Landing({
           ))}
         </ul>
       </section>
+
+      {(home ? [] : copy.sections ?? []).map((s) => (
+        <section key={s.h} className="lp-wrap lp-block lp-prose">
+          <h2>{s.h}</h2>
+          <p>{s.p}</p>
+        </section>
+      ))}
 
       {/* The questions customers actually ask, answered with the real prices.
           Also emitted as FAQPage JSON-LD by scripts/prerender.mjs — a visitor
@@ -203,6 +224,28 @@ export function Landing({
           <button className="lp-btn" onClick={onStart}>{copy.cta}</button>
         </div>
       </section>
+
+      {/* Crawlable links to the other landing pages: related ones first, then
+          the rest. Without them the rendered page links nowhere, and the
+          pages Google should reach from here get no internal links at all. */}
+      <nav className="lp-wrap lp-block lp-links" aria-label={ar ? 'صفحات إيفنتانا' : 'Eventana pages'}>
+        {related.length > 0 && (
+          <>
+            <h2>{ar ? 'صفحات ذات صلة' : 'Related pages'}</h2>
+            <ul>
+              {related.map((r) => (
+                <li key={r.slug}><a href={landingPath(r.slug, lang)}>{landingCopy(r, lang).headline}</a></li>
+              ))}
+            </ul>
+          </>
+        )}
+        <h2>{ar ? 'المزيد من إيفنتانا' : 'More from Eventana'}</h2>
+        <ul>
+          {others.map((r) => (
+            <li key={r.slug}><a href={landingPath(r.slug, lang)}>{landingCopy(r, lang).headline}</a></li>
+          ))}
+        </ul>
+      </nav>
 
       <footer className="lp-foot">
         <div className="lp-wrap lp-foot-in">
@@ -286,6 +329,12 @@ const LP_CSS = `
 .lp-faq summary::after { content: '+'; float: inline-end; opacity: .5; font-weight: 400; }
 .lp-faq details[open] summary::after { content: '−'; }
 .lp-faq details p { margin: 0; padding: 0 16px 14px; color: ${C.muted2}; line-height: 1.65; }
+.lp-prose p { margin: 0; font-size: 15px; font-weight: 500; line-height: 1.75; color: ${C.muted2}; max-width: 46em; }
+.lp-prose h2 + p { margin-top: 0; }
+.lp-links ul { list-style: none; padding: 0; margin: 0 0 26px; display: grid; gap: 8px 18px; grid-template-columns: 1fr; }
+.lp-links a { color: ${C.pinkDeep}; font-weight: 600; font-size: 14px; text-decoration: none; line-height: 1.5; }
+.lp-links a:hover { text-decoration: underline; }
+.lp-links h2 { font-size: clamp(18px, 2.4vw, 22px); }
 .lp-foot { border-top: 1px solid ${C.pinkLine}; padding: 22px 0 30px; margin-top: auto; }
 .lp-foot-in { display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: space-between;
   font-size: 12.5px; font-weight: 600; color: ${C.muted}; }
@@ -298,6 +347,7 @@ const LP_CSS = `
   .lp-hero-in { grid-template-columns: 1.25fr 1fr; gap: 40px; }
   .lp-hero-art { display: block; }
   .lp-grid { grid-template-columns: repeat(2, 1fr); }
+  .lp-links ul { grid-template-columns: repeat(2, 1fr); }
   .lp-grid-3 { grid-template-columns: repeat(3, 1fr); }
   .lp-block { padding: 56px 22px 10px; }
 }

@@ -107,6 +107,7 @@
   ],
 
   "home": {
+    "updated": "2026-12-11",
     "_comment": "The home page (/ and /ar/). Its own title, H1 and intro so it is not a duplicate of /party-organizer-dubai/; its body links every landing page. Facts only from the rest of this file.",
     "en": {
       "title": "Eventana Events — Kids Party & Birthday Party Organizer in the UAE",
@@ -131,6 +132,8 @@
       "celebrationType": "kids",
       "priority": "0.9",
       "priceFromAed": 2199,
+      "related": ["party-organizer-dubai","compare-packages","kids-party-packages-bouncy-castle","party-themes-dubai","kids-party-cost-dubai","rentals"],
+      "updated": "2026-12-11",
       "en": {
         "headline": "Kids Birthday Party Organizer in Dubai",
         "subhead": "A full party set up at your home — decor, games, and snack stations. Book and pay online in minutes.",
@@ -186,6 +189,8 @@
       "celebrationType": "kids",
       "priority": "0.9",
       "priceFromAed": 1650,
+      "related": ["baby-shower","graduation","adult-birthday","bride-to-be","party-themes-dubai"],
+      "updated": "2026-12-11",
       "en": {
         "headline": "Balloon Decoration in Dubai",
         "subhead": "Balloon arches, stands and custom backdrops, styled in your colours and installed at your venue.",
@@ -239,8 +244,10 @@
       "celebrationType": "baby",
       "priority": "0.8",
       "priceFromAed": 1650,
+      "related": ["gender-reveal-baby-shower-setup-cost","balloon-decoration","bride-to-be","adult-birthday","party-organizer-dubai"],
+      "updated": "2026-12-11",
       "en": {
-        "headline": "Baby Shower Decoration & Gender Reveal Setups in Dubai",
+        "headline": "Baby Shower Event Packages & Decoration in Dubai and the UAE",
         "subhead": "A styled celebration at home or at your venue, planned end to end and set up before your guests arrive.",
         "includes": [
           "Balloon styling in your palette",
@@ -251,10 +258,12 @@
           "All emirates except Al Gharbia"
         ],
         "cta": "Plan my celebration",
-        "title": "Baby Shower Decoration Dubai & Gender Reveal Setup | Eventana",
-        "description": "Baby shower decoration and gender reveal setups in Dubai and across the UAE: balloon styling, custom backdrops from AED 1,650 and dessert tables, set up before your guests arrive.",
+        "title": "Baby Shower Packages & Decoration in Dubai, UAE | Eventana",
+        "description": "Baby shower event packages in Dubai and the UAE: setups from AED 1,650, gender reveal packages from AED 1,999, food stations and dessert tables, set up before your guests arrive.",
         "intro": "Eventana styles baby showers and gender reveal celebrations at homes and venues across the UAE. Setups are built around a custom backdrop — AED 1,650 for the main backdrop, AED 2,200 giant — with balloon styling in your palette, a styled dessert and gift table, and signage. For a gender reveal the reveal moment itself is planned with you in advance so it happens the way you pictured it. The team sets up before your guests arrive and clears everything afterwards.",
+        "sections": [{"h":"Baby shower packages: how the price is built","p":"A baby shower starts with a main balloon backdrop in your palette: AED 1,650 for the main backdrop or AED 2,200 for the giant one. There is no ready-theme library for baby showers, so the design team creates the theme from scratch, with no design fee. You then add what your guests need: food stations operated by Eventana staff for 4 hours and up to 40 guests (popcorn or cotton candy AED 780, slush AED 950, ice cream AED 1,200, chocolate fountain AED 1,500, burger sliders AED 2,200) and digital invitations from AED 150. When you build your own party and the eligible services reach AED 2,500, a 15% Build Your Own discount applies; discounts are not combined. Delivery is AED 280 in Dubai."},{"h":"Gender reveal packages","p":"Gender Reveal Package AED 1,999: the main backdrop in pink and blue with the parents’ names, a Team Pink or Team Blue voting stand, an entrance stand and a reveal spray. Twinkle AED 3,500: a premium backdrop, 3 cake stands, the voting and entrance stands and a large reveal box with 20 helium balloons. Teddy Bear AED 3,899 for up to 20 guests: the backdrop, voting and entrance stands, tables and chairs for 20 guests, a baby onesie painting activity and hosted games."}],
         "faq": [
+          { "q": "Do you have baby shower packages in the UAE?", "a": "Baby showers are built around a main balloon backdrop, from AED 1,650 (AED 2,200 giant), with food stations and extras added to it; a 15% Build Your Own discount applies once eligible services reach AED 2,500. For gender reveals there are ready packages: Gender Reveal AED 1,999, Twinkle AED 3,500 and Teddy Bear AED 3,899 for up to 20 guests. Delivery is added by emirate, from AED 280 in Dubai." },
           { "q": "How much does a baby shower setup cost in Dubai?", "a": "Setups start from AED 1,650 for a styled main backdrop with balloon decor, and AED 2,200 for a giant backdrop, plus delivery from AED 280 in Dubai. Food stations, a chocolate fountain (AED 1,500) and other extras can be added." },
           { "q": "Do you do gender reveals as well?", "a": "Yes. Gender reveal celebrations are one of Eventana's celebration types, and the reveal moment is planned with you beforehand — the setup, the colours and how the reveal happens." },
           { "q": "Can you set up at a restaurant or a hall rather than a home?", "a": "Yes. Eventana sets up at homes, villas, gardens, majlis and booked venues. Confirm with the venue that outside styling is allowed and give us the access time." },
@@ -263,7 +272,7 @@
         ]
       },
       "ar": {
-        "headline": "ديكور وتجهيز بيبي شاور وتحديد جنس المولود في دبي",
+        "headline": "باقات وتجهيز حفلات بيبي شاور في دبي والإمارات",
         "subhead": "احتفال منسّق في بيتك أو في موقعك، نخطّطه من البداية للنهاية ونجهّزه قبل وصول الضيوف.",
         "includes": [
           "تنسيق بالونات بألوانك",
@@ -274,10 +283,12 @@
           "نغطي كل الإمارات ما عدا منطقة الغربية"
         ],
         "cta": "جهّزي مناسبتك",
-        "title": "ديكور بيبي شاور في دبي وتجهيز تحديد جنس المولود | إيفنتانا",
-        "description": "تنسيق بيبي شاور وحفلات تحديد جنس المولود في دبي: بالونات وستاندات بالون فخمة وطاولات حلويات من 1,650 درهم، نجهّزها قبل وصول الضيوف.",
+        "title": "باقات وديكور بيبي شاور في دبي والإمارات | إيفنتانا",
+        "description": "باقات حفلات بيبي شاور في دبي والإمارات: تجهيزات من 1,650 درهم، وباقات تحديد جنس المولود من 1,999 درهم، ومحطات أكل وطاولة حلويات، نجهّزها قبل وصول ضيوفج.",
         "intro": "إيفنتانا تنسّق حفلات البيبي شاور وتحديد جنس المولود في البيوت والقاعات في الإمارات. التجهيز يُبنى حول ستاند بالون رئيسي فخم مخصص — 1,650 درهم للستاند الرئيسي، 2,200 للعملاقة — مع تنسيق بالونات بألوانك وطاولة حلويات وهدايا منسّقة ولوحات باسمك. وفي حفلات تحديد الجنس نخطّط لحظة الكشف معك مسبقًا عشان تصير بالضبط مثل ما تخيّلتيها. الفريق يجهّز قبل وصول ضيوفك ويرتّب كل شيء بعدها.",
+        "sections": [{"h":"باقات البيبي شاور: كيف ينحسب السعر","p":"البيبي شاور يبدأ بستاند بالون رئيسي بألوانج: 1,650 درهم للستاند الرئيسي أو 2,200 درهم للعملاق. ما في مكتبة ثيمات جاهزة للبيبي شاور، فريق التصميم يصمّم الثيم من الصفر وبدون رسوم تصميم. بعدها تضيفين اللي يحتاجونه ضيوفج: محطات أكل يشغّلها فريق إيفنتانا 4 ساعات لين 40 ضيف (بوبكورن أو غزل بنات 780 درهم، سلاش 950، آيس كريم 1,200، نافورة شوكولاتة 1,500، برجر سلايدر 2,200) ودعوات رقمية من 150 درهم. ولما تصممين حفلتج بنفسج وتوصل الخدمات المشمولة 2,500 درهم، ينطبق خصم 15%، والخصومات ما تنجمع. التوصيل 280 درهم في دبي."},{"h":"باقات تحديد جنس المولود","p":"باقة جندر ريفيل 1,999 درهم: الستاند الرئيسي بالوردي والأزرق مع أسماء الوالدين، وستاند تصويت «فريق الوردي أو فريق الأزرق»، وستاند مدخل، وبخاخ الكشف. باقة Twinkle بـ 3,500 درهم: ستاند فخم و3 ستاندات كيك وستاندات التصويت والمدخل وصندوق كشف كبير فيه 20 بالون هيليوم. باقة Teddy Bear بـ 3,899 درهم لين 20 ضيف: الستاند وستاندات التصويت والمدخل وطاولات وكراسي لـ20 ضيف ونشاط تلوين ملابس المواليد وألعاب تفاعلية."}],
         "faq": [
+          { "q": "عندكم باقات بيبي شاور في الإمارات؟", "a": "البيبي شاور ينبني على ستاند بالون رئيسي من 1,650 درهم (العملاق 2,200) وتضيفين عليه محطات الأكل والإضافات، وينطبق خصم 15% لما توصل الخدمات المشمولة 2,500 درهم. ولتحديد جنس المولود في باقات جاهزة: جندر ريفيل 1,999 درهم، وTwinkle بـ 3,500 درهم، وTeddy Bear بـ 3,899 درهم لين 20 ضيف. والتوصيل حسب الإمارة، من 280 درهم في دبي." },
           { "q": "كم تكلفة تجهيز بيبي شاور في دبي؟", "a": "التجهيزات تبدأ من 1,650 درهم لستاند بالون رئيسي منسّق مع ديكور بالونات، و2,200 درهم للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. وتقدرين تضيفين محطات أكل ونافورة شوكولاتة (1,500 درهم) وغيرها." },
           { "q": "تسوّون حفلات تحديد جنس المولود؟", "a": "نعم. تحديد جنس المولود من أنواع المناسبات اللي تجهّزها إيفنتانا، ولحظة الكشف نخطّطها معك مسبقًا — التجهيز والألوان وطريقة الكشف." },
           { "q": "تقدرون تجهّزون في مطعم أو قاعة بدل البيت؟", "a": "نعم. إيفنتانا تجهّز في البيوت والفلل والحدائق والمجالس والقاعات المحجوزة. تأكدي من القاعة أنها تسمح بتنسيق خارجي وأعطينا وقت الدخول." },
@@ -291,9 +302,11 @@
       "celebrationType": "graduation",
       "priority": "0.8",
       "priceFromAed": 1650,
+      "related": ["adult-birthday","balloon-decoration","baby-shower","bride-to-be","party-organizer-dubai"],
+      "updated": "2026-12-11",
       "en": {
-        "headline": "Graduation Party Setup in Dubai",
-        "subhead": "Celebrate the result at home — styled decor, a photo moment, and everything set up before the family arrives.",
+        "headline": "Graduation Party Setup in Dubai — at Home or at Your Venue",
+        "subhead": "Celebrate the result at home or at the venue you book — styled decor, a photo moment, and everything set up before the family arrives.",
         "includes": [
           "Balloon decor in the school or university colours",
           "Custom backdrop and photo corner",
@@ -303,10 +316,12 @@
           "All emirates except Al Gharbia"
         ],
         "cta": "Plan the celebration",
-        "title": "Graduation Party Setup Dubai | Eventana",
-        "description": "Graduation party styling in Dubai: balloons in your colours, a photo backdrop and dessert table from AED 1,650, set up at home before the family arrives.",
+        "title": "Graduation Party Setup Dubai — At Home or Your Venue | Eventana",
+        "description": "Graduation party setup in Dubai and the UAE at your home, garden, majlis or booked venue: backdrop in your school colours from AED 1,650, food stations from AED 780, party games and a photo corner.",
         "intro": "Eventana sets up graduation celebrations at home and at venues across the UAE — for school leavers, university graduates and adult graduations. The setup is built around a custom backdrop in the school or university colours, from AED 1,650, with a photo corner, congratulations signage carrying the graduate's name, and a styled dessert table. Food stations and entertainment can be added. The team installs before the family arrives and takes everything down afterwards.",
+        "sections": [{"h":"Choosing a graduation party venue","p":"Eventana does not rent out halls; we style the place you choose. Most families celebrate at home, in a villa garden or in a majlis, and we also set up at restaurants and booked halls: check with the venue that outside styling is allowed and give us the access time. The team arrives before the party, installs everything and takes it all down afterwards, so the venue is left as it was."},{"h":"Food and games for a graduation party","p":"Food stations are operated by Eventana staff for 4 hours and up to 40 guests: popcorn or cotton candy AED 780, hot dog AED 900, slush AED 950, ice cream or corn AED 1,200, nachos or hot chocolate AED 1,500, pancakes AED 1,600 and burger sliders AED 2,200. Party games for graduations are AED 1,200 each: The Hoop, Roll & Rule, The Smash and Target Master. Customised T-shirts with a picture or logo are AED 39 each (minimum 10). When you build your own party and the eligible services reach AED 2,500, a 15% Build Your Own discount applies."}],
         "faq": [
+          { "q": "Do you provide graduation party venues?", "a": "No. Eventana sets up at the venue you choose: your home, a villa garden, a majlis, a restaurant or a booked hall. Confirm with the venue that outside styling is allowed and give us the access time; setups start from AED 1,650 plus delivery (AED 280 in Dubai)." },
           { "q": "How much does a graduation party setup cost?", "a": "From AED 1,650 for a styled main backdrop and AED 2,200 for a giant backdrop, plus delivery from AED 280 in Dubai. Food stations start at AED 780 and can be added to the setup." },
           { "q": "Can the decor match my university colours?", "a": "Yes. The backdrop and balloon work are built in the colours you give us, and the signage carries the graduate's name." },
           { "q": "Do you cater graduation parties?", "a": "Eventana provides food stations rather than catered meals — popcorn (AED 780), cotton candy (AED 780), slush (AED 950), ice cream (AED 1,200), hot dog (AED 900), pancake (AED 1,600), burger sliders (AED 2,200), nachos (AED 1,500) and a chocolate fountain (AED 1,500). Each is operated by Eventana staff." },
@@ -315,8 +330,8 @@
         ]
       },
       "ar": {
-        "headline": "تجهيز حفلات التخرّج في دبي",
-        "subhead": "احتفلوا بالنتيجة في البيت — ديكور منسّق وركن تصوير، وكل شيء جاهز قبل وصول الأهل.",
+        "headline": "تجهيز حفلات التخرّج في دبي — في البيت أو في قاعتك",
+        "subhead": "احتفلوا بالنتيجة في البيت أو في القاعة اللي تحجزونها — ديكور منسّق وركن تصوير، وكل شيء جاهز قبل وصول الأهل.",
         "includes": [
           "ديكور بالونات بألوان المدرسة أو الجامعة",
           "ستاند بالون رئيسي فخم مخصص وركن تصوير",
@@ -326,10 +341,12 @@
           "نغطي كل الإمارات ما عدا منطقة الغربية"
         ],
         "cta": "جهّزي الاحتفال",
-        "title": "تجهيز حفلات التخرّج في دبي | إيفنتانا",
-        "description": "تنسيق حفلات التخرّج في دبي: بالونات بألوانك، ستاند بالون للتصوير وطاولة حلويات من 1,650 درهم، نجهّزها قبل وصول الأهل.",
+        "title": "تجهيز حفلات التخرّج في دبي — في البيت أو القاعة | إيفنتانا",
+        "description": "تجهيز حفلات التخرّج في دبي والإمارات في بيتك أو حديقتك أو مجلسك أو القاعة اللي تحجزينها: ستاند بالون بألوان المدرسة من 1,650 درهم، ومحطات أكل من 780 درهم، وألعاب وركن تصوير.",
         "intro": "إيفنتانا تجهّز احتفالات التخرّج في البيوت والقاعات في الإمارات — لخريجي المدارس والجامعات وللكبار. التجهيز يُبنى حول ستاند بالون رئيسي فخم مخصص بألوان المدرسة أو الجامعة، من 1,650 درهم، مع ركن تصوير ولوحة تهنئة تحمل اسم الخريج وطاولة حلويات منسّقة. وتقدرين تضيفين محطات أكل وفقرات ترفيه. الفريق يركّب قبل وصول الأهل ويفكّ كل شيء بعدها.",
+        "sections": [{"h":"وين تسوين حفلة التخرّج؟","p":"إيفنتانا ما تأجّر قاعات، إحنا ننسّق المكان اللي تختارينه. أغلب العوايل يحتفلون في البيت أو حديقة الفيلا أو المجلس، ونجهّز بعد في المطاعم والقاعات المحجوزة: تأكدي من القاعة أنها تسمح بتنسيق خارجي وأعطينا وقت الدخول. الفريق يوصل قبل الحفلة، يركّب كل شيء ويفكّه بعدها، والمكان يرجع مثل ما كان."},{"h":"أكل وألعاب لحفلة التخرّج","p":"محطات الأكل يشغّلها فريق إيفنتانا 4 ساعات لين 40 ضيف: بوبكورن أو غزل بنات 780 درهم، هوت دوق 900، سلاش 950، آيس كريم أو ذرة 1,200، ناتشوز أو شوكولاتة ساخنة 1,500، بان كيك 1,600 وبرجر سلايدر 2,200. وألعاب حفلات التخرّج بـ 1,200 درهم لكل وحدة: The Hoop وRoll & Rule وThe Smash وTarget Master. وتيشيرتات مطبوعة بصورة أو شعار بـ 39 درهم للحبة (أقل شي 10). ولما تصممين حفلتج بنفسج وتوصل الخدمات المشمولة 2,500 درهم، ينطبق خصم 15%."}],
         "faq": [
+          { "q": "توفّرون قاعات لحفلات التخرّج؟", "a": "لا. إيفنتانا تجهّز في المكان اللي تختارينه: البيت أو حديقة الفيلا أو المجلس أو مطعم أو قاعة محجوزة. تأكدي من القاعة أنها تسمح بتنسيق خارجي وأعطينا وقت الدخول؛ التجهيزات تبدأ من 1,650 درهم والتوصيل على حدة (280 درهم في دبي)." },
           { "q": "كم تكلفة تجهيز حفلة تخرّج؟", "a": "من 1,650 درهم لستاند بالون رئيسي منسّق، و2,200 للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. ومحطات الأكل تبدأ من 780 درهم وتقدرين تضيفينها." },
           { "q": "يقدر الديكور يكون بألوان جامعتي؟", "a": "نعم. ستاند البالون الرئيسي الفخم وشغل البالونات يُنفّذان بالألوان اللي تعطينا إياها، واللوحة تحمل اسم الخريج." },
           { "q": "توفّرون ضيافة لحفلات التخرّج؟", "a": "إيفنتانا توفّر محطات أكل وليس وجبات ضيافة كاملة — بوبكورن (780 درهم)، غزل بنات (780)، سلاش (950)، آيس كريم (1,200)، هوت دوق (900)، بان كيك (1,600)، برجر سلايدر (2,200)، ناتشوز (1,500)، ونافورة شوكولاتة (1,500). وكل محطة يشغّلها فريق إيفنتانا." },
@@ -344,6 +361,8 @@
       "celebrationType": "bride",
       "priority": "0.8",
       "priceFromAed": 1650,
+      "related": ["baby-shower","adult-birthday","balloon-decoration","graduation"],
+      "updated": "2026-12-11",
       "en": {
         "headline": "Bride to Be & Bridal Shower Setups in Dubai",
         "subhead": "A styled bridal celebration at home or at your venue — decor, backdrop and dessert table, installed before your guests arrive.",
@@ -396,8 +415,10 @@
       "celebrationType": "kids",
       "priority": "0.8",
       "priceFromAed": 780,
+      "related": ["kids-party-packages-bouncy-castle","kids-birthday","party-organizer-dubai","kids-party-activities-workshops","compare-packages"],
+      "updated": "2026-12-11",
       "en": {
-        "headline": "Party Rentals in Dubai — Castles, Mascots & Snack Stations",
+        "headline": "Bouncy Castle Rental & Party Rentals in Dubai",
         "subhead": "Delivered, set up and collected. Rent on their own or add them to a full party package.",
         "includes": [
           "Bouncy castles",
@@ -408,9 +429,10 @@
           "Tables, chairs and styling"
         ],
         "cta": "See what to rent",
-        "title": "Party Rentals Dubai — Bouncy Castle, Mascots | Eventana",
-        "description": "Rent bouncy castles from AED 1,100, popcorn and cotton candy stations from AED 780, mascots and slush machines in Dubai. Delivered, set up and collected.",
+        "title": "Bouncy Castle Rental Dubai — from AED 1,100 | Eventana",
+        "description": "Bouncy castle rental in Dubai: a 4x4m castle AED 1,100 in Lime, Cotton Candy or Snow, bubbles house AED 1,500, slides from AED 800, popcorn and cotton candy from AED 780. Delivered, set up and collected.",
         "intro": "Eventana rents party equipment across the UAE, delivered, installed and collected by our own team. Inflatables: a 4x4m bouncy castle AED 1,100 (available in Lime, Cotton Candy and Snow), a bubbles house AED 1,500, the Amwaj slide AED 1,250, the blue water slide AED 800 and a 12x6m slippery football pitch AED 1,100. Food stations, all operated by Eventana staff for 4 hours and up to 40 guests: popcorn AED 780, cotton candy AED 780, ice cream AED 1,200, corn AED 1,200, slush AED 950, hot dog AED 900, pancake AED 1,600, burger sliders AED 2,200, hot chocolate AED 1,500, nachos AED 1,500 and a chocolate fountain AED 1,500. Entertainment: face painting AED 950, balloon twisting AED 950, a mascot character AED 950 and an acrobat clown AED 1,500. Socks are required on the inflatables and are available at AED 12 a pair.",
+        "sections": [{"h":"Bouncy castle rental in Dubai: what you get","p":"The 4x4m bouncy castle is AED 1,100 and comes in three colours: Lime, Cotton Candy and Snow. Booked on its own it stays 6 hours; added to a package party it runs for the party’s 4 hours. The Eventana team delivers it, sets it up and collects it afterwards; delivery inside Dubai is AED 280. It measures 4x4m, so plan a clear, flat area at least that size."},{"h":"Other inflatables you can rent","p":"Bubbles house 4x4m AED 1,500, Amwaj slide 4x4m AED 1,250, blue water slide AED 800 and a 12x6m slippery football pitch AED 1,100. The same rules apply to every inflatable: up to 10 children on a ride at a time, socks on (AED 12 a pair if you need them) and no food or drink inside. Supervision of the children stays with the host."}],
         "faq": [
           { "q": "How much is it to rent a bouncy castle in Dubai?", "a": "A 4x4m bouncy castle is AED 1,100, delivered, set up and collected. It comes in Lime, Cotton Candy and Snow. A bubbles house is AED 1,500 and the Amwaj slide AED 1,250. Maximum 10 children on each ride at a time, socks required, no food or drinks inside." },
           { "q": "How much is a popcorn or cotton candy machine?", "a": "Each station is AED 780 and includes an Eventana staff member to operate it for 4 hours, serving up to 40 guests. Children never run the machines." },
@@ -420,7 +442,7 @@
         ]
       },
       "ar": {
-        "headline": "تأجير مستلزمات الحفلات في دبي — قلاع نطاطة وشخصيات ومحطات",
+        "headline": "تأجير قلاع نطاطة ومستلزمات الحفلات في دبي",
         "subhead": "نوصّل ونركّب ونستلم. تأجير منفرد أو ضمن باقة حفلة كاملة.",
         "includes": [
           "قلاع نطاطة",
@@ -431,9 +453,10 @@
           "طاولات وكراسي وتنسيق"
         ],
         "cta": "شوفي المتاح للتأجير",
-        "title": "تأجير مستلزمات الحفلات في دبي — قلعة نطاطة وشخصيات | إيفنتانا",
-        "description": "تأجير قلاع نطاطة من 1,100 درهم، ومحطات بوبكورن وغزل بنات من 780 درهم، وشخصيات ومكائن سلاش في دبي. نوصّل ونركّب ونستلم.",
+        "title": "تأجير قلعة نطاطة في دبي — من 1,100 درهم | إيفنتانا",
+        "description": "تأجير قلعة نطاطة في دبي: قلعة 4×4 م بـ 1,100 درهم بلون Lime أو Cotton Candy أو Snow، بيت فقاعات 1,500، زحاليق من 800، وبوبكورن وغزل بنات من 780 درهم. نوصّل ونركّب ونستلم.",
         "intro": "إيفنتانا تؤجّر مستلزمات الحفلات في الإمارات، مع التوصيل والتركيب والاستلام من فريقنا. النطاطيات: قلعة 4×4 م بـ1,100 درهم (متوفرة بألوان لايم وكوتون كاندي وسنو)، بيت فقاعات 1,500 درهم، زحليقة أمواج 1,250 درهم، الزحليقة المائية الزرقاء 800 درهم، وملعب زلق 12×6 م بـ1,100 درهم. محطات الأكل، وكلها يشغّلها فريق إيفنتانا لمدة 4 ساعات وحتى 40 ضيف: بوبكورن 780، غزل بنات 780، آيس كريم 1,200، ذرة 1,200، سلاش 950، هوت دوق 900، بان كيك 1,600، برجر سلايدر 2,200، شوكولاتة ساخنة 1,500، ناتشوز 1,500، ونافورة شوكولاتة 1,500. الترفيه: رسم على الوجه 950، تشكيل بالونات 950، شخصية كرتونية 950، ومهرج أكروبات 1,500. والجوارب مطلوبة على النطاطيات ومتوفرة بـ12 درهم للزوج.",
+        "sections": [{"h":"تأجير قلعة نطاطة في دبي: شو تحصلين","p":"القلعة النطاطة 4×4 م بـ 1,100 درهم، وتجي بثلاث ألوان: Lime وCotton Candy وSnow. إذا حجزتيها بروحها تقعد 6 ساعات، وإذا أضفتيها لباقة حفلة تشتغل 4 ساعات الحفلة. فريق إيفنتانا يوصّلها ويركّبها ويستلمها بعدها، والتوصيل داخل دبي 280 درهم. مقاسها 4×4 م، فجهّزي مكان مستوي وفاضي بهالمقاس على الأقل."},{"h":"نطاطيات ثانية للإيجار","p":"بيت الفقاعات 4×4 م بـ 1,500 درهم، زحليقة أمواج 4×4 م بـ 1,250، الزحليقة المائية الزرقاء 800، والملعب الزلق 12×6 م بـ 1,100 درهم. ونفس القوانين على كل النطاطيات: لين 10 أطفال في نفس الوقت، بالجواريب (12 درهم للزوج إذا تحتاجين)، وممنوع الأكل والشرب داخلها. والإشراف على الأطفال يبقى على صاحبة الحفلة."}],
         "faq": [
           { "q": "كم إيجار قلعة نطاطة في دبي؟", "a": "القلعة النطاطة 4×4 م بـ1,100 درهم، مع التوصيل والتركيب والاستلام. متوفرة بألوان لايم وكوتون كاندي وسنو. بيت الفقاعات 1,500 درهم وزحليقة أمواج 1,250 درهم. الحد الأقصى 10 أطفال على كل لعبة، والجوارب مطلوبة، وممنوع الأكل والشرب داخلها." },
           { "q": "كم سعر مكينة البوبكورن أو غزل البنات؟", "a": "كل محطة 780 درهم وتشمل موظف من إيفنتانا يشغّلها 4 ساعات ويخدم حتى 40 ضيف. الأطفال أبدًا ما يشغّلون المكائن." },
@@ -449,8 +472,10 @@
       "celebrationType": "adult",
       "priority": "0.7",
       "priceFromAed": 1650,
+      "related": ["graduation","bride-to-be","balloon-decoration","baby-shower","party-organizer-dubai"],
+      "updated": "2026-12-11",
       "en": {
-        "headline": "Adult Birthday Party Setup in Dubai",
+        "headline": "Adult Birthday Party Setup & Decoration in Dubai",
         "subhead": "A grown-up celebration styled at home or at your venue — backdrop, decor and dessert table, set up before your guests arrive.",
         "includes": [
           "Custom backdrop in your palette",
@@ -461,10 +486,12 @@
           "All emirates except Al Gharbia"
         ],
         "cta": "Plan my celebration",
-        "title": "Adult Birthday Party Setup Dubai | Eventana",
-        "description": "Adult birthday party styling in Dubai: custom backdrop, elegant balloon decor and dessert table from AED 1,650, set up at your home or venue.",
+        "title": "Adult Birthday Party Setup & Decoration in Dubai | Eventana",
+        "description": "Adult birthday party setup and decoration in Dubai and the UAE: custom backdrop from AED 1,650, elegant balloons, dessert table, food stations and party games, set up at your home or venue.",
         "intro": "Eventana styles grown-up birthday celebrations at homes and venues across the UAE. Setups start from AED 1,650 for a custom main backdrop and AED 2,200 for a giant one, built in the palette you choose, with balloon styling and a styled dessert and gift table. Food stations operated by Eventana staff can be added — a chocolate fountain at AED 1,500, hot chocolate at AED 1,500, nachos at AED 1,500 or burger sliders at AED 2,200. Everything is installed before your guests arrive and taken down afterwards.",
+        "sections": [{"h":"How an adult birthday party is planned","p":"Adult birthdays have no ready-theme library: the design team creates the theme from scratch in the colours you choose, with no design fee. You start with the main backdrop (AED 1,650, or AED 2,200 for the giant one) and add food stations, games and extras. When you build your own party and the eligible services reach AED 2,500, a 15% Build Your Own discount applies. Delivery is AED 280 in Dubai."},{"h":"Games and extras for a grown-up party","p":"Party games are AED 1,200 each: The Hoop, Roll & Rule, The Smash and Target Master. Digital invitations are AED 150 as an image or AED 250 as an animated video, customised T-shirts AED 39 each (minimum 10) and VIP wristbands AED 120 for 50. Food stations are run by Eventana staff for 4 hours and up to 40 guests, from popcorn at AED 780 to burger sliders at AED 2,200."}],
         "faq": [
+          { "q": "Is there a design fee for an adult birthday theme?", "a": "No. Adult birthdays have no ready-theme library; the design team creates the theme from scratch in your colours with no design fee. The AED 800 design fee applies only to custom themes on kids parties." },
           { "q": "Do you do birthday setups for adults, not just children?", "a": "Yes. Adult Birthday is one of Eventana's celebration types, styled for grown-up parties rather than children's themes." },
           { "q": "How much does an adult birthday setup cost?", "a": "From AED 1,650 for a styled main backdrop and AED 2,200 for a giant one, plus delivery from AED 280 in Dubai. Food stations and extras are priced separately." },
           { "q": "Can you set up at a restaurant or a rented venue?", "a": "Yes — homes, villas, gardens, majlis and booked venues. Confirm the venue allows outside styling and give us the access time." },
@@ -473,7 +500,7 @@
         ]
       },
       "ar": {
-        "headline": "تجهيز أعياد ميلاد الكبار في دبي",
+        "headline": "تجهيز وديكور حفلات أعياد ميلاد الكبار في دبي",
         "subhead": "احتفال أنيق للكبار في بيتك أو موقعك — ستاند بالون رئيسي فخم وديكور وطاولة حلويات، جاهزة قبل وصول ضيوفك.",
         "includes": [
           "ستاند بالون رئيسي فخم مخصص بألوانك",
@@ -484,10 +511,12 @@
           "نغطي كل الإمارات ما عدا منطقة الغربية"
         ],
         "cta": "جهّزي احتفالك",
-        "title": "تجهيز أعياد ميلاد الكبار في دبي | إيفنتانا",
-        "description": "تنسيق أعياد ميلاد الكبار في دبي: ستاند بالون رئيسي فخم مخصص وديكور بالونات أنيق وطاولة حلويات من 1,650 درهم، نجهّزها في بيتك أو موقعك.",
+        "title": "تجهيز وديكور أعياد ميلاد الكبار في دبي | إيفنتانا",
+        "description": "تجهيز وديكور حفلات أعياد ميلاد الكبار في دبي والإمارات: ستاند بالون مخصص من 1,650 درهم، بالونات أنيقة، طاولة حلويات، محطات أكل وألعاب، نجهّزها في بيتك أو موقعك.",
         "intro": "إيفنتانا تنسّق احتفالات أعياد ميلاد الكبار في البيوت والقاعات في الإمارات. التجهيزات تبدأ من 1,650 درهم لستاند بالون رئيسي فخم مخصص، و2,200 للعملاقة، تُبنى باللوحة اللونية اللي تختارينها، مع تنسيق بالونات وطاولة حلويات وهدايا منسّقة. وتقدرين تضيفين محطات أكل يشغّلها فريق إيفنتانا — نافورة شوكولاتة بـ1,500 درهم، شوكولاتة ساخنة 1,500، ناتشوز 1,500، أو برجر سلايدر 2,200. كل شيء يُركّب قبل وصول ضيوفك ويُفكّ بعدها.",
+        "sections": [{"h":"كيف نخطّط عيد ميلاد للكبار","p":"ما في مكتبة ثيمات جاهزة لأعياد ميلاد الكبار: فريق التصميم يصمّم الثيم من الصفر بالألوان اللي تختارينها، وبدون رسوم تصميم. تبدين بالستاند الرئيسي (1,650 درهم، أو 2,200 للعملاق) وتضيفين محطات الأكل والألعاب والإضافات. ولما تصممين حفلتج بنفسج وتوصل الخدمات المشمولة 2,500 درهم، ينطبق خصم 15%. التوصيل 280 درهم في دبي."},{"h":"ألعاب وإضافات لحفلة الكبار","p":"الألعاب بـ 1,200 درهم لكل وحدة: The Hoop وRoll & Rule وThe Smash وTarget Master. الدعوة الرقمية 150 درهم صورة أو 250 درهم فيديو متحرك، والتيشيرتات المطبوعة 39 درهم للحبة (أقل شي 10)، وأساور VIP بـ 120 درهم لـ50 ضيف. ومحطات الأكل يشغّلها فريق إيفنتانا 4 ساعات لين 40 ضيف، من البوبكورن بـ 780 درهم إلى البرجر سلايدر بـ 2,200 درهم."}],
         "faq": [
+          { "q": "في رسوم تصميم لثيم عيد ميلاد الكبار؟", "a": "لا. ما في مكتبة ثيمات جاهزة لأعياد ميلاد الكبار؛ فريق التصميم يصمّم الثيم من الصفر بألوانج وبدون رسوم تصميم. رسوم التصميم 800 درهم تنطبق بس على الثيمات المخصصة لحفلات الأطفال." },
           { "q": "تسوّون تجهيزات أعياد ميلاد للكبار مو بس للأطفال؟", "a": "نعم. أعياد ميلاد الكبار نوع مناسبة مستقل عند إيفنتانا، ويُنسّق بأسلوب يناسب الكبار لا بثيمات الأطفال." },
           { "q": "كم تكلفة تجهيز عيد ميلاد للكبار؟", "a": "من 1,650 درهم لستاند بالون رئيسي منسّق، و2,200 للعملاقة، بالإضافة إلى التوصيل من 280 درهم في دبي. ومحطات الأكل والإضافات تُسعّر منفصلة." },
           { "q": "تقدرون تجهّزون في مطعم أو قاعة مستأجرة؟", "a": "نعم — بيوت وفلل وحدائق ومجالس وقاعات محجوزة. تأكدي أن المكان يسمح بتنسيق خارجي وأعطينا وقت الدخول." },
@@ -504,8 +533,10 @@
       "areaName": "Dubai",
       "areaNameAr": "دبي",
       "deliveryFeeAed": 280,
+      "related": ["kids-birthday","compare-packages","kids-party-packages-bouncy-castle","kids-party-cost-dubai","party-themes-dubai","rentals"],
+      "updated": "2026-12-11",
       "en": {
-        "headline": "Kids Party & Event Organizer in Dubai",
+        "headline": "Kids Party Organizers in Dubai — Birthdays & Events",
         "subhead": "Birthdays, baby showers, graduations and corporate events — planned, delivered and set up across Dubai.",
         "includes": [
           "Kids birthdays, baby showers and gender reveals",
@@ -516,9 +547,10 @@
           "Delivery across Dubai from AED 280"
         ],
         "cta": "Plan my event",
-        "title": "Kids Party Organizers in Dubai — Birthdays & Events | Eventana",
-        "description": "Kids party organizers in Dubai for birthdays, baby showers, graduations and corporate events. Packages from AED 2,199, delivery across Dubai AED 280. Book and pay online.",
+        "title": "Kids Party Organizers in Dubai — Packages from AED 2,199 | Eventana",
+        "description": "Kids party organizers in Dubai: themed birthday packages from AED 2,199 to AED 5,999 with entertainers, bouncy castle, popcorn and cotton candy, set up at your home. Delivery AED 280. Book online.",
         "intro": "Eventana Events is a party and event organiser based in Al Barsha 2, Dubai. We plan and set up kids birthdays, baby showers, gender reveals, graduations, bride-to-be celebrations, adult birthdays, corporate family days and school events at homes, villas, gardens, majlis and venues across Dubai. Full party packages run 4 hours for up to 40 children and start at AED 2,199; decor-only setups start at AED 1,650. Delivery within Dubai is AED 280. Book, see the total price and pay online.",
+        "sections": [{"h":"What a kids party organizer in Dubai does for you","p":"The Eventana team delivers everything, sets it up before your guests arrive, runs the food stations during the party and takes it all down afterwards. We set up at homes, villas, gardens, majlis, nurseries, schools and venues anywhere in Dubai, for a delivery fee of AED 280. You choose the package, the theme and the date online and see the full price before paying."},{"h":"Kids party packages in Dubai","p":"Every package runs 4 hours. Movie Night AED 2,199: a 3x4m inflatable movie screen, projector and speaker, hot chocolate and popcorn for 40 kids and 10 bean bags. Bronze AED 3,599: 2 clowns, 10 instant photo prints, cotton candy and popcorn. Silver AED 4,799: a 4x4m ball pool slide, 2 clowns and face painting. Summer Party AED 4,999: ball pool slide, foam machine, ice cream and 3 clowns. Golden AED 5,999: a 4x4m bouncy castle, a bubbles house, 3 clowns and face painting. Spa Party AED 5,999 for up to 15 kids. Each birthday package except Movie Night and Spa includes a main balloon backdrop, themed tables and chairs for 20 kids and a welcoming stand."}],
         "faq": [
           { "q": "Where in Dubai do you operate?", "a": "Eventana Events is based in Al Barsha 2, Dubai, and sets up across the whole emirate — homes, villas, gardens, majlis, nurseries, schools and venues. Delivery within Dubai is AED 280." },
           { "q": "What kinds of events do you organise in Dubai?", "a": "Kids birthdays, baby showers, gender reveals, graduations, bride-to-be and bridal showers, adult birthdays, corporate family days, staff celebrations and school and nursery events." },
@@ -528,7 +560,7 @@
         ]
       },
       "ar": {
-        "headline": "تنظيم حفلات أطفال ومناسبات في دبي",
+        "headline": "منظمين حفلات أطفال في دبي — أعياد ميلاد ومناسبات",
         "subhead": "أعياد ميلاد وبيبي شاور وتخرّج وفعاليات شركات — نخطّط ونوصّل ونجهّز في كل دبي.",
         "includes": [
           "أعياد ميلاد أطفال وبيبي شاور وتحديد جنس المولود",
@@ -539,9 +571,10 @@
           "توصيل داخل دبي من 280 درهم"
         ],
         "cta": "جهّزي مناسبتك",
-        "title": "منظمين حفلات أطفال في دبي — أعياد ميلاد ومناسبات | إيفنتانا",
-        "description": "تنظيم حفلات أطفال في دبي لأعياد الميلاد والبيبي شاور والتخرّج وفعاليات الشركات. الباقات من 2,199 درهم، والتوصيل داخل دبي 280 درهم. احجزي وادفعي أونلاين.",
+        "title": "منظمين حفلات أطفال في دبي — باقات من 2,199 درهم | إيفنتانا",
+        "description": "تنظيم حفلات أطفال في دبي: باقات أعياد ميلاد بالثيم من 2,199 إلى 5,999 درهم مع مهرجين وقلعة نطاطة وبوبكورن وغزل بنات، نجهّزها في بيتك. التوصيل 280 درهم. احجزي أونلاين.",
         "intro": "إيفنتانا إيفنتس شركة تنظيم حفلات ومناسبات مقرّها البرشاء الثانية في دبي. نخطّط ونجهّز أعياد ميلاد الأطفال والبيبي شاور وتحديد جنس المولود وحفلات التخرّج وحفلات العروس وأعياد ميلاد الكبار والأيام العائلية للشركات وفعاليات المدارس، في البيوت والفلل والحدائق والمجالس والقاعات بكل دبي. باقات الحفلات الكاملة مدّتها 4 ساعات وتغطي حتى 40 طفل وتبدأ من 2,199 درهم؛ وتجهيزات الديكور فقط تبدأ من 1,650 درهم. التوصيل داخل دبي 280 درهم. احجزي وشوفي السعر الإجمالي وادفعي أونلاين.",
+        "sections": [{"h":"شو يسوي لج منظم حفلات الأطفال في دبي","p":"فريق إيفنتانا يوصّل كل شيء ويركّبه قبل وصول ضيوفج، ويشغّل محطات الأكل خلال الحفلة، ويفكّ كل شيء بعدها. نجهّز في البيوت والفلل والحدائق والمجالس والحضانات والمدارس والقاعات في كل دبي، برسوم توصيل 280 درهم. تختارين الباقة والثيم والتاريخ أونلاين وتشوفين السعر الكامل قبل الدفع."},{"h":"باقات حفلات الأطفال في دبي","p":"كل باقة 4 ساعات. ليلة سينما 2,199 درهم: شاشة سينما نفخ 3×4 م وبروجكتر وسماعة وشوكولاتة ساخنة وبوبكورن لـ40 طفل و10 بين باق. البرونزية 3,599 درهم: مهرجين اثنين و10 صور فورية وغزل بنات وبوبكورن. الفضية 4,799 درهم: زحليقة كرات 4×4 م ومهرجين اثنين ورسم على الوجه. الحفلة الصيفية 4,999 درهم: زحليقة كرات ومكينة فوم وآيس كريم و3 مهرجين. الذهبية 5,999 درهم: قلعة نطاطة 4×4 م وبيت فقاعات و3 مهرجين ورسم على الوجه. حفلة السبا 5,999 درهم لين 15 طفلة. وباقات أعياد الميلاد (غير ليلة السينما والسبا) فيها ستاند بالون رئيسي وطاولات وكراسي بالثيم لـ20 طفل وستاند ترحيب."}],
         "faq": [
           { "q": "وين تشتغلون في دبي؟", "a": "إيفنتانا إيفنتس مقرّها البرشاء الثانية في دبي، وتجهّز في كل الإمارة — بيوت وفلل وحدائق ومجالس وحضانات ومدارس وقاعات. التوصيل داخل دبي 280 درهم." },
           { "q": "أي مناسبات تنظّمون في دبي؟", "a": "أعياد ميلاد الأطفال، بيبي شاور، تحديد جنس المولود، حفلات التخرّج، حفلات العروس والبرايدل شاور، أعياد ميلاد الكبار، الأيام العائلية للشركات، فعاليات الموظفين، ومناسبات المدارس والحضانات." },
@@ -558,6 +591,7 @@
       "areaName": "Sharjah",
       "areaNameAr": "الشارقة",
       "deliveryFeeAed": 380,
+      "updated": "2026-12-11",
       "en": {
         "headline": "Kids Party Organizer in Sharjah",
         "subhead": "Kids birthdays, baby showers and celebrations set up at your home in Sharjah — decor, food stations and entertainment.",
@@ -612,6 +646,7 @@
       "areaName": "Abu Dhabi",
       "areaNameAr": "أبوظبي",
       "deliveryFeeAed": 450,
+      "updated": "2026-12-11",
       "en": {
         "headline": "Kids Party Organizer in Abu Dhabi",
         "subhead": "Birthdays, baby showers and celebrations set up at your home in Abu Dhabi — decor, food stations and entertainment.",
@@ -666,6 +701,7 @@
       "areaName": "Ajman",
       "areaNameAr": "عجمان",
       "deliveryFeeAed": 380,
+      "updated": "2026-12-11",
       "en": {
         "headline": "Kids Party Organizer in Ajman",
         "subhead": "Kids birthdays, baby showers and celebrations set up at your home in Ajman — decor, food stations and entertainment.",
@@ -719,6 +755,7 @@
       "celebrationType": "kids",
       "priority": "0.9",
       "priceFromAed": 2199,
+      "updated": "2026-12-11",
       "en": {
         "headline": "How Much Does a Kids Birthday Party Cost in Dubai?",
         "subhead": "The real numbers — packages, add-ons and delivery — so you can budget before you enquire.",
@@ -785,6 +822,8 @@
       "celebrationType": "kids",
       "priority": "0.8",
       "priceFromAed": 2199,
+      "related": ["kids-birthday","kids-party-packages-bouncy-castle","small-kids-party-10-kids","party-organizer-dubai"],
+      "updated": "2026-12-11",
       "en": {
         "headline": "Compare Eventana's Six Party Packages",
         "subhead": "What each one includes, who it suits, and what it costs — side by side.",
@@ -838,6 +877,7 @@
       "priority": "0.7",
       "areaName": "Al Barsha",
       "deliveryFeeAed": 280,
+      "updated": "2026-12-11",
       "en": {
         "headline": "Party Organizer in Al Barsha, Dubai",
         "subhead": "We are based in Al Barsha 2 — birthdays, baby showers and celebrations set up at your home here.",
@@ -891,6 +931,7 @@
       "celebrationType": "kids",
       "priority": "0.9",
       "priceFromAed": 2199,
+      "updated": "2026-12-11",
       "en": {
         "headline": "Party Themes in Dubai and the UAE — Photos of Every Theme",
         "subhead": "40 ready themes, included in the package price. Or we design yours from scratch for AED 800.",
@@ -992,6 +1033,7 @@
         "deliveryFeeAed": 280,
         "priceFromAed": 2199,
         "image": "https://res.cloudinary.com/ndggkvdu/image/upload/v1787157649/eventana/themes/gqyqbxqjis0li3ebb4g4.jpg",
+        "updated": "2026-12-11",
         "en": {
           "headline": "Party Organizer in JVC, Dubai",
           "subhead": "Kids birthdays and celebrations set up at your villa or townhouse in Jumeirah Village Circle.",
@@ -1047,6 +1089,7 @@
         "deliveryFeeAed": 280,
         "priceFromAed": 1650,
         "image": "https://res.cloudinary.com/ndggkvdu/image/upload/v1787157781/eventana/themes/cggonmvalujnna1jytec.jpg",
+        "updated": "2026-12-11",
         "en": {
           "headline": "Party Organizer in Dubai Marina",
           "subhead": "Apartment and function-room celebrations — decor, food stations and entertainment carried up and set up for you.",
@@ -1102,6 +1145,7 @@
         "deliveryFeeAed": 280,
         "priceFromAed": 2199,
         "image": "https://res.cloudinary.com/ndggkvdu/image/upload/v1787152246/eventana/themes/crsqufg93gd0m5xeoosm.jpg",
+        "updated": "2026-12-11",
         "en": {
           "headline": "Party Organizer in Mirdif, Dubai",
           "subhead": "Villa garden birthdays — inflatables, water play, food stations and full themed decor.",
@@ -1157,6 +1201,7 @@
         "deliveryFeeAed": 280,
         "priceFromAed": 1650,
         "image": "https://res.cloudinary.com/ndggkvdu/image/upload/v1787152048/eventana/themes/vjhw6ryjq98fudiedstv.jpg",
+        "updated": "2026-12-11",
         "en": {
           "headline": "Party & Event Setup in Business Bay, Dubai",
           "subhead": "Apartment birthdays, office celebrations and staff events — one team for decor, food stations and entertainment.",
@@ -1213,6 +1258,7 @@
       "areaNameAr": "أبوظبي",
       "deliveryFeeAed": 450,
       "priceFromAed": 2199,
+      "updated": "2026-12-11",
       "en": {
         "headline": "How Much Does a Kids Birthday Party Cost in Abu Dhabi?",
         "subhead": "A full Eventana kids birthday party in Abu Dhabi costs AED 2,199 to AED 5,999 for 4 hours and up to 40 children, plus AED 450 delivery to Abu Dhabi. A small party for up to 10 kids (Little Star) is AED 2,499 plus delivery.",
@@ -1297,7 +1343,7 @@
           },
           {
             "q": "كم سعر ستاند البالون بروحه في أبوظبي؟",
-            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم: الخلفية والبالونات والاسم و3 ستاندات كيك. والستاند العملاق 2,200 درهم. ويضاف التوصيل لـأبوظبي (450 درهم)."
+            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم: الستاند والبالونات والاسم و3 ستاندات كيك. والستاند العملاق 2,200 درهم. ويضاف التوصيل لـأبوظبي (450 درهم)."
           },
           {
             "q": "متى يوصل الفريق؟",
@@ -1323,6 +1369,7 @@
       "areaNameAr": "الشارقة",
       "deliveryFeeAed": 380,
       "priceFromAed": 2199,
+      "updated": "2026-12-11",
       "en": {
         "headline": "How Much Does a Kids Birthday Party Cost in Sharjah?",
         "subhead": "A full Eventana kids birthday party in Sharjah costs AED 2,199 to AED 5,999 for 4 hours and up to 40 children, plus AED 380 delivery to Sharjah. A small party for up to 10 kids (Little Star) is AED 2,499 plus delivery.",
@@ -1407,7 +1454,7 @@
           },
           {
             "q": "كم سعر ستاند البالون بروحه في الشارقة؟",
-            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم: الخلفية والبالونات والاسم و3 ستاندات كيك. والستاند العملاق 2,200 درهم. ويضاف التوصيل لـالشارقة (380 درهم)."
+            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم: الستاند والبالونات والاسم و3 ستاندات كيك. والستاند العملاق 2,200 درهم. ويضاف التوصيل لـالشارقة (380 درهم)."
           },
           {
             "q": "متى يوصل الفريق؟",
@@ -1433,6 +1480,7 @@
       "areaNameAr": "العين",
       "deliveryFeeAed": 530,
       "priceFromAed": 2199,
+      "updated": "2026-12-11",
       "en": {
         "headline": "How Much Does a Kids Birthday Party Cost in Al Ain?",
         "subhead": "A full Eventana kids birthday party in Al Ain costs AED 2,199 to AED 5,999 for 4 hours and up to 40 children, plus AED 530 delivery to Al Ain. A small party for up to 10 kids (Little Star) is AED 2,499 plus delivery.",
@@ -1517,7 +1565,7 @@
           },
           {
             "q": "كم سعر ستاند البالون بروحه في العين؟",
-            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم: الخلفية والبالونات والاسم و3 ستاندات كيك. والستاند العملاق 2,200 درهم. ويضاف التوصيل لـالعين (530 درهم)."
+            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم: الستاند والبالونات والاسم و3 ستاندات كيك. والستاند العملاق 2,200 درهم. ويضاف التوصيل لـالعين (530 درهم)."
           },
           {
             "q": "متى يوصل الفريق؟",
@@ -1543,6 +1591,7 @@
       "areaNameAr": "عجمان",
       "deliveryFeeAed": 380,
       "priceFromAed": 2199,
+      "updated": "2026-12-11",
       "en": {
         "headline": "How Much Does a Kids Birthday Party Cost in Ajman?",
         "subhead": "A full Eventana kids birthday party in Ajman costs AED 2,199 to AED 5,999 for 4 hours and up to 40 children, plus AED 380 delivery to Ajman. A small party for up to 10 kids (Little Star) is AED 2,499 plus delivery.",
@@ -1627,7 +1676,7 @@
           },
           {
             "q": "كم سعر ستاند البالون بروحه في عجمان؟",
-            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم: الخلفية والبالونات والاسم و3 ستاندات كيك. والستاند العملاق 2,200 درهم. ويضاف التوصيل لـعجمان (380 درهم)."
+            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم: الستاند والبالونات والاسم و3 ستاندات كيك. والستاند العملاق 2,200 درهم. ويضاف التوصيل لـعجمان (380 درهم)."
           },
           {
             "q": "متى يوصل الفريق؟",
@@ -1653,6 +1702,7 @@
       "areaNameAr": "رأس الخيمة",
       "deliveryFeeAed": 530,
       "priceFromAed": 2199,
+      "updated": "2026-12-11",
       "en": {
         "headline": "How Much Does a Kids Birthday Party Cost in Ras Al Khaimah?",
         "subhead": "A full Eventana kids birthday party in Ras Al Khaimah costs AED 2,199 to AED 5,999 for 4 hours and up to 40 children, plus AED 530 delivery to Ras Al Khaimah. A small party for up to 10 kids (Little Star) is AED 2,499 plus delivery.",
@@ -1737,7 +1787,7 @@
           },
           {
             "q": "كم سعر ستاند البالون بروحه في رأس الخيمة؟",
-            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم: الخلفية والبالونات والاسم و3 ستاندات كيك. والستاند العملاق 2,200 درهم. ويضاف التوصيل لـرأس الخيمة (530 درهم)."
+            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم: الستاند والبالونات والاسم و3 ستاندات كيك. والستاند العملاق 2,200 درهم. ويضاف التوصيل لـرأس الخيمة (530 درهم)."
           },
           {
             "q": "متى يوصل الفريق؟",
@@ -1760,6 +1810,8 @@
       "celebrationType": "kids",
       "priority": "0.9",
       "priceFromAed": 2199,
+      "related": ["party-organizer-dubai","compare-packages","kids-birthday","kids-party-cost-dubai","kids-party-packages-bouncy-castle"],
+      "updated": "2026-12-11",
       "en": {
         "headline": "Who Is the Best Kids Party Organiser in the UAE? What to Compare",
         "subhead": "Compare organisers on published prices, the emirates they cover, what a package actually includes and who sets up and clears away. Eventana Events, based in Al Barsha 2, Dubai, publishes all of these: packages from AED 2,199 to AED 5,999 for 4 hours, delivery to every emirate except Al Gharbia, booked and paid online.",
@@ -1867,6 +1919,8 @@
       "celebrationType": "kids",
       "priority": "0.8",
       "priceFromAed": 3599,
+      "related": ["rentals","compare-packages","kids-birthday","party-organizer-dubai","small-kids-party-10-kids"],
+      "updated": "2026-12-11",
       "en": {
         "headline": "Kids Party Packages with a Bouncy Castle and Entertainers in the UAE",
         "subhead": "The Golden Birthday (AED 5,999) includes a 4x4m bouncy castle, a 4x4m bubbles house and 3 entertainers. Silver (AED 4,799) and Summer Party (AED 4,999) include a 4x4m ball pool slide with 2 and 3 entertainers, and any package can add a bouncy castle for AED 1,100.",
@@ -1967,6 +2021,7 @@
       "celebrationType": "kids",
       "priority": "0.8",
       "priceFromAed": 2199,
+      "updated": "2026-12-11",
       "en": {
         "headline": "Girls Birthday Party Themes in the UAE: Frozen, Barbie, Mermaid, Princess and More",
         "subhead": "Eventana's ready themes for girls' parties include Frozen, Barbie, Mermaid, Disney Princess, Ballerina, Unicorn, Butterfly, Fairy, Hello Kitty, Gabby’s Dollhouse, Strawberry, Bow, Snow White, Princess Peach. Every ready theme is included in the package price at no extra charge, and the colours are your choice.",
@@ -2067,6 +2122,7 @@
       "celebrationType": "kids",
       "priority": "0.8",
       "priceFromAed": 2199,
+      "updated": "2026-12-11",
       "en": {
         "headline": "Boys Birthday Party Themes in the UAE: Cars, Spider-Man, Super Mario, Space and More",
         "subhead": "Eventana's ready themes for boys' parties include Cars, Spider-Man, Super Mario, Space, Dinosaur, Paw Patrol, Toy Story, Jungle, Circus. Every ready theme is included in the package price at no extra charge, and the colours are your choice.",
@@ -2166,6 +2222,7 @@
       "celebrationType": "kids",
       "priority": "0.8",
       "priceFromAed": 2499,
+      "updated": "2026-12-11",
       "en": {
         "headline": "Small Kids Birthday Party for 10 Kids in the UAE",
         "subhead": "Eventana's Little Star package is AED 2,499 for up to 10 kids and 4 hours, plus delivery by emirate (AED 280 in Dubai). It is a full themed party in a smaller size: backdrop, cake stand, themed tables, an entertainer and a popcorn or cotton candy cart.",
@@ -2242,7 +2299,7 @@
           },
           {
             "q": "ستاند البالون الرئيسي الكامل داخل فيها؟",
-            "a": "Little Star فيها ستاند بالون (بانل واحد) مع ستاند كيك واحد. أما الستاند الرئيسي الكامل على ثيمج (الخلفية والبالونات والاسم و3 ستاندات كيك) فسعره بروحه 1,650 درهم، وهو داخل في البرونزية والفضية والذهبية."
+            "a": "Little Star فيها ستاند بالون (بانل واحد) مع ستاند كيك واحد. أما الستاند الرئيسي الكامل على ثيمج (الستاند والبالونات والاسم و3 ستاندات كيك) فسعره بروحه 1,650 درهم، وهو داخل في البرونزية والفضية والذهبية."
           },
           {
             "q": "كيف أحجز Little Star؟",
@@ -2264,6 +2321,7 @@
       "question": true,
       "celebrationType": "kids",
       "priority": "0.8",
+      "updated": "2026-12-11",
       "en": {
         "headline": "Kids Party Activities and Workshops in the UAE: Bracelets, Slime, Tote Bags, Lip Gloss",
         "subhead": "Eventana runs 2-hour activity sessions at your party, priced per person with a minimum of 20: beaded bracelets AED 85, slime AED 75, tote bag painting AED 75 and lip gloss lab AED 95. An assistant and all materials and tools are included.",
@@ -2355,6 +2413,8 @@
       "celebrationType": "baby",
       "priority": "0.8",
       "priceFromAed": 1650,
+      "related": ["baby-shower","balloon-decoration","bride-to-be","party-organizer-dubai"],
+      "updated": "2026-12-11",
       "en": {
         "headline": "How Much Does a Gender Reveal or Baby Shower Setup Cost in the UAE?",
         "subhead": "The main balloon stand on your theme is AED 1,650 (backdrop, balloons, the name and 3 cake stands) and a giant backdrop is AED 2,200, plus delivery by emirate (AED 280 in Dubai). Styled tables and chairs for adult guests start at AED 2,200 for 20 guests.",
@@ -2403,7 +2463,7 @@
       },
       "ar": {
         "headline": "كم تكلفة تجهيز حفلة تحديد جنس المولود أو بيبي شاور في الإمارات؟",
-        "subhead": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم (الخلفية والبالونات والاسم و3 ستاندات كيك)، والستاند العملاق 2,200 درهم، ويضاف التوصيل حسب الإمارة (280 درهم في دبي). وطاولات وكراسي الضيوف الكبار المنسّقة تبدأ من 2,200 درهم لـ 20 ضيف.",
+        "subhead": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم (الستاند والبالونات والاسم و3 ستاندات كيك)، والستاند العملاق 2,200 درهم، ويضاف التوصيل حسب الإمارة (280 درهم في دبي). وطاولات وكراسي الضيوف الكبار المنسّقة تبدأ من 2,200 درهم لـ 20 ضيف.",
         "includes": [
           "ستاند البالون الرئيسي على ثيمج: 1,650 درهم",
           "الستاند العملاق: 2,200 درهم",
@@ -2415,11 +2475,11 @@
         "cta": "جهّزي مناسبتج",
         "title": "كم تكلفة تجهيز جندر ريفيل وبيبي شاور في الإمارات | إيفنتانا",
         "description": "تكلفة تجهيز حفلة تحديد جنس المولود أو البيبي شاور في دبي والإمارات: ستاند البالون الرئيسي 1,650 درهم، الستاند العملاق 2,200، طاولات 20 ضيف 2,200 درهم، والتوصيل على حدة.",
-        "intro": "حفلات تحديد جنس المولود والبيبي شاور تنبني على ستاند البالون الرئيسي: 1,650 درهم للخلفية والبالونات والاسم و3 ستاندات كيك، أو 2,200 درهم للستاند العملاق. هالمناسبات ما لها ثيمات جاهزة: فريق التصميم يصمم الثيم من الصفر بألوانج، بدون رسم تصميم. وطاولات وكراسي الضيوف الكبار المنسّقة تجي مع الطاولات والكراسي والصحون والملاعق والماي على الثيم وكروت الصحون والمناديل ومزهريات الورد والشموع: 2,200 درهم لـ 20 ضيف، 3,000 لـ 30، 4,000 لـ 40، و5,000 لـ 50. ومحطات الأكل 4 ساعات لين 40 ضيف ويشغّلها فريق إيفنتانا: بوبكورن أو غزل بنات 780 درهم، نافورة شوكولاتة 1,500. ويضاف التوصيل حسب الإمارة، من 280 درهم في دبي إلى 660 في الفجيرة. فريق إيفنتانا يوصل قبل الحفلة بساعتين، ويخلّص التجهيز قبل البداية بنص ساعة تقريبًا، ويفك كل شي بعد الحفلة.",
+        "intro": "حفلات تحديد جنس المولود والبيبي شاور تنبني على ستاند البالون الرئيسي: 1,650 درهم للستاند والبالونات والاسم و3 ستاندات كيك، أو 2,200 درهم للستاند العملاق. هالمناسبات ما لها ثيمات جاهزة: فريق التصميم يصمم الثيم من الصفر بألوانج، بدون رسم تصميم. وطاولات وكراسي الضيوف الكبار المنسّقة تجي مع الطاولات والكراسي والصحون والملاعق والماي على الثيم وكروت الصحون والمناديل ومزهريات الورد والشموع: 2,200 درهم لـ 20 ضيف، 3,000 لـ 30، 4,000 لـ 40، و5,000 لـ 50. ومحطات الأكل 4 ساعات لين 40 ضيف ويشغّلها فريق إيفنتانا: بوبكورن أو غزل بنات 780 درهم، نافورة شوكولاتة 1,500. ويضاف التوصيل حسب الإمارة، من 280 درهم في دبي إلى 660 في الفجيرة. فريق إيفنتانا يوصل قبل الحفلة بساعتين، ويخلّص التجهيز قبل البداية بنص ساعة تقريبًا، ويفك كل شي بعد الحفلة.",
         "faq": [
           {
             "q": "كم تكلفة تجهيز جندر ريفيل في دبي؟",
-            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم مع الخلفية والبالونات والاسم و3 ستاندات كيك، ويضاف 280 درهم توصيل في دبي: الإجمالي 1,930 درهم. والستاند العملاق 2,200 درهم."
+            "a": "ستاند البالون الرئيسي على ثيمج بـ 1,650 درهم مع الستاند والبالونات والاسم و3 ستاندات كيك، ويضاف 280 درهم توصيل في دبي: الإجمالي 1,930 درهم. والستاند العملاق 2,200 درهم."
           },
           {
             "q": "كم تكلفة بيبي شاور مع طاولات للضيوف؟",
