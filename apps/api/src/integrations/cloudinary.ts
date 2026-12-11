@@ -79,23 +79,63 @@ export function signUpload(folder: UploadFolder, opts: { imagesOnly?: boolean } 
  * Cloudinary. Returns the hosted secure URL, or null if uploads aren't
  * configured / the upload fails. Signs the same way as signUpload.
  */
+export function isPdfBytes(bytes: Uint8Array): boolean {
+  return bytes.length > 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46; // %PDF
+}
+
 export async function uploadBytes(bytes: Uint8Array, folder: UploadFolder, filename = 'receipt', timeoutMs = 15000): Promise<string | null> {
   const { cloudName, apiKey, apiSecret } = config.cloudinary;
   if (!cloudName || !apiKey || !apiSecret) return null;
   try {
+    // Review 12 Dec: a PDF uploaded as an image is refused on delivery (401: «PDF delivery» is off on our account),
+    // so 30 receipts could not be opened. PDFs go up as raw files, which are served as they are, with the
+    // file name (and its .pdf) kept in the address.
+    const pdf = isPdfBytes(bytes) || /\.pdf$/i.test(filename);
+    const name = pdf && !/\.pdf$/i.test(filename) ? `${filename.replace(/\.[a-z0-9]+$/i, '')}.pdf` : filename;
     const timestamp = Math.floor(Date.now() / 1000);
-    const signature = createHash('sha1').update(`folder=${folder}&timestamp=${timestamp}${apiSecret}`).digest('hex');
+    const toSign = pdf ? `folder=${folder}&timestamp=${timestamp}&unique_filename=true&use_filename=true` : `folder=${folder}&timestamp=${timestamp}`;
+    const signature = createHash('sha1').update(`${toSign}${apiSecret}`).digest('hex');
     const form = new FormData();
-    form.append('file', new Blob([Buffer.from(bytes)]), filename);
+    form.append('file', new Blob([Buffer.from(bytes)]), name);
     form.append('api_key', apiKey);
     form.append('timestamp', String(timestamp));
     form.append('folder', folder);
+    if (pdf) { form.append('use_filename', 'true'); form.append('unique_filename', 'true'); }
     form.append('signature', signature);
-    const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`, { method: 'POST', body: form, signal: AbortSignal.timeout(timeoutMs) });
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/${pdf ? 'raw' : 'auto'}/upload`, { method: 'POST', body: form, signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) return null;
     const j = (await res.json()) as { secure_url?: string };
     return j.secure_url ?? null;
   } catch {
     return null;
   }
+}
+
+/**
+ * Review 12 Dec: a file on our Cloudinary that its public address refuses (the older PDFs, stored as images) is
+ * fetched through the signed API download instead (server side, with our key). Null when it isn't ours / fails.
+ */
+export function privateDownloadUrl(url: string, now = Math.floor(Date.now() / 1000)): string | null {
+  const { cloudName, apiKey, apiSecret } = config.cloudinary;
+  if (!cloudName || !apiKey || !apiSecret) return null;
+  const m = /^https:\/\/res\.cloudinary\.com\/([^/]+)\/(image|raw|video)\/upload\/(?:v\d+\/)?(.+)$/.exec(url.split('?')[0]!);
+  if (!m || m[1] !== cloudName) return null;
+  const rtype = m[2]!;
+  let publicId = decodeURIComponent(m[3]!), format = '';
+  if (rtype !== 'raw') { const e = /\.([a-z0-9]+)$/i.exec(publicId); if (e) { format = e[1]!.toLowerCase(); publicId = publicId.slice(0, -e[0].length); } }
+  const params: Record<string, string> = { public_id: publicId, timestamp: String(now), type: 'upload', ...(format ? { format } : {}) };
+  const toSign = Object.keys(params).sort().map((k) => `${k}=${params[k]}`).join('&');
+  const signature = createHash('sha1').update(toSign + apiSecret).digest('hex');
+  const q = new URLSearchParams({ ...params, api_key: apiKey, signature });
+  return `https://api.cloudinary.com/v1_1/${cloudName}/${rtype}/download?${q.toString()}`;
+}
+
+/** Re-host a file as a raw PDF (for the older PDFs stored as images). */
+export async function rehostPdf(url: string, filename: string): Promise<string | null> {
+  const dl = privateDownloadUrl(url);
+  if (!dl) return null;
+  const r = await fetch(dl, { signal: AbortSignal.timeout(30000) }).catch(() => null);
+  if (!r?.ok) return null;
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  return isPdfBytes(bytes) ? uploadBytes(bytes, 'eventana/receipts', filename, 30000) : null;
 }

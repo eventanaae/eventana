@@ -99,12 +99,21 @@ export function visionMime(mime: string | null | undefined): string | null {
   return ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf'].includes(t) ? t : null;
 }
 
-/** Download a hosted copy again (for a photo / PDF that is not in memory any more). */
+/**
+ * Download a hosted copy again (for a photo / PDF that is not in memory any more). Review 12 Dec: our older PDFs
+ * (stored as images) answer 401 on their public address, so those come through the signed API download.
+ */
 export async function fetchHosted(url: string): Promise<Fetched | null> {
-  const f = await getBytes(url, {}).catch(() => null);
+  let f = await getBytes(url, {}).catch(() => null);
+  if (!f) {
+    const { privateDownloadUrl } = await import('./cloudinary.js');
+    const dl = privateDownloadUrl(url);
+    if (dl) f = await getBytes(dl, {}).catch(() => null);
+  }
   if (!f) return null;
-  // Cloudinary sometimes answers a PDF as octet-stream: trust the extension then.
-  if (!visionMime(f.mime) && /\.pdf(\?|$)/i.test(url)) return { ...f, mime: 'application/pdf' };
+  // A raw / octet-stream answer: the bytes say whether it is a PDF.
+  const { isPdfBytes } = await import('./cloudinary.js');
+  if (!visionMime(f.mime) && (isPdfBytes(f.bytes) || /\.pdf(\?|$)/i.test(url))) return { ...f, mime: 'application/pdf' };
   return f;
 }
 
@@ -123,10 +132,15 @@ export async function attachToReceipt(receiptNumber: string, url: string): Promi
 }
 
 /** The photo just received, ready to show the AI (Sheikha and Shamma share this). */
+/** What the model can take: photos up to 4.5 MB, PDFs up to the 15 MB we download (review 12 Dec). */
+export function fitsModel(mime: string, size: number): boolean {
+  return size < (mime === 'application/pdf' ? MAX : 4_500_000);
+}
 export function imagesFor(saved: { fetched: Fetched | null } | null | undefined): Array<{ mime: string; data: string }> {
   const f = saved?.fetched;
-  const vm = f ? visionMime(f.mime) : null;
-  return f && vm && f.bytes.length < 4_500_000 ? [{ mime: vm, data: Buffer.from(f.bytes).toString('base64') }] : [];
+  let vm = f ? visionMime(f.mime) : null;
+  if (f && !vm && f.bytes.length > 4 && f.bytes[0] === 0x25 && f.bytes[1] === 0x50 && f.bytes[2] === 0x44 && f.bytes[3] === 0x46) vm = 'application/pdf';
+  return f && vm && fitsModel(vm, f.bytes.length) ? [{ mime: vm, data: Buffer.from(f.bytes).toString('base64') }] : [];
 }
 
 /** The P-ref of a saved message's photo, e.g. "P12". */
@@ -200,7 +214,7 @@ export async function burstImages(phone9: string, exceptMessageId: string, max: 
   for (const p of r.rows.reverse()) {
     const f = await fetchHosted(p.url);
     const vm = f ? visionMime(f.mime) : null;
-    if (f && vm && f.bytes.length < 4_500_000) { images.push({ mime: vm, data: Buffer.from(f.bytes).toString('base64') }); refs.push(`P${p.id}`); }
+    if (f && vm && fitsModel(vm, f.bytes.length)) { images.push({ mime: vm, data: Buffer.from(f.bytes).toString('base64') }); refs.push(`P${p.id}`); }
   }
   return { images, refs };
 }

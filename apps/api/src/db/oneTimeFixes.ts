@@ -32,6 +32,37 @@ export async function runOneTimeFixes(): Promise<void> {
   await zohoRule();
   await financeReview4Dec();
   await bouncySupplier();
+  // Not awaited: it downloads and re-uploads files, boot must not wait for it.
+  void rehostOldPdfs().catch((e) => console.error('[fix] pdf rehost failed:', (e as Error).message));
+}
+
+/**
+ * Review 12 Dec: receipts uploaded as PDFs into the IMAGE store answer 401 (PDF delivery is off on the account), so
+ * Marsha / Sheikha could not open them. Each one is fetched with the signed API download and re-uploaded as a raw
+ * file; every row that used the old address gets the new one. Rows already moved no longer match, so this is safe
+ * on every boot (one that keeps failing is logged and tried again next boot).
+ */
+export async function rehostOldPdfs(limit = 120): Promise<{ moved: number; failed: number }> {
+  const { rehostPdf, uploadsEnabled } = await import('../integrations/cloudinary.js');
+  if (!uploadsEnabled()) return { moved: 0, failed: 0 };
+  const RE = '^https://res\\.cloudinary\\.com/[^/]+/image/upload/.*\\.pdf$';
+  const r = await pool.query<{ url: string }>(`SELECT url FROM (
+      SELECT receipt_url AS url FROM expenses WHERE receipt_url ~ $1
+      UNION SELECT receipt_url FROM bank_transactions WHERE receipt_url ~ $1
+      UNION SELECT url FROM wa_media WHERE url ~ $1) x LIMIT $2`, [RE, limit]);
+  let moved = 0, failed = 0;
+  for (const { url } of r.rows) {
+    const name = (url.split('/').pop() ?? 'receipt.pdf').replace(/\.pdf$/i, '');
+    const fresh = await rehostPdf(url, `${name}.pdf`).catch(() => null);
+    if (!fresh) { failed++; continue; }
+    await pool.query(`UPDATE expenses SET receipt_url = $2 WHERE receipt_url = $1`, [url, fresh]);
+    await pool.query(`UPDATE bank_transactions SET receipt_url = $2 WHERE receipt_url = $1`, [url, fresh]);
+    await pool.query(`UPDATE wa_media SET url = $2 WHERE url = $1`, [url, fresh]);
+    await pool.query(`UPDATE sheikha_expense_drafts SET data = jsonb_set(data, '{photoUrl}', to_jsonb($2::text)) WHERE data->>'photoUrl' = $1`, [url, fresh]).catch(() => {});
+    moved++;
+  }
+  if (r.rows.length) console.log(`[fix] old PDFs re-hosted as raw: moved=${moved} failed=${failed}`);
+  return { moved, failed };
 }
 
 /** Owner, 1 Dec 2026: open design tasks get the 3 steps (designed, printed, handed to the team). Once. */
