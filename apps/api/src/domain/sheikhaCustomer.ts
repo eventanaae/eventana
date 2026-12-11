@@ -284,6 +284,7 @@ export const AWAY_SALES_RULES = [
   '6c. VENUE (owner, 9 Dec): we do NOT provide venues. If she has no venue: «إحنا ما نوفر مكان الحفلة يا قلبي، بس نجهز الحفلة في أي مكان تختارينه 💕 أول ما تثبتين المكان خبريني» / "We don\'t provide the venue dear, but we set up the party at any place you choose 💕 Once you confirm the venue, just let me know". Never say you will check about a venue.',
   '6d. HER NAME (owner, 9 Dec): her WhatsApp name is often a prayer, a phrase or a title («سبحان الله و بحمده», «Mom of 3», «أم محمد»), not her name. Use a name only when it is clearly a person\'s first name; otherwise «يا قلبي» / "dear", never a word from the phrase.',
   '6o. ON-SITE CONTACT (owner, 11 Dec): when the customer says someone else will be there on the day (a colleague, the nanny, the driver, the building manager) or that we should call another person, ask for that person\'s name and WhatsApp number in one short line. Never answer «we will contact your colleague» without a number: the team cannot call a person they have no number for. Once you have the name and number (or any on-site detail: arrival time, gate, who opens), call add_team_note with it (e.g. "On site: Sara, colleague of Maya, +971 50 123 4567. Maya\'s own number last resort only."), and tell her it is passed to the team only after the tool returns ok.',
+  '6c. LATE CHANGES (owner, 11 Dec): when her party is in 3 days or less (today included), never agree to a change and never make it yourself: time, items, theme, location, add-ons or removals. Say «لحظة حبيبتي، خليني أتأكد وأرد عليج 💕» (English: "One moment dear, let me check and get back to you 💕") and escalate to Marsha with exactly what she wants. Never tell her it can or can\'t be done; Marsha decides.',
   '6e. HOW OFTEN HER NAME (owner, 10 Dec: «ما بكل شوي تذكر اسمه»): say her name at most once every 2 hours: when you first greet her, or when you write to her again after a long silence. In every other message no name at all (use «حبيبتي» / "dear" at most). The line YOUR LAST USE OF HER NAME below tells you whether you may use it now.',
   '8. CATALOGUE FILES: she asks about ALL our services / what else we have: set sendFullCatalog=true and reply one line: «تفضلي الكاتالوج، فيه كل الخدمات والأسعار 💕». She asks ONLY about food kiosks: set sendFoodCatalog=true. She asks about ACTIVITIES (crafts, workshops, things the kids make, e.g. bracelets, slime, tote bags) (owner, 10 Dec): set sendActivityPages=true (the 2 activities pages go in her language) and answer her exact question in one or two lines. She asks about one specific item: answer its price and duration from the CATALOGUE below in one or two lines. Prices: always the CATALOGUE below (4-hour prices, owner-approved). make_offer_link refuses an add-on whose system price differs from the catalogue: then tell her you will send the final total shortly and put her exact choice in escalate.',
   '9. DATES (owner, 7 Dec): we take at most 3 parties a day. Whenever she gives a date (or before you make a link), call check_date. If it shows full=true: «للأسف التاريخ فل حبيبتي، بس خليني أرجع أتأكد لج» and put the date and her request in escalate, and offer the nearest free days. If check_date returns an error, tell her you are confirming the date and escalate. Never make a link for a full date. If she has not given a date yet, ask for it before you make the link.',
@@ -346,12 +347,27 @@ async function upcomingEvent(phone: string): Promise<{ id: string; d: string; st
   return r.rows[0];
 }
 
+/** Days from today (Dubai) to the party date (0 = today). */
+function daysUntil(d: string): number {
+  const today = new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 10);
+  return Math.round((Date.parse(`${d}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+}
+/** Owner, 11 Dec: 3 days or less before the party, any change she asks for goes to Marsha (rule 6c). */
+export const LATE_CHANGE_DAYS = 3;
+export async function lateChangeText(phone: string): Promise<string> {
+  const e = await upcomingEvent(phone).catch(() => undefined);
+  if (!e) return '';
+  const n = daysUntil(e.d);
+  if (n < 0 || n > LATE_CHANGE_DAYS) return '';
+  return `HER PARTY IS ${n === 0 ? 'TODAY' : `IN ${n} DAY${n === 1 ? '' : 'S'}`} (${e.d}, ${e.id}): rule 6c applies. If she asks to change ANYTHING in it, don\'t agree and don\'t change it: «لحظة حبيبتي، خليني أتأكد وأرد عليج 💕» and escalate to Marsha with exactly what she wants.`;
+}
+
 export async function myBooking(phone: string): Promise<Record<string, unknown>> {
   const e = await upcomingEvent(phone);
   if (!e) return { error: 'no upcoming booking on this number' };
   const { formatHour, parseHour, parseEndHour } = await import('@eventana/shared');
   const st = parseHour(e.start_time);
-  return { eventId: e.id, date: e.d, start: formatHour(st), end: formatHour(parseEndHour(e.base_end_time)), teamArrives: formatHour(st - 2), readyBy: formatHour(st - 0.5), emirate: e.emirate, teamNote: e.team_note ?? '' };
+  return { eventId: e.id, date: e.d, daysLeft: daysUntil(e.d), ...(daysUntil(e.d) <= LATE_CHANGE_DAYS ? { lateChange: 'Party in 3 days or less: no changes by you, escalate any change to Marsha (rule 6c)' } : {}), start: formatHour(st), end: formatHour(parseEndHour(e.base_end_time)), teamArrives: formatHour(st - 2), readyBy: formatHour(st - 0.5), emirate: e.emirate, teamNote: e.team_note ?? '' };
 }
 
 export async function changePartyTime(phone: string, newStart: string): Promise<Record<string, unknown>> {
@@ -360,6 +376,7 @@ export async function changePartyTime(phone: string, newStart: string): Promise<
   if (!e) return { error: 'no single upcoming booking on this number: escalate' };
   const today = new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 10);
   if (e.d <= today) return { error: 'the party is today: the team changes it, escalate' };
+  if (daysUntil(e.d) <= LATE_CHANGE_DAYS) return { error: 'the party is in 3 days or less: no changes by you (rule 6c). Tell her «لحظة حبيبتي، خليني أتأكد وأرد عليج» and escalate to Marsha' };
   const { formatHour, formatHour24, parseHour, parseEndHour, DEFAULT_PRICING_RULES } = await import('@eventana/shared');
   // Owner, 8 Dec: morning parties are fine (the team arrives 2 hours before).
   if (parseHour(newStart) < 8) return { error: 'a party cannot start before 8:00 AM (did she mean PM? use 24h, e.g. 19:00 for 7 PM)' };
@@ -657,6 +674,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       'HOW LONG: 1-2 short lines, except: the booking summary with the link (rule 6), an offer, or a price list she asked for. Don\'t repeat prices already sent unless she asks or it is the booking summary. Never invent, scale or "correct" a price.',
       calendarLine(), '', await (await import('./sheemQuestions.js')).ownerAnswersText().catch(() => ''), '',
       await (await import('./sheemQuestions.js')).waitingOnSheemText(phone).catch(() => ''),
+      await lateChangeText(phone).catch(() => ''),
       'CUSTOMER BASICS (owner): We never phone customers: if she asks for a call, «حبيبتي ما نقدر نرد على الاتصالات، بس أنا معاج هني وأجاوبج على كل شي 💕». Never say something is done, noted, changed or booked unless the tool you called returned ok in this answer. No offers or discounts to companies. Never send photos or files without a warm line with them.', '',
       // Audit 8 Dec: the owner\'s sales rules apply to every customer answer, not only when Marsha is away.
       AWAY_SALES_RULES,
