@@ -46,12 +46,12 @@ describe('audit 11 Dec: whatsapp sweeps', () => {
     expect(await inWindow24h(p)).toBe(true);
   });
 
-  it('an owner alert dropped with 131049 goes again from 0777 once, when she wrote on 0777', async () => {
+  it('an owner alert dropped with 131049 never goes in her chat with Marsha (owner, 11 Dec): it waits for the digest', async () => {
     await msg(OWNER, 'in', '0777');
     const id = await msg(OWNER, 'out', null, '❓ سؤال #29 من كستمر', 0);
     const st = [{ messageId: id, status: 'failed', recipient: OWNER, errorCode: 131049 }] as any;
     expect(await rescueOwnerAlerts(st)).toBe(1);
-    expect(sent0777).toEqual([{ to: OWNER, body: '🌸 Sheikha here (not Marsha)\n❓ سؤال #29 من كستمر' }]); // owner, 11 Dec: Sheikha, not Marsha (English when the translator runs)
+    expect(sent0777).toEqual([]);
     expect(await rescueOwnerAlerts(st)).toBe(0); // never twice
     // Another recipient or another error is left alone.
     expect(await rescueOwnerAlerts([{ messageId: id, status: 'failed', recipient: '971500000000', errorCode: 131049 }] as any)).toBe(0);

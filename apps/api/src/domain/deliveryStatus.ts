@@ -68,19 +68,7 @@ export async function rescueOwnerAlerts(statuses: DeliveryStatus[]): Promise<num
       if (!body || body.startsWith('[')) continue;
       const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`owner_rescue_${st.messageId}`]).catch(() => ({ rowCount: 0 }));
       if (!once.rowCount) continue;
-      const d360 = await import('../integrations/d360.js');
-      const owner = `971${OWNER_P9}`;
-      if (await d360.inWindow24h(owner)) {
-        const sq = await import('./sheemQuestions.js');
-        const msg0777 = `${sq.SHEIKHA_0777}\n${await sq.englishFor0777(body)}`.slice(0, 1500);
-        const r = await d360.sendFrom0777(owner, msg0777).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
-        if (r.ok) {
-          await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
-            [owner, r.messageId ?? `owner-rescue-${st.messageId}`, msg0777]).catch(() => {});
-          n++;
-          continue;
-        }
-      }
+      // Owner, 11 Dec: never in her chat with Marsha (0777); a failed alert waits for Shamma's digest.
       const { queueOwnerDigest } = await import('./ownerTasks.js');
       await queueOwnerDigest('رسالة ما وصلتج من الواتساب', body);
       n++;
