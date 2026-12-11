@@ -76,7 +76,11 @@ export async function customerMode(): Promise<'off' | 'shadow' | 'live' | 'away'
 // deleted message) is not a person answering; it never pauses Sheikha or counts as a reply.
 // Owner, 9 Dec (+971 50 664 7889 got «ثواني ونطرش لج الباقات» from the phone and then nothing): a short «one moment»
 // promise from the phone is not an answer either; Sheikha still sends what was promised.
-export const AUTO_GREETING_SQL = `NOT (length(COALESCE(o.body,'')) < 80 AND COALESCE(o.body,'') ~* '^\\s*(ثواني|ثانيه|ثانية|لحظات|لحظة|لحظه|دقيقة|دقايق|one moment|a moment|just a (sec|moment))') AND btrim(COALESCE(o.body,'')) <> '' AND COALESCE(o.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(o.body,'') NOT ILIKE '%welcome to eventana%'`;
+export const AUTO_GREETING_SQL = `NOT (length(COALESCE(o.body,'')) < 80 AND COALESCE(o.body,'') ~* '^\\s*(ثواني|ثانيه|ثانية|لحظات|لحظة|لحظه|دقيقة|دقايق|one moment|a moment|just a (sec|moment))') AND btrim(COALESCE(o.body,'')) <> '' AND COALESCE(o.body,'') NOT ILIKE 'أهلاً وسهلاً بكم في إيفنتانا%' AND COALESCE(o.body,'') NOT ILIKE '%welcome to eventana%'
+  AND NOT EXISTS (SELECT 1 FROM whatsapp_messages q WHERE right(q.phone,9) = right(o.phone,9) AND q.direction = 'in'
+    AND q.created_at BETWEEN o.created_at - interval '5 seconds' AND o.created_at)`;
+// Owner, 11 Dec (…0490): an ad's ice-breaker answer from the WhatsApp Business app comes 2 s after her question and is
+// stored as «staff». No person types that fast, so a team line within 5 s of her message is automatic, never «the team is here».
 
 /**
  * Owner, 7 Dec («شيخة لازم تجيب مبيعات… تشتغل في الأوقات اللي مارشا ما تكون فيها موجودة»): when Sheikha
