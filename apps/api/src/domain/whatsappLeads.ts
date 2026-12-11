@@ -279,7 +279,8 @@ export async function recordInboundMessage(msg: InboundMessage): Promise<RecordR
       msg.sourceAdId,
       // Owner, 11 Dec: TikTok DM replies carry a wa.me link whose ready message says «شفتكم على تيك توك»,
       // so a chat that starts with it is tagged as coming from TikTok (no ad id there).
-      msg.sourceHeadline ?? (/تيك\s*توك|tik\s*tok/i.test(String(msg.text ?? '')) ? 'TikTok' : null),
+      // Owner, 11 Dec: the same for Instagram DM replies («شفتكم على انستغرام»).
+      msg.sourceHeadline ?? socialSourceTag(msg.text),
       msg.timestamp,
       confirming ? msg.timestamp : null,
     ],
@@ -649,4 +650,15 @@ export async function replyWindow(
     lastInboundAt: rows[0].created_at,
     hoursLeft: Math.max(0, Math.round(hoursLeft * 10) / 10),
   };
+}
+
+/**
+ * Owner, 11 Dec: a chat that opens with the ready message of our TikTok / Instagram wa.me link
+ * («شفتكم على تيك توك» / «شفتكم على انستغرام») is tagged with where she saw us.
+ */
+export function socialSourceTag(text: string | null | undefined): 'TikTok' | 'Instagram' | null {
+  const t = String(text ?? '');
+  if (/تيك\s*توك|tik\s*tok/i.test(t)) return 'TikTok';
+  if (/انستغرام|انستقرام|إنستغرام|إنستقرام|انستجرام|إنستجرام|insta\s*gram/i.test(t)) return 'Instagram';
+  return null;
 }

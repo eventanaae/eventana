@@ -31,6 +31,10 @@ export async function socialWebhookRoutes(app: FastifyInstance): Promise<void> {
   });
   app.post('/api/webhooks/instagram', async (request, reply) => {
     await store('instagram', 'event', request.body).catch((e) => request.log.error({ err: e }, '[instagram] store failed'));
+    // Owner, 11 Dec: Sheikha answers Instagram DMs (signed by Meta; answered after a 20 s burst wait).
+    const sig = request.headers['x-hub-signature-256'];
+    await import('../domain/instagram.js').then((m) => m.handleInstagramWebhook(request.body, Array.isArray(sig) ? sig[0] : sig, request.log))
+      .catch((e) => request.log.error({ err: e }, '[instagram] handling failed'));
     return reply.send({ ok: true });
   });
   // TikTok: answer a challenge if one is sent, store every event.
