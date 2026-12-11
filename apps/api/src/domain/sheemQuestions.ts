@@ -357,18 +357,37 @@ export async function ownerAnswerOn0777(msg: { phone: string; text: string; repl
   const row = msg.replyToId
     ? await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE wa_message_id = $1 AND direction = 'out' AND sent_by = 'agent' LIMIT 1`, [msg.replyToId])
     : await pool.query<{ body: string }>(`SELECT q.body FROM whatsapp_messages q WHERE right(q.phone,9) = $1 AND q.direction = 'out' AND q.sent_by = 'agent' AND q.line = '0777'
-        AND q.body LIKE '%❓ سؤال #%' AND q.created_at > now() - interval '30 minutes'
+        AND (q.body LIKE '%❓ سؤال #%' OR q.body LIKE '%❓ Question #%') AND q.created_at > now() - interval '30 minutes'
         AND NOT EXISTS (SELECT 1 FROM whatsapp_messages s WHERE right(s.phone,9) = $1 AND s.direction = 'out' AND s.line = '0777' AND COALESCE(s.sent_by,'') <> 'agent' AND s.created_at > q.created_at)
         ORDER BY q.created_at DESC LIMIT 1`, [o9]);
-  const id = /سؤال #(\d+)/.exec(String(row.rows[0]?.body ?? ''))?.[1];
+  const id = /(?:سؤال|Question) #(\d+)/.exec(String(row.rows[0]?.body ?? ''))?.[1];
   if (!id) return false;
   const q = (await pool.query<{ id: string; phone: string }>(`SELECT id, phone FROM ai_sheem_questions WHERE id = $1::bigint AND answered_at IS NULL`, [id])).rows[0];
   if (!q) return false;
-  let line = await handleOwnerAnswer({ id: q.id, phone: q.phone, answer: String(msg.text).trim() });
+  const ar = await handleOwnerAnswer({ id: q.id, phone: q.phone, answer: String(msg.text).trim() });
+  // Owner, 11 Dec: on Marsha's chat it is English, so Marsha can read it too.
+  let line = ar.startsWith('✅ Noted') ? '✅ Noted, saved.' : ar.startsWith('✅') ? '✅ I replied to her and saved it for next time.' : '⚠️ Saved it, but I could not reply to her: please send it from the phone.';
   const { sendFrom0777 } = await import('../integrations/d360.js');
-  line = `🌸 أنا شيخة\n${line}`;
+  line = `${SHEIKHA_0777}\n${line}`;
   const s = await sendFrom0777(OWNER_PHONE, line).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
   if (s.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
     [OWNER_PHONE, s.messageId ?? `owner-answer-${q.id}`, line]).catch(() => {});
   return true;
+}
+
+/** Owner, 11 Dec: Sheikha's messages to the owner on Marsha's chat (0777) say who they are from, in English for Marsha. */
+export const SHEIKHA_0777 = '🌸 Sheikha here (not Marsha)';
+
+/** Owner, 11 Dec («من محادثة مارشا تكلمني انقلش عشان مارشا تعرف»): text for the owner on 0777 goes in English. */
+export async function englishFor0777(text: string, translate?: (t: string) => Promise<string | null>): Promise<string> {
+  const t = String(text ?? '').trim();
+  if (!t || !/[ء-ي]/.test(t)) return t;
+  const run = translate ?? (async (x: string) => {
+    const { generateText } = await import('../integrations/anthropic.js');
+    const { config } = await import('../config.js');
+    return generateText({ model: config.anthropic.assistantModel, priority: 'essential', maxTokens: 1500,
+      system: 'Translate this message into short, plain English for Marsha (she reads English only). Keep every emoji, number, price, phone number and line break. Write «سؤال #N» as «Question #N». Keep customer quotes in their language inside «». Add nothing. Reply with the translation only.', prompt: x.slice(0, 1500) });
+  });
+  const out = String((await run(t).catch(() => null)) ?? '').trim();
+  return out && /[A-Za-z]/.test(out) && !out.startsWith('{') ? out : t;
 }

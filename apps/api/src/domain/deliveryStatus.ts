@@ -54,7 +54,7 @@ export async function recordDeliveryStatuses(statuses: DeliveryStatus[]): Promis
  * Audit 11 Dec (owner, 10 Dec): every owner alert from the Meta line that day (Sheikha's questions #29–#35, the
  * good-morning, «تقرير اليوم جاهز») failed with 131049/131047 and nothing was resent, while she was chatting on
  * 0777 all day. A failed alert to the owner is sent again once from 0777 when her 0777 window is open, else it goes
- * into her daily digest. Owner, 11 Dec: on Marsha's number it starts «🌸 أنا شيخة» so she knows it isn't Marsha. Only for the Meta-line webhook (a 0777 failure must not loop back to 0777). Never throws.
+ * into her daily digest. Owner, 11 Dec: on Marsha's number it says it is Sheikha, in English so Marsha can read it. Only for the Meta-line webhook (a 0777 failure must not loop back to 0777). Never throws.
  */
 export async function rescueOwnerAlerts(statuses: DeliveryStatus[]): Promise<number> {
   let n = 0;
@@ -71,10 +71,12 @@ export async function rescueOwnerAlerts(statuses: DeliveryStatus[]): Promise<num
       const d360 = await import('../integrations/d360.js');
       const owner = `971${OWNER_P9}`;
       if (await d360.inWindow24h(owner)) {
-        const r = await d360.sendFrom0777(owner, `🌸 أنا شيخة\n${body}`.slice(0, 1500)).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
+        const sq = await import('./sheemQuestions.js');
+        const msg0777 = `${sq.SHEIKHA_0777}\n${await sq.englishFor0777(body)}`.slice(0, 1500);
+        const r = await d360.sendFrom0777(owner, msg0777).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
         if (r.ok) {
           await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
-            [owner, r.messageId ?? `owner-rescue-${st.messageId}`, `🌸 أنا شيخة\n${body}`]).catch(() => {});
+            [owner, r.messageId ?? `owner-rescue-${st.messageId}`, msg0777]).catch(() => {});
           n++;
           continue;
         }

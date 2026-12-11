@@ -51,7 +51,7 @@ describe('audit 11 Dec: whatsapp sweeps', () => {
     const id = await msg(OWNER, 'out', null, '❓ سؤال #29 من كستمر', 0);
     const st = [{ messageId: id, status: 'failed', recipient: OWNER, errorCode: 131049 }] as any;
     expect(await rescueOwnerAlerts(st)).toBe(1);
-    expect(sent0777).toEqual([{ to: OWNER, body: '🌸 أنا شيخة\n❓ سؤال #29 من كستمر' }]); // owner, 11 Dec: she knows it is Sheikha, not Marsha
+    expect(sent0777).toEqual([{ to: OWNER, body: '🌸 Sheikha here (not Marsha)\n❓ سؤال #29 من كستمر' }]); // owner, 11 Dec: Sheikha, not Marsha (English when the translator runs)
     expect(await rescueOwnerAlerts(st)).toBe(0); // never twice
     // Another recipient or another error is left alone.
     expect(await rescueOwnerAlerts([{ messageId: id, status: 'failed', recipient: '971500000000', errorCode: 131049 }] as any)).toBe(0);
