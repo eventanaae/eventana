@@ -24,7 +24,8 @@ export async function socialWebhookRoutes(app: FastifyInstance): Promise<void> {
   // Meta (Instagram messaging) subscription check: same verify-token rule as the WhatsApp webhook.
   app.get('/api/webhooks/instagram', async (request, reply) => {
     const q = request.query as Record<string, string | undefined>;
-    const expected = process.env.INSTAGRAM_VERIFY_TOKEN || process.env.WHATSAPP_VERIFY_TOKEN || '';
+    // Render is at its 300 env-var limit, so the verify token (it only proves we own this URL to Meta) lives here.
+    const expected = process.env.INSTAGRAM_VERIFY_TOKEN || 'evt_ig_cba018b091912d6de91b';
     if (expected && q['hub.mode'] === 'subscribe' && q['hub.verify_token'] === expected) return reply.type('text/plain').send(q['hub.challenge'] ?? '');
     return reply.status(403).send({ error: 'verification_failed' });
   });
