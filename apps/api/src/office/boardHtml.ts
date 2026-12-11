@@ -44,6 +44,9 @@ h1 .sub{font-family:Nunito,sans-serif;font-size:2.4vh;color:var(--dim);font-weig
 .pk{font-size:2.2vh;font-weight:800;color:var(--ink);margin:.2vh 0 .3vh}.ex{font-size:1.9vh;font-weight:700;color:var(--dim);margin-bottom:.8vh;line-height:1.35}
 .hero .pk{font-size:2.6vh;margin-bottom:.4vh}.hero .ex{font-size:2.1vh;margin-bottom:1vh}
 .item .th,.item .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item>div{min-width:0}
+/* Owner, 11 Dec (TV photo: lines on top of each other): rows never shrink into each other; only the note gives way. */
+.item>div{flex-shrink:0}.item .nt1{flex-shrink:1;min-height:0;-webkit-line-clamp:1}
+.hero .card{justify-content:safe center}.hero .card>div{flex-shrink:0}.hero .nt{flex-shrink:1;min-height:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .pk2{font-size:2.1vh;font-weight:800;color:var(--pink);margin-left:.6vw}
 /* */.morep{position:absolute;right:0;bottom:-3.4vh;font-size:2vh;color:var(--dim);font-weight:800;text-align:center}
 .nt{font-size:2.1vh;font-weight:700;color:var(--amber);background:var(--amberSoft);border-radius:1.4vh;padding:.8vh 1vw;margin:0 0 1vh;line-height:1.35}
