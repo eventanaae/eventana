@@ -1,22 +1,29 @@
 /**
- * Owner, 11 Dec («شيخة تقرا كل فاتورة مصاريف يطرشونها لها»): every expense invoice / receipt photo the team sends
- * Sheikha is read (she sees the photo) and saved into the expenses log:
- *   • total, VAT, invoice number (the most important), supplier, location, line items, date and the photo;
- *   • an amount or invoice number she can't read is ASKED from the sender, never guessed;
+ * Owner, 11 Dec («شيخة تقرا كل فاتورة مصاريف يطرشونها لها»): every expense invoice / receipt the team sends Sheikha
+ * (photo or PDF) is read and saved into the expenses log:
+ *   • total, VAT, invoice number (the most important), supplier, location, line items, date and the file;
+ *   • an amount or invoice number that can't be read is ASKED from the sender, never guessed;
  *   • the category comes from what we already know about the supplier (vendor rule, the supplier's default,
- *     or past expenses from it); a new / unknown supplier is asked to Marsha with a suggestion, and her answer
- *     becomes the supplier's default from then on;
+ *     or past expenses from it); a new / unknown supplier is asked with a suggestion, and the answer becomes the
+ *     supplier's default from then on;
  *   • a second copy (same supplier + invoice number, or same amount + date + supplier) is never saved twice;
- *   • a bank-transfer screenshot is money we sent to a person: it is recorded like the other transfers
- *     (vendor «To <name>», category by who was paid);
- *   • a payment already waiting in the bank inbox (Expenses needing approval) is closed with this receipt
- *     instead of adding a second expense; otherwise a new expense is made;
- *   • a party named in the message (EV-…) is linked.
- * Everything waiting for an answer is kept in sheikha_expense_drafts, so the next message can finish it.
+ *   • a bank-transfer screenshot is money we sent to a person (vendor «To <name>», category by who was paid);
+ *   • a party (EV-…) or a big project by name («Dubai TV») in the caption is linked; several / none → asked.
+ * Owner, 12 Dec:
+ *   • #bill (#Bill, #بل, #فاتورة, #invoice) with a photo / PDF = ALWAYS an expense receipt: read and saved by
+ *     the code itself (readReceipt), for Marsha (Sheikha, English) and for the owner (Shamma, Gulf Arabic);
+ *   • BANK FIRST: the receipt is put on the bank row of the same supplier + amount (bank date on or a few days after
+ *     the invoice date): a row waiting in "Expenses needing approval" is approved with it, a bank expense already
+ *     approved without a receipt gets it. No bank row → nothing is saved: the sender is asked whether it was paid
+ *     another way (cash / another card → saved with that method); otherwise it waits and the sweep re-checks the
+ *     bank and saves it when the row arrives.
+ * Receipts waiting for an answer / for the bank are kept in sheikha_expense_drafts.
  */
 import { pool } from '../db/pool.js';
+import { config } from '../config.js';
 import { cleanExpenseItems, cleanExpenseCharges } from '@eventana/shared';
 
+export type Audience = 'marsha' | 'owner';
 export type ExpenseItemIn = { name?: unknown; qty?: unknown; unitAED?: unknown; unit_price?: unknown; priceAED?: unknown };
 export type ExpenseDraft = {
   kind: 'purchase' | 'transfer';
@@ -38,33 +45,95 @@ export type ExpenseDraft = {
   photoUrl: string | null;
   photoRef: string | null;
   note: string | null;
+  /** Owner, 12 Dec: who sent it (and gets the answer): Marsha in English, the owner in Gulf Arabic. */
+  audience?: Audience;
+  /** A big project named in the caption («Dubai TV»), resolved to an event or kept as a project label. */
+  project?: string | null;
+  projectLabel?: string | null;
+  projectAsked?: string[] | null;
+  /** Paid another way (cash / another card) when the bank doesn't show it: then it is saved without a bank row. */
+  paidOther?: string | null;
+  /** Sent with #bill: saved by the code; a later save_expense from the AI for the same file is ignored. */
+  viaTag?: boolean;
+  /** Review 12 Dec: an invoice in another currency (its total is asked in AED), a VAT that can't be right, an EV that doesn't exist. */
+  currency?: string | null;
+  foreignTotal?: number | null;
+  vatSuspect?: boolean;
+  evMissing?: string | null;
+  dateAsked?: boolean;
+  reminded?: boolean;
 };
 
 const ACTOR = 'Sheikha (WhatsApp receipt)';
 const JUNK_CAT = /^(general|other|others|uncategori[sz]ed|transfer|misc|miscellaneous|)$/i;
-const SUFFIX = new Set(['llc', 'l', 'c', 'trading', 'trad', 'general', 'est', 'establishment', 'fze', 'fzco', 'fzc', 'fz', 'co', 'company', 'ltd', 'the', 'branch', 'br', 'shop', 'store', 'dmcc', 'uae', 'dubai', 'llc.']);
+const SUFFIX = new Set(['llc', 'l', 'c', 'trading', 'trad', 'general', 'est', 'establishment', 'fze', 'fzco', 'fzc', 'fz', 'co', 'company', 'ltd', 'the', 'branch', 'br', 'shop', 'store', 'dmcc', 'uae', 'dubai', 'llc.', 'al', 'el', 'and', 'pos']);
+/** Bank date window around the invoice date (owner: «on or a few days after»). */
+const BANK_BEFORE_DAYS = 1, BANK_AFTER_DAYS = 7;
 
 const aed = (f: number) => (f / 100).toLocaleString('en-US', { minimumFractionDigits: f % 100 ? 2 : 0, maximumFractionDigits: 2 });
 
-/** «AED 1,234.50» / 1234.5 / "1234" → fils; anything unreadable → null. */
+/**
+ * «AED 1,234.50» / 1234.5 / "1234" / "1.234,50" / "12,5" → fils. Negative, zero or unreadable → null (then it is asked).
+ * Above AED 500,000 is not believed either.
+ */
 export function toFils(v: unknown): number | null {
   if (v == null || v === '') return null;
-  const n = typeof v === 'number' ? v : Number(String(v).replace(/[^\d.]/g, ''));
-  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
+  let n: number;
+  if (typeof v === 'number') n = v;
+  else {
+    const t = String(v).trim();
+    if (/^-|\(\s*\d/.test(t.replace(/^[A-Za-z$€£\s]+/, ''))) return null;
+    let x = t.replace(/[^\d.,]/g, '');
+    if (/^\d{1,3}([.\s]\d{3})+,\d{1,2}$/.test(x) || /^\d+,\d{1,2}$/.test(x)) x = x.replace(/\./g, '').replace(',', '.'); // 1.234,50 · 12,5
+    else x = x.replace(/,/g, '');
+    n = Number(x);
+  }
+  return Number.isFinite(n) && n > 0 && n <= 500_000 ? Math.round(n * 100) : null;
 }
 
-/** A supplier name reduced to what identifies it («Party Time Trading LLC» ≈ «PARTY TIME»). */
+/** YYYY-MM-DD, YYYY-M-D, or the UAE way DD/MM/YYYY (DD-MM-YY, DD.MM.YYYY) → YYYY-MM-DD; anything else → null. */
+export function parseReceiptDate(v: unknown): string | null {
+  const t = String(v ?? '').trim();
+  let y: number, m: number, d: number;
+  let r = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t);
+  if (r) { y = +r[1]!; m = +r[2]!; d = +r[3]!; }
+  else if ((r = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2}|\d{4})$/.exec(t))) { d = +r[1]!; m = +r[2]!; y = +r[3]! < 100 ? 2000 + +r[3]! : +r[3]!; }
+  else return null;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? dt.toISOString().slice(0, 10) : null;
+}
+/** A date we believe: not more than ~13 months ago, not more than 2 days ahead. */
+export function plausibleDate(ymd: string | null, now = new Date()): boolean {
+  if (!ymd) return false;
+  const t = Date.parse(`${ymd}T00:00:00Z`), today = Date.parse(`${new Date(now.getTime() + 4 * 3600e3).toISOString().slice(0, 10)}T00:00:00Z`);
+  return t >= today - 400 * 86400e3 && t <= today + 2 * 86400e3;
+}
+
+function tokens(name: string | null | undefined): string[] {
+  const all = String(name ?? '').toLowerCase().replace(/^\s*to\s+/, '').replace(/[^a-z0-9؀-ۿ]+/g, ' ').split(' ').filter(Boolean);
+  const core = all.filter((w) => !SUFFIX.has(w));
+  // Review 12 Dec: «Dubai Trading LLC» is only generic words: keep them rather than an empty key that matches nothing.
+  return core.length ? core : all;
+}
+/** A supplier name reduced to what identifies it («Party Time Trading LLC» → «party time»). Never empty for a real name. */
 export function supplierKey(name: string | null | undefined): string {
-  return String(name ?? '').toLowerCase().replace(/^\s*to\s+/, '').replace(/[^a-z0-9؀-ۿ]+/g, ' ')
-    .split(' ').filter((w) => w && !SUFFIX.has(w)).join(' ').trim();
+  return [...new Set(tokens(name))].sort().join(' ');
 }
 
+/** Same supplier = the same words once the generic ones are dropped (Noor Trading ≠ Al Noor Balloons). */
 export function sameSupplier(a: string | null | undefined, b: string | null | undefined): boolean {
   const x = supplierKey(a), y = supplierKey(b);
-  if (!x || !y) return false;
-  if (x === y) return true;
-  const [s, l] = x.length < y.length ? [x, y] : [y, x];
-  return s.length >= 4 && (` ${l} `).includes(` ${s} `);
+  return Boolean(x && y && x === y);
+}
+
+/**
+ * A bank line names the supplier: every word of the supplier's name is in the merchant text, which may carry more
+ * («POS UNION COOP AL WARQA 2» for «Union Coop»). Only for bank lines of the same amount and dates.
+ */
+export function bankNameMatch(merchant: string | null | undefined, supplier: string | null | undefined): boolean {
+  if (sameSupplier(merchant, supplier)) return true;
+  const m = new Set(tokens(merchant)), sup = [...new Set(tokens(supplier))];
+  return sup.length > 0 && sup.join('').length >= 4 && sup.every((w) => m.has(w));
 }
 
 function cleanInvoiceNo(v: unknown): string | null {
@@ -76,6 +145,11 @@ function cleanInvoiceNo(v: unknown): string | null {
 export const invKey = (v: string | null) => String(v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^(invoice|inv|receipt|rcpt|bill|no|tax)+/, '').replace(/^0+/, '');
 /** The digits only (what the database filter compares), or the whole key when there are none. */
 const invDigits = (v: string | null) => { const k = invKey(v); const d = k.replace(/\D/g, '').replace(/^0+/, ''); return d || k; };
+
+/** Owner, 12 Dec: #bill / #Bill / #بل / #فاتورة / #invoice marks a receipt that must be saved. */
+export function isBillTag(text: string | null | undefined): boolean {
+  return /#\s*(bill|invoice|بل|فاتورة|فاتوره)(?![A-Za-z؀-ۿ])/i.test(String(text ?? ''));
+}
 
 /** The vendor name the expense carries: the shop, or «To <name>» for a transfer (as the bank rows are). */
 export function vendorOf(d: Pick<ExpenseDraft, 'kind' | 'supplier' | 'recipient'>): string | null {
@@ -89,22 +163,65 @@ export function itemsShort(items: ExpenseDraft['items']): string {
   return names.join(', ') + (items.length > 3 ? ` +${items.length - 3} more` : '');
 }
 
-export function draftFromAction(a: any, ctx: { text?: string } = {}): ExpenseDraft {
+/** EV-2026-0332 as written, or the short EV-0332 the team types (the newest event with that number). */
+export async function resolveEventRef(text: string | null | undefined): Promise<string | null> {
+  const t = String(text ?? '');
+  const full = /\bEV-(\d{4})-(\d{3,5})\b/i.exec(t);
+  if (full) {
+    const id = `EV-${full[1]}-${full[2]}`;
+    const r = await pool.query<{ id: string }>(`SELECT id FROM events WHERE id = $1`, [id]).catch(() => ({ rows: [] as { id: string }[] }));
+    return r.rows[0]?.id ?? null;
+  }
+  const short = /\bEV-?(\d{3,5})\b/i.exec(t);
+  if (!short) return null;
+  const r = await pool.query<{ id: string }>(`SELECT id FROM events WHERE id ~ ('^EV-[0-9]{4}-0*' || $1 || '$') ORDER BY id DESC LIMIT 1`, [String(Number(short[1]))]).catch(() => ({ rows: [] as { id: string }[] }));
+  return r.rows[0]?.id ?? null;
+}
+
+/**
+ * Owner, 12 Dec («Dubai TV»): a project / client named in the caption → its event. One event → linked. Several →
+ * the question lists them. None, but a company invoice / customer with that name → kept as the project label.
+ */
+export async function resolveProject(name: string): Promise<{ eventId?: string; label?: string; several?: Array<{ id: string; when: string; who: string }>; none?: boolean }> {
+  const n = name.trim();
+  if (n.length < 3) return { none: true };
+  const ev = await pool.query<{ id: string; when: string; who: string }>(
+    `SELECT e.id, to_char(e.event_date, 'DD Mon YYYY') AS when, c.name AS who FROM events e JOIN customers c ON c.id = e.customer_id
+      WHERE c.name ILIKE '%' || $1 || '%' AND COALESCE(e.phase,'') <> 'Cancelled' ORDER BY e.event_date DESC LIMIT 6`, [n]).catch(() => ({ rows: [] as any[] }));
+  if (ev.rows.length === 1) return { eventId: ev.rows[0].id };
+  if (ev.rows.length > 1) return { several: ev.rows };
+  const inv = await pool.query<{ customer_name: string; number: string }>(
+    `SELECT customer_name, number::text FROM finance_invoices WHERE customer_name ILIKE '%' || $1 || '%' ORDER BY created_at DESC LIMIT 1`, [n]).catch(() => ({ rows: [] as any[] }));
+  if (inv.rows[0]) return { label: `${inv.rows[0].customer_name} (invoice #${inv.rows[0].number})` };
+  const cust = await pool.query<{ name: string }>(`SELECT name FROM customers WHERE name ILIKE '%' || $1 || '%' LIMIT 2`, [n]).catch(() => ({ rows: [] as any[] }));
+  if (cust.rows.length === 1) return { label: cust.rows[0].name };
+  return { none: true };
+}
+
+export function draftFromAction(a: any): ExpenseDraft {
   const kind: ExpenseDraft['kind'] = /transfer/i.test(String(a?.kind ?? a?.payment_type ?? '')) ? 'transfer' : 'purchase';
   const items = cleanExpenseItems((Array.isArray(a?.items) ? a.items : []).map((i: ExpenseItemIn) => ({
     name: i?.name, qty: i?.qty, unitFils: toFils(i?.unitAED ?? i?.unit_price ?? i?.priceAED),
   }))).map((i) => ({ name: i.name, qty: i.qty, unitFils: i.unitFils ?? null }));
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(a?.date ?? '')) ? String(a.date) : null;
-  const ev = /\bEV-\d{4}-\d{3,5}\b/i.exec(`${a?.eventId ?? ''} ${a?.note ?? ''} ${ctx.text ?? ''}`)?.[0]?.toUpperCase() ?? null;
-  const s = (v: unknown, n = 200) => { const t = String(v ?? '').trim(); return t && !/^(null|unknown|n\/?a)$/i.test(t) ? t.slice(0, n) : null; };
+  const date = parseReceiptDate(a?.date);
+  const cur = String(a?.currency ?? '').trim().toUpperCase().replace(/^(DHS?|درهم)$/, 'AED') || null;
+  const s = (v: unknown, n = 200) => { const t = String(v ?? '').trim(); return t && !/^(null|unknown|n\/?a|none|general)$/i.test(t) ? t.slice(0, n) : null; };
   return {
     kind, supplier: s(a?.supplier ?? a?.supplier_name), recipient: s(a?.recipient), location: s(a?.location ?? a?.supplier_location),
     phone: s(a?.phone ?? a?.supplier_phone, 40), invoiceNumber: cleanInvoiceNo(a?.invoiceNumber ?? a?.invoice_number),
     noInvoiceNumber: Boolean(a?.noInvoiceNumber), date, totalFils: toFils(a?.totalAED ?? a?.total), vatFils: a?.vatAED === 0 || a?.vatAED === '0' ? 0 : toFils(a?.vatAED ?? a?.tax),
     items, category: s(a?.category, 80), categorySuggestion: s(a?.categorySuggestion ?? a?.suggestedCategory, 80), categoryConfirmed: false,
     paymentMethod: ['card', 'cash', 'bank_transfer', 'cheque', 'other'].includes(String(a?.paymentMethod)) ? String(a.paymentMethod) : null,
-    eventId: ev, photoUrl: null, photoRef: s(a?.photo, 20), note: s(a?.note, 500),
+    eventId: null, photoUrl: null, photoRef: s(a?.photo, 20), note: s(a?.note, 500), project: s(a?.project, 80),
+    currency: cur,
   };
+}
+
+/** Review 12 Dec: checks on what was read — another currency, a VAT that can't be right, a date we don't believe. */
+function sanity(d: ExpenseDraft): void {
+  if (d.currency && d.currency !== 'AED' && d.totalFils && !d.foreignTotal) { d.foreignTotal = d.totalFils; d.totalFils = null; }
+  if (d.vatFils && d.totalFils && d.vatFils * 5 > d.totalFils) { d.vatSuspect = true; d.vatFils = null; }
+  if (d.date && !plausibleDate(d.date)) { d.dateAsked = true; d.date = null; }
 }
 
 let ready = false;
@@ -113,26 +230,18 @@ async function ensure(): Promise<void> {
   await pool.query(`CREATE TABLE IF NOT EXISTS sheikha_expense_drafts (id BIGSERIAL PRIMARY KEY, data JSONB NOT NULL, asked TEXT,
       status TEXT NOT NULL DEFAULT 'open', expense_id BIGINT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   await pool.query(`ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS default_category TEXT`);
+  await pool.query(`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS project TEXT`);
   ready = true;
 }
 
-/** The photo's hosted copy: a P-ref, or Marsha's newest photo. */
-async function photoUrl(ref: string | null, senderLast9: string): Promise<{ url: string | null; ref: string | null; caption: string }> {
-  const n = String(ref ?? '').replace(/\D/g, '');
-  const r = await pool.query<{ id: string; url: string | null; caption: string | null }>(n
-    ? `SELECT id::text, url, caption FROM wa_media WHERE id = $1::bigint`
-    : `SELECT id::text, url, caption FROM wa_media WHERE right(phone,9) = $1 AND kind IN ('image','document') ORDER BY created_at DESC LIMIT 1`, [n || senderLast9]).catch(() => ({ rows: [] as { id: string; url: string | null; caption: string | null }[] }));
-  return { url: r.rows[0]?.url ?? null, ref: r.rows[0] ? `P${r.rows[0].id}` : (n ? `P${n}` : null), caption: String(r.rows[0]?.caption ?? '') };
-}
-
-/** The category we already know for this supplier, or null (then Marsha is asked). */
+/** The category we already know for this supplier, or null (then the sender is asked). */
 export async function knownCategory(vendor: string | null): Promise<{ category: string; from: string } | null> {
   if (!vendor) return null;
   await ensure();
   const { matchVendorRule } = await import('./bankInbox.js');
   const rule = await matchVendorRule(vendor).catch(() => null);
   if (rule?.category) return { category: rule.category, from: 'rule' };
-  const word = supplierKey(vendor).split(' ').sort((a, b) => b.length - a.length)[0];
+  const word = tokens(vendor).sort((a, b) => b.length - a.length)[0];
   if (!word || word.length < 3) return null;
   const sup = await pool.query<{ name: string; default_category: string | null }>(
     `SELECT name, default_category FROM suppliers WHERE default_category IS NOT NULL AND name ILIKE '%' || $1 || '%'`, [word]);
@@ -147,12 +256,15 @@ export async function knownCategory(vendor: string | null): Promise<{ category: 
   return best ? { category: best[0], from: 'past' } : null;
 }
 
-/** An expense already saved for this receipt (same supplier + invoice no., same amount + date + supplier, or the same photo). */
+/**
+ * An expense already saved for this receipt (same supplier + invoice no., same amount + date + supplier, or the same
+ * file). A bank expense still WITHOUT a receipt is not a duplicate: it is where this receipt goes (bank first).
+ */
 export async function findDuplicate(d: ExpenseDraft): Promise<{ id: string; why: string } | null> {
   const vendor = vendorOf(d);
   if (d.photoUrl) {
     const p = await pool.query<{ id: string }>(`SELECT id::text FROM expenses WHERE receipt_url = $1 ORDER BY expenses.id LIMIT 1`, [d.photoUrl]);
-    if (p.rows[0]) return { id: p.rows[0].id, why: 'this photo' };
+    if (p.rows[0]) return { id: p.rows[0].id, why: 'this file' };
   }
   if (!vendor) return null;
   if (d.invoiceNumber && invKey(d.invoiceNumber)) {
@@ -164,25 +276,46 @@ export async function findDuplicate(d: ExpenseDraft): Promise<{ id: string; why:
     if (hit) return { id: hit.id, why: `invoice #${d.invoiceNumber}` };
   }
   if (d.totalFils) {
-    const r = await pool.query<{ id: string; vendor: string | null; description: string | null }>(
-      `SELECT id::text, vendor, description FROM expenses WHERE amount_fils = $1
-          AND spent_on = COALESCE($2::date, (now() AT TIME ZONE 'Asia/Dubai')::date) ORDER BY expenses.id LIMIT 50`, [d.totalFils, d.date]);
-    const hit = r.rows.find((x) => sameSupplier(x.vendor, vendor) || sameSupplier(x.description, vendor));
+    const r = await pool.query<{ id: string; vendor: string | null; description: string | null; ref_no: string | null }>(
+      `SELECT id::text, vendor, description, ref_no FROM expenses WHERE amount_fils = $1
+          AND spent_on = COALESCE($2::date, (now() AT TIME ZONE 'Asia/Dubai')::date)
+          AND NOT (source = 'bank' AND COALESCE(btrim(receipt_url),'') = '')
+        ORDER BY expenses.id LIMIT 50`, [d.totalFils, d.date]);
+    // Two different invoice numbers are two invoices, even for the same amount on the same day.
+    const hit = r.rows.find((x) => (sameSupplier(x.vendor, vendor) || sameSupplier(x.description, vendor))
+      && !(d.invoiceNumber && x.ref_no && invKey(x.ref_no) !== invKey(d.invoiceNumber)));
     if (hit) return { id: hit.id, why: 'same amount, date and supplier' };
   }
   return null;
 }
 
-/** A payment waiting in the bank inbox that this receipt belongs to (same amount, within 3 days; a transfer also by name). */
-async function pendingBankRow(d: ExpenseDraft): Promise<{ id: string; merchant: string | null } | null> {
+/**
+ * Owner, 12 Dec (bank first): the bank row of this receipt: same amount, same supplier (or the person, for a
+ * transfer), bank date on the invoice date or a few days after. A row waiting for approval first, then a bank
+ * expense already approved without a receipt.
+ */
+export async function findBankMatch(d: ExpenseDraft): Promise<{ kind: 'pending'; id: string } | { kind: 'expense'; id: string } | null> {
   if (!d.totalFils) return null;
-  const r = await pool.query<{ id: string; merchant: string | null }>(
+  const who = d.kind === 'transfer' ? (d.recipient ?? vendorOf(d)) : d.supplier;
+  if (!who) return null;
+  const args = [d.totalFils, d.date, BANK_BEFORE_DAYS, BANK_AFTER_DAYS];
+  const win = (col: string) => d.date
+    ? `${col} BETWEEN $2::date - $3::int AND $2::date + $4::int`
+    : `${col} >= current_date - 21 AND $2::date IS NULL AND $3::int >= 0 AND $4::int >= 0`;
+  const p = await pool.query<{ id: string; merchant: string | null }>(
     `SELECT id::text, merchant FROM bank_transactions
-      WHERE status = 'pending' AND COALESCE(direction,'debit') NOT IN ('in','credit') AND amount_fils = $1
-        AND (posted_on IS NULL OR posted_on BETWEEN COALESCE($2::date, current_date) - 3 AND COALESCE($2::date, current_date) + 3)
-      ORDER BY abs(COALESCE(posted_on, COALESCE($2::date, current_date)) - COALESCE($2::date, current_date)), bank_transactions.id LIMIT 10`, [d.totalFils, d.date]);
-  if (d.kind === 'transfer') return r.rows.find((x) => sameSupplier(x.merchant, d.recipient) || sameSupplier(x.merchant, vendorOf(d))) ?? null;
-  return r.rows.find((x) => sameSupplier(x.merchant, d.supplier)) ?? r.rows.find((x) => !/^to\s/i.test(String(x.merchant ?? ''))) ?? null;
+      WHERE status = 'pending' AND COALESCE(direction,'debit') NOT IN ('in','credit') AND amount_fils = $1 AND ${win('COALESCE(posted_on, created_at::date)')}
+      ORDER BY COALESCE(posted_on, created_at::date), bank_transactions.id LIMIT 20`, args);
+  // A person (transfer) must match by name; a shop's card line may carry extra words («POS … DXB»).
+  const match = (m: string | null | undefined) => d.kind === 'transfer' ? sameSupplier(m, who) : bankNameMatch(m, who);
+  const hp = p.rows.find((x) => sameSupplier(x.merchant, who)) ?? p.rows.find((x) => match(x.merchant));
+  if (hp) return { kind: 'pending', id: hp.id };
+  const e = await pool.query<{ id: string; vendor: string | null; description: string | null }>(
+    `SELECT id::text, vendor, description FROM expenses
+      WHERE source = 'bank' AND COALESCE(btrim(receipt_url),'') = '' AND amount_fils = $1 AND ${win('spent_on')}
+      ORDER BY spent_on, expenses.id LIMIT 20`, args);
+  const he = e.rows.find((x) => sameSupplier(x.vendor, who) || sameSupplier(x.description, who)) ?? e.rows.find((x) => match(x.vendor) || match(x.description));
+  return he ? { kind: 'expense', id: he.id } : null;
 }
 
 /** Category names the team really uses, so a suggestion fits the chart. */
@@ -198,138 +331,252 @@ async function canonicalCategory(c: string): Promise<string> {
   return hit ?? t;
 }
 
+// ── Wording: Marsha reads English only; the owner gets short Gulf Arabic ─────────────────────────────────────────
+const ar = (d: ExpenseDraft) => d.audience === 'owner';
+const money = (d: ExpenseDraft, f: number) => ar(d) ? `${aed(f)} درهم` : `AED ${aed(f)}`;
+const invoiceHead = (d: ExpenseDraft) => ar(d)
+  ? (d.kind === 'transfer' ? `تحويل${d.invoiceNumber ? ` رقم ${d.invoiceNumber}` : ''}` : d.invoiceNumber ? `فاتورة رقم ${d.invoiceNumber}` : 'فاتورة بدون رقم')
+  : (d.kind === 'transfer' ? `Transfer${d.invoiceNumber ? ` ref ${d.invoiceNumber}` : ''}` : d.invoiceNumber ? `Invoice #${d.invoiceNumber}` : 'Receipt (no invoice number)');
+
 /** What still has to be asked before the receipt can be saved. */
 export function questions(d: ExpenseDraft, categoryKnown: boolean): string[] {
   const q: string[] = [];
   const who = d.kind === 'transfer' ? d.recipient : d.supplier;
-  if (!who) q.push(d.kind === 'transfer' ? 'Who was the transfer to?' : "I can't read the shop / supplier name. Who is it?");
-  if (!d.totalFils) q.push(`I can't read the total amount${d.photoRef ? ` on ${d.photoRef}` : ''}. How much is it (AED)?`);
-  if (d.kind === 'purchase' && !d.invoiceNumber && !d.noInvoiceNumber) q.push("I can't read the invoice number. What is it? (or tell me it has none)");
+  const A = ar(d);
+  if (!who) q.push(A ? (d.kind === 'transfer' ? 'التحويل حق منو؟' : 'ما قدرت أقرا اسم المحل، منو؟') : (d.kind === 'transfer' ? 'Who was the transfer to?' : "I can't read the shop / supplier name. Who is it?"));
+  if (!d.totalFils && d.foreignTotal) q.push(A ? `الفاتورة بعملة ${d.currency} (${aed(d.foreignTotal)}). كم انخصم بالدرهم؟` : `This invoice is in ${d.currency} (${aed(d.foreignTotal)}). How much AED was charged?`);
+  else if (!d.totalFils) q.push(A ? 'ما قدرت أقرا المبلغ، كم المبلغ بالدرهم؟' : `I can't read the total amount${d.photoRef ? ` on ${d.photoRef}` : ''}. How much is it (AED)?`);
+  if (d.vatSuspect && d.vatFils == null) q.push(A ? 'الضريبة اللي قريتها ما تركب على المجموع، كم الضريبة؟ (أو صفر)' : "The VAT I read doesn't fit the total. How much is the VAT? (or 0)");
+  if (!d.date) q.push(A ? 'ما قدرت أقرا تاريخ الفاتورة، شو التاريخ؟' : "I can't read the invoice date (or it looks wrong). What's the date?");
+  if (d.kind === 'purchase' && !d.invoiceNumber && !d.noInvoiceNumber) q.push(A ? 'ما قدرت أقرا رقم الفاتورة، كم رقمها؟ (أو قولي ما فيها رقم)' : "I can't read the invoice number. What is it? (or tell me it has none)");
   if (who && !categoryKnown) {
     const facts = [d.location, itemsShort(d.items)].filter(Boolean).join(', ');
-    q.push(`🆕 New ${d.kind === 'transfer' ? 'person' : 'supplier'} «${vendorOf(d)}»${facts ? ` (${facts})` : ''}. I suggest category «${d.categorySuggestion ?? 'Supplies/Purchase'}». Is that right?`);
+    const sug = d.categorySuggestion ?? 'Supplies/Purchase';
+    q.push(A ? `🆕 مورد يديد «${vendorOf(d)}»${facts ? ` (${facts})` : ''}. أقترح الكاتيجوري «${sug}»، صح؟`
+      : `🆕 New ${d.kind === 'transfer' ? 'person' : 'supplier'} «${vendorOf(d)}»${facts ? ` (${facts})` : ''}. I suggest category «${sug}». Is that right?`);
+  }
+  if (d.evMissing && !d.eventId) {
+    q.push(A ? `ما لقيت ${d.evMissing} في النظام. أي حفلة هي، ولا أخليها مصاريف عامة؟` : `I can't find ${d.evMissing} in Ops. Which party is it, or shall I save it as general?`);
+  } else if (d.projectAsked?.length) {
+    q.push(A ? `«${d.project}» عندنا له أكثر من حفلة: ${d.projectAsked.join('، ')}. أي وحدة؟` : `«${d.project}» has more than one event: ${d.projectAsked.join(', ')}. Which one?`);
+  } else if (d.project && !d.eventId && !d.projectLabel) {
+    q.push(A ? `ما لقيت حفلة أو مشروع باسم «${d.project}». أي رقم EV، ولا أخليها مصاريف عامة؟` : `I can't find an event or project called «${d.project}». Which EV is it, or shall I save it as general?`);
   }
   return q;
 }
 
 export function savedLine(d: ExpenseDraft, category: string): string {
-  const vat = d.vatFils ? ` (VAT ${aed(d.vatFils)})` : '';
   const items = itemsShort(d.items);
+  const link = d.eventId ?? d.projectLabel ?? null;
+  if (ar(d)) {
+    const vat = d.vatFils ? ` (ضريبة ${aed(d.vatFils)})` : '';
+    return [`✅ خزنت ${invoiceHead(d)}`, vendorOf(d), `${money(d, d.totalFils ?? 0)}${vat}`, items, `الكاتيجوري ${category}`].filter(Boolean).join(' — ')
+      + (link ? ` — على ${link}` : '');
+  }
+  const vat = d.vatFils ? ` (VAT ${aed(d.vatFils)})` : '';
   const head = d.kind === 'transfer' ? `✅ Saved transfer${d.invoiceNumber ? ` ref ${d.invoiceNumber}` : ''}`
     : d.invoiceNumber ? `✅ Saved invoice #${d.invoiceNumber}` : '✅ Saved receipt (no invoice number)';
   return [head, vendorOf(d), `AED ${aed(d.totalFils ?? 0)}${vat}`, items, `category ${category}`].filter(Boolean).join(' — ')
-    + (d.eventId ? ` — for ${d.eventId}` : '') + '.';
+    + (link ? ` — for ${link}` : '') + '.';
 }
 
-/** Write the expense (closing a waiting bank row when there is one) + the OCR row + the supplier memory. */
-async function writeExpense(d: ExpenseDraft, category: string): Promise<{ ok: boolean; expenseId?: string; error?: string }> {
-  const vendor = vendorOf(d)!;
+export function notInBankLine(d: ExpenseDraft): string {
+  return ar(d)
+    ? `⚠️ ${invoiceHead(d)} — ${vendorOf(d)} — ${money(d, d.totalFils ?? 0)} ما طلعت في البنك للحين. دفعتوها كاش / بطاقة من حساب ثاني، ولا للحين ما انصرفت؟`
+    : `⚠️ ${invoiceHead(d)} — ${vendorOf(d)} — ${money(d, d.totalFils ?? 0)} is not reflected in the bank yet. Was it paid in cash/card from another account, or not paid yet?`;
+}
+
+function dupLine(d: ExpenseDraft, dup: { id: string; why: string }): string {
+  return ar(d)
+    ? `🔁 هالفاتورة مخزنة من قبل: ${vendorOf(d) ?? ''}${d.totalFils ? ` ${money(d, d.totalFils)}` : ''} مصروف رقم ${dup.id}، ما خزنتها مرتين.`
+    : `🔁 Already saved: ${vendorOf(d) ?? 'this receipt'}${d.totalFils ? ` AED ${aed(d.totalFils)}` : ''} is expense ${dup.id} (${dup.why}), so I didn't save it twice.`;
+}
+
+/** The receipt reader's row (the batch reader skips it) + the supplier memory. */
+async function learn(expenseId: string, d: ExpenseDraft, category: string): Promise<void> {
   const items = d.items;
-  const charges = cleanExpenseCharges({ vatFils: d.vatFils ?? 0 });
-  const description = (d.kind === 'transfer' ? vendor : [d.invoiceNumber ? `Invoice #${d.invoiceNumber}` : '', itemsShort(items)].filter(Boolean).join(' · ') || vendor).slice(0, 300);
-  const eventId = d.eventId ? (await pool.query<{ id: string }>(`SELECT id FROM events WHERE id = $1`, [d.eventId])).rows[0]?.id ?? null : null;
-  let expenseId: string | null = null;
-  const bank = await pendingBankRow(d);
-  if (bank) {
-    const { approveBankTransaction } = await import('./bankInbox.js');
-    // Our own duplicate check (supplier-aware) already ran, so the bank inbox's amount-only check is skipped.
-    const r = await approveBankTransaction(bank.id, { allowDuplicate: true, category, vendor: d.kind === 'transfer' ? null : vendor, receiptUrl: d.photoUrl,
-      spentOn: d.date, description: d.kind === 'transfer' ? null : description, amountFils: d.totalFils, note: d.note, lineItems: items, charges }, ACTOR);
-    if (r.ok && r.expenseId) expenseId = r.expenseId;
-  }
-  if (!expenseId) {
-    const r = await pool.query<{ id: string }>(
-      `INSERT INTO expenses (category, description, amount_fils, vendor, event_id, spent_on, receipt_url, payment_method, recorded_by, line_items, extra_charges, ref_no, tax_fils, note, source)
-       VALUES ($1,$2,$3,$4,$5,COALESCE($6::date, (now() AT TIME ZONE 'Asia/Dubai')::date),$7,$8,$9,$10::jsonb,$11::jsonb,$12,$13,$14,'manual') RETURNING id::text`,
-      [category, description, d.totalFils, vendor, eventId, d.date, d.photoUrl, d.paymentMethod ?? (d.kind === 'transfer' ? 'bank_transfer' : null), ACTOR,
-        JSON.stringify(items), JSON.stringify(charges), d.invoiceNumber, d.vatFils ?? 0, d.note]);
-    expenseId = r.rows[0]!.id;
-  } else {
-    await pool.query(`UPDATE expenses SET ref_no = COALESCE($2, ref_no), tax_fils = $3, event_id = COALESCE($4, event_id) WHERE id = $1`,
-      [expenseId, d.invoiceNumber, d.vatFils ?? 0, eventId]);
-  }
-  // The receipt reader's row, so the nightly reader skips it and the supplier memory learns from it.
   await pool.query(
     `INSERT INTO receipt_ocr (expense_id, payment_type, supplier_name, recipient, supplier_phone, supplier_location, invoice_number, currency, tax_fils, total_fils, category_guess, items, raw, status, model)
      VALUES ($1,$2,$3,$4,$5,$6,$7,'AED',$8,$9,$10,$11::jsonb,'read by Sheikha on WhatsApp','ok','sheikha') ON CONFLICT (expense_id) DO NOTHING`,
     [expenseId, d.kind, d.kind === 'transfer' ? null : d.supplier, d.recipient, d.phone, d.location, d.invoiceNumber, d.vatFils, d.totalFils, category,
       JSON.stringify(items.map((i) => ({ name: i.name, qty: i.qty, unit_price: i.unitFils != null ? i.unitFils / 100 : null })))]).catch(() => {});
-  if (d.kind === 'purchase' && d.supplier) {
-    await pool.query(`INSERT INTO suppliers (name, location, phone, supplies, created_by) SELECT $1, $2, $3, $4, 'Sheikha'
-        WHERE NOT EXISTS (SELECT 1 FROM suppliers WHERE lower(btrim(name)) = lower(btrim($1)))`,
-      [d.supplier, d.location, d.phone, itemsShort(items) || null]).catch(() => {});
-    await pool.query(`UPDATE suppliers SET location = COALESCE(NULLIF(btrim(location),''), $2), phone = COALESCE(NULLIF(btrim(phone),''), $3) WHERE lower(btrim(name)) = lower(btrim($1))`,
-      [d.supplier, d.location, d.phone]).catch(() => {});
-    for (const i of items.filter((x) => x.unitFils)) {
-      await pool.query(`INSERT INTO supplier_items (supplier_name, item_name, times_bought, avg_price_fils, last_price_fils, min_price_fils, max_price_fils)
-          VALUES ($1,$2,1,$3,$3,$3,$3)
-          ON CONFLICT (lower(supplier_name), lower(item_name)) DO UPDATE SET times_bought = supplier_items.times_bought + 1,
-            avg_price_fils = round((COALESCE(supplier_items.avg_price_fils, EXCLUDED.last_price_fils) * supplier_items.times_bought + EXCLUDED.last_price_fils) / (supplier_items.times_bought + 1.0))::bigint,
-            last_price_fils = EXCLUDED.last_price_fils, min_price_fils = LEAST(supplier_items.min_price_fils, EXCLUDED.last_price_fils),
-            max_price_fils = GREATEST(supplier_items.max_price_fils, EXCLUDED.last_price_fils), updated_at = now()`,
-        [d.supplier, i.name, i.unitFils]).catch(() => {});
-    }
+  if (d.kind !== 'purchase' || !d.supplier) return;
+  await pool.query(`INSERT INTO suppliers (name, location, phone, supplies, created_by) SELECT $1, $2, $3, $4, 'Sheikha'
+      WHERE NOT EXISTS (SELECT 1 FROM suppliers WHERE lower(btrim(name)) = lower(btrim($1)))`,
+    [d.supplier, d.location, d.phone, itemsShort(items) || null]).catch(() => {});
+  await pool.query(`UPDATE suppliers SET location = COALESCE(NULLIF(btrim(location),''), $2), phone = COALESCE(NULLIF(btrim(phone),''), $3) WHERE lower(btrim(name)) = lower(btrim($1))`,
+    [d.supplier, d.location, d.phone]).catch(() => {});
+  for (const i of items.filter((x) => x.unitFils)) {
+    await pool.query(`INSERT INTO supplier_items (supplier_name, item_name, times_bought, avg_price_fils, last_price_fils, min_price_fils, max_price_fils)
+        VALUES ($1,$2,1,$3,$3,$3,$3)
+        ON CONFLICT (lower(supplier_name), lower(item_name)) DO UPDATE SET times_bought = supplier_items.times_bought + 1,
+          avg_price_fils = round((COALESCE(supplier_items.avg_price_fils, EXCLUDED.last_price_fils) * supplier_items.times_bought + EXCLUDED.last_price_fils) / (supplier_items.times_bought + 1.0))::bigint,
+          last_price_fils = EXCLUDED.last_price_fils, min_price_fils = LEAST(supplier_items.min_price_fils, EXCLUDED.last_price_fils),
+          max_price_fils = GREATEST(supplier_items.max_price_fils, EXCLUDED.last_price_fils), updated_at = now()`,
+      [d.supplier, i.name, i.unitFils]).catch(() => {});
   }
-  return { ok: true, expenseId };
 }
 
-/** Marsha confirmed the category: it becomes this supplier's default. */
+/**
+ * Save the receipt: onto its bank row when there is one (bank first), or as its own expense only when it was paid
+ * another way. Returns null when there is no bank row and no other payment (then it waits).
+ */
+async function writeExpense(d: ExpenseDraft, category: string): Promise<{ expenseId: string } | null> {
+  const vendor = vendorOf(d)!;
+  const items = d.items;
+  const charges = cleanExpenseCharges({ vatFils: d.vatFils ?? 0 });
+  const description = (d.kind === 'transfer' ? vendor : [d.invoiceNumber ? `Invoice #${d.invoiceNumber}` : '', itemsShort(items)].filter(Boolean).join(' · ') || vendor).slice(0, 300);
+  const note = [d.note, d.projectLabel ? `Project: ${d.projectLabel}` : ''].filter(Boolean).join(' · ') || null;
+  const project = d.projectLabel ?? null;
+  let expenseId: string | null = null;
+  const bank = await findBankMatch(d);
+  if (bank?.kind === 'pending') {
+    const { approveBankTransaction } = await import('./bankInbox.js');
+    // Our own duplicate check (supplier-aware) already ran, so the bank inbox's amount-only check is skipped.
+    const r = await approveBankTransaction(bank.id, { allowDuplicate: true, category, vendor: d.kind === 'transfer' ? null : vendor, receiptUrl: d.photoUrl,
+      description: d.kind === 'transfer' ? null : description, note, lineItems: items, charges }, ACTOR);
+    if (r.ok && r.expenseId) expenseId = r.expenseId;
+  } else if (bank?.kind === 'expense') {
+    await pool.query(`UPDATE expenses SET receipt_url = $2, category = $3, line_items = $4::jsonb, extra_charges = $5::jsonb,
+        description = CASE WHEN $6::boolean THEN $7 ELSE description END, note = COALESCE($8, note) WHERE id = $1`,
+      [bank.id, d.photoUrl, category, JSON.stringify(items), JSON.stringify(charges), d.kind !== 'transfer', description, note]);
+    expenseId = bank.id;
+  }
+  if (!expenseId) {
+    if (!d.paidOther) return null;
+    const r = await pool.query<{ id: string }>(
+      `INSERT INTO expenses (category, description, amount_fils, vendor, spent_on, receipt_url, payment_method, recorded_by, line_items, extra_charges, note, source)
+       VALUES ($1,$2,$3,$4,COALESCE($5::date, (now() AT TIME ZONE 'Asia/Dubai')::date),$6,$7,$8,$9::jsonb,$10::jsonb,$11,'manual') RETURNING id::text`,
+      [category, description, d.totalFils, vendor, d.date, d.photoUrl, d.paidOther, ACTOR, JSON.stringify(items), JSON.stringify(charges), note]);
+    expenseId = r.rows[0]!.id;
+  }
+  await pool.query(`UPDATE expenses SET ref_no = COALESCE($2, ref_no), tax_fils = $3, event_id = COALESCE($4, event_id), project = COALESCE($5, project) WHERE id = $1`,
+    [expenseId, d.invoiceNumber, d.vatFils ?? 0, d.eventId, project]);
+  await learn(expenseId, d, category);
+  return { expenseId };
+}
+
+/** The confirmed category becomes this supplier's default. */
 async function rememberCategory(vendor: string, category: string, location: string | null): Promise<void> {
   await pool.query(`INSERT INTO suppliers (name, location, created_by) SELECT $1, $2, 'Sheikha'
       WHERE NOT EXISTS (SELECT 1 FROM suppliers WHERE lower(btrim(name)) = lower(btrim($1)))`, [vendor, location]);
   await pool.query(`UPDATE suppliers SET default_category = $2 WHERE lower(btrim(name)) = lower(btrim($1))`, [vendor, category]);
 }
 
-/** Run a draft as far as it goes: duplicate → questions → save. Returns the line for Marsha. */
+/** A project name from the caption → event / label / question (only once per draft). */
+async function applyProject(d: ExpenseDraft): Promise<void> {
+  if (!d.project || d.eventId || d.projectLabel || d.projectAsked) return;
+  const p = await resolveProject(d.project);
+  if (p.eventId) d.eventId = p.eventId;
+  else if (p.label) d.projectLabel = p.label;
+  else if (p.several) d.projectAsked = p.several.map((x) => `${x.id} (${x.when})`);
+}
+
+/** Run a draft as far as it goes: duplicate → questions → bank → save (or wait). Returns the line for the sender. */
 async function proceed(draftId: string, d: ExpenseDraft): Promise<string> {
   const dup = await findDuplicate(d);
   if (dup) {
     await pool.query(`UPDATE sheikha_expense_drafts SET status = 'duplicate', expense_id = $2, data = $3, updated_at = now() WHERE id = $1`, [draftId, dup.id, JSON.stringify(d)]);
-    return `🔁 Already saved: ${vendorOf(d) ?? 'this receipt'}${d.totalFils ? ` AED ${aed(d.totalFils)}` : ''} is expense ${dup.id} (${dup.why}), so I didn't save it twice.`;
+    return dupLine(d, dup);
   }
+  await applyProject(d);
   const vendor = vendorOf(d);
   let category = d.categoryConfirmed && d.category ? d.category : null;
   if (!category) category = (await knownCategory(vendor))?.category ?? null;
+  // Review 12 Dec: the suggestion is stored, so «yes» to it is an answer (it used to loop).
+  if (!category && !d.categorySuggestion) d.categorySuggestion = d.kind === 'transfer' ? 'Part Timers' : 'Supplies/Purchase';
   const q = questions(d, Boolean(category));
   if (q.length) {
-    await pool.query(`UPDATE sheikha_expense_drafts SET data = $2, asked = $3, updated_at = now() WHERE id = $1`, [draftId, JSON.stringify(d), q.join(' | ')]);
+    await pool.query(`UPDATE sheikha_expense_drafts SET data = $2, asked = $3, status = 'open', updated_at = now() WHERE id = $1`, [draftId, JSON.stringify(d), q.join(' | ')]);
     return `🧾 ${q.join('\n')}`;
   }
+  d.category = category;
   const w = await writeExpense(d, category!);
-  if (!w.ok) return `⚠️ I couldn't save that receipt just now, I've flagged it.`;
+  if (!w) {
+    // Owner, 12 Dec: not in the bank → nothing saved; the sender says how it was paid, the sweep keeps checking.
+    const line = notInBankLine(d);
+    await pool.query(`UPDATE sheikha_expense_drafts SET data = $2, asked = $3, status = 'awaiting_bank', updated_at = now() WHERE id = $1`, [draftId, JSON.stringify(d), line]);
+    return line;
+  }
   await pool.query(`UPDATE sheikha_expense_drafts SET status = 'saved', expense_id = $2, data = $3, asked = NULL, updated_at = now() WHERE id = $1`, [draftId, w.expenseId, JSON.stringify(d)]);
   return savedLine(d, category!);
 }
 
+/** Start a receipt (from the AI's save_expense, or from readReceipt for #bill). */
+/** Our own numbers: Marsha's company phone and the owner. Only their photos / PDFs can become expenses (review 12 Dec). */
+const SENDERS = ['564500777', '566069616'];
+/** Money moved to our own accounts is not an expense. */
+const OWN_ACCOUNT = /eventana|sheem|شيم|own account|حسابنا/i;
+
+/** Start a receipt from what was read (by readReceipt, for a #bill file). Never without a file we saw. */
+async function startDraft(act: any, ctx: { text?: string; senderLast9?: string; audience?: Audience; viaTag?: boolean }): Promise<string> {
+  const ar0 = ctx.audience === 'owner';
+  const n = String(act?.photo ?? '').replace(/\D/g, '');
+  const media = n ? (await pool.query<{ url: string | null; caption: string | null; phone: string }>(`SELECT url, caption, phone FROM wa_media WHERE id = $1::bigint`, [n])
+    .catch(() => ({ rows: [] as any[] }))).rows[0] : null;
+  if (!media) return ar0 ? '⚠️ ما لقيت الفاتورة، طرشيها مرة ثانية مع #bill.' : '⚠️ I couldn\'t find that invoice file. Please send it again with #bill.';
+  // Review 12 Dec (a customer's photo was saved as an AED 1,500 expense): only Marsha's / the owner's own files.
+  if (!SENDERS.includes(String(media.phone).replace(/\D/g, '').slice(-9))) return '';
+  const d = draftFromAction(act);
+  d.photoUrl = media.url; d.photoRef = `P${n}`; d.audience = ctx.audience ?? 'marsha'; d.viaTag = Boolean(ctx.viaTag);
+  sanity(d);
+  if (d.kind === 'transfer' && OWN_ACCOUNT.test(String(d.recipient ?? ''))) {
+    return ar0 ? `↔️ هذا تحويل لحسابنا (${d.recipient})، مب مصروف، فما خزنته.` : `↔️ That's a transfer to our own account (${d.recipient}), not an expense, so I didn't save it.`;
+  }
+  // A party named with the file (its caption, the message, or the action) is linked; else a project name.
+  const said = `${act?.eventId ?? ''} ${media.caption ?? ''} ${ctx.text ?? ''}`;
+  d.eventId = await resolveEventRef(said);
+  const evWritten = /\bEV-?\d{3,5}(?:-\d{3,5})?\b/i.exec(said)?.[0] ?? null;
+  if (evWritten && !d.eventId) d.evMissing = evWritten.toUpperCase();
+  if (d.eventId || d.evMissing) d.project = null;
+  if (/^(cash|card|other)$/.test(String(act?.paidWith ?? ''))) d.paidOther = String(act.paidWith);
+  if (d.photoUrl) {
+    const prev = await pool.query<{ id: string; status: string }>(`SELECT id::text, status FROM sheikha_expense_drafts
+        WHERE data->>'photoUrl' = $1 ORDER BY sheikha_expense_drafts.id DESC LIMIT 1`, [d.photoUrl]);
+    // The same file again: never a second draft (and never merged into another receipt's answers).
+    if (prev.rows[0]) return '';
+  }
+  const r = await pool.query<{ id: string }>(`INSERT INTO sheikha_expense_drafts (data) VALUES ($1) RETURNING id::text`, [JSON.stringify(d)]);
+  return proceed(r.rows[0]!.id, d);
+}
+
+/** One receipt at a time (two copies sent together must not both pass the duplicate check). */
+let queue: Promise<unknown> = Promise.resolve();
+function serial<T>(job: () => Promise<T>): Promise<T> {
+  const run = queue.then(job, job);
+  queue = run.catch(() => {});
+  return run;
+}
+
 /**
- * The save_expense / answer_expense / drop_expense actions. `text` is what Marsha wrote with the photo (an EV-… there
- * links the party). Returns one line for the reply, from the real result.
+ * The save_expense / answer_expense / drop_expense actions. Returns one line for the reply, from the real result
+ * ('' = nothing to say).
  */
-export async function expenseAction(act: any, ctx: { text?: string; senderLast9?: string } = {}): Promise<string> {
+export function expenseAction(act: any, ctx: { text?: string; senderLast9?: string; audience?: Audience; viaTag?: boolean } = {}): Promise<string> {
+  return serial(() => expenseActionNow(act, ctx));
+}
+async function expenseActionNow(act: any, ctx: { text?: string; senderLast9?: string; audience?: Audience; viaTag?: boolean }): Promise<string> {
   await ensure();
   const t = String(act?.type ?? '');
   if (t === 'save_expense') {
-    const ph = await photoUrl(String(act?.photo ?? '') || null, ctx.senderLast9 ?? '564500777');
-    // A party named with the photo (its caption, or the message she sent with it) is linked.
-    const d = draftFromAction(act, { text: `${ph.caption} ${ctx.text ?? ''}` });
-    d.photoUrl = ph.url; d.photoRef = ph.ref;
-    // The same photo already waiting for an answer: ask again instead of opening a second one.
-    if (d.photoUrl) {
-      const open = await pool.query<{ id: string; data: ExpenseDraft }>(`SELECT id::text, data FROM sheikha_expense_drafts WHERE status = 'open' AND data->>'photoUrl' = $1 ORDER BY sheikha_expense_drafts.id DESC LIMIT 1`, [d.photoUrl]);
-      if (open.rows[0]) return proceed(open.rows[0].id, { ...open.rows[0].data, ...Object.fromEntries(Object.entries(d).filter(([, v]) => v != null && !(Array.isArray(v) && !v.length))) } as ExpenseDraft);
+    // Review 12 Dec (a design photo was saved as an invoice): only with #bill. The chat AI's save_expense is honoured
+    // only when her message carries #bill, and the file is then read again by the code (never from the AI's words).
+    if (!ctx.viaTag) {
+      if (!isBillTag(ctx.text) || !String(act?.photo ?? '').replace(/\D/g, '')) return '';
+      return processBillNow({ mediaId: String(act.photo).replace(/\D/g, ''), file: null, caption: ctx.text ?? '', audience: ctx.audience ?? 'marsha', senderLast9: ctx.senderLast9 ?? '564500777' });
     }
-    const r = await pool.query<{ id: string }>(`INSERT INTO sheikha_expense_drafts (data) VALUES ($1) RETURNING id::text`, [JSON.stringify(d)]);
-    return proceed(r.rows[0]!.id, d);
+    return startDraft(act, ctx);
   }
+  const A = ctx.audience === 'owner';
   const id = String(act?.draft ?? '').replace(/\D/g, '');
   const row = id ? (await pool.query<{ id: string; data: ExpenseDraft; status: string }>(`SELECT id::text, data, status FROM sheikha_expense_drafts WHERE id = $1`, [id])).rows[0] : null;
-  if (!row) return `⚠️ I couldn't find that receipt to finish it. Can you send the photo again?`;
-  if (row.status !== 'open') return `(That receipt is already ${row.status === 'saved' ? 'saved' : row.status}.)`;
+  if (!row) return A ? '⚠️ ما لقيت هالفاتورة، طرشيها مرة ثانية.' : `⚠️ I couldn't find that receipt to finish it. Can you send the photo again?`;
+  if (!['open', 'awaiting_bank'].includes(row.status)) return A ? '(هالفاتورة خلصت من قبل.)' : `(That receipt is already ${row.status === 'saved' ? 'saved' : row.status}.)`;
   if (t === 'drop_expense') {
     await pool.query(`UPDATE sheikha_expense_drafts SET status = 'dropped', updated_at = now() WHERE id = $1`, [row.id]);
-    return `👍 OK, I won't save that receipt.`;
+    return A ? '👍 تمام، ما بخزنها.' : `👍 OK, I won't save that receipt.`;
   }
-  // answer_expense: what Marsha told us fills the gaps; a category from her is final and the supplier's default.
+  // answer_expense: what the sender told us fills the gaps; a category from them is final and the supplier's default.
   const d: ExpenseDraft = { ...row.data };
   const s = (v: unknown) => String(v ?? '').trim();
   if (s(act.supplier)) d.supplier = s(act.supplier).slice(0, 200);
@@ -338,35 +585,197 @@ export async function expenseAction(act: any, ctx: { text?: string; senderLast9?
   if (act.vatAED != null && act.vatAED !== '') d.vatFils = toFils(act.vatAED) ?? 0;
   if (cleanInvoiceNo(act.invoiceNumber)) d.invoiceNumber = cleanInvoiceNo(act.invoiceNumber);
   if (act.noInvoiceNumber) d.noInvoiceNumber = true;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s(act.date))) d.date = s(act.date);
-  const ev = /\bEV-\d{4}-\d{3,5}\b/i.exec(s(act.eventId))?.[0];
-  if (ev) d.eventId = ev.toUpperCase();
+  const dt = parseReceiptDate(act.date);
+  if (dt) d.date = dt;
+  const ev = await resolveEventRef(s(act.eventId));
+  if (ev) { d.eventId = ev; d.projectAsked = null; d.evMissing = null; }
+  if (/^general$/i.test(s(act.project)) || /^general$/i.test(s(act.eventId)) || act.general === true) { d.project = null; d.projectAsked = null; d.evMissing = null; }
+  else if (s(act.project) && !ev) { d.project = s(act.project).slice(0, 80); d.projectAsked = null; d.projectLabel = null; }
+  const paid = s(act.paidWith).toLowerCase();
+  if (/^(cash|card|other)$/.test(paid)) d.paidOther = paid;
   const cat = s(act.category) || (act.categoryOk === true || /^(yes|ok|correct|right)$/i.test(s(act.confirm)) ? s(d.categorySuggestion) : '');
   if (cat) {
     d.category = await canonicalCategory(cat); d.categoryConfirmed = true;
     const v = vendorOf(d);
-    if (v) await rememberCategory(v, d.category, d.location).catch(() => {});
+    // A person paid by transfer is not a supplier (review 12 Dec); their past expenses carry the category.
+    if (v && d.kind === 'purchase') await rememberCategory(v, d.category, d.location).catch(() => {});
   }
+  // «Not paid yet»: it keeps waiting for the bank.
+  if (paid === 'not_paid' && row.status === 'awaiting_bank') return A ? '👍 تمام، بنتظر البنك وأخبرج أول ما تطلع.' : "👍 OK, I'll keep checking the bank and tell you when it shows.";
   return proceed(row.id, d);
 }
 
-/** For Sheikha's prompt: how to handle receipt photos, the receipts waiting for an answer and the category names. */
-export async function expenseDraftsText(): Promise<string> {
+/**
+ * The sweep (owner, 12 Dec): receipts not in the bank yet are matched when their bank row arrives, and the sender is
+ * told. Returns the lines sent (for tests). `send` is replaceable in tests.
+ */
+export async function sweepExpenseDrafts(send?: (audience: Audience, text: string) => Promise<void>): Promise<string[]> {
+  await ensure();
+  const rows = await pool.query<{ id: string; data: ExpenseDraft }>(`SELECT id::text, data FROM sheikha_expense_drafts
+      WHERE status = 'awaiting_bank' AND created_at > now() - interval '60 days' ORDER BY sheikha_expense_drafts.id LIMIT 50`);
+  const out: string[] = [];
+  // Review 12 Dec: a question nobody answered gets ONE reminder after 2 days.
+  const stale = await pool.query<{ id: string; data: ExpenseDraft; asked: string | null }>(`SELECT id::text, data, asked FROM sheikha_expense_drafts
+      WHERE status IN ('open','awaiting_bank') AND created_at < now() - interval '2 days' AND created_at > now() - interval '30 days'
+        AND COALESCE(data->>'reminded','false') <> 'true' ORDER BY sheikha_expense_drafts.id LIMIT 10`);
+  for (const r of stale.rows) {
+    const d = r.data;
+    await pool.query(`UPDATE sheikha_expense_drafts SET data = data || '{"reminded":true}'::jsonb WHERE id = $1`, [r.id]);
+    if (r.data && (await findBankMatch(d).catch(() => null))) continue; // the bank match below answers it
+    const msg = d.audience === 'owner' ? `⏰ فاتورة للحين ما خلصت (${vendorOf(d) ?? ''}):\n${r.asked ?? ''}` : `⏰ A receipt is still waiting (${vendorOf(d) ?? ''}):\n${r.asked ?? ''}`;
+    out.push(msg);
+    await (send ?? defaultSend)(d.audience ?? 'marsha', msg).catch(() => {});
+  }
+  for (const r of rows.rows) {
+    const d = r.data;
+    if (!(await findBankMatch(d))) continue;
+    const line = await proceed(r.id, d).catch(() => '');
+    if (!/^✅/.test(line)) continue;
+    const msg = d.audience === 'owner' ? `🏦 طلعت في البنك:\n${line}` : `🏦 It showed in the bank now:\n${line}`;
+    out.push(msg);
+    await (send ?? defaultSend)(d.audience ?? 'marsha', msg).catch(() => {});
+  }
+  return out;
+}
+
+async function defaultSend(audience: Audience, text: string): Promise<void> {
+  // Marsha: the brief channel (held at night, template outside the 24-hour window). The owner: Shamma's chat.
+  if (audience === 'marsha') { await (await import('./sheikha.js')).sendBrief(text, 'Receipts'); return; }
+  const { sendWhatsAppText } = await import('../integrations/whatsapp.js');
+  const { recordOutboundMessage } = await import('./whatsappLeads.js');
+  const to = (await import('./owner.js')).OWNER_PHONE;
+  const r = await sendWhatsAppText({ to, body: text, fromStaff: true });
+  if (r.ok) await recordOutboundMessage({ phone: to, body: text, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+}
+
+// ── #bill: the code reads the file itself ──────────────────────────────────────────────────────────────────────
+export type ReadReceipt = (file: { mime: string; data: string }, caption: string) => Promise<Record<string, any> | null>;
+
+/** Read a receipt photo / PDF with the top model (strict fields, never a guessed number). */
+export const readReceipt: ReadReceipt = async (file, caption) => {
+  if (!config.anthropic.apiKey) return null;
+  const cats = await categoriesInUse();
+  const { mediaBlock } = await import('../integrations/anthropic.js');
+  const tool = { name: 'receipt', description: 'The fields read from this expense invoice / receipt.', input_schema: { type: 'object', properties: {
+    kind: { type: 'string', enum: ['purchase', 'transfer'], description: 'transfer = a bank-app screenshot of money WE sent to a person' },
+    supplier: { type: ['string', 'null'], description: 'shop / supplier name as printed (for a transfer: the bank)' },
+    recipient: { type: ['string', 'null'], description: 'transfer only: the person paid' },
+    location: { type: ['string', 'null'] }, phone: { type: ['string', 'null'] },
+    invoiceNumber: { type: ['string', 'null'], description: 'exactly as printed; null if not sure' },
+    date: { type: ['string', 'null'], description: 'YYYY-MM-DD (UAE invoices write DD/MM/YYYY)' },
+    totalAED: { type: ['number', 'null'], description: 'the total paid; null if not sure' },
+    vatAED: { type: ['number', 'null'] },
+    currency: { type: ['string', 'null'], description: 'currency of the total as printed (AED, USD…)' },
+    items: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, qty: { type: 'number' }, unitAED: { type: ['number', 'null'] } }, required: ['name'] } },
+    categorySuggestion: { type: 'string', description: `one of: ${cats.join(', ') || 'Supplies/Purchase'}` },
+    project: { type: ['string', 'null'], description: 'a client / project name written in the CAPTION (e.g. "Dubai TV"), not an EV number; null if none' },
+    paidWith: { type: ['string', 'null'], enum: ['cash', 'card', null], description: 'only if the CAPTION says it was paid cash / by card' },
+  }, required: ['kind', 'totalAED', 'invoiceNumber', 'items'] } };
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal: AbortSignal.timeout(90000),
+      headers: { 'x-api-key': config.anthropic.apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: config.anthropic.sheikhaModel, max_tokens: 2000, tools: [tool], tool_choice: { type: 'tool', name: 'receipt' },
+        system: 'You read expense invoices / receipts for Eventana, a kids-events company in the UAE (amounts in AED). Read every field exactly; when a number is not clearly readable put null, never guess.',
+        messages: [{ role: 'user', content: [mediaBlock(file), { type: 'text', text: `Caption the team wrote with it: «${caption.slice(0, 500)}»` }] }] }),
+    });
+    if (!res.ok) { console.error(`[sheikha-expense] read ${res.status}: ${(await res.text()).slice(0, 200)}`); return null; }
+    const j = (await res.json()) as { content?: Array<{ type: string; name?: string; input?: unknown }> };
+    const use = (j.content ?? []).find((b) => b.type === 'tool_use' && b.name === 'receipt');
+    return use && typeof use.input === 'object' ? use.input as Record<string, any> : null;
+  } catch (e) { console.error('[sheikha-expense] read failed:', (e as Error).message); return null; }
+};
+
+/**
+ * Owner, 12 Dec: a photo / PDF sent with #bill is ALWAYS an expense receipt. Read it (here, not by the chat AI) and run
+ * it through the same pipeline. `mediaId` is the wa_media id; `file` the bytes when already in memory.
+ */
+type BillArgs = { mediaId: string | null; file: { mime: string; data: string } | null; caption: string; audience: Audience; senderLast9: string; reader?: ReadReceipt };
+export function processBill(args: BillArgs): Promise<string> {
+  return serial(() => processBillNow(args));
+}
+async function processBillNow(args: BillArgs): Promise<string> {
+  await ensure();
+  const A = args.audience === 'owner';
+  // This file was already handled (sent with #bill, then named again): nothing more to do or say.
+  if (args.mediaId) {
+    const seen = await pool.query(`SELECT 1 FROM sheikha_expense_drafts d JOIN wa_media m ON m.url = d.data->>'photoUrl' WHERE m.id = $1::bigint LIMIT 1`, [args.mediaId]).catch(() => ({ rowCount: 0 }));
+    if (seen.rowCount) return '';
+  }
+  let file = args.file;
+  if (!file && args.mediaId) {
+    const u = (await pool.query<{ url: string | null }>(`SELECT url FROM wa_media WHERE id = $1::bigint`, [args.mediaId]).catch(() => ({ rows: [] as { url: string | null }[] }))).rows[0]?.url;
+    const { fetchHosted, visionMime } = await import('../integrations/waMedia.js');
+    const f = u ? await fetchHosted(u) : null;
+    const vm = f ? visionMime(f.mime) : null;
+    if (f && vm && f.bytes.length < 4_500_000) file = { mime: vm, data: Buffer.from(f.bytes).toString('base64') };
+  }
+  if (!file) return A ? '⚠️ ما قدرت أفتح الفاتورة، طرشيها مرة ثانية (صورة أو PDF).' : "⚠️ I couldn't open that invoice. Please send it again (photo or PDF).";
+  const read = await (args.reader ?? readReceipt)(file, args.caption);
+  if (!read) return A ? '⚠️ ما قدرت أقرا الفاتورة الحين، بلغت الفريق.' : "⚠️ I couldn't read that invoice just now, I've flagged it.";
+  const act = { ...read, type: 'save_expense', photo: args.mediaId ? `P${args.mediaId}` : null };
+  return startDraft(act, { text: args.caption, senderLast9: args.senderLast9, audience: args.audience, viaTag: true });
+}
+
+/** For Sheikha's (English) or Shamma's (Arabic) prompt: the receipt rules and what is waiting for an answer. */
+export async function expenseDraftsText(audience: Audience = 'marsha'): Promise<string> {
   await ensure().catch(() => {});
-  const open = await pool.query<{ id: string; data: ExpenseDraft; asked: string | null; at: string }>(
-    `SELECT id::text, data, asked, to_char(created_at AT TIME ZONE 'Asia/Dubai','DD Mon HH24:MI') at FROM sheikha_expense_drafts
-      WHERE status = 'open' AND created_at > now() - interval '14 days' ORDER BY sheikha_expense_drafts.id DESC LIMIT 10`).catch(() => ({ rows: [] as any[] }));
+  const open = await pool.query<{ id: string; data: ExpenseDraft; asked: string | null; at: string; status: string }>(
+    `SELECT id::text, data, asked, status, to_char(created_at AT TIME ZONE 'Asia/Dubai','DD Mon HH24:MI') at FROM sheikha_expense_drafts
+      WHERE status IN ('open','awaiting_bank') AND created_at > now() - interval '14 days' AND COALESCE(data->>'audience','marsha') = $1
+      ORDER BY sheikha_expense_drafts.id DESC LIMIT 10`, [audience]).catch(() => ({ rows: [] as any[] }));
+  const list = open.rows.map((r: any) => {
+    const d = r.data as ExpenseDraft;
+    return `E${r.id} · ${r.at} · ${d.photoRef ?? ''} · ${vendorOf(d) ?? 'supplier unknown'} · ${d.totalFils ? `AED ${aed(d.totalFils)}` : 'amount unknown'} · inv ${d.invoiceNumber ?? '?'}${d.categorySuggestion ? ` · suggested «${d.categorySuggestion}»` : ''} · ${r.status === 'awaiting_bank' ? 'NOT IN THE BANK, asked how it was paid' : `asked: ${r.asked ?? '-'}`}`;
+  }).join('\n');
+  const answer = '{"type":"answer_expense","draft":"E<id>","totalAED","vatAED","invoiceNumber","noInvoiceNumber":true,"supplier","recipient","date","eventId":"EV-…","project":"<name> or general","paidWith":"cash|card|other|not_paid","category":"<the category confirmed or given>"}';
+  if (audience === 'owner') {
+    return [
+      'فواتير المصاريف (شيم، ١٢ ديسمبر): الصورة أو الـPDF اللي معاها #bill النظام يقراها ويخزنها بروحه، والنتيجة تنضاف لردج. لا تكررينها.',
+      `ردها على سؤال عن فاتورة تحت: ${answer}. «إيه / صح» على الكاتيجوري المقترحة = نفسها. «كاش» أو «من حساب ثاني» = paidWith. «لا تخزنينها»: {"type":"drop_expense","draft":"E<id>"}.`,
+      list ? `فواتير تنتظر ردها:\n${list}` : 'فواتير تنتظر ردها: ولا وحدة.',
+    ].join('\n');
+  }
   const cats = await categoriesInUse();
   return [
-    'EXPENSE RECEIPTS (owner, 11 Dec): when Marsha / the team sends a photo of an invoice or receipt for something WE paid (a shop purchase, a supplier invoice, or a bank-transfer screenshot of money we SENT to a person), save it with ONE action per photo:',
-    '{"type":"save_expense","photo":"P<ref>","kind":"purchase|transfer","supplier":"<shop name as printed>","recipient":"<transfer: the person paid>","location":"<area/emirate>","phone","invoiceNumber":"<exactly as printed, or null>","date":"YYYY-MM-DD","totalAED":<number or null>,"vatAED":<number or null>,"items":[{"name","qty","unitAED"}],"categorySuggestion":"<one of the categories below>","paymentMethod":"card|cash|bank_transfer","eventId":"EV-… only if her message names that party","note"}.',
-    'Read every field from the photo. If you are not sure of the total or the invoice number, put null: NEVER guess a number (the system asks her). Do NOT save: a customer\'s payment to US, a bill / statement she asks you to check or compare (e.g. a driver\'s trip bill), a quotation, a design or reference photo, or anything she asks you to do something else with. Not sure it is our expense? Ask her one short line instead.',
-    'The category, duplicates, the bank inbox and the reply line are handled for you: keep your own reply EMPTY or one short line, never write "saved" yourself.',
-    'Her answer to a receipt question below: {"type":"answer_expense","draft":"E<id>","totalAED","vatAED","invoiceNumber","noInvoiceNumber":true,"supplier","recipient","date","eventId","category":"<the category she confirmed or gave>"}. "yes / correct" to a suggested category = that suggested category. She says don\'t save it: {"type":"drop_expense","draft":"E<id>"}.',
+    'EXPENSE RECEIPTS (owner, 11-12 Dec): a photo / PDF sent WITH #bill (#Bill, #بل, #فاتورة, #invoice) is read and saved by the system itself; its result is added to your reply: never repeat it or say "saved" yourself.',
+    'WITHOUT #bill a photo is NEVER saved as an expense (it may be a design, a customer payment, a quote, a bill to check). If it clearly looks like an invoice WE paid and she asks to save it, tell her in one line to send it again with #bill (or to reply «#bill» to it); when her message has #bill and names an earlier file, add {"type":"save_expense","photo":"P<ref>"} and the system reads that file.',
+    'The category, duplicates, the bank match (a receipt is only saved on its bank payment, or when she says it was paid cash / another way) and the reply lines are handled for you.',
+    `Her answer to a receipt question below: ${answer}. "yes / correct" to a suggested category = that suggested category. "cash" / "paid from another account" = paidWith. "not paid yet" = paidWith "not_paid". She says don't save it: {"type":"drop_expense","draft":"E<id>"}.`,
     cats.length ? `Categories in use: ${cats.join(', ')}.` : '',
-    open.rows.length ? 'RECEIPTS WAITING FOR HER ANSWER (newest first):\n' + open.rows.map((r: any) => {
-      const d = r.data as ExpenseDraft;
-      return `E${r.id} · ${r.at} · ${d.photoRef ?? ''} · ${vendorOf(d) ?? 'supplier unknown'} · ${d.totalFils ? `AED ${aed(d.totalFils)}` : 'amount unknown'} · inv ${d.invoiceNumber ?? '?'}${d.categorySuggestion ? ` · suggested «${d.categorySuggestion}»` : ''} · asked: ${r.asked ?? '-'}`;
-    }).join('\n') : 'RECEIPTS WAITING FOR HER ANSWER: none.',
+    list ? `RECEIPTS WAITING FOR HER ANSWER (newest first):\n${list}` : 'RECEIPTS WAITING FOR HER ANSWER: none.',
   ].filter(Boolean).join('\n');
+}
+
+/**
+ * #bill results wait here until the burst's one reply goes out (several photos in a row get ONE answer, owner 30 Nov).
+ * The chat replies are serialised, so the last message of a burst finds every earlier line.
+ */
+const billLines = new Map<Audience, string[]>();
+export function noteBillLine(audience: Audience, line: string): void {
+  if (line) billLines.set(audience, [...(billLines.get(audience) ?? []), line]);
+}
+export function takeBillLines(audience: Audience): string[] {
+  const l = billLines.get(audience) ?? [];
+  billLines.delete(audience);
+  return l;
+}
+export function peekBillLines(audience: Audience): string[] {
+  return [...(billLines.get(audience) ?? [])];
+}
+
+/** #bill reads still running, per audience (the owner's messages are not serialised, so her reply waits for them). */
+const inFlight = new Map<Audience, Set<Promise<void>>>();
+export function runBill(audience: Audience, job: () => Promise<string>): Promise<void> {
+  const set = inFlight.get(audience) ?? new Set<Promise<void>>();
+  inFlight.set(audience, set);
+  const p: Promise<void> = job().then((line) => noteBillLine(audience, line), (e: Error) => {
+    console.error('[sheikha-expense] #bill failed:', e.message);
+    noteBillLine(audience, audience === 'owner' ? '⚠️ ما قدرت أقرا الفاتورة الحين، بلغت الفريق.' : "⚠️ I couldn't read that invoice just now, I've flagged it.");
+  }).finally(() => set.delete(p));
+  set.add(p);
+  return p;
+}
+export async function settleBills(audience: Audience): Promise<void> {
+  await Promise.allSettled([...(inFlight.get(audience) ?? [])]);
 }

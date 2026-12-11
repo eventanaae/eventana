@@ -504,6 +504,8 @@ export async function runSheikhaSweeps(
     ['designs-brief', async () => (await import('./sheikha.js')).sweepDesignsBrief()],
     ['tomorrow-brief', async () => (await import('./sheikha.js')).sweepTomorrowBrief()],
     ['two-day-check', async () => (await import('./sheikha.js')).sweepTwoDayCheck()],
+    // Owner, 12 Dec: receipts not in the bank yet are matched when their bank row arrives (and the sender is told).
+    ['expense-bank-match', async () => (await import('./sheikhaExpenses.js')).sweepExpenseDrafts()],
     // Owner, 30 Nov: «وقف هالمسجات من شيخه احسها ازعاج». The waiting-customers list to Marsha is off.
     ['ads-weekly', async () => (await import('./adsWeekly.js')).sweepAdsWeekly()],
     // Audit 7 Dec: no ad chats for 48 h → one digest line a day «الإعلانات واقفة».

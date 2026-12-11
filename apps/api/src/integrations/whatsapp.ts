@@ -178,7 +178,7 @@ export function parseInbound(body: unknown): InboundMessage[] {
         // Owner, 29 Nov: Sheikha must see locations, photos and voice notes, not blank messages.
         const loc = m.location ? `📍 Location pin: https://maps.google.com/?q=${m.location.latitude},${m.location.longitude}${m.location.name ? ' (' + m.location.name + ')' : ''}${m.location.address ? ' ' + m.location.address : ''}` : '';
         const media = m.image ? `[photo]${m.image.caption ? ' ' + m.image.caption : ''}` : m.video ? `[video]${m.video.caption ? ' ' + m.video.caption : ''}`
-          : m.audio ? '[voice note: open it on the phone]' : m.document ? `[file: ${m.document.filename ?? 'document'}]` : m.sticker ? '[sticker]' : '';
+          : m.audio ? '[voice note: open it on the phone]' : m.document ? `[file: ${m.document.filename ?? 'document'}]${m.document.caption ? ' ' + m.document.caption : ''}` : m.sticker ? '[sticker]' : '';
         const text: string =
           m.text?.body ??
           m.button?.text ??

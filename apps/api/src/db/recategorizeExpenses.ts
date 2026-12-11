@@ -183,7 +183,9 @@ export async function recategorizeExpensesFromEnv(): Promise<void> {
   const { rows } = await pool.query<Row>(
     `SELECT e.id, e.category, e.vendor, e.description, e.amount_fils AS fils,
             ro.supplier_name, ro.recipient, ro.payment_type, ro.category_guess, ro.items
-       FROM expenses e LEFT JOIN receipt_ocr ro ON ro.expense_id = e.id`,
+       FROM expenses e LEFT JOIN receipt_ocr ro ON ro.expense_id = e.id
+      -- Owner, 12 Dec: receipts Sheikha / Shamma saved carry a category Marsha or the owner confirmed: never re-filed.
+      WHERE COALESCE(ro.model,'') <> 'sheikha'`,
   );
   console.log(`[recat] mode=${mode} · ${rows.length} expenses`);
 
