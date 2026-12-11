@@ -49,7 +49,11 @@ export async function sweepSalesFollowUps(now = new Date()): Promise<number> {
     const corp = new Set((await pool.query<{ p9: string }>(`SELECT DISTINCT right(phone,9) p9 FROM whatsapp_messages WHERE created_at > now() - interval '45 days' AND right(phone,9) = ANY($1) AND body ~* '${COMPANY_RE}'`, [p9s])).rows.map((x) => x.p9));
     const booked = new Set((await pool.query<{ p9: string }>(`SELECT DISTINCT right(regexp_replace(x,'\\D','','g'),9) p9 FROM customers cu JOIN events e ON e.customer_id = cu.id, unnest(array[cu.phone, cu.backup_phone]) x
         WHERE x IS NOT NULL AND e.cancelled_at IS NULL AND e.event_date >= (now() at time zone 'Asia/Dubai')::date`)).rows.map((x) => x.p9));
-    const waiting = new Set((await pool.query<{ p9: string }>(`SELECT right(phone,9) p9 FROM ai_sheem_questions WHERE answered_at IS NULL
+    await pool.query(`CREATE TABLE IF NOT EXISTS ai_human_only (phone9 TEXT PRIMARY KEY, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_alert_at TIMESTAMPTZ)`).catch(() => {});
+    // Review 12 Dec (findings 7, 8): a question older than 2 days no longer blocks her follow-up; a chat handed to the team
+    // (human_only, 14 days) never gets one.
+    const waiting = new Set((await pool.query<{ p9: string }>(`SELECT right(phone,9) p9 FROM ai_sheem_questions WHERE answered_at IS NULL AND created_at > now() - interval '2 days'
+        UNION SELECT phone9 FROM ai_human_only WHERE created_at > now() - interval '14 days'
         UNION SELECT right(regexp_replace(phone,'\\D','','g'),9) FROM corporate_leads WHERE phone IS NOT NULL`)).rows.map((x) => x.p9));
     r.rows = rows.filter((c) => !corp.has(c.p9) && !booked.has(c.p9) && !waiting.has(c.p9)).slice(0, 10);
     if (!r.rows.length) return 0;

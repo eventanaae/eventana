@@ -1309,6 +1309,8 @@ export async function sweepNightBriefs(now = new Date()): Promise<number> {
     const claim = await pool.query(`UPDATE ai_night_briefs SET sent_at = now() WHERE id = $1 AND sent_at IS NULL`, [b.id]).catch(() => ({ rowCount: 0 }));
     if (!claim.rowCount) continue;
     if (await (await import('./sheikha.js')).sendBrief(b.text, b.title, { now: true }).catch(() => false)) n++;
+    // Review 12 Dec (finding 40): a failed send is tried again by the next sweep, never lost.
+    else await pool.query(`UPDATE ai_night_briefs SET sent_at = NULL WHERE id = $1`, [b.id]).catch(() => {});
   }
   return n;
 }
@@ -1447,7 +1449,9 @@ export function dropConfirmAsk(text: string): string {
 }
 
 const AGE_WORD = `(?:عمر\\S*|سن(?:ة|ه|ين|وات)?${NO_LETTER_AFTER})`;
-const KIDS_ASK = new RegExp(`[^.!?؟\\n💕🤍✨🎈🌸]*(?:`
+// Review 12 Dec (finding 17): a comma / «،» / «;» also ends the clause, so «الباقة الذهبية بـ 3,499 درهم وتشمل التوصيل، كم عدد
+// الأطفال تقريباً؟» loses only the kids question, never the price before it.
+const KIDS_ASK = new RegExp(`[^.!?؟\\n💕🤍✨🎈🌸،,;]*(?:`
   + `${KAM_WORD}\\s+(?:عدد\\s+)?(?:ال)?(?:أطفال|اطفال|طفل|يهال|ياهل|بزارين|عيال)`
   + `|${NO_LETTER_BEFORE}عدد\\s+(?:ال)?(?:أطفال|اطفال|يهال)\\s+(?:تقريب|${KAM_WORD})`
   + `|${KAM_WORD}\\s+(?:\\S+\\s+){0,2}(?:ال)?${AGE_WORD}`
@@ -1464,11 +1468,36 @@ export function noKidsCount(text: string): string {
   const quotes: string[] = [];
   const held = String(text ?? '').replace(/«[^«»\n]{1,80}»/g, (q) => `\u0000${quotes.push(q) - 1}\u0000`);
   const out = held.replace(KIDS_ASK, (m) => (ASKING.test(m.replace(/\u0000\d+\u0000/g, '')) ? '' : m))
-    .replace(/\s+و\s*$/u, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+    .replace(/\s+و\s*$/u, '').replace(/\s*[،,;]\s*$/u, '').replace(/\s*[،,;][ \t]*\n/gu, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
     .replace(/\u0000(\d+)\u0000/g, (_m, i) => quotes[Number(i)] ?? '');
   // Audit 11 Dec: a reply that was ONLY the kids-count / age question comes back empty (the callers skip an
   // empty reply) — never sent as written, which broke the owner's 8 Dec rule.
   return out;
+}
+
+/**
+ * Owner rule (audit 11 Dec): no question about the child's age in a message to a customer.
+ * Review 12 Dec: «age» only as a whole word (package / message / image / village / page stay intact), and a sentence
+ * that asks the age («ممكن ترسلين عمر الطفل؟», «عمره كم؟», "How old will he be?", "What is Helal's age?") is dropped
+ * whole, never left half-cut. A message that was only the age question comes back empty: the caller does not send it.
+ */
+const AGE_SENTENCE = new RegExp(
+  `${NO_LETTER_BEFORE}و?(?:عمر|سن|أعمار|اعمار)\\S*\\s+(?:ال)?(?:طفل|بنت|ولد|أطفال|اطفال|ياهل|يهال|عيال|بيبي|مولود)`
+  + `|${NO_LETTER_BEFORE}و?عمر(?:ه|ها|هم)\\s*(?:${KAM_WORD})`
+  + `|\\bhow\\s+old\\b|\\bage\\b[^.!?؟\\n]*[?؟]|[?؟]?\\bwhat\\b[^.!?؟\\n]*\\bage\\b`, 'iu');
+export function noAgeAsk(text: string): string {
+  // A list of details («the child's name and age, and the address»): only the age goes.
+  const t = String(text ?? '')
+    .replace(/\s*و\s*عمر(ه|ها)(?=\s*[،,]|\s+و)/gu, '')
+    .replace(/,?\s*(and\s+)?(the\s+|your\s+|their\s+)?(child's\s+|kid's\s+)?\bage\b(?=\s*(,|and\b))/giu, '');
+  // A sentence that still asks the age goes whole.
+  const kept = t.split(/(?<=[.!?؟\n])/u).filter((x) => !AGE_SENTENCE.test(x)).join('');
+  return noKidsCount(kept.replace(/[ \t]{2,}/g, ' ').trim());
+}
+
+/** Review 12 Dec: one outbound filter for every text Sheikha or the team queue sends a customer on 0777. */
+export function customerSafeText(text: string): string {
+  return noKidsCount(noAgeAsk(String(text ?? '')));
 }
 
 /** Sweep 12 Dec (1096 went out as «» 💕 …»): a reply never starts with an orphan closing quote or bracket. */
@@ -2108,7 +2137,16 @@ export async function sweepLateCustomers(opts: {
 
 /** Owner, 7 Dec: Sheikha's customer questions go straight to Sheem on Marsha's day off (not overnight). */
 export async function sendToSheem(text: string): Promise<boolean> {
-  // Owner, 11 Dec («إذا كاستمر عندها سؤال لازم تطرشه لمارشا، ما تطرش لي أنا»): customer questions go to Marsha, in English.
+  // Review 12 Dec (finding 20): every caller of this is for the OWNER alone (the nightly lessons she approves with
+  // «OK», her private supplier replies, the meeting copy, the learning summary). Owner rules 11 Dec: anything for the
+  // owner goes through Shamma on Shamma's own number (never 0777, never Marsha). Customer questions go to Marsha
+  // through askMarshaCustomerQuestion. False at night (9 AM-11 PM only) or when WhatsApp refuses: the caller keeps it.
+  const { sendOwner } = await import('./ownerTasks.js');
+  return sendOwner('🌸 شمّا', text.slice(0, 1500)).catch(() => false);
+}
+
+/** Owner, 11 Dec («إذا كاستمر عندها سؤال لازم تطرشه لمارشا، ما تطرش لي أنا»): customer questions go to Marsha, in English. */
+export async function askMarshaCustomerQuestion(text: string): Promise<boolean> {
   const en = await (await import('./sheemQuestions.js')).englishFor0777(text);
   return briefMarsha(en, 'Customer question ❓');
 }

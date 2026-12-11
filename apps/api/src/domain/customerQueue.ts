@@ -34,15 +34,42 @@ export function whenText(at: Date, now = new Date()): string {
   return d.getUTCDate() === n.getUTCDate() ? `today ${time}` : `tomorrow ${time}`;
 }
 
+/**
+ * Review 12 Dec: every queued message passes the same checks before it waits here.
+ * - never the owner (her 0777 chat with Marsha), 0777 itself or the system number (finding 11): throws 'blocked_recipient';
+ * - the owner's wording rules (never the child's age or the kids count, finding 3/46); a text that was only that
+ *   question throws 'filtered_empty';
+ * - never the same text twice: already waiting, sent through the queue, or already sent directly on 0777 in the
+ *   last 24 hours (findings 32, 48).
+ */
 export async function queueCustomer(phone: string, name: string, text: string, due: Date, template = false): Promise<void> {
-  const p = phone.replace(/\D/g, ''), body = text.slice(0, 1500);
+  const p = phone.replace(/\D/g, '');
+  const { blocked0777 } = await import('../integrations/d360.js');
+  if (blocked0777(p)) throw new Error('blocked_recipient');
+  let body = text.slice(0, 1500);
+  if (!template) {
+    const { customerSafeText } = await import('./sheikhaCustomer.js');
+    if (body.startsWith('{"photos"')) {
+      try { const j = JSON.parse(body) as { photos: string[]; text: string }; body = JSON.stringify({ ...j, text: customerSafeText(String(j.text ?? '')) }); } catch { /* kept as it is */ }
+    } else {
+      body = customerSafeText(body);
+      if (!body.trim()) throw new Error('filtered_empty');
+    }
+  }
   // Never queue the same message to the same customer twice (1 Dec: Soumya got the same photos twice) —
   // skip if it is already waiting, or was sent in the last 24 hours.
+  await pool.query(`ALTER TABLE ai_customer_queue ADD COLUMN IF NOT EXISTS orig_text TEXT`).catch(() => {});
   const dup = await pool.query(
-    `SELECT 1 FROM ai_customer_queue WHERE right(phone, 9) = right($1, 9) AND text = $2
+    `SELECT 1 FROM ai_customer_queue WHERE right(phone, 9) = right($1, 9) AND (text = $2 OR orig_text = $2)
         AND (status = 'pending' OR (status = 'sent' AND sent_at > now() - interval '24 hours')) LIMIT 1`, [p, body]);
   if (dup.rowCount) return;
-  await pool.query(`INSERT INTO ai_customer_queue (phone, name, text, due_at, template) VALUES ($1,$2,$3,$4,$5)`,
+  if (!template && !body.startsWith('{')) {
+    const direct = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'out' AND right(regexp_replace(phone,'\\D','','g'), 9) = right($1, 9)
+        AND created_at > now() - interval '24 hours' AND regexp_replace(btrim(COALESCE(body,'')), '\\s+', ' ', 'g') = regexp_replace(btrim($2), '\\s+', ' ', 'g') LIMIT 1`, [p, body])
+      .catch(() => ({ rowCount: 0 }));
+    if (direct.rowCount) return;
+  }
+  await pool.query(`INSERT INTO ai_customer_queue (phone, name, text, due_at, template, orig_text) VALUES ($1,$2,$3,$4,$5,$3)`,
     [p, name || null, body, due, template]);
 }
 
@@ -88,8 +115,17 @@ async function sweepCustomerQueueOnce(onlyIds?: string[]): Promise<void> {
   if (!due.rowCount) return;
   const { sendFrom0777, sendOffer0777 } = await import('../integrations/d360.js');
   const sent: string[] = [], failed: string[] = [];
+  const { blocked0777 } = await import('../integrations/d360.js');
   for (const m of due.rows) {
     let r: { ok: boolean; messageId?: string; error?: string }, body = m.text;
+    // Review 12 Dec (finding 11): checked again right before the send, for rows queued before these checks existed:
+    // never the owner's chat with Marsha, 0777 itself or the system number, and never a supplier.
+    const sup = await pool.query(`SELECT 1 FROM ai_suppliers WHERE right(phone,9) = right($1,9) LIMIT 1`, [m.phone]).catch(() => ({ rowCount: 0 }));
+    if (blocked0777(m.phone) || sup.rowCount) {
+      console.warn('[customer-queue] blocked recipient, row', m.id);
+      await pool.query(`UPDATE ai_customer_queue SET status = 'cancelled', last_error = 'blocked_recipient' WHERE id = $1`, [m.id]).catch(() => {});
+      continue;
+    }
     // Audit 30 Nov: a bad row (unreadable offer data) or a thrown send error used to stop the
     // whole batch and never count a try, so the same row blocked the queue every sweep, forever.
     // Now it counts as a failed try like any other WhatsApp refusal.
@@ -99,7 +135,7 @@ async function sweepCustomerQueueOnce(onlyIds?: string[]): Promise<void> {
       const lang = /[\u0621-\u064A]/.test(m.text) ? 'ar' : 'en';
       m.text = JSON.stringify({ kind: 'follow_up', lang, name: (await import('../util/customerName.js')).customerFirstName(m.name), message: m.text.replace(/\s+/g, ' ').trim().slice(0, 900) });
       m.template = true;
-      await pool.query(`UPDATE ai_customer_queue SET text = $2, template = true WHERE id = $1`, [m.id, m.text]).catch(() => {});
+      await pool.query(`UPDATE ai_customer_queue SET orig_text = COALESCE(orig_text, text), text = $2, template = true WHERE id = $1`, [m.id, m.text]).catch(() => {});
     }
     if (!m.template && !(await (await import('../integrations/d360.js')).inWindow24h(m.phone))) {
       failed.push(`• ${m.name ? m.name + ' ' : ''}${(await import('./sheikha.js')).tapNumber(m.phone)} (no message from them in 24h, so WhatsApp blocks it)`);

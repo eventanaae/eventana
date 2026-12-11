@@ -2166,6 +2166,8 @@ CREATE TABLE IF NOT EXISTS ai_customer_queue (
 );
 CREATE INDEX IF NOT EXISTS ai_customer_queue_due ON ai_customer_queue (status, due_at);
 ALTER TABLE ai_customer_queue ADD COLUMN IF NOT EXISTS template BOOLEAN NOT NULL DEFAULT false;
+-- Review 12 Dec: the text as queued, kept when the sweep turns it into a template, so the same message is never queued twice.
+ALTER TABLE ai_customer_queue ADD COLUMN IF NOT EXISTS orig_text TEXT;
 
 -- Owner, 29 Nov: everyone who messaged 0777 and didn't book gets the offer message 3 days later, once.
 CREATE TABLE IF NOT EXISTS ai_followup_offers (

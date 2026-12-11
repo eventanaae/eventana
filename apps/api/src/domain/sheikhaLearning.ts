@@ -195,5 +195,6 @@ export async function sweepLearning(): Promise<void> {
     ? `📈 أمس: ${y.chats} محادثة يديدة، حجز منها ${y.booked} (${y.rate}%). الأسبوع اللي قبله: ${wr}%. ${y.rate > wr ? 'زادت ✅' : y.rate < wr ? 'نقصت ⚠️' : 'نفسها'}\n(اللي حجزوا بعد أيام ينضافون، فرقم أمس يزيد مع الوقت)`
     : '';
   const { sendToSheem } = await import('./sheikhaCustomer.js');
-  await sendToSheem([rateLine, r.summaryAr ? `📚 شو تعلمت شيخة:\n${r.summaryAr}` : ''].filter(Boolean).join('\n\n')).catch(() => false);
+  const lt = [rateLine, r.summaryAr ? `📚 شو تعلمت شيخة:\n${r.summaryAr}` : ''].filter(Boolean).join('\n\n');
+  if (lt && !(await sendToSheem(lt).catch(() => false))) await (await import('./ownerTasks.js')).queueOwnerDigest('📚 شو تعلمت شيخة', lt).catch(() => {});
 }

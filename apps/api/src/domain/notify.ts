@@ -559,7 +559,7 @@ export function renderFinanceDocEmail(
         ])
       : '') +
     (isRefund ? `<p style="margin:16px 0 0;color:${MUTED};font-size:13px;line-height:1.6">Your refund may take approximately <b>7 business days</b> to appear, depending on your bank or payment provider.</p>` : '') +
-    (doc.message ? `<p style="margin:16px 0 0;font-size:14px;line-height:1.6;color:${INK}">${doc.message}</p>` : '') +
+    (doc.message ? `<p style="margin:16px 0 0;font-size:14px;line-height:1.6;color:${INK}">${String(doc.message).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string))}</p>` : '') +
     termsNote();
 
   const appBase = (config.publicAppUrl || '').replace(/\/$/, '');

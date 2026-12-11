@@ -27,9 +27,18 @@ export async function inWindow24h(phone: string): Promise<boolean> {
   return Boolean(r.rowCount);
 }
 
+/**
+ * Owner, 11 Dec (review: queue row 137, «🌸 أنا شيخة ✅ Noted…» landed in the owner's own chat with Marsha): nothing
+ * Sheikha sends from 0777 ever goes to the owner (her chat with Marsha), to 0777 itself or to the system number.
+ * Notes for the owner go through Shamma on Shamma's number; notes for Marsha go to her Sheikha chat.
+ */
+export const BLOCKED_0777_RECIPIENTS: readonly string[] = ['566069616', '564500777', '564534077'];
+export function blocked0777(to: string): boolean { return BLOCKED_0777_RECIPIENTS.includes(String(to ?? '').replace(/\D/g, '').slice(-9)); }
+
 export async function sendFrom0777(to: string, body: string): Promise<{ ok: boolean; messageId?: string; error?: string }> {
   // Sweep 12 Dec: an empty text is never sent (and never counted as sent).
   if (!String(body ?? '').trim()) return { ok: false, error: 'empty_body' };
+  if (blocked0777(to)) return { ok: false, error: 'blocked_recipient' };
   const k = await key();
   if (!k) return { ok: false, error: 'd360_key_missing' };
   // Owner, 29 Nov: 2 of 3 offer messages failed with 429 "Too many requests for one number"
@@ -200,6 +209,7 @@ export async function sendBookingQuestion0777(to: string, lang: 'en' | 'ar', nam
   const params = [c.name || (lang === 'ar' ? 'حبيبتي' : 'dear'), date, q3];
   const body = useShort ? BOOKING_Q_SHORT_BODIES[lang].text : BOOKING_Q_BODIES[lang].text;
   const text = body.replace('{{1}}', params[0]!).replace('{{2}}', params[1]!).replace('{{3}}', params[2]!);
+  if (blocked0777(to)) return { ok: false, error: 'blocked_recipient', text };
   const k = await key();
   if (!k) return { ok: false, error: 'd360_key_missing', text };
   try {
@@ -285,6 +295,7 @@ async function followUpV3Langs(): Promise<Set<string>> {
 }
 export async function sendFollowUp0777(to: string, lang: 'en' | 'ar', name: string, message: string): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
   const params = [followUpName(name) || (lang === 'ar' ? 'حبيبتي' : 'dear'), cleanFollowUpMessage(message).slice(0, 900)];
+  if (blocked0777(to)) return { ok: false, error: 'blocked_recipient', text: '' };
   const k = await key();
   const fill = (t: string) => t.replace('{{1}}', params[0]!).replace('{{2}}', params[1]!);
   if (!k) return { ok: false, error: 'd360_key_missing', text: fill(FOLLOW_UP_BODIES[lang].text) };
@@ -350,6 +361,7 @@ export async function listTemplates360(): Promise<Array<{ name: string; language
 /** Send the approved offer message. Works even outside the 24-hour window. */
 export async function sendOffer0777(to: string, lang: 'en' | 'ar', name: string, offer: string, until = tomorrowText(lang)): Promise<{ ok: boolean; messageId?: string; error?: string; text: string }> {
   const text = OFFER_BODIES[lang].text.replace('{{1}}', name).replace('{{2}}', offer).replace('{{3}}', until);
+  if (blocked0777(to)) return { ok: false, error: 'blocked_recipient', text };
   const k = await key();
   if (!k) return { ok: false, error: 'd360_key_missing', text };
   for (let attempt = 0; ; attempt++) {
@@ -374,6 +386,7 @@ export async function sendOffer0777(to: string, lang: 'en' | 'ar', name: string,
 
 /** Send a photo (public URL) from 0777, with an optional caption. Retries a 429 like text sends. */
 export async function sendImage0777(to: string, link: string, caption = ''): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  if (blocked0777(to)) return { ok: false, error: 'blocked_recipient' };
   const k = await key();
   if (!k) return { ok: false, error: 'd360_key_missing' };
   for (let attempt = 0; ; attempt++) {
@@ -406,6 +419,7 @@ export async function sendImage0777(to: string, link: string, caption = ''): Pro
 
 /** Send a document (public URL, e.g. a PDF catalogue) from 0777. Owner, 7 Dec: the food-kiosk catalogue. */
 export async function sendDocument0777(to: string, link: string, filename: string, caption = ''): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  if (blocked0777(to)) return { ok: false, error: 'blocked_recipient' };
   const k = await key();
   if (!k) return { ok: false, error: 'd360_key_missing' };
   try {
@@ -501,6 +515,7 @@ export async function sendSupplier0777(to: string, rawNeed: string): Promise<{ o
   let need = supplierNeedText(rawNeed);
   try { need = await supplierNeedEnglish(need); } catch (e) { return { ok: false, error: (e as Error).message, text: '' }; }
   const text = SUPPLIER_0777_BODY.replace('{{1}}', need);
+  if (blocked0777(to)) return { ok: false, error: 'blocked_recipient', text };
   const k = await key();
   if (!k) return { ok: false, error: 'd360_key_missing', text };
   try {
