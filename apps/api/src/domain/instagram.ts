@@ -237,7 +237,7 @@ export async function answerInstagram(igsid: string, mid: string): Promise<strin
   const { isAckOnly } = await import('./sheikhaWatch.js');
   const oursRecent = await pool.query(`SELECT 1 FROM ig_messages WHERE igsid = $1 AND direction = 'out' AND created_at > now() - interval '6 hours' LIMIT 1`, [igsid]);
   if (isAckOnly(latest) && oursRecent.rowCount) return 'no_reply_needed';
-  if (sc.HUMAN_RE.test(latest)) {
+  if (sc.wantsPerson(latest)) {
     const t = arabic ? `أكيد حبيبتي 💕\n${waHandoff(true)}` : `Of course dear 💕\n${waHandoff(false)}`;
     if (mode === 'shadow') return 'draft';
     return (await sendText(igsid, t)) ? 'sent' : 'send_failed';

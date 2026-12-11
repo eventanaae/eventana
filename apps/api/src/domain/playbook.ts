@@ -23,7 +23,7 @@ export async function buildPlaybook(): Promise<void> {
   try {
     const chats = await pool.query<{ p9: string; booked: boolean; n: number }>(
       `SELECT x.p9, x.n, EXISTS (SELECT 1 FROM customers c JOIN orders o ON o.customer_id = c.id
-                 WHERE right(regexp_replace(c.phone,'\D','','g'),9) = x.p9 AND o.status IN ('paid','confirmed')) AS booked
+                 WHERE right(regexp_replace(c.phone,'\\D','','g'),9) = x.p9 AND o.status IN ('paid','confirmed')) AS booked
          FROM (SELECT right(phone,9) AS p9, count(*)::int AS n FROM whatsapp_messages
                 WHERE COALESCE(body,'') <> '' AND right(phone,9) <> ALL($1)
                 GROUP BY 1 HAVING count(*) FILTER (WHERE direction='in') >= 2 AND count(*) FILTER (WHERE direction='out') >= 2) x

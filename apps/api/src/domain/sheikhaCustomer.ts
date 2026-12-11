@@ -56,7 +56,7 @@ export async function setOwnerNote(phone: string, note: string, waiveNewTheme: b
 export async function ownerNoteFor(phone: string): Promise<{ note: string; waiveNewTheme: boolean }> {
   await ensure().catch(() => {});
   const r = await pool.query<{ note: string; w: boolean }>(`SELECT note, waive_new_theme w FROM ai_customer_owner_notes
-      WHERE tail = right(regexp_replace($1,'\D','','g'), 9) AND updated_at > now() - interval '30 days'`, [String(phone ?? '')]).catch(() => ({ rows: [] as { note: string; w: boolean }[] }));
+      WHERE tail = right(regexp_replace($1,'\\D','','g'), 9) AND updated_at > now() - interval '30 days'`, [String(phone ?? '')]).catch(() => ({ rows: [] as { note: string; w: boolean }[] }));
   return { note: r.rows[0]?.note ?? '', waiveNewTheme: r.rows[0]?.w === true };
 }
 export async function sheikhaOwns(phone: string): Promise<boolean> {
@@ -335,6 +335,7 @@ export const AWAY_SALES_RULES = [
   '- Owner, 9 Dec: a «yes» / «ok» / «sure» right after YOU offered something («I can send you the details in English») means do it now; never treat it as nothing to reply.',
   '- Owner, 9 Dec: a direct question always gets a direct answer, even when she asks it again. Never answer a question with «let me know if any package caught your eye». If she picked a package («the first one», «the third»), answer about that package.',
   '- If our team is in the middle of something with her (a quote, a custom design, a complaint), don\'t change it: answer only what is safe and escalate the rest.',
+  '- Review 11 Dec (…6688): she says our photos look AI / fake / edited («حسيتهم ذكاء اصطناعي»): that is NOT a request for a person and never «someone from the team will contact you». Say warmly that she is right to want to be sure, and that you will ask the team to send her real photos and videos of that setup from our parties; put in escalate: «She thinks the <theme> photos we sent look AI; please send her real photos / videos of this setup». Never argue, never claim more than that.',
   CATALOG_TEXT,
 ].join('\n');
 
@@ -1015,7 +1016,9 @@ export const PACKAGES_Q = new RegExp(`((${KAM_WORD}|سعر|اسعار|أسعار
  */
 /** Owner, 10 Dec (a mum listed 8 things she wants and got the 3 package cards): a list of specific items is a custom quote. */
 /** The escalation is about making her booking / payment link (Tabby, Tamara, confirmation link). */
-export const LINK_NEEDED_RE = /(لينك|رابط|link|تابي|tabby|تمارا|tamara|يسوي لها|نسويه|payment link)/i;
+// Review 11 Dec (…5807, Marsha: «she haven't confirmed the booking, don't ask for tabby link»): «نسويها؟» (shall we
+// do it?) in a plain question matched «نسويه» and sent Marsha «make her link now» 3 times. Only link / payment words count.
+export const LINK_NEEDED_RE = /(لينك|رابط|link|تابي|tabby|تمارا|tamara|payment link)/i;
 /** Audit 11 Dec (3 «make her link now» alerts for a customer who had already paid): she says she paid → a payment check, not a link. */
 export const PAID_ALREADY_RE = /(دفعت|دفعنا|حولت|حوّلت|وصل الدفع|وصلكم|سكرين|screenshot|already paid|she paid|has paid|paid already|transferred)/i;
 
@@ -1229,6 +1232,16 @@ export function noTeamCheck(text: string): string {
 
 /** Owner, 8 Dec: «Can I speak to a person, not AI chatbot». */
 export const HUMAN_RE = /((speak|talk|chat) (to|with) (a |an |the |your )?(real )?(person|human|someone|agent|staff|manager|team|owner))|real person|not (an? )?(ai|bot|chat ?bot)|are you (an? )?(bot|ai|robot|real)|chat ?bot|\bbot\b|شخص حقيقي|(اكلم|أكلم|اتكلم|أتكلم|احاكي|أحاكي|ابي|أبي|ابغى|أبغى|ودي)\s+(مع\s+)?(موظف|موظفة|انسان|إنسان|شخص)(?![\u0621-\u064A])|(انتي|إنتي|انتِ|انت|إنت|مب|مو|مش)\s+(انسان|إنسان|موظف|موظفة)(?![\u0621-\u064A])|(ابي|ابا|أبي|أبا|ابغى|أبغى|ابغي|ودي) (اكلم|أكلم|اتكلم|أتكلم|احاكي)|بوت|ذكاء اصطناعي|روبوت|(^|\s)(مب|مو|مش|انتي|انتِ|إنتي|انت|ال)\s*ai(?![a-z])|(?<![a-z])ai(?![a-z]).{0,12}(يخوف|خايف|خايفة|ما ابي|ما أبي|ما ابغى)/i;
+/** Review 11 Dec (…6688: «شفت صور هذي بس حسيتهم ذكاء اصطناعي» got «someone from the team will contact you» and the
+ * chat was locked to the team for 14 days): saying our PHOTOS look AI / fake is a doubt about the photos, not a request
+ * for a person. The full answer handles it (rule in AWAY_SALES_RULES). */
+export const PHOTO_DOUBT_RE = /(صور|صوره|صورة|الصور|الصوره|الصورة|photos?|pics?|pictures?|images?|فيديو|video)[^.؟?!\n]{0,40}(ذكاء اصطناعي|(?<![a-z])ai(?![a-z])|fake|edited|فوتوشوب|photoshop|(مب|مو|مش|ماهي|ماهم)\s+حقيقي)|(ذكاء اصطناعي|(?<![a-z])ai(?![a-z])|fake|edited)[^.؟?!\n]{0,30}(صور|الصور|photos?|pics?|pictures?|images?)/i;
+/** She asks for a person (HUMAN_RE), and it is not only a doubt about our photos. */
+export function wantsPerson(text: string): boolean {
+  // The photo doubt is cut out first, so «ابي اكلم موظفة، الصور ذكاء اصطناعي» still asks for a person.
+  const t = String(text ?? '').replace(new RegExp(PHOTO_DOUBT_RE.source, 'gi'), ' ');
+  return HUMAN_RE.test(t);
+}
 export const HUMAN_REPLY = { ar: 'أكيد إن شاء الله، خلال دقايق بيتواصل معاج حد من التيم 💕', en: 'Of course dear, someone from our team will reach out to you here within a few minutes 💕' };
 /** Audit 11 Dec (a 4:26 AM «within a few minutes» waited 4 hours 45 minutes): at night we never promise minutes. */
 export const HUMAN_REPLY_NIGHT = { ar: 'أكيد إن شاء الله، حد من التيم بيتواصل معاج الصبح من الساعة 9:30 💕', en: 'Of course dear, someone from our team will message you here in the morning from 9:30 AM 💕' };
@@ -1300,7 +1313,7 @@ async function humanOnlyChat(msg: InboundMessage, id: string | number): Promise<
     // She asked for a person before this rule (or the flag was missed): her own earlier messages decide.
     const past = await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in'
         AND created_at > now() - interval '14 days' AND wa_message_id IS DISTINCT FROM $2 ORDER BY created_at DESC LIMIT 60`, [p9, msg.messageId]).catch(() => ({ rows: [] as { b: string }[] }));
-    if (!past.rows.some((x) => HUMAN_RE.test(x.b ?? '') || REFUND_RE.test(x.b ?? ''))) return false;
+    if (!past.rows.some((x) => wantsPerson(x.b ?? '') || REFUND_RE.test(x.b ?? ''))) return false;
     await pool.query(`INSERT INTO ai_human_only (phone9) VALUES ($1) ON CONFLICT DO NOTHING`, [p9]).catch(() => {});
     r.rows.push({ alert: true });
   } else r.rows[0].alert = r.rows[0].first === true; // audit 11 Dec: a refund row (never alerted yet) still tells Marsha once
@@ -1317,7 +1330,7 @@ async function humanOnlyChat(msg: InboundMessage, id: string | number): Promise<
     const why = await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in'
         AND created_at > now() - interval '14 days' ORDER BY created_at LIMIT 80`, [p9]).catch(() => ({ rows: [] as { b: string }[] }));
     const refundMsg = why.rows.find((x) => REFUND_RE.test(x.b ?? ''))?.b;
-    const humanMsg = why.rows.find((x) => HUMAN_RE.test(x.b ?? ''))?.b;
+    const humanMsg = why.rows.find((x) => wantsPerson(x.b ?? ''))?.b;
     const cut = (x: string) => x.replace(/\s+/g, ' ').slice(0, 120);
     const whyAr = refundMsg ? `طلبت ريفند: «${cut(refundMsg)}»` : humanMsg ? `طلبت تكلم شخص مب AI: «${cut(humanMsg)}»` : 'التيم ماسكها';
     const whyEn = refundMsg ? `she asked for a refund: «${cut(refundMsg)}»` : humanMsg ? `she asked for a person, not AI: «${cut(humanMsg)}»` : 'the team handles her';
@@ -1328,7 +1341,7 @@ async function humanOnlyChat(msg: InboundMessage, id: string | number): Promise<
 }
 
 async function humanFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
-  if (!HUMAN_RE.test(msg.text ?? '')) return false;
+  if (!wantsPerson(msg.text ?? '')) return false;
   await ensureHumanOnly().catch(() => {});
   const already = ((await pool.query(`SELECT 1 FROM ai_human_only WHERE phone9 = $1 AND created_at > now() - interval '14 days'`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount ?? 0) > 0;
   await pool.query(`INSERT INTO ai_human_only (phone9, last_alert_at) VALUES ($1, now()) ON CONFLICT (phone9) DO UPDATE SET created_at = now(), last_alert_at = now()`, [tail9(msg.phone)]).catch(() => {});
@@ -1346,6 +1359,23 @@ async function humanFastReply(msg: InboundMessage, id: string | number): Promise
   const who = await customerLabel(msg.phone, msg.name);
   await briefMarsha(`📞 ${who.en} wants to talk to a person, please message her\n🔸 ${tapNumber(msg.phone)}\n🔸 She wrote: «${said}»`, 'Customer wants a person 📞').catch(() => false);
   return true;
+}
+
+/**
+ * A «🔗 make her link» / «💳 check her payment» alert for this customer already went to Marsha in the last 30 minutes
+ * (or waits in the night briefs). Review 11 Dec: the old check wrote '\D' inside a JS template, which reaches
+ * Postgres as 'D', so it never matched a number written with spaces and Marsha got the same alert 2–3 times.
+ */
+export async function recentMarshaAlert(p9: string): Promise<boolean> {
+  const tail = String(p9 ?? '').replace(/\D/g, '').slice(-9);
+  if (tail.length < 9) return false;
+  const sent = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'out' AND right(phone, 9) = '564500777'
+      AND created_at > now() - interval '30 minutes' AND (body LIKE '🔗%' OR body LIKE '💳%') AND regexp_replace(body, '\\D', '', 'g') LIKE '%' || $1 || '%' LIMIT 1`, [tail]).catch(() => ({ rowCount: 0 }));
+  if (sent.rowCount) return true;
+  // At night the alert waits in ai_night_briefs (briefMarsha), so a held one counts too.
+  const held = await pool.query(`SELECT 1 FROM ai_night_briefs WHERE sent_at IS NULL AND created_at > now() - interval '12 hours'
+      AND (text LIKE '🔗%' OR text LIKE '💳%') AND regexp_replace(text, '\\D', '', 'g') LIKE '%' || $1 || '%' LIMIT 1`, [tail]).catch(() => ({ rowCount: 0 }));
+  return !!held.rowCount;
 }
 
 /** Audit 11 Dec: «we received your payment» said on her word alone. */
@@ -1382,8 +1412,13 @@ const ASKING = new RegExp(`[؟?]|${KAM_WORD}|how many|how old`, 'iu');
 
 /** Owner, 8 Dec: never ask the number of kids, the age or boy/girl (packages are the same for any number). Drops that question from a reply. */
 export function noKidsCount(text: string): string {
-  const out = String(text ?? '').replace(KIDS_ASK, (m) => (ASKING.test(m) ? '' : m))
-    .replace(/\s+و\s*$/u, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  // Review 11 Dec (…1337, a gender reveal): «نكتب على الخلفية «Boy or Girl?»» lost everything before the «?» and went
+  // out as «» 💕». Words in «…» are what we print on the backdrop, not a question to her: they are kept as they are.
+  const quotes: string[] = [];
+  const held = String(text ?? '').replace(/«[^«»\n]{1,80}»/g, (q) => `\u0000${quotes.push(q) - 1}\u0000`);
+  const out = held.replace(KIDS_ASK, (m) => (ASKING.test(m.replace(/\u0000\d+\u0000/g, '')) ? '' : m))
+    .replace(/\s+و\s*$/u, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
+    .replace(/\u0000(\d+)\u0000/g, (_m, i) => quotes[Number(i)] ?? '');
   // Audit 11 Dec: a reply that was ONLY the kids-count / age question comes back empty (the callers skip an
   // empty reply) — never sent as written, which broke the owner's 8 Dec rule.
   return out;
@@ -1784,7 +1819,8 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       if (paid) {
         finalReply = paid;
         const sh = await import('./sheikha.js');
-        await briefMarsha(`💳 She says she paid, but I can't see a paid order yet. Please check the payment\n🔸 ${sh.tapNumber(String(msg.phone))}\n🔸 She wrote: «${String(msg.text ?? '').replace(/\s+/g, ' ').slice(0, 160)}»`, 'Payment check 💳').catch(() => false);
+        // Review 11 Dec (…0020: «She says she paid» twice in 3 minutes): one payment alert per customer per 30 minutes.
+        if (!(await recentMarshaAlert(tail9(msg.phone)))) await briefMarsha(`💳 She says she paid, but I can't see a paid order yet. Please check the payment\n🔸 ${sh.tapNumber(String(msg.phone))}\n🔸 She wrote: «${String(msg.text ?? '').replace(/\s+/g, ' ').slice(0, 160)}»`, 'Payment check 💳').catch(() => false);
       }
     }
     if (finalReply) {
@@ -1820,11 +1856,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       const paid = PAID_ALREADY_RE.test(escalate);
       // Audit 11 Dec: the same customer is not alerted again within 30 minutes (Marsha got 3 in 6 minutes).
       const p9 = String(msg.phone).replace(/\D/g, '').slice(-9);
-      let recent = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE direction = 'out' AND right(phone, 9) = '564500777'
-          AND created_at > now() - interval '30 minutes' AND (body LIKE '🔗%' OR body LIKE '💳%') AND regexp_replace(body, '\D', '', 'g') LIKE '%' || $1 || '%' LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
-      // At night the alert waits in ai_night_briefs (briefMarsha), so a held one counts too.
-      if (!recent.rowCount) recent = await pool.query(`SELECT 1 FROM ai_night_briefs WHERE sent_at IS NULL AND created_at > now() - interval '12 hours'
-          AND (text LIKE '🔗%' OR text LIKE '💳%') AND regexp_replace(text, '\D', '', 'g') LIKE '%' || $1 || '%' LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
+      const recent = { rowCount: (await recentMarshaAlert(p9)) ? 1 : 0 };
       const { generateText } = await import('../integrations/anthropic.js');
       const en = recent.rowCount ? '' : (await generateText({ priority: 'essential', maxTokens: 400, timeoutMs: 30000,
         system: paid
