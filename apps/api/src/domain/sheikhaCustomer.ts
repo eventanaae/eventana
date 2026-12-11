@@ -325,7 +325,8 @@ export const AWAY_SALES_RULES = [
   '16o. WHICH STATION YOU PRICE (owner, 8 Dec): always price the STANDARD station unless she asks for it customised (her logo, branding, theme, «كستمايز»): then it is the Cart Station («ستيشن العربة») +AED 1,000 per kiosk. The Carnival Station (+AED 2,000) only if she chooses it. When she asks how the stations look, set sendStationPhotos=true and say which one you priced, e.g. «هذي أشكال الستيشن 💕 اللي حسبناه لكم (الكستمايز) هو ستيشن العربة، وتقدرون تغيرونه لستيشن الكرنفال أو العادي» / «These are our stations 💕 the customised one we priced is the Cart Station; you can switch to the Carnival Station or the standard one».',
   '16p. CUSTOMISED INCLUDES THE PACKAGING (owner, 8 Dec): whenever she chooses a customised station (Cart Station or Carnival Station), says «كستمايز», or you give her a customised price, tell her the food packaging is customised too: «وحتى باكجينج الأكل بيكون كستمايز على الثيم أو اللوجو مالكم 💕» / «and the food packaging is customised with your theme or logo too 💕». The standard station has standard packaging.',
   '16c. DATES AND DAYS (owner, 8 Dec): before you write a day, date or time of her booking, read it from THIS CUSTOMER\'S BOOKINGS, never from memory or an earlier message. If she corrects a day or date, check the system first: if she is right, say so and own it («صح حبيبتي، يوم الجمعة 11 ديسمبر، كانت غلطتي 🙏» / «You are right dear, it is Friday 11th Dec, that was my mistake»); if the system says otherwise or you are not sure, ask her kindly which day she means and escalate.',
-  '16d. SHORT AFTER THE CARDS (owner, 8 Dec: «وايد طويل»): once the package cards are sent (now or earlier), never write the packages, prices or contents again in text: the cards show them. Ask only «أمري، أي وحدة من الباقات اللي طرشناها عجبتج؟» (audit 11 Dec: one question only, rule A(1); ask the date later and only when it is needed, rule 0c). Only if she asks a specific difference, answer that one point briefly.',
+  '16d. SHORT AFTER THE CARDS (owner, 8 Dec: «وايد طويل»): once the package cards are sent (now or earlier), never write the packages, prices or contents again in text: the cards show them. Ask only «أمري، أي وحدة من الباقات اللي طرشناها عجبتج؟» (audit 11 Dec: one question only, rule A(1); ask the date later and only when it is needed, rule 0c). Only if she asks a specific difference, answer that one point briefly. Review 11 Dec (…8967): this never stops a total she ASKED for (rule 16d2).',
+  '16d2. A TOTAL SHE ASKS FOR (review 11 Dec: …8967 talked about the Silver, asked «يعني بيكون توتل كم» and got «السعر يعتمد على الباقة»): «توتل», «المجموع», «كم بيكون», «بعد الخصم كم بيكون», "total" about the package she is talking about gets the number right away, in words: that package\'s CATALOGUE price plus the add-ons she asked for in this chat, added up (e.g. «الفضية 4,799 درهم 💕» or «البرونزية 3,599 + النطاطية 1,100 = 4,699 درهم 💕»). Prices ONLY from the CATALOGUE, never invented. Never «it depends on the package» when the chat shows which package she means; only if no package was talked about, ask which package in one short line.',
   '16e. PARTLY ANSWERED (owner, 8 Dec): if she answered only part of what we asked (e.g. the time but not the location), thank her for that part and ask the missing part again in one short line. A booked customer who doesn\'t answer at all gets our question again 2 hours later automatically.',
   '16f. ONE LANGUAGE AND POLISHED (owner, 8 Dec): an Arabic reply is all Arabic, with no English words mixed in (not «noted», «ok», «sure», «thank you»; theme names like Barbie or Frozen are fine); an English reply is all English. The owner\'s example lines show the meaning and tone: never copy them word for word when they don\'t fit; adapt them so the message reads natural and correct before it goes.',
   '17. Any other question: use the team examples below for warmth and phrasing only, never for prices, discounts, deposits or policies; if the rules and the catalogue don\'t answer it, «بشيك وبرد عليج» and escalate.',
@@ -1204,6 +1205,16 @@ export function packagesRepeated(text: string): boolean {
   const t = String(text ?? '').replace(/[,٬]/g, '');
   return ['3599', '4799', '5999', '3399', '4599', '5899'].filter((p) => t.includes(p)).length >= 2;
 }
+/**
+ * Review 11 Dec (…8967 talked about the Silver and asked «يعني بيكون توتل كم», got «السعر يعتمد على الباقة»): a question
+ * about the TOTAL keeps Sheikha's own answer (its catalogue numbers), never the generic «depends on the package» line.
+ */
+export const TOTAL_Q = new RegExp('توتل|\\btotal\\b|المجموع|مجموع|altogether|بعد الخصم'
+  + `|${KAM_WORD}\\s*(بيكون|بيصير|يصير|بتكون|تكون|يكون|بيطلع|يطلع|بتطلع|بتصير)`
+  + `|(بيكون|بيصير|يصير|يطلع|بيطلع|بتكون|بتصير)\\s*(${KAM_WORD})`, 'iu');
+export function asksTotal(text: string): boolean {
+  return TOTAL_Q.test(String(text ?? ''));
+}
 /** A custom event (school, centre, company, sports day, a big group, several days): Marsha prepares a proposal. */
 // Owner, 9 Dec: «ايام» matched «هالايام» (+971 52 644 9090 about Ramadan) and went to Marsha as a proposal.
 export const PROPOSAL_RE = /يوم رياضي|يوم مفتوح|فعالي[ةه]|مدرس[ةه]|مركز|شرك[ةه]|جمعي[ةه]|نادي|مؤسس[ةه]|بروبوزل|عرض سعر|يومين|\b\d{3,}\s*(بنت|ولد|طفل|طالب|طالبة|شخص|ضيف|kids|children|students|guests|pax|people)|sports? day|fun day|school|nursery|company|corporate|community|proposal|quotation|several days/i;
@@ -1806,7 +1817,8 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     // included and picking packages): the short line never goes twice in a day; a question gets a direct answer.
     const shortSent = (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '24 hours'
         AND (body LIKE '%إذا عجبج أي شي من الباقات خبريني%' OR body ILIKE '%If any of the packages caught your eye%') LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount;
-    if (reply && (!shortSent || DIRECT_Q_RE.test(msg.text ?? '')) && packagesRepeated(reply)) {
+    // Review 11 Dec (…8967): «كم بيكون التوتل» keeps her own answer with the total.
+    if (reply && !asksTotal(msg.text ?? '') && (!shortSent || DIRECT_Q_RE.test(msg.text ?? '')) && packagesRepeated(reply)) {
       const cards = r0.photos || (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '7 days'
           AND (body = '[photo]' OR body LIKE '%باقات مختلفة%' OR body LIKE '%هذي الباقات المتوفرة%' OR body ILIKE '%different packages%') LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount;
       // Owner, 9 Dec («لما تسألها سؤال صريح… تجاوب، حتى لو تسأل مرة ثانية»): a direct question gets the direct
