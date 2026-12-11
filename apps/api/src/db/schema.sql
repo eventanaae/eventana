@@ -2258,3 +2258,17 @@ CREATE TABLE IF NOT EXISTS ai_contact_kind (phone9 TEXT PRIMARY KEY, kind TEXT N
 
 -- Owner, 9 Dec: an offer with a discount (free delivery, package offer) is paid in full by card / Apple Pay (Ziina), never Tabby or Tamara.
 ALTER TABLE manual_offers ADD COLUMN IF NOT EXISTS full_payment_only BOOLEAN NOT NULL DEFAULT false;
+
+-- Owner, 11 Dec: Sheikha reads expense receipts sent on WhatsApp. The category Marsha confirms for a new
+-- supplier is kept as its default; receipts still waiting for an answer (amount, invoice no., category)
+-- are kept as drafts until she answers (the expense itself is in `expenses`).
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS default_category TEXT;
+CREATE TABLE IF NOT EXISTS sheikha_expense_drafts (
+  id          BIGSERIAL PRIMARY KEY,
+  data        JSONB NOT NULL,
+  asked       TEXT,
+  status      TEXT NOT NULL DEFAULT 'open',   -- open | saved | duplicate | dropped
+  expense_id  BIGINT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
