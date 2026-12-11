@@ -211,6 +211,13 @@ type Block = { type: string; text?: string; id?: string; name?: string; input?: 
  * A tool-use loop: Claude may call the given tools (run by `runTool`) before it
  * answers. Returns the final text, or null on failure. Raw REST like generateText.
  */
+/** Owner, 12 Dec («كل الفواتير لازم تكون PDF»): a PDF goes to the model as a document, a photo as an image. */
+export function mediaBlock(im: { mime: string; data: string }): Record<string, unknown> {
+  return im.mime === 'application/pdf'
+    ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: im.data } }
+    : { type: 'image', source: { type: 'base64', media_type: im.mime, data: im.data } };
+}
+
 export async function generateWithTools(args: {
   priority?: Priority;
   system: string;
@@ -237,7 +244,7 @@ export async function generateWithTools(args: {
     ? [{ type: 'text', text: stat, cache_control: { type: 'ephemeral' } }, { type: 'text', text: dyn }]
     : [{ type: 'text', text: args.system, cache_control: { type: 'ephemeral' } }];
   const first: unknown = args.images?.length
-    ? [...args.images.map((im) => ({ type: 'image', source: { type: 'base64', media_type: im.mime, data: im.data } })), { type: 'text', text: args.prompt }]
+    ? [...args.images.map(mediaBlock), { type: 'text', text: args.prompt }]
     : args.prompt;
   const messages: Array<{ role: 'user' | 'assistant'; content: unknown }> = [{ role: 'user', content: first }];
   const maxSteps = args.maxSteps ?? 8;

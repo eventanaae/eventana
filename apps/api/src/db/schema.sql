@@ -2272,3 +2272,5 @@ CREATE TABLE IF NOT EXISTS sheikha_expense_drafts (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Owner, 12 Dec: a big project named on a receipt («Dubai TV») that has no event of its own.
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS project TEXT;

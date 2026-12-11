@@ -147,8 +147,17 @@ export type DryResult = { reply: string; team: string; actions: unknown[] };
 export async function ownerInbound(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: DryResult): Promise<void> {
   try {
     if (!msg.text.trim()) return;
+    // Owner, 12 Dec: a photo / PDF she sends with #bill is ALWAYS an expense receipt: Shamma saves it through the same
+    // pipeline as Sheikha (bank first, category, duplicates, party / project) and answers her in Gulf Arabic.
+    const exp = await import('./sheikhaExpenses.js');
+    let billJob: Promise<void> | null = null;
+    if (!dry && msg.media && ['image', 'document'].includes(msg.media.kind) && exp.isBillTag(msg.media.caption ?? msg.text)) {
+      const { imagesFor: imgs, photoRef: pref } = await import('../integrations/waMedia.js');
+      const ref = await pref(String(msg.messageId).replace(/-retry$/, ''));
+      billJob = exp.runBill('owner', () => exp.processBill({ mediaId: ref ? ref.slice(1) : null, file: imgs(saved)[0] ?? null, caption: msg.media!.caption ?? msg.text, audience: 'owner', senderLast9: OWNER_PHONE.slice(-9) }));
+    }
     // Owner, 8 Dec: her answer to a question Sheikha asked (a reply to it, or «#12: …») goes to that customer.
-    if (!dry) {
+    if (!dry && !billJob) {
       const sq = await import('./sheemQuestions.js');
       const q = await sq.questionFor(msg.text, msg.replyToId ?? null).catch(() => null);
       if (q) {
@@ -190,6 +199,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         'كل طلباتها من التيم (آخر ١٤ يوم + المفتوحة):', await openTasksText(), '',
         'إذا طلبت «ابديت» أو «شو صار» أو «وين وصلتوا» عن طلباتها: لا تعطينها أخبار عامة. عطيها طلباتها هي بالذات، كل طلب بسطر: شو طلبت، والحالة (خلص / شغالين / متوقف وليش)، والنتيجة. الأهم والمتوقف أول. بدون أرقام مهام.',
         await (await import('../integrations/waMedia.js')).recentPhotosText(), '',
+        await exp.expenseDraftsText('owner').catch(() => ''), '',
         'الرواتب (شيم، ٣٠ نوفمبر): إذا قالت راتب شخص لشهر أو شهور، سجليه بنفسج على طول، لا تفتحين طلب للفريق: {"type":"record_salaries","lines":[{"name":"<الاسم بالإنجليزي مثل المسجل>","month":"YYYY-MM","aed":<رقم>}, ...]} سطر لكل شخص ولكل شهر. المسجل من قبل ما يتغير. النتيجة تنضاف لردج، فلا تقولين انسجل قبلها.',
         'أسئلة الفريق لشيم اللي للحين ما ردت عليها (رقم: السؤال). إذا رسالتها ترد على وحد منها، أضيفي {"type":"ask_answered","id":<الرقم>,"answer":"<ردها باختصار>"} وحطي الشغل المطلوب في team:',
         (await (await import('./ownerUpdate.js')).openOwnerAsks()).map((a) => `${a.id}: ${a.question}`).join('\n') || 'ولا سؤال مفتوح.', '',
@@ -311,6 +321,12 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
               reply = `${reply}\n${res.line}`.trim();
               continue;
             }
+            if (['save_expense', 'answer_expense', 'drop_expense'].includes(String(a?.type))) {
+              // Owner, 12 Dec: her answers to a receipt question (category, amount, cash…) finish it.
+              const line = await exp.expenseAction(a, { text: msg.text, senderLast9: OWNER_PHONE.slice(-9), audience: 'owner' });
+              if (line) reply = `${reply}\n\n${line}`.trim();
+              continue;
+            }
             if (a?.type === 'attach_photo') {
               const { attachPhotoAction } = await import('../integrations/waMedia.js');
               const res = await attachPhotoAction(a, String(msg.phone).replace(/\D/g, '').slice(-9));
@@ -328,14 +344,19 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
       }
     }
     if (dry && (!reply || reply.startsWith('{'))) { dry.reply = '(NO ANSWER)'; dry.team = team; return; }
+    // Owner, 12 Dec: the #bill results (every receipt of this burst, once all are read).
+    let billOut: string[] = [];
+    if (!dry) { if (billJob) await billJob; await exp.settleBills('owner'); billOut = exp.takeBillLines('owner'); }
+    if (billOut.length && reply.startsWith('{')) reply = '';
     // Night review 9 Dec (4 Dec 10:16: she wrote «شو تحتاجون واحد واحد», as the good-morning tells her to, and got
     // «ما قدرت أرد»): her open questions come straight from the records when the AI can't answer.
-    if ((!reply || reply.startsWith('{')) && isNeedsAsk(msg.text)) { reply = await needsListText(); team = ''; }
-    if (!reply || reply.startsWith('{')) { const { todaySpend, dailyCaps } = await import('../integrations/anthropic.js'); const capped = (await todaySpend()).usd >= dailyCaps().essential; reply = capped ? 'ما قدرت أرد على رسالتج الحين 🙏 وصلت الحد اليومي، أرد عليج أول شي باجر الصبح.' : 'ما قدرت أرد على رسالتج الحين 🙏 وصلت للفريق، وبرد عليج بأقرب وقت.'; team = team || (isPlainQuestion(msg.text) ? '' : msg.text.slice(0, 480)); }
+    if (!billOut.length && (!reply || reply.startsWith('{')) && isNeedsAsk(msg.text)) { reply = await needsListText(); team = ''; }
+    if (!billOut.length && (!reply || reply.startsWith('{'))) { const { todaySpend, dailyCaps } = await import('../integrations/anthropic.js'); const capped = (await todaySpend()).usd >= dailyCaps().essential; reply = capped ? 'ما قدرت أرد على رسالتج الحين 🙏 وصلت الحد اليومي، أرد عليج أول شي باجر الصبح.' : 'ما قدرت أرد على رسالتج الحين 🙏 وصلت للفريق، وبرد عليج بأقرب وقت.'; team = team || (isPlainQuestion(msg.text) ? '' : msg.text.slice(0, 480)); }
     // Owner task protocol (28 Nov): every request becomes a tracked task with one responsible
     // employee; Shamma tells her who has it, and the result/delay reaches her automatically.
     // Owner, 30 Nov: Shamma's chat answers stay short and plain (the update she asks for is long by design).
-    if (!isUpdateAsk(msg.text)) reply = await plainForOwner(reply);
+    if (!isUpdateAsk(msg.text) && reply) reply = await plainForOwner(reply);
+    if (billOut.length) reply = [reply, ...billOut].filter(Boolean).join('\n\n');
     if (dry) { dry.reply = reply; dry.team = team; return; }
     // Audit 11 Dec (8 Dec 14:03–14:05): her answer for a customer goes to the customer through Sheikha, never into
     // a team task nobody works; if the customer isn't clear she is told so in one line.

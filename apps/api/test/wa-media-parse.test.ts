@@ -16,6 +16,8 @@ describe('inbound media', () => {
   });
   it('vision mime', () => {
     expect(visionMime('image/jpeg')).toBe('image/jpeg');
-    expect(visionMime('application/pdf')).toBeNull();
+    // Owner, 12 Dec: PDF invoices are read too (sent to the model as a document).
+    expect(visionMime('application/pdf')).toBe('application/pdf');
+    expect(visionMime('application/zip')).toBeNull();
   });
 });

@@ -820,6 +820,14 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
     if (!isCompanyPhone(msg.phone) || !msg.text.trim() || !anthropicEnabled()) return;
     // Owner, 9 Dec: Marsha wrote, so the window is open: first the held briefs, with their lines.
     if (!dry && !String(msg.messageId).startsWith('wake-')) await flushHeldBriefs().catch(() => 0);
+    // Owner, 12 Dec: a photo / PDF with #bill is ALWAYS an expense receipt: read and saved here, before anything else.
+    // Its line waits for the burst's one reply (the replies are serialised, so the last message collects them all).
+    const exp = await import('./sheikhaExpenses.js');
+    if (!dry && msg.media && ['image', 'document'].includes(msg.media.kind) && exp.isBillTag(msg.media.caption ?? msg.text)) {
+      const { imagesFor: imgs, photoRef: pref } = await import('../integrations/waMedia.js');
+      const ref = await pref(String(msg.messageId).replace(/-retry$/, ''));
+      await exp.runBill('marsha', () => exp.processBill({ mediaId: ref ? ref.slice(1) : null, file: imgs(saved)[0] ?? null, caption: msg.media!.caption ?? msg.text, audience: 'marsha', senderLast9: '564500777' }));
+    }
     // Owner, 30 Nov: Marsha sent 4 photos and got 5 replies. Owner, 2 Dec: same with a forwarded
     // pin + "Villa 17" (two answers). Any message is answered only if nothing else from her arrives
     // within a few seconds; the LAST message of the burst gets the one reply, and it sees them all.
@@ -867,7 +875,7 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
         reply: { type: 'string' }, team: { type: 'string' }, actions: { type: 'array', items: { type: 'object' } },
       }, required: ['reply'] } },
       system: fullSystem,
-      prompt: `Marsha just wrote${burstText !== msg.text ? ' (several messages in a row, answer them together in ONE reply)' : ''}: ${burstText.slice(0, 3000)}${msg.media ? `\n(She sent a ${msg.media.kind}${images.length ? ', shown above' : ''}${savedRef ? `; it is ${savedRef}` : ''}.)` : ''}${burstRefs ? `\n(The photos shown above, in order: ${burstRefs}.)` : ''}`,
+      prompt: `Marsha just wrote${burstText !== msg.text ? ' (several messages in a row, answer them together in ONE reply)' : ''}: ${burstText.slice(0, 3000)}${msg.media ? `\n(She sent a ${msg.media.kind}${images.length ? ', shown above' : ''}${savedRef ? `; it is ${savedRef}` : ''}.)` : ''}${burstRefs ? `\n(The photos shown above, in order: ${burstRefs}.)` : ''}${exp.peekBillLines('marsha').length ? `\n(#bill receipts in these messages were already handled by the system; their result lines are added to your reply for you, so don't save them again or repeat them: ${exp.peekBillLines('marsha').join(' | ')})` : ''}`,
       images,
       maxTokens: 8000, // Opus thinks before answering (owner, 7 Dec: top model); 7 Dec: 3000 cut off a long answer (e.g. 14 supplier actions); a cut-off is retried with more room
       maxSteps: 8, // big asks (review all chats) need more look-ups
@@ -884,6 +892,14 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
       runTool: async (name, input) => name === 'staff_pay' ? staffPayLookup(String(input?.month ?? ''), String(input?.name ?? '')) : runReadOnlySql(String(input?.sql ?? '')),
     }) ?? await generateText({ priority: 'essential', model: config.anthropic.sheikhaModel, system: system.replace('<<SCHEMA>>', '').replace('\n<<DYNAMIC>>\n', '\n'), prompt: `Marsha just wrote${burstText !== msg.text ? ' (several messages in a row, answer them together in ONE reply)' : ''}: ${burstText.slice(0, 3000)}`, maxTokens: 6000 }); // the top model always thinks first, so it needs room
     if (!out && dry) { dry.reply = '(NO ANSWER: AI returned nothing)'; return; }
+    if (!out && !dry) {
+      // Owner, 12 Dec: #bill results still go out when the AI is down.
+      const bl = exp.takeBillLines('marsha');
+      if (bl.length) {
+        const r0 = await sendWhatsAppText({ to: COMPANY, body: bl.join('\n\n').slice(0, 1500), fromStaff: true, allowCompanyPhone: true }).catch(() => ({ ok: false } as any));
+        if (r0.ok) await recordOutboundMessage({ phone: COMPANY, body: bl.join('\n\n'), messageId: r0.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+      }
+    }
     if (!out) {
       // Owner, 29 Nov: never go silent. Tell Marsha (at most every 30 min) and flag it for the meeting.
       const once = await pool.query(`INSERT INTO app_kv (k) VALUES ($1) ON CONFLICT DO NOTHING RETURNING k`, [`sheikha_offline_${Math.floor(Date.now() / 1800000)}`]).catch(() => ({ rowCount: 0 }));
@@ -1178,7 +1194,7 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
             if (line) reply = `${reply}\n\n${line}`.trim();
           } else if (['save_expense', 'answer_expense', 'drop_expense'].includes(String(act?.type))) {
             // Owner, 11 Dec: expense receipts Marsha / the team send are read and saved (or the missing bit asked).
-            const line = await (await import('./sheikhaExpenses.js')).expenseAction(act, { text: msg.text, senderLast9: '564500777' });
+            const line = await exp.expenseAction(act, { text: msg.text, senderLast9: '564500777', audience: 'marsha' });
             if (line) reply = `${reply}\n\n${line}`.trim();
           } else if (act?.type === 'ask_sultan') {
             // Owner, 29 Nov: Sheikha reads 0777 herself; an old-style ask is only logged for the team.
@@ -1278,6 +1294,8 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
       // Audit 11 Dec: no «say go» to Marsha (owner, 10 Dec); the correction alone.
       reply = `${reply}\n\n⚠️ Correction: nothing has been sent to any customer yet.`;
     }
+    // Owner, 12 Dec: the #bill results of this burst, from the real saves.
+    if (!dry) { const bl = exp.takeBillLines('marsha'); if (bl.length) reply = [reply, ...bl].filter(Boolean).join('\n\n'); }
     if (!reply) return;
     // Owner, 9 Dec («الكلام اللي طرشته شيخة لمارشا وايد… Sent كذا كذا، كلها أشياء مو مهمة»): a system wake-up (a
     // customer answered, a task from the team) tells Marsha nothing unless something went wrong or needs her.

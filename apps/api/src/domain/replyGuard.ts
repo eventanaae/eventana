@@ -30,10 +30,19 @@ async function tick(): Promise<void> {
       if (!once.rowCount) continue;
       console.log(`[reply-guard] re-answering unanswered ${m.who} message`);
       const msg = { phone: m.phone, name: null, messageId: `${m.wa_message_id}-retry`, text: m.body, timestamp: new Date() } as any;
+      // Review 12 Dec: a retried photo / PDF (an invoice with #bill) is shown again, never answered blind.
+      let saved: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null = null;
+      const md = (await pool.query<{ media_id: string; kind: string; mime: string | null; caption: string | null; url: string | null }>(
+        `SELECT media_id, kind, mime, caption, url FROM wa_media WHERE wa_message_id = $1 LIMIT 1`, [m.wa_message_id]).catch(() => ({ rows: [] as any[] }))).rows[0];
+      if (md) {
+        msg.media = { id: md.media_id, kind: md.kind, mime: md.mime, caption: md.caption };
+        const { fetchHosted } = await import('../integrations/waMedia.js');
+        saved = { url: md.url, fetched: md.url ? await fetchHosted(md.url).catch(() => null) : null };
+      }
       // Review 3 Dec: one failing retry must not skip the other person's retry in the same tick.
       try {
-        if (m.who === 'owner') { const { ownerInbound } = await import('./owner.js'); await ownerInbound(msg); }
-        else { const { sheikhaReply } = await import('./sheikha.js'); await sheikhaReply(msg); }
+        if (m.who === 'owner') { const { ownerInbound } = await import('./owner.js'); await ownerInbound(msg, saved); }
+        else { const { sheikhaReply } = await import('./sheikha.js'); await sheikhaReply(msg, saved); }
       } catch (e) { console.error(`[reply-guard] ${m.who} retry failed:`, (e as Error).message); }
     }
   } catch (e) { console.error('[reply-guard] failed:', (e as Error).message); }
