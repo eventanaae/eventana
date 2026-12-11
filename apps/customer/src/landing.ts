@@ -47,6 +47,9 @@ export interface LandingCopy {
   intro: string;
   /** Questions customers actually ask, answered with real prices. */
   faq: LandingFaq[];
+  /** Topic sections (an H2 and a paragraph) written for the search the page
+   *  answers. Optional; most pages have none. */
+  sections?: Array<{ h: string; p: string }>;
 }
 
 export interface LandingRoute {
@@ -57,6 +60,8 @@ export interface LandingRoute {
   /** The emirate this page is about, when it is a place page rather than a
    *  service page. Absent on service pages. */
   areaName?: string;
+  /** Slugs of closely related pages, linked from this one. */
+  related?: string[];
   en: LandingCopy;
   ar: LandingCopy;
 }
@@ -74,6 +79,7 @@ export const LANDING_ROUTES: LandingRoute[] = (seo.pages as unknown as LandingRo
   slug: p.slug,
   celebrationType: p.celebrationType,
   areaName: p.areaName,
+  related: p.related,
   en: p.en,
   ar: p.ar,
 }));
