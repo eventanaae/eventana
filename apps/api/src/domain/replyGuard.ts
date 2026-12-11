@@ -9,6 +9,18 @@ import { pool } from '../db/pool.js';
 let timer: NodeJS.Timeout | null = null;
 let busy = false;
 
+/**
+ * Review 3: messages being answered right now (a #bill PDF read takes up to 90 s). The guard never answers one of
+ * these a second time (it used to: two replies, every action twice, the bill line split between them).
+ */
+const answering = new Map<string, number>();
+export function markAnswering(messageId: string): () => void {
+  const k = String(messageId).replace(/-retry$/, '');
+  answering.set(k, (answering.get(k) ?? 0) + 1);
+  return () => { const n = (answering.get(k) ?? 1) - 1; if (n > 0) answering.set(k, n); else answering.delete(k); };
+}
+export const isAnswering = (messageId: string): boolean => answering.has(String(messageId).replace(/-retry$/, ''));
+
 async function tick(): Promise<void> {
   if (busy) return; busy = true;
   try {
@@ -22,6 +34,7 @@ async function tick(): Promise<void> {
         WHERE l.created_at BETWEEN now() - interval '90 minutes' AND now() - interval '45 seconds'
           AND NOT EXISTS (SELECT 1 FROM whatsapp_messages o WHERE right(o.phone,9) = l.p9 AND o.direction = 'out' AND o.sent_by = 'agent' AND o.created_at > l.created_at)`);
     for (const m of r.rows) {
+      if (isAnswering(m.wa_message_id)) continue;
       // Owner, 29 Nov: one try was not enough (the AI credit was out at that minute, so Marsha
       // never got an answer). Keep trying every 5 minutes, up to 8 times, until a reply goes out.
       const tries = await pool.query<{ n: number }>(`SELECT count(*)::int n FROM app_kv WHERE k LIKE $1`, [`reply_retry_${m.wa_message_id}_%`]);

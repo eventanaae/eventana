@@ -114,6 +114,10 @@ export async function fetchHosted(url: string): Promise<Fetched | null> {
   // A raw / octet-stream answer: the bytes say whether it is a PDF.
   const { isPdfBytes } = await import('./cloudinary.js');
   if (!visionMime(f.mime) && (isPdfBytes(f.bytes) || /\.pdf(\?|$)/i.test(url))) return { ...f, mime: 'application/pdf' };
+  // Review 3: a photo through the signed download comes as octet-stream too: its first bytes say what it is.
+  const b = f.bytes;
+  if (!visionMime(f.mime) && b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { ...f, mime: 'image/jpeg' };
+  if (!visionMime(f.mime) && b.length > 3 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return { ...f, mime: 'image/png' };
   return f;
 }
 
@@ -132,9 +136,13 @@ export async function attachToReceipt(receiptNumber: string, url: string): Promi
 }
 
 /** The photo just received, ready to show the AI (Sheikha and Shamma share this). */
-/** What the model can take: photos up to 4.5 MB, PDFs up to the 15 MB we download (review 12 Dec). */
+/**
+ * What the model can take: PDFs up to the 15 MB we download (review 12 Dec). Review 3: a photo goes as base64 and
+ * the model refuses images over 5 MB of base64, i.e. about 3.7 MB of file (4.5 MB was refused every time).
+ */
+export const MAX_PHOTO_BYTES = 3_700_000;
 export function fitsModel(mime: string, size: number): boolean {
-  return size < (mime === 'application/pdf' ? MAX : 4_500_000);
+  return size < (mime === 'application/pdf' ? MAX : MAX_PHOTO_BYTES);
 }
 export function imagesFor(saved: { fetched: Fetched | null } | null | undefined): Array<{ mime: string; data: string }> {
   const f = saved?.fetched;

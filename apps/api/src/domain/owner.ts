@@ -6,14 +6,14 @@
 import { config } from '../config.js';
 import { pool } from '../db/pool.js';
 import { generateText, anthropicEnabled } from '../integrations/anthropic.js';
-import { sendWhatsAppText, type InboundMessage } from '../integrations/whatsapp.js';
+import { sendWhatsAppText, wholePhone, type InboundMessage } from '../integrations/whatsapp.js';
 import { recordOutboundMessage } from './whatsappLeads.js';
 import { OPS_GUIDE } from './prompts/opsGuide.js';
 import { themesNamedIn } from './sheikhaCustomer.js';
+import { markAnswering } from './replyGuard.js';
 
 export const OWNER_PHONE = '971566069616';
-const tail = (p: string) => String(p ?? '').replace(/\D/g, '').slice(-9);
-export const isOwnerPhone = (p: string) => tail(p) === OWNER_PHONE.slice(-9);
+export const isOwnerPhone = (p: string) => wholePhone(p) === OWNER_PHONE;
 
 async function chat(): Promise<string> {
   const r = await pool.query<{ direction: string; body: string }>(
@@ -144,7 +144,27 @@ export const SHAMMA_BASE = [
 
 export type DryResult = { reply: string; team: string; actions: unknown[] };
 /** dry: test mode (owner, 29 Nov) — think and answer, but send nothing, do nothing, save nothing. */
+/**
+ * Photos she sent in the last 20 minutes (for «send the photo to the customer»). Review 3: a receipt she sent (#bill,
+ * a receipt draft or an expense's file) never goes to a customer.
+ */
+export async function latestPhotos(phone: string): Promise<string[]> {
+  const r = await pool.query<{ url: string }>(`SELECT url FROM wa_media WHERE right(phone,9) = right($1,9) AND kind = 'image' AND url IS NOT NULL
+      AND created_at > now() - interval '20 minutes'${NOT_RECEIPT} ORDER BY id`, [phone]).catch(() => null);
+  if (r) return r.rows.map((x) => x.url);
+  // (no receipt table yet: only the #bill caption check)
+  const r2 = await pool.query<{ url: string }>(`SELECT url FROM wa_media WHERE right(phone,9) = right($1,9) AND kind = 'image' AND url IS NOT NULL
+      AND created_at > now() - interval '20 minutes' AND COALESCE(caption,'') !~* '#\\s*(bill|invoice|بل|فاتورة|فاتوره)' ORDER BY id`, [phone]).catch(() => ({ rows: [] as { url: string }[] }));
+  return r2.rows.map((x) => x.url);
+}
+const NOT_RECEIPT = ` AND NOT EXISTS (SELECT 1 FROM sheikha_expense_drafts d WHERE d.data->>'photoUrl' = wa_media.url) AND NOT EXISTS (SELECT 1 FROM expenses x WHERE x.receipt_url = wa_media.url) AND COALESCE(caption,'') !~* '#\\s*(bill|invoice|بل|فاتورة|فاتوره)'`;
+
 export async function ownerInbound(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: DryResult): Promise<void> {
+  // Review 3: while this message is being answered the reply guard leaves it alone (no second answer).
+  const done = dry ? null : markAnswering(msg.messageId);
+  try { await ownerInboundNow(msg, saved, dry); } finally { done?.(); }
+}
+async function ownerInboundNow(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: DryResult): Promise<void> {
   try {
     if (!msg.text.trim()) return;
     // Owner, 12 Dec: a photo / PDF she sends with #bill is ALWAYS an expense receipt: Shamma saves it through the same
@@ -155,13 +175,20 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
       const { imagesFor: imgs, photoRef: pref } = await import('../integrations/waMedia.js');
       const ref = await pref(String(msg.messageId).replace(/-retry$/, ''));
       billJob = exp.runBill('owner', () => exp.processBill({ mediaId: ref ? ref.slice(1) : null, file: imgs(saved)[0] ?? null, caption: msg.media!.caption ?? msg.text, audience: 'owner', senderLast9: OWNER_PHONE.slice(-9) }));
+    } else if (!dry && !msg.media && msg.replyToId && exp.isBillTag(msg.text)) {
+      // Review 3: «#bill» as a reply to a file she sent earlier: that file (the one replied to) is read.
+      const m = (await pool.query<{ id: string }>(`SELECT id::text FROM wa_media WHERE wa_message_id = $1 AND kind IN ('image','document') LIMIT 1`, [msg.replyToId]).catch(() => ({ rows: [] as { id: string }[] }))).rows[0];
+      billJob = exp.runBill('owner', async () => m ? exp.processBill({ mediaId: m.id, file: null, caption: msg.text, audience: 'owner', senderLast9: OWNER_PHONE.slice(-9) })
+        : '⚠️ ما لقيت الملف اللي رديتي عليه. طرشيه مرة ثانية مع #bill.');
     }
     // Owner, 8 Dec: her answer to a question Sheikha asked (a reply to it, or «#12: …») goes to that customer.
     if (!dry && !billJob) {
       const sq = await import('./sheemQuestions.js');
       const q = await sq.questionFor(msg.text, msg.replyToId ?? null).catch(() => null);
       if (q) {
-        const line = await sq.handleOwnerAnswer(q);
+        // Review 3: a #bill result of the message just before (still being read) goes out with this answer, not lost.
+        await exp.settleBills('owner');
+        const line = [await sq.handleOwnerAnswer(q), ...exp.takeBillLines('owner')].filter(Boolean).join('\n\n');
         const { sendWhatsAppText } = await import('../integrations/whatsapp.js');
         const s = await sendWhatsAppText({ to: OWNER_PHONE, body: line, fromStaff: true });
         if (s.ok) await (await import('./whatsappLeads.js')).recordOutboundMessage({ phone: OWNER_PHONE, body: line, messageId: s.messageId ?? null, sentBy: 'agent' }).catch(() => {});
@@ -220,7 +247,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
       const fullSystem = system.replace('<<SCHEMA>>', () => schemaText);
       const { imagesFor, photoRef } = await import('../integrations/waMedia.js');
       const shImages = imagesFor(saved);
-      const shRef = msg.media ? await photoRef(msg.messageId) : '';
+      const shRef = msg.media ? await photoRef(String(msg.messageId).replace(/-retry$/, '')) : '';
       const out = await generateWithTools({
         priority: 'essential',
         // Test 29 Nov: 4 of 20 questions came back with no answer (plain text / cut JSON).
@@ -311,7 +338,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
               // Owner, 8 Dec: her answers reach the customer through Sheikha (photos too), and Sheikha keeps them.
               let urls: string[] = [];
               if (a.photos === 'latest' || a.photos === true) {
-                const ph = await pool.query<{ url: string }>(`SELECT url FROM wa_media WHERE right(phone,9) = right($1,9) AND kind = 'image' AND url IS NOT NULL AND created_at > now() - interval '20 minutes' ORDER BY id`, [msg.phone]).catch(() => ({ rows: [] as { url: string }[] }));
+                const ph = { rows: (await latestPhotos(msg.phone)).map((url) => ({ url })) };
                 urls = ph.rows.map((x) => x.url);
               } else if (Array.isArray(a.photos)) {
                 const ids = a.photos.map((x: unknown) => String(x).replace(/\D/g, '')).filter(Boolean);
@@ -366,7 +393,7 @@ export async function ownerInbound(msg: InboundMessage, saved?: { url: string | 
         const sq = await import('./sheemQuestions.js');
         const phone = await sq.customerForReply(`${team}\n${msg.text}`).catch(() => null);
         if (phone) {
-          const ph = await pool.query<{ url: string }>(`SELECT url FROM wa_media WHERE right(phone,9) = right($1,9) AND kind = 'image' AND url IS NOT NULL AND created_at > now() - interval '20 minutes' ORDER BY id`, [msg.phone]).catch(() => ({ rows: [] as { url: string }[] }));
+          const ph = { rows: (await latestPhotos(msg.phone)).map((url) => ({ url })) };
           const res = await sq.answerCustomer(phone, msg.text, ph.rows.map((x) => x.url)).catch(() => ({ ok: false, line: '⚠️ ما قدرت أرد على الزبونة' }));
           reply = `${reply.replace(/وصل،?\s*الفريق بيسويه\.?/g, '').trim()}\n${res.line}`.trim();
           team = '';

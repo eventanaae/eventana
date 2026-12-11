@@ -11,9 +11,10 @@
 import { config } from '../config.js';
 import { pool } from '../db/pool.js';
 import { generateText, anthropicEnabled } from '../integrations/anthropic.js';
-import { sendWhatsAppText, type InboundMessage } from '../integrations/whatsapp.js';
+import { sendWhatsAppText, wholePhone, type InboundMessage } from '../integrations/whatsapp.js';
 import { recordOutboundMessage } from './whatsappLeads.js';
 import { OPS_GUIDE } from './prompts/opsGuide.js';
+import { markAnswering } from './replyGuard.js';
 
 /** +971 50 902 2144 — WhatsApp turns this into a tappable "Chat with" number (owner, 2 Dec). */
 export function tapNumber(raw: string): string {
@@ -26,7 +27,7 @@ export function tapNumber(raw: string): string {
 export const COMPANY = '971564500777';
 
 export function isCompanyPhone(phone: string): boolean {
-  return String(phone ?? '').replace(/\D/g, '').endsWith('564500777');
+  return wholePhone(phone) === COMPANY;
 }
 
 /** Marsha's open Ops tasks (prep + manual), oldest due first. */
@@ -802,7 +803,9 @@ export type SheikhaDry = { reply: string; team: string; actions: unknown[]; hist
 let sheikhaChain: Promise<void> = Promise.resolve();
 export function sheikhaReply(msg: InboundMessage, saved?: { url: string | null; fetched: { bytes: Uint8Array; mime: string } | null } | null, dry?: SheikhaDry): Promise<void> {
   if (dry) return sheikhaReplyNow(msg, saved, dry);
-  const run = sheikhaChain.then(() => sheikhaReplyNow(msg, saved));
+  // Review 3: marked from the moment it is queued, so the reply guard never starts a second answer meanwhile.
+  const done = markAnswering(msg.messageId);
+  const run = sheikhaChain.then(() => sheikhaReplyNow(msg, saved)).finally(done);
   sheikhaChain = run.catch(() => {});
   return run;
 }
@@ -827,6 +830,11 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
       const { imagesFor: imgs, photoRef: pref } = await import('../integrations/waMedia.js');
       const ref = await pref(String(msg.messageId).replace(/-retry$/, ''));
       await exp.runBill('marsha', () => exp.processBill({ mediaId: ref ? ref.slice(1) : null, file: imgs(saved)[0] ?? null, caption: msg.media!.caption ?? msg.text, audience: 'marsha', senderLast9: '564500777' }));
+    } else if (!dry && !msg.media && msg.replyToId && exp.isBillTag(msg.text)) {
+      // Review 3: «#bill» as a reply to an earlier file: the file replied to is read (the AI no longer has to guess it).
+      const m = (await pool.query<{ id: string }>(`SELECT id::text FROM wa_media WHERE wa_message_id = $1 AND kind IN ('image','document') LIMIT 1`, [msg.replyToId]).catch(() => ({ rows: [] as { id: string }[] }))).rows[0];
+      await exp.runBill('marsha', async () => m ? exp.processBill({ mediaId: m.id, file: null, caption: msg.text, audience: 'marsha', senderLast9: '564500777' })
+        : "⚠️ I couldn't find the file you replied to. Please send it again with #bill.");
     }
     // Owner, 30 Nov: Marsha sent 4 photos and got 5 replies. Owner, 2 Dec: same with a forwarded
     // pin + "Villa 17" (two answers). Any message is answered only if nothing else from her arrives
@@ -860,7 +868,7 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
     const { generateWithTools } = await import('../integrations/anthropic.js');
     const { imagesFor, photoRef, attachPhotoAction } = await import('../integrations/waMedia.js');
     const images = imagesFor(saved);
-    const savedRef = msg.media ? await photoRef(msg.messageId) : '';
+    const savedRef = msg.media ? await photoRef(String(msg.messageId).replace(/-retry$/, '')) : '';
     // Owner, 11 Dec (expense receipts): several photos sent in a row are all shown, not only the last one.
     let burstRefs = '';
     if (isLive && burstText !== msg.text) {
@@ -1194,7 +1202,8 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
             if (line) reply = `${reply}\n\n${line}`.trim();
           } else if (['save_expense', 'answer_expense', 'drop_expense'].includes(String(act?.type))) {
             // Owner, 11 Dec: expense receipts Marsha / the team send are read and saved (or the missing bit asked).
-            const line = await exp.expenseAction(act, { text: msg.text, senderLast9: '564500777', audience: 'marsha' });
+            // Review 3: #bill written once for a burst of photos (WhatsApp puts the caption on the first) counts for all.
+            const line = await exp.expenseAction(act, { text: burstText, senderLast9: '564500777', audience: 'marsha' });
             if (line) reply = `${reply}\n\n${line}`.trim();
           } else if (act?.type === 'ask_sultan') {
             // Owner, 29 Nov: Sheikha reads 0777 herself; an old-style ask is only logged for the team.
@@ -1295,16 +1304,21 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
       reply = `${reply}\n\n⚠️ Correction: nothing has been sent to any customer yet.`;
     }
     // Owner, 12 Dec: the #bill results of this burst, from the real saves.
-    if (!dry) { const bl = exp.takeBillLines('marsha'); if (bl.length) reply = [reply, ...bl].filter(Boolean).join('\n\n'); }
-    if (!reply) return;
+    // Review 3: they are added AFTER the shortener and the 12-hour pass (they were rewritten or cut off in a burst).
+    const billOut = dry ? [] : exp.takeBillLines('marsha');
+    if (!reply && !billOut.length) return;
     // Owner, 9 Dec («الكلام اللي طرشته شيخة لمارشا وايد… Sent كذا كذا، كلها أشياء مو مهمة»): a system wake-up (a
     // customer answered, a task from the team) tells Marsha nothing unless something went wrong or needs her.
     if (String(msg.messageId).startsWith('wake-') && !/⚠️|❌|🚫|complain|cancel|refund|angry|upset|problem|need you|please (reply|answer|call|check)/i.test(reply)) return;
-    reply = await shortenForMarsha(reply);
+    if (reply) reply = await shortenForMarsha(reply);
     reply = (await import('./staffDays.js')).to12h(reply); // owner, 7 Dec: 12-hour times
+    if (billOut.length) reply = [reply, ...billOut].filter(Boolean).join('\n\n');
     if (dry) { dry.reply = reply; dry.team = team; return; }
-    const r = await sendWhatsAppText({ to: COMPANY, body: reply.slice(0, 1500), fromStaff: true, allowCompanyPhone: true });
-    if (r.ok) await recordOutboundMessage({ phone: COMPANY, body: reply, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+    // Review 3: a long reply goes as several messages (the cut at 1500 lost the last receipts' questions).
+    for (const part of splitMessage(reply, 1500)) {
+      const r = await sendWhatsAppText({ to: COMPANY, body: part, fromStaff: true, allowCompanyPhone: true });
+      if (r.ok) await recordOutboundMessage({ phone: COMPANY, body: part, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+    }
     if (team) {
       await pool.query(`INSERT INTO ai_team_requests (source, text, marsha_said) VALUES ('marsha', $1, $2)`,
         [team.slice(0, 500), msg.text.slice(0, 1000)]).catch(() => {});
@@ -1429,6 +1443,21 @@ export async function sweepTwoDayCheck(): Promise<void> {
  */
 /** Internal names / technical steps the owner never wants Marsha or Sheem to read (same list as the scorecard). */
 export const TECH_TALK = /(sultan|سلطان|logged it|\bAPI\b|whatsapp web|laptop|لابتوب|360dialog|\breq(uest)? ?#?[0-9]|مهمة رقم|the system|النظام)/i;
+
+/** Cut a long WhatsApp text into parts of at most `max` characters, at paragraph / line breaks where possible. */
+export function splitMessage(text: string, max = 1500): string[] {
+  const out: string[] = [];
+  let rest = text.trim();
+  while (rest.length > max) {
+    let cut = rest.lastIndexOf('\n\n', max);
+    if (cut < max / 3) cut = rest.lastIndexOf('\n', max);
+    if (cut < max / 3) cut = max;
+    out.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) out.push(rest);
+  return out;
+}
 
 export async function shortenForMarsha(text: string): Promise<string> {
   const lines = text.split('\n').filter((l) => l.trim());

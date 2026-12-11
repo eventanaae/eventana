@@ -58,6 +58,9 @@ import { saveInboundMedia } from '../src/integrations/waMedia.js';
 import { sheikhaReply } from '../src/domain/sheikha.js';
 import { ownerInbound } from '../src/domain/owner.js';
 import { privateDownloadUrl } from '../src/integrations/cloudinary.js';
+import { isCompanyPhone, splitMessage } from '../src/domain/sheikha.js';
+import { isOwnerPhone, latestPhotos } from '../src/domain/owner.js';
+import { markAnswering, isAnswering } from '../src/domain/replyGuard.js';
 
 const k = () => randomBytes(3).toString('hex').replace(/\d/g, (d) => 'abcdefghij'[Number(d)]!);
 const day = (n = 0) => new Date(Date.now() + 4 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
@@ -163,5 +166,100 @@ describe('receipts end to end (review 2)', () => {
     const toOwner = sent.filter((x) => String(x.to).endsWith('566069616')).map((x) => x.body).join('\n');
     expect(toOwner).toContain(`🆕 مورد يديد «Owner${s} Shop»`);
     expect(toOwner).not.toMatch(/New supplier|Is that right/);
+  }, 60000);
+
+  // ── Review 3 ───────────────────────────────────────────────────────────────────────────────────────────────
+  it('review 3 (21, 43): «#bill» as a reply to an earlier file reads THAT file in code (Marsha and the owner)', async () => {
+    const s = k();
+    readerOut = { kind: 'purchase', supplier: `Replied${s}`, invoiceNumber: `RP-${s}`, date: day(-1), totalAED: 66, vatAED: 0, items: [], categorySuggestion: 'Supplies/Purchase' };
+    current = { bytes: JPG, mime: 'image/jpeg' };
+    chatAnswer = JSON.stringify({ reply: 'Ok', actions: [] });
+    const m1 = await deliver('971564500777', 'image', null);
+    readerBodies.length = 0; sent.length = 0;
+    const id = `wamid.txt${randomBytes(6).toString('hex')}`;
+    await pool.query(`INSERT INTO whatsapp_messages (phone, direction, body, wa_message_id) VALUES ('971564500777','in','#bill',$1)`, [id]);
+    // The chat AI names no file at all: the code finds it from the reply.
+    await sheikhaReply({ phone: '971564500777', name: null, messageId: id, text: '#bill', timestamp: new Date(), media: null, replyToId: m1.messageId } as any, null);
+    expect(readerBodies).toHaveLength(1);
+    expect(sent.map((x) => x.body).join('\n')).toContain(`New supplier «Replied${s}»`);
+    // The owner, same way, in Gulf Arabic.
+    readerOut = { ...readerOut, supplier: `OwnRep${s}`, invoiceNumber: `OR-${s}` };
+    chatAnswer = JSON.stringify({ reply: '', team: '', actions: [] });
+    const o1 = await deliver('971566069616', 'image', null, 'owner');
+    readerBodies.length = 0; sent.length = 0;
+    const oid = `wamid.txt${randomBytes(6).toString('hex')}`;
+    await pool.query(`INSERT INTO whatsapp_messages (phone, direction, body, wa_message_id) VALUES ('971566069616','in','#bill',$1)`, [oid]);
+    await ownerInbound({ phone: '971566069616', name: null, messageId: oid, text: '#bill', timestamp: new Date(), media: null, replyToId: o1.messageId } as any, null);
+    expect(readerBodies).toHaveLength(1);
+    expect(sent.filter((x) => String(x.to).endsWith('566069616')).map((x) => x.body).join('\n')).toContain(`مورد يديد «OwnRep${s}»`);
+    chatAnswer = JSON.stringify({ reply: 'Got it.', actions: [] });
+  }, 90000);
+
+  it('review 3 (15): the owner\'s receipt photos never go to a customer as «latest»', async () => {
+    const s = k();
+    const mk = async (caption: string | null) => {
+      const id = `wamid.HBgM${randomBytes(8).toString('hex')}`;
+      await pool.query(`INSERT INTO wa_media (wa_message_id, phone, line, kind, media_id, mime, caption, url) VALUES ($1,'971566069616','meta','image','m','image/jpeg',$2,$3)`,
+        [id, caption, `https://res.cloudinary.com/testcloud/image/upload/${s}-${id}.jpg`]);
+      return `https://res.cloudinary.com/testcloud/image/upload/${s}-${id}.jpg`;
+    };
+    const receipt = await mk('#bill');
+    const design = await mk('the cake design');
+    const urls = await latestPhotos('971566069616');
+    expect(urls).toContain(design);
+    expect(urls).not.toContain(receipt);
+  });
+
+  it('review 3 (9, 30, 32, 63): whole numbers; long replies split, not cut; the guard leaves a message being answered alone', () => {
+    expect(isCompanyPhone('971564500777')).toBe(true);
+    expect(isCompanyPhone('447564500777')).toBe(false);
+    expect(isOwnerPhone('+971 56 606 9616')).toBe(true);
+    expect(isOwnerPhone('447566069616')).toBe(false);
+    const long = Array.from({ length: 30 }, (_, i) => `🧾 Receipt ${i} — AED ${i}0 — a question about it that is fairly long`).join('\n\n');
+    const parts = splitMessage(long, 1500);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.every((p) => p.length <= 1500)).toBe(true);
+    expect(parts.join('\n\n')).toBe(long);
+    const done = markAnswering('wamid.slow');
+    expect(isAnswering('wamid.slow-retry')).toBe(true);
+    done();
+    expect(isAnswering('wamid.slow')).toBe(false);
+  });
+
+  it('review 3 (14): #bill written on the first photo of a burst counts for the AI\'s save of the next one', async () => {
+    const s = k();
+    current = { bytes: JPG, mime: 'image/jpeg' };
+    readerOut = { kind: 'purchase', supplier: `Burst${s}`, invoiceNumber: `BU-${s}`, date: day(-1), totalAED: 44, vatAED: 0, items: [], categorySuggestion: 'Supplies/Purchase' };
+    const [m1] = parseInbound(payload('971564500777', 'image', '#bill'));
+    const [m2] = parseInbound(payload('971564500777', 'image', null));
+    for (const m of [m1!, m2!]) await pool.query(`INSERT INTO whatsapp_messages (phone, direction, body, wa_message_id, created_at) VALUES ($1,'in',$2,$3, now())`, [m.phone, m.text, m.messageId]);
+    await saveInboundMedia(m1!, 'meta');
+    const saved2 = await saveInboundMedia(m2!, 'meta');
+    const ref2 = (await pool.query(`SELECT id::text FROM wa_media WHERE wa_message_id = $1`, [m2!.messageId])).rows[0].id;
+    chatAnswer = JSON.stringify({ reply: 'Both receipts noted.', actions: [{ type: 'save_expense', photo: `P${ref2}` }] });
+    readerBodies.length = 0; sent.length = 0;
+    await sheikhaReply(m2!, saved2);
+    expect(readerBodies).toHaveLength(1);
+    expect(sent.map((x) => x.body).join('\n')).toContain(`Burst${s}`);
+    chatAnswer = JSON.stringify({ reply: 'Got it.', actions: [] });
+  }, 90000);
+
+  it('review 3 (54, 66): the owner\'s #bill result goes out with her answer to a Sheikha question, never stranded', async () => {
+    const { noteBillLine, peekBillLines, takeBillLines } = await import('../src/domain/sheikhaExpenses.js');
+    takeBillLines('owner');
+    const sq = await import('../src/domain/sheemQuestions.js');
+    const q = await pool.query<{ id: string }>(`INSERT INTO ai_sheem_questions (phone, question, customer_text, wa_message_id) VALUES ('971500000001','test r3 question?','hi',$1) RETURNING id::text`,
+      [`wamid.q${randomBytes(5).toString('hex')}`]).catch(() => null);
+    expect(q).not.toBeNull();
+    if (!q) return;
+    noteBillLine('owner', '✅ خزنت فاتورة رقم R3-1');
+    sent.length = 0;
+    const id = `wamid.txt${randomBytes(6).toString('hex')}`;
+    const wa = (await pool.query(`SELECT wa_message_id FROM ai_sheem_questions WHERE id = $1`, [q.rows[0]!.id])).rows[0].wa_message_id;
+    await pool.query(`INSERT INTO whatsapp_messages (phone, direction, body, wa_message_id) VALUES ('971566069616','in','قولي لها إيه',$1)`, [id]);
+    await ownerInbound({ phone: '971566069616', name: null, messageId: id, text: 'قولي لها إيه', timestamp: new Date(), media: null, replyToId: wa } as any, null);
+    void sq;
+    expect(peekBillLines('owner')).toEqual([]);
+    expect(sent.filter((x) => String(x.to).endsWith('566069616')).map((x) => x.body).join('\n')).toContain('R3-1');
   }, 60000);
 });
