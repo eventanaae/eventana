@@ -861,7 +861,7 @@ export async function listBankTransactions(status?: string): Promise<BankTxRow[]
  */
 export async function approveBankTransaction(
   id: string,
-  opts: { allowDuplicate?: boolean; category?: string; vendor?: string | null; receiptUrl?: string | null; spentOn?: string | null; description?: string | null; paymentMethod?: string | null; amountFils?: number | null; note?: string | null; lineItems?: Array<{ name: string; qty: number; unitFils?: number | null }>; charges?: { vatFils: number; deliveryFils: number; discountFils: number; otherFils: number } },
+  opts: { allowDuplicate?: boolean; addSupplier?: boolean; category?: string; vendor?: string | null; receiptUrl?: string | null; spentOn?: string | null; description?: string | null; paymentMethod?: string | null; amountFils?: number | null; note?: string | null; lineItems?: Array<{ name: string; qty: number; unitFils?: number | null }>; charges?: { vatFils: number; deliveryFils: number; discountFils: number; otherFils: number } },
   actor: string,
 ): Promise<{ ok: boolean; reason?: string; expenseId?: string }> {
   // EX3: claim + post atomically. Without a lock, two concurrent approvals both
@@ -951,7 +951,8 @@ export async function approveBankTransaction(
     );
     // Remember the supplier for the best-effort directory upsert AFTER commit (a
     // failure there must not roll back a posted expense, nor poison this tx).
-    supplierToAdd = vendor;
+    // Review 3: a person paid by transfer is not a supplier (Sheikha's transfer receipts say so).
+    supplierToAdd = opts.addSupplier === false ? null : vendor;
     return { ok: true, expenseId };
   });
 
