@@ -197,6 +197,8 @@ export const SERVICES: ServiceDefinition[] = [
 
   // --- Entertainment ----------------------------------------------
   svc({ id: 'clown', name: 'Acrobat Clown', categoryId: 'entertainment', price: 1500, shortDescription: '2 hrs · pro performer', detail: 'Two hours of acrobatics, wheel tricks and stilt walking for the whole party.', gradient: G('#F06CA8', '#F7C948') }),
+  // Owner, 10 Dec: magic show AED 2,000 (an extra on any party).
+  svc({ id: 'magic', name: 'Magic Show', categoryId: 'entertainment', price: 2000, shortDescription: 'A magician for the kids', detail: 'A magic show by a professional magician, as an extra on any party.', gradient: G('#D9B8E8', '#5BCFC5') }),
   svc({ id: 'twisting', name: 'Balloons Twisting', categoryId: 'entertainment', price: 950, shortDescription: '4 hrs · 40 kids', detail: 'Four hours of balloon animals, flowers and hats for up to 40 kids.', gradient: G('#F9C6DC', '#5BCFC5') }),
   svc({ id: 'facepaint', name: 'Face Painting', categoryId: 'entertainment', price: 950, shortDescription: '4 hrs · 40 kids', detail: 'Four hours of face painting for up to 40 kids with kid-safe colours.', gradient: G('#C9E4C5', '#5BCFC5') }),
   svc({ id: 'mascot', name: 'Mascot Character', categoryId: 'entertainment', price: 950, shortDescription: '2 hrs · Cocomelon, Stitch, Masha, Unicorn, Frozen or Mario', detail: 'A costumed character welcomes your guests and poses for photos for two hours. Choose one: Cocomelon, Stitch, Masha, Unicorn, Frozen or Mario.', gradient: G('#F7C948', '#F06CA8') }),
