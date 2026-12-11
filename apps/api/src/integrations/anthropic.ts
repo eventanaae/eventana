@@ -61,7 +61,7 @@ const PRICE: Record<string, [number, number, number, number]> = {
 };
 export const DAILY_ALERT_USD = 10;
 let lastCreditSweep = 0;
-async function recordUsage(model: string, usage: any): Promise<void> {
+export async function recordUsage(model: string, usage: any): Promise<void> {
   try {
     if (!usage) return;
     const p = PRICE[model] ?? PRICE['claude-opus-5']!;
@@ -123,7 +123,7 @@ export type Priority = 'low' | 'normal' | 'essential';
 const CAPS: Record<Priority, number> = { low: 3, normal: Number.POSITIVE_INFINITY, essential: Number.POSITIVE_INFINITY };
 export function dailyCaps(): Record<Priority, number> { return { ...CAPS }; }
 let capCache: { at: number; usd: number } | null = null;
-async function overBudget(priority: Priority): Promise<boolean> {
+export async function overBudget(priority: Priority): Promise<boolean> {
   try {
     if (!capCache || Date.now() - capCache.at > 30_000) capCache = { at: Date.now(), usd: (await todaySpend()).usd };
     if (capCache.usd < CAPS[priority]) return false;

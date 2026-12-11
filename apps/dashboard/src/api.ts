@@ -762,7 +762,11 @@ export const api = {
     form.append('timestamp', String(s.timestamp));
     form.append('signature', s.signature);
     form.append('folder', s.folder);
-    const res = await fetch(s.uploadUrl, { method: 'POST', body: form });
+    // Review 12 Dec: a PDF stored as an image can't be opened (401: PDF delivery is off), so a PDF goes up as a raw
+    // file. Only the staff receipts folder signs to /auto/upload, so this never widens what a customer can upload.
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+    const url = isPdf ? String(s.uploadUrl).replace(/\/auto\/upload$/, '/raw/upload') : s.uploadUrl;
+    const res = await fetch(url, { method: 'POST', body: form });
     const j = await res.json();
     if (!res.ok) throw new Error(j?.error?.message ?? 'Upload failed');
     return j.secure_url as string;

@@ -62,6 +62,13 @@ export type ExpenseDraft = {
   evMissing?: string | null;
   dateAsked?: boolean;
   reminded?: boolean;
+  /** Review 2: several bank lines fit → she picks one (B<bank row> / X<bank expense>). */
+  bankChoices?: string[] | null;
+  bankPick?: string | null;
+  /** Saved without a bank line (paid by a card not on our bank / another way): its bank line is still watched for. */
+  bankLinked?: boolean;
+  caption?: string | null;
+  tries?: number;
 };
 
 const ACTOR = 'Sheikha (WhatsApp receipt)';
@@ -133,8 +140,15 @@ export function sameSupplier(a: string | null | undefined, b: string | null | un
 export function bankNameMatch(merchant: string | null | undefined, supplier: string | null | undefined): boolean {
   if (sameSupplier(merchant, supplier)) return true;
   const m = new Set(tokens(merchant)), sup = [...new Set(tokens(supplier))];
-  return sup.length > 0 && sup.join('').length >= 4 && sup.every((w) => m.has(w));
+  if (sup.length > 0 && sup.join('').length >= 4 && sup.every((w) => m.has(w))) return true;
+  // Review 2: the legal name on the invoice vs the card line («Emirates National Oil Company (ENOC) LLC» vs «ENOC 1040
+  // DUBAI»): one distinctive word (4+ letters, not a generic one) in common is enough — same amount and dates too.
+  return sup.some((w) => w.length >= 4 && !GENERIC.has(w) && !/^\d+$/.test(w) && m.has(w));
 }
+const GENERIC = new Set(['emirates', 'emirate', 'national', 'company', 'distribution', 'international', 'group', 'services', 'service',
+  'trading', 'general', 'petroleum', 'hypermarket', 'hypermarkets', 'supermarket', 'market', 'center', 'centre', 'mall', 'store', 'stores',
+  'shop', 'abudhabi', 'dhabi', 'sharjah', 'ajman', 'fujairah', 'khaimah', 'dubai', 'online', 'payment', 'payments', 'transfer', 'local',
+  'middle', 'east', 'gulf', 'arabia', 'arabian', 'global', 'world', 'products', 'industries', 'industry', 'enterprises', 'solutions']);
 
 function cleanInvoiceNo(v: unknown): string | null {
   // Kept as printed; only a label in front («Invoice No: », «#») is dropped.
@@ -276,15 +290,23 @@ export async function findDuplicate(d: ExpenseDraft): Promise<{ id: string; why:
     if (hit) return { id: hit.id, why: `invoice #${d.invoiceNumber}` };
   }
   if (d.totalFils) {
-    const r = await pool.query<{ id: string; vendor: string | null; description: string | null; ref_no: string | null }>(
-      `SELECT id::text, vendor, description, ref_no FROM expenses WHERE amount_fils = $1
-          AND spent_on = COALESCE($2::date, (now() AT TIME ZONE 'Asia/Dubai')::date)
+    const r = await pool.query<{ id: string; vendor: string | null; description: string | null; ref_no: string | null; source: string | null }>(
+      // Review 2: the same window as the bank match (a bank line is dated on / after the invoice), bank lines that
+      // already carry a receipt included; a bank line WITHOUT a receipt is where this one goes, not a duplicate.
+      `SELECT id::text, vendor, description, ref_no, source FROM expenses WHERE amount_fils = $1
+          AND spent_on BETWEEN COALESCE($2::date, (now() AT TIME ZONE 'Asia/Dubai')::date) - $3::int AND COALESCE($2::date, (now() AT TIME ZONE 'Asia/Dubai')::date) + $4::int
           AND NOT (source = 'bank' AND COALESCE(btrim(receipt_url),'') = '')
-        ORDER BY expenses.id LIMIT 50`, [d.totalFils, d.date]);
+        ORDER BY expenses.id LIMIT 50`, [d.totalFils, d.date, BANK_BEFORE_DAYS, BANK_AFTER_DAYS]);
     // Two different invoice numbers are two invoices, even for the same amount on the same day.
-    const hit = r.rows.find((x) => (sameSupplier(x.vendor, vendor) || sameSupplier(x.description, vendor))
-      && !(d.invoiceNumber && x.ref_no && invKey(x.ref_no) !== invKey(d.invoiceNumber)));
-    if (hit) return { id: hit.id, why: 'same amount, date and supplier' };
+    // The loose card-line match only for bank lines; our own expenses must carry the same supplier name.
+    const name = (x: { vendor: string | null; description: string | null; source: string | null }) => sameSupplier(x.vendor, vendor) || sameSupplier(x.description, vendor)
+      || (x.source === 'bank' && (bankNameMatch(x.vendor, vendor) || bankNameMatch(x.description, vendor)));
+    const hit = r.rows.find((x) => name(x) && !(d.invoiceNumber && x.ref_no && invKey(x.ref_no) !== invKey(d.invoiceNumber)));
+    if (hit) {
+      // It is the same purchase: a missing invoice number / VAT is added to it (nothing else changes).
+      if (d.invoiceNumber && !hit.ref_no) await pool.query(`UPDATE expenses SET ref_no = $2, tax_fils = CASE WHEN COALESCE(tax_fils,0) = 0 THEN $3 ELSE tax_fils END WHERE id = $1`, [hit.id, d.invoiceNumber, d.vatFils ?? 0]).catch(() => {});
+      return { id: hit.id, why: 'same amount, supplier and dates' };
+    }
   }
   return null;
 }
@@ -294,7 +316,9 @@ export async function findDuplicate(d: ExpenseDraft): Promise<{ id: string; why:
  * transfer), bank date on the invoice date or a few days after. A row waiting for approval first, then a bank
  * expense already approved without a receipt.
  */
-export async function findBankMatch(d: ExpenseDraft): Promise<{ kind: 'pending'; id: string } | { kind: 'expense'; id: string } | null> {
+export type BankMatch = { kind: 'pending'; id: string } | { kind: 'expense'; id: string };
+type BankFind = BankMatch | { kind: 'several'; choices: Array<{ ref: string; label: string }> } | null;
+export async function findBankMatch(d: ExpenseDraft): Promise<BankFind> {
   if (!d.totalFils) return null;
   const who = d.kind === 'transfer' ? (d.recipient ?? vendorOf(d)) : d.supplier;
   if (!who) return null;
@@ -302,20 +326,33 @@ export async function findBankMatch(d: ExpenseDraft): Promise<{ kind: 'pending';
   const win = (col: string) => d.date
     ? `${col} BETWEEN $2::date - $3::int AND $2::date + $4::int`
     : `${col} >= current_date - 21 AND $2::date IS NULL AND $3::int >= 0 AND $4::int >= 0`;
-  const p = await pool.query<{ id: string; merchant: string | null }>(
-    `SELECT id::text, merchant FROM bank_transactions
+  const p = await pool.query<{ id: string; merchant: string | null; d: string }>(
+    `SELECT id::text, merchant, to_char(COALESCE(posted_on, created_at::date), 'DD Mon') AS d FROM bank_transactions
       WHERE status = 'pending' AND COALESCE(direction,'debit') NOT IN ('in','credit') AND amount_fils = $1 AND ${win('COALESCE(posted_on, created_at::date)')}
       ORDER BY COALESCE(posted_on, created_at::date), bank_transactions.id LIMIT 20`, args);
-  // A person (transfer) must match by name; a shop's card line may carry extra words («POS … DXB»).
-  const match = (m: string | null | undefined) => d.kind === 'transfer' ? sameSupplier(m, who) : bankNameMatch(m, who);
-  const hp = p.rows.find((x) => sameSupplier(x.merchant, who)) ?? p.rows.find((x) => match(x.merchant));
-  if (hp) return { kind: 'pending', id: hp.id };
-  const e = await pool.query<{ id: string; vendor: string | null; description: string | null }>(
-    `SELECT id::text, vendor, description FROM expenses
+  const e = await pool.query<{ id: string; vendor: string | null; description: string | null; d: string }>(
+    `SELECT id::text, vendor, description, to_char(spent_on, 'DD Mon') AS d FROM expenses
       WHERE source = 'bank' AND COALESCE(btrim(receipt_url),'') = '' AND amount_fils = $1 AND ${win('spent_on')}
       ORDER BY spent_on, expenses.id LIMIT 20`, args);
-  const he = e.rows.find((x) => sameSupplier(x.vendor, who) || sameSupplier(x.description, who)) ?? e.rows.find((x) => match(x.vendor) || match(x.description));
-  return he ? { kind: 'expense', id: he.id } : null;
+  // A person (transfer): every word of the name on the screenshot is on the bank line («Mohammed Ali» ⊂ «To MOHAMMED
+  // ALI KHAN»). A shop: the card line names it (a distinctive word, or a vendor rule that gives this supplier).
+  const { matchVendorRule } = await import('./bankInbox.js');
+  const person = (m: string | null | undefined) => {
+    if (sameSupplier(m, who)) return true;
+    const mt = new Set(tokens(m)), wt = [...new Set(tokens(who))];
+    return wt.length >= 2 && wt.every((w) => mt.has(w));
+  };
+  const shop = async (m: string | null | undefined) => bankNameMatch(m, who)
+    || Boolean(m && sameSupplier((await matchVendorRule(m).catch(() => null))?.vendor, who));
+  const fits: Array<{ ref: string; label: string; exact: boolean; match: BankMatch }> = [];
+  for (const x of p.rows) if (d.kind === 'transfer' ? person(x.merchant) : await shop(x.merchant)) fits.push({ ref: `B${x.id}`, label: `${x.d} ${x.merchant ?? ''}`.trim(), exact: sameSupplier(x.merchant, who), match: { kind: 'pending', id: x.id } });
+  for (const x of e.rows) if (d.kind === 'transfer' ? (person(x.vendor) || person(x.description)) : (await shop(x.vendor) || await shop(x.description))) fits.push({ ref: `X${x.id}`, label: `${x.d} ${x.vendor ?? ''}`.trim(), exact: sameSupplier(x.vendor, who), match: { kind: 'expense', id: x.id } });
+  if (d.bankPick) { const f = fits.find((x) => x.ref === d.bankPick); if (f) return f.match; }
+  if (fits.length === 1) return fits[0]!.match;
+  const exact = fits.filter((x) => x.exact);
+  if (exact.length === 1) return exact[0]!.match;
+  // Review 2: more than one bank line fits → asked, never guessed.
+  return fits.length ? { kind: 'several', choices: fits.slice(0, 5).map((x) => ({ ref: x.ref, label: x.label })) } : null;
 }
 
 /** Category names the team really uses, so a suggestion fits the chart. */
@@ -355,6 +392,7 @@ export function questions(d: ExpenseDraft, categoryKnown: boolean): string[] {
     q.push(A ? `🆕 مورد يديد «${vendorOf(d)}»${facts ? ` (${facts})` : ''}. أقترح الكاتيجوري «${sug}»، صح؟`
       : `🆕 New ${d.kind === 'transfer' ? 'person' : 'supplier'} «${vendorOf(d)}»${facts ? ` (${facts})` : ''}. I suggest category «${sug}». Is that right?`);
   }
+  if (d.bankChoices?.length) q.push(A ? `في أكثر من دفعة بالبنك بنفس المبلغ: ${d.bankChoices.join('، ')}. أي وحدة؟` : `More than one bank payment fits (same amount): ${d.bankChoices.join(', ')}. Which one is it?`);
   if (d.evMissing && !d.eventId) {
     q.push(A ? `ما لقيت ${d.evMissing} في النظام. أي حفلة هي، ولا أخليها مصاريف عامة؟` : `I can't find ${d.evMissing} in Ops. Which party is it, or shall I save it as general?`);
   } else if (d.projectAsked?.length) {
@@ -382,8 +420,8 @@ export function savedLine(d: ExpenseDraft, category: string): string {
 
 export function notInBankLine(d: ExpenseDraft): string {
   return ar(d)
-    ? `⚠️ ${invoiceHead(d)} — ${vendorOf(d)} — ${money(d, d.totalFils ?? 0)} ما طلعت في البنك للحين. دفعتوها كاش / بطاقة من حساب ثاني، ولا للحين ما انصرفت؟`
-    : `⚠️ ${invoiceHead(d)} — ${vendorOf(d)} — ${money(d, d.totalFils ?? 0)} is not reflected in the bank yet. Was it paid in cash/card from another account, or not paid yet?`;
+    ? `⚠️ ${invoiceHead(d)} — ${vendorOf(d)} — ${money(d, d.totalFils ?? 0)} ما طلعت في البنك للحين. دفعتوها كاش / بطاقة من حساب ثاني، ولا للحين ما انصرفت؟ (إذا بطاقة الشركة، بتطلع في البنك وأربطها أول ما تطلع.)`
+    : `⚠️ ${invoiceHead(d)} — ${vendorOf(d)} — ${money(d, d.totalFils ?? 0)} is not reflected in the bank yet. Was it paid in cash/card from another account, or not paid yet? (If it was the company card, it will show in the bank and I'll match it then.)`;
 }
 
 function dupLine(d: ExpenseDraft, dup: { id: string; why: string }): string {
@@ -421,7 +459,7 @@ async function learn(expenseId: string, d: ExpenseDraft, category: string): Prom
  * Save the receipt: onto its bank row when there is one (bank first), or as its own expense only when it was paid
  * another way. Returns null when there is no bank row and no other payment (then it waits).
  */
-async function writeExpense(d: ExpenseDraft, category: string): Promise<{ expenseId: string } | null> {
+async function writeExpense(d: ExpenseDraft, category: string): Promise<{ expenseId: string } | { several: Array<{ ref: string; label: string }> } | null> {
   const vendor = vendorOf(d)!;
   const items = d.items;
   const charges = cleanExpenseCharges({ vatFils: d.vatFils ?? 0 });
@@ -429,7 +467,9 @@ async function writeExpense(d: ExpenseDraft, category: string): Promise<{ expens
   const note = [d.note, d.projectLabel ? `Project: ${d.projectLabel}` : ''].filter(Boolean).join(' · ') || null;
   const project = d.projectLabel ?? null;
   let expenseId: string | null = null;
-  const bank = await findBankMatch(d);
+  const found = await findBankMatch(d);
+  if (found?.kind === 'several') return { several: found.choices };
+  const bank = found;
   if (bank?.kind === 'pending') {
     const { approveBankTransaction } = await import('./bankInbox.js');
     // Our own duplicate check (supplier-aware) already ran, so the bank inbox's amount-only check is skipped.
@@ -492,6 +532,12 @@ async function proceed(draftId: string, d: ExpenseDraft): Promise<string> {
   }
   d.category = category;
   const w = await writeExpense(d, category!);
+  if (w && 'several' in w) {
+    d.bankChoices = w.several.map((x) => `${x.ref} (${x.label})`);
+    const qq = questions(d, true);
+    await pool.query(`UPDATE sheikha_expense_drafts SET data = $2, asked = $3, status = 'open', updated_at = now() WHERE id = $1`, [draftId, JSON.stringify(d), qq.join(' | ')]);
+    return `🧾 ${qq.join('\n')}`;
+  }
   if (!w) {
     // Owner, 12 Dec: not in the bank → nothing saved; the sender says how it was paid, the sweep keeps checking.
     const line = notInBankLine(d);
@@ -506,10 +552,10 @@ async function proceed(draftId: string, d: ExpenseDraft): Promise<string> {
 /** Our own numbers: Marsha's company phone and the owner. Only their photos / PDFs can become expenses (review 12 Dec). */
 const SENDERS = ['564500777', '566069616'];
 /** Money moved to our own accounts is not an expense. */
-const OWN_ACCOUNT = /eventana|sheem|شيم|own account|حسابنا/i;
+const OWN_ACCOUNT = /\beventana\b|\bsheem\b|(^|\s)شيم($|\s)|\bown account\b|حسابنا/i;
 
 /** Start a receipt from what was read (by readReceipt, for a #bill file). Never without a file we saw. */
-async function startDraft(act: any, ctx: { text?: string; senderLast9?: string; audience?: Audience; viaTag?: boolean }): Promise<string> {
+async function startDraft(act: any, ctx: { text?: string; senderLast9?: string; audience?: Audience; viaTag?: boolean; retry?: boolean }): Promise<string> {
   const ar0 = ctx.audience === 'owner';
   const n = String(act?.photo ?? '').replace(/\D/g, '');
   const media = n ? (await pool.query<{ url: string | null; caption: string | null; phone: string }>(`SELECT url, caption, phone FROM wa_media WHERE id = $1::bigint`, [n])
@@ -532,10 +578,17 @@ async function startDraft(act: any, ctx: { text?: string; senderLast9?: string; 
   if (/^(cash|card|other)$/.test(String(act?.paidWith ?? ''))) d.paidOther = String(act.paidWith);
   if (d.photoUrl) {
     const prev = await pool.query<{ id: string; status: string }>(`SELECT id::text, status FROM sheikha_expense_drafts
-        WHERE data->>'photoUrl' = $1 ORDER BY sheikha_expense_drafts.id DESC LIMIT 1`, [d.photoUrl]);
+        WHERE data->>'photoUrl' = $1 AND NOT ($2::boolean AND status = 'dropped' AND asked = 'read again') ORDER BY sheikha_expense_drafts.id DESC LIMIT 1`, [d.photoUrl, Boolean(ctx.retry)]);
     // The same file again: never a second draft (and never merged into another receipt's answers).
     if (prev.rows[0]) return '';
   }
+  // Review 2: the same invoice already waiting (another photo of it, before its bank line came): not a second draft.
+  const waiting = await pool.query<{ id: string; data: ExpenseDraft; asked: string | null }>(`SELECT id::text, data, asked FROM sheikha_expense_drafts
+      WHERE status IN ('open','awaiting_bank') AND created_at > now() - interval '30 days' ORDER BY sheikha_expense_drafts.id DESC LIMIT 200`);
+  const same = waiting.rows.find((w) => sameSupplier(vendorOf(w.data), vendorOf(d)) && (
+    (d.invoiceNumber && w.data.invoiceNumber && invKey(d.invoiceNumber) === invKey(w.data.invoiceNumber))
+    || (!d.invoiceNumber && d.totalFils && w.data.totalFils === d.totalFils && w.data.date === d.date)));
+  if (same) return ar0 ? `🔁 هالفاتورة تنتظر من قبل: ${same.asked ?? ''}` : `🔁 That invoice is already waiting: ${same.asked ?? ''}`;
   const r = await pool.query<{ id: string }>(`INSERT INTO sheikha_expense_drafts (data) VALUES ($1) RETURNING id::text`, [JSON.stringify(d)]);
   return proceed(r.rows[0]!.id, d);
 }
@@ -570,7 +623,8 @@ async function expenseActionNow(act: any, ctx: { text?: string; senderLast9?: st
   const A = ctx.audience === 'owner';
   const id = String(act?.draft ?? '').replace(/\D/g, '');
   const row = id ? (await pool.query<{ id: string; data: ExpenseDraft; status: string }>(`SELECT id::text, data, status FROM sheikha_expense_drafts WHERE id = $1`, [id])).rows[0] : null;
-  if (!row) return A ? '⚠️ ما لقيت هالفاتورة، طرشيها مرة ثانية.' : `⚠️ I couldn't find that receipt to finish it. Can you send the photo again?`;
+  // Review 2: Marsha's chat can't answer (or drop) the owner's receipt, and the other way round.
+  if (!row || (row.data.audience ?? 'marsha') !== (ctx.audience ?? 'marsha')) return A ? '⚠️ ما لقيت هالفاتورة، طرشيها مرة ثانية.' : `⚠️ I couldn't find that receipt to finish it. Can you send the photo again?`;
   if (!['open', 'awaiting_bank'].includes(row.status)) return A ? '(هالفاتورة خلصت من قبل.)' : `(That receipt is already ${row.status === 'saved' ? 'saved' : row.status}.)`;
   if (t === 'drop_expense') {
     await pool.query(`UPDATE sheikha_expense_drafts SET status = 'dropped', updated_at = now() WHERE id = $1`, [row.id]);
@@ -582,11 +636,14 @@ async function expenseActionNow(act: any, ctx: { text?: string; senderLast9?: st
   if (s(act.supplier)) d.supplier = s(act.supplier).slice(0, 200);
   if (s(act.recipient)) d.recipient = s(act.recipient).slice(0, 200);
   if (toFils(act.totalAED)) d.totalFils = toFils(act.totalAED);
-  if (act.vatAED != null && act.vatAED !== '') d.vatFils = toFils(act.vatAED) ?? 0;
+  if (act.vatAED != null && act.vatAED !== '') { d.vatFils = toFils(act.vatAED) ?? 0; d.vatSuspect = false; }
   if (cleanInvoiceNo(act.invoiceNumber)) d.invoiceNumber = cleanInvoiceNo(act.invoiceNumber);
   if (act.noInvoiceNumber) d.noInvoiceNumber = true;
   const dt = parseReceiptDate(act.date);
-  if (dt) d.date = dt;
+  // Review 2: an answered date gets the same check (a 2019 date is asked again, never saved).
+  if (dt) { if (plausibleDate(dt)) { d.date = dt; d.dateAsked = false; } else { d.date = null; d.dateAsked = true; } }
+  const pick = /^[BX]\d+$/i.exec(s(act.bankRow));
+  if (pick) { d.bankPick = pick[0].toUpperCase(); d.bankChoices = null; }
   const ev = await resolveEventRef(s(act.eventId));
   if (ev) { d.eventId = ev; d.projectAsked = null; d.evMissing = null; }
   if (/^general$/i.test(s(act.project)) || /^general$/i.test(s(act.eventId)) || act.general === true) { d.project = null; d.projectAsked = null; d.evMissing = null; }
@@ -601,7 +658,9 @@ async function expenseActionNow(act: any, ctx: { text?: string; senderLast9?: st
     if (v && d.kind === 'purchase') await rememberCategory(v, d.category, d.location).catch(() => {});
   }
   // «Not paid yet»: it keeps waiting for the bank.
-  if (paid === 'not_paid' && row.status === 'awaiting_bank') return A ? '👍 تمام، بنتظر البنك وأخبرج أول ما تطلع.' : "👍 OK, I'll keep checking the bank and tell you when it shows.";
+  // «Company card» = it will come in the bank: keep waiting, like «not paid yet».
+  if (/^(not_paid|company_card)$/.test(paid)) d.paidOther = null;
+  if (/^(not_paid|company_card)$/.test(paid) && row.status === 'awaiting_bank') return A ? '👍 تمام، بنتظر البنك وأخبرج أول ما تطلع.' : "👍 OK, I'll keep checking the bank and tell you when it shows.";
   return proceed(row.id, d);
 }
 
@@ -609,31 +668,77 @@ async function expenseActionNow(act: any, ctx: { text?: string; senderLast9?: st
  * The sweep (owner, 12 Dec): receipts not in the bank yet are matched when their bank row arrives, and the sender is
  * told. Returns the lines sent (for tests). `send` is replaceable in tests.
  */
-export async function sweepExpenseDrafts(send?: (audience: Audience, text: string) => Promise<void>): Promise<string[]> {
+export function sweepExpenseDrafts(send?: (audience: Audience, text: string) => Promise<void>, opts: { night?: boolean; reader?: ReadReceipt } = {}): Promise<string[]> {
+  // Review 2: the sweep runs in the same one-at-a-time queue as the chat (no race with a receipt being answered).
+  return serial(() => sweepNow(send, opts));
+}
+async function sweepNow(send: ((audience: Audience, text: string) => Promise<void>) | undefined, opts: { night?: boolean; reader?: ReadReceipt }): Promise<string[]> {
   await ensure();
-  const rows = await pool.query<{ id: string; data: ExpenseDraft }>(`SELECT id::text, data FROM sheikha_expense_drafts
-      WHERE status = 'awaiting_bank' AND created_at > now() - interval '60 days' ORDER BY sheikha_expense_drafts.id LIMIT 50`);
   const out: string[] = [];
-  // Review 12 Dec: a question nobody answered gets ONE reminder after 2 days.
+  // Review 2: nothing goes to the owner at night (Marsha's lines are held by the brief channel itself).
+  const night = opts.night ?? (await import('./sheikha.js')).staffNight();
+  const tell = async (d: ExpenseDraft, msg: string) => {
+    out.push(msg);
+    await (send ?? defaultSend)(d.audience ?? 'marsha', msg).catch(() => {});
+  };
+  const skip = (d: ExpenseDraft) => night && d.audience === 'owner';
+
+  // 1. Unreadable just now (the reader was down): read again, at most 3 tries, 10 minutes apart.
+  const failed = await pool.query<{ id: string; data: ExpenseDraft }>(`SELECT id::text, data FROM sheikha_expense_drafts
+      WHERE status = 'read_failed' AND updated_at < now() - interval '10 minutes' AND created_at > now() - interval '2 days' ORDER BY sheikha_expense_drafts.id LIMIT 5`);
+  for (const r of failed.rows) {
+    const d = r.data;
+    if (skip(d)) continue;
+    const tries = (d.tries ?? 1) + 1;
+    await pool.query(`UPDATE sheikha_expense_drafts SET status = 'retrying', data = data || jsonb_build_object('tries', $2::int), updated_at = now() WHERE id = $1`, [r.id, tries]);
+    const line = await processBillNow({ mediaId: String(d.photoRef ?? '').replace(/\D/g, ''), file: null, caption: d.caption ?? '#bill', audience: d.audience ?? 'marsha',
+      senderLast9: d.audience === 'owner' ? '566069616' : '564500777', reader: opts.reader, retryOf: r.id, tries }).catch(() => '');
+    if (line) await tell(d, line);
+  }
+
+  // 2. One reminder after 2 days for a question nobody answered.
   const stale = await pool.query<{ id: string; data: ExpenseDraft; asked: string | null }>(`SELECT id::text, data, asked FROM sheikha_expense_drafts
       WHERE status IN ('open','awaiting_bank') AND created_at < now() - interval '2 days' AND created_at > now() - interval '30 days'
         AND COALESCE(data->>'reminded','false') <> 'true' ORDER BY sheikha_expense_drafts.id LIMIT 10`);
   for (const r of stale.rows) {
     const d = r.data;
+    if (skip(d)) continue;
     await pool.query(`UPDATE sheikha_expense_drafts SET data = data || '{"reminded":true}'::jsonb WHERE id = $1`, [r.id]);
-    if (r.data && (await findBankMatch(d).catch(() => null))) continue; // the bank match below answers it
-    const msg = d.audience === 'owner' ? `⏰ فاتورة للحين ما خلصت (${vendorOf(d) ?? ''}):\n${r.asked ?? ''}` : `⏰ A receipt is still waiting (${vendorOf(d) ?? ''}):\n${r.asked ?? ''}`;
-    out.push(msg);
-    await (send ?? defaultSend)(d.audience ?? 'marsha', msg).catch(() => {});
+    const m = await findBankMatch(d).catch(() => null);
+    if (m && m.kind !== 'several') continue; // the bank match below answers it
+    await tell(d, d.audience === 'owner' ? `⏰ فاتورة للحين ما خلصت (${vendorOf(d) ?? ''}):\n${r.asked ?? ''}` : `⏰ A receipt is still waiting (${vendorOf(d) ?? ''}):\n${r.asked ?? ''}`);
   }
+
+  // 3. Not in the bank yet: matched when the bank line arrives (several lines → asked once).
+  const rows = await pool.query<{ id: string; data: ExpenseDraft }>(`SELECT id::text, data FROM sheikha_expense_drafts
+      WHERE status = 'awaiting_bank' AND created_at > now() - interval '60 days' ORDER BY sheikha_expense_drafts.id LIMIT 50`);
   for (const r of rows.rows) {
     const d = r.data;
+    if (skip(d)) continue;
     if (!(await findBankMatch(d))) continue;
     const line = await proceed(r.id, d).catch(() => '');
-    if (!/^✅/.test(line)) continue;
-    const msg = d.audience === 'owner' ? `🏦 طلعت في البنك:\n${line}` : `🏦 It showed in the bank now:\n${line}`;
-    out.push(msg);
-    await (send ?? defaultSend)(d.audience ?? 'marsha', msg).catch(() => {});
+    if (/^✅/.test(line)) await tell(d, d.audience === 'owner' ? `🏦 طلعت في البنك:\n${line}` : `🏦 It showed in the bank now:\n${line}`);
+    else if (/^🧾/.test(line)) await tell(d, line);
+  }
+
+  // 4. Review 2: saved as paid by a card not on our bank / another way, but its bank line came in after all (within
+  // 10 days): that bank line is closed onto the SAME expense, never approved as a second one.
+  const watched = await pool.query<{ id: string; data: ExpenseDraft; expense_id: string }>(`SELECT id::text, data, expense_id::text FROM sheikha_expense_drafts
+      WHERE status = 'saved' AND expense_id IS NOT NULL AND data->>'paidOther' IN ('card','other') AND COALESCE(data->>'bankLinked','false') <> 'true'
+        AND updated_at > now() - interval '10 days' ORDER BY sheikha_expense_drafts.id LIMIT 50`);
+  for (const r of watched.rows) {
+    const d = r.data;
+    if (skip(d)) continue;
+    const m = await findBankMatch(d).catch(() => null);
+    if (!m || m.kind !== 'pending') continue;
+    const u = await pool.query(`UPDATE bank_transactions SET status = 'approved', expense_id = $2, receipt_url = COALESCE(receipt_url, $3), decided_by = $4, decided_at = now()
+        WHERE id = $1 AND status = 'pending'`, [m.id, r.expense_id, d.photoUrl, `${ACTOR}: already saved`]);
+    if (!u.rowCount) continue;
+    await pool.query(`UPDATE expenses SET payment_method = 'card' WHERE id = $1 AND payment_method = 'other'`, [r.expense_id]).catch(() => {});
+    await pool.query(`UPDATE sheikha_expense_drafts SET data = data || '{"bankLinked":true}'::jsonb WHERE id = $1`, [r.id]);
+    await tell(d, d.audience === 'owner'
+      ? `🏦 دفعة ${vendorOf(d)} ${money(d, d.totalFils ?? 0)} طلعت في البنك، ربطتها بنفس المصروف رقم ${r.expense_id} (ما انضاف مصروف ثاني).`
+      : `🏦 The bank payment for ${vendorOf(d)} AED ${aed(d.totalFils ?? 0)} came in: I linked it to the same expense ${r.expense_id}, no second expense.`);
   }
   return out;
 }
@@ -649,13 +754,16 @@ async function defaultSend(audience: Audience, text: string): Promise<void> {
 }
 
 // ── #bill: the code reads the file itself ──────────────────────────────────────────────────────────────────────
+let recordUsage: (model: string, usage: unknown) => Promise<void> = async () => {};
 export type ReadReceipt = (file: { mime: string; data: string }, caption: string) => Promise<Record<string, any> | null>;
 
 /** Read a receipt photo / PDF with the top model (strict fields, never a guessed number). */
 export const readReceipt: ReadReceipt = async (file, caption) => {
   if (!config.anthropic.apiKey) return null;
+  const { mediaBlock, recordUsage: ru, overBudget } = await import('../integrations/anthropic.js');
+  recordUsage = ru;
+  if (await overBudget('essential')) return null;
   const cats = await categoriesInUse();
-  const { mediaBlock } = await import('../integrations/anthropic.js');
   const tool = { name: 'receipt', description: 'The fields read from this expense invoice / receipt.', input_schema: { type: 'object', properties: {
     kind: { type: 'string', enum: ['purchase', 'transfer'], description: 'transfer = a bank-app screenshot of money WE sent to a person' },
     supplier: { type: ['string', 'null'], description: 'shop / supplier name as printed (for a transfer: the bank)' },
@@ -680,7 +788,9 @@ export const readReceipt: ReadReceipt = async (file, caption) => {
         messages: [{ role: 'user', content: [mediaBlock(file), { type: 'text', text: `Caption the team wrote with it: «${caption.slice(0, 500)}»` }] }] }),
     });
     if (!res.ok) { console.error(`[sheikha-expense] read ${res.status}: ${(await res.text()).slice(0, 200)}`); return null; }
-    const j = (await res.json()) as { content?: Array<{ type: string; name?: string; input?: unknown }> };
+    const j = (await res.json()) as { content?: Array<{ type: string; name?: string; input?: unknown }>; usage?: unknown };
+    // Review 2: the reader's cost counts in the daily AI spend like every other call.
+    void recordUsage(config.anthropic.sheikhaModel, j.usage);
     const use = (j.content ?? []).find((b) => b.type === 'tool_use' && b.name === 'receipt');
     return use && typeof use.input === 'object' ? use.input as Record<string, any> : null;
   } catch (e) { console.error('[sheikha-expense] read failed:', (e as Error).message); return null; }
@@ -690,31 +800,64 @@ export const readReceipt: ReadReceipt = async (file, caption) => {
  * Owner, 12 Dec: a photo / PDF sent with #bill is ALWAYS an expense receipt. Read it (here, not by the chat AI) and run
  * it through the same pipeline. `mediaId` is the wa_media id; `file` the bytes when already in memory.
  */
-type BillArgs = { mediaId: string | null; file: { mime: string; data: string } | null; caption: string; audience: Audience; senderLast9: string; reader?: ReadReceipt };
+type BillArgs = { mediaId: string | null; file: { mime: string; data: string } | null; caption: string; audience: Audience; senderLast9: string; reader?: ReadReceipt;
+  /** The sweep reading a file again after the reader failed (that draft is reused). */
+  retryOf?: string; tries?: number };
 export function processBill(args: BillArgs): Promise<string> {
   return serial(() => processBillNow(args));
 }
+/** Caption words that are not a project name. */
+const NOT_PROJECT = /#\s*\S+|\bEV-?\d{3,5}(?:-\d{3,5})?\b|\b(for|the|paid|cash|card|bill|invoice|receipt|please|pls|this|is|of|from|to|on)\b|[^\p{L}\p{N}\s]/giu;
 async function processBillNow(args: BillArgs): Promise<string> {
   await ensure();
   const A = args.audience === 'owner';
+  const media = args.mediaId ? (await pool.query<{ url: string | null; caption: string | null; mime: string | null }>(`SELECT url, caption, mime FROM wa_media WHERE id = $1::bigint`, [args.mediaId])
+    .catch(() => ({ rows: [] as any[] }))).rows[0] : null;
   // This file was already handled (sent with #bill, then named again): nothing more to do or say.
-  if (args.mediaId) {
+  if (args.mediaId && !args.retryOf) {
     const seen = await pool.query(`SELECT 1 FROM sheikha_expense_drafts d JOIN wa_media m ON m.url = d.data->>'photoUrl' WHERE m.id = $1::bigint LIMIT 1`, [args.mediaId]).catch(() => ({ rowCount: 0 }));
     if (seen.rowCount) return '';
   }
+  // Review 2: «#bill» sent as a reply to an earlier file keeps that file's own caption (its project / EV) too.
+  const caption = [media?.caption && media.caption !== args.caption ? media.caption : '', args.caption].filter(Boolean).join(' ').trim();
   let file = args.file;
-  if (!file && args.mediaId) {
-    const u = (await pool.query<{ url: string | null }>(`SELECT url FROM wa_media WHERE id = $1::bigint`, [args.mediaId]).catch(() => ({ rows: [] as { url: string | null }[] }))).rows[0]?.url;
-    const { fetchHosted, visionMime } = await import('../integrations/waMedia.js');
-    const f = u ? await fetchHosted(u) : null;
+  let tooBig = false;
+  if (!file && args.mediaId && media?.url) {
+    const { fetchHosted, visionMime, fitsModel } = await import('../integrations/waMedia.js');
+    const f = await fetchHosted(media.url);
     const vm = f ? visionMime(f.mime) : null;
-    if (f && vm && f.bytes.length < 4_500_000) file = { mime: vm, data: Buffer.from(f.bytes).toString('base64') };
+    if (f && vm && fitsModel(vm, f.bytes.length)) file = { mime: vm, data: Buffer.from(f.bytes).toString('base64') };
+    else if (f && vm) tooBig = true;
   }
+  if (!file && args.retryOf) {
+    // A retry that can't open the file: tried again later (3 tries), then the sender is asked to send it again.
+    const tries = args.tries ?? 2;
+    await pool.query(`UPDATE sheikha_expense_drafts SET status = $2, updated_at = now() WHERE id = $1`, [args.retryOf, tries >= 3 ? 'dropped' : 'read_failed']);
+    return tries >= 3 ? (A ? '⚠️ حاولت ٣ مرات وما قدرت أفتح الفاتورة. طرشيها مرة ثانية مع #bill (صورة أو PDF).' : "⚠️ I tried 3 times and couldn't open that invoice. Please send it again with #bill (photo or PDF).") : '';
+  }
+  if (tooBig) return A ? '⚠️ الملف كبير وايد عليّ (فوق ١٥ ميجا للـPDF، ٤ ميجا للصورة). طرشي صورة أو PDF أصغر.' : '⚠️ That file is too big for me to read (over 15 MB for a PDF, 4 MB for a photo). Please send a smaller photo or PDF.';
   if (!file) return A ? '⚠️ ما قدرت أفتح الفاتورة، طرشيها مرة ثانية (صورة أو PDF).' : "⚠️ I couldn't open that invoice. Please send it again (photo or PDF).";
-  const read = await (args.reader ?? readReceipt)(file, args.caption);
-  if (!read) return A ? '⚠️ ما قدرت أقرا الفاتورة الحين، بلغت الفريق.' : "⚠️ I couldn't read that invoice just now, I've flagged it.";
+  const read = await (args.reader ?? readReceipt)(file, caption);
+  if (!read) {
+    // Review 2: «flagged» with nothing kept. Now the file is kept and read again by the sweep (3 tries), then asked again.
+    const tries = args.tries ?? 1;
+    if (tries >= 3) {
+      if (args.retryOf) await pool.query(`UPDATE sheikha_expense_drafts SET status = 'dropped', asked = 'unreadable', updated_at = now() WHERE id = $1`, [args.retryOf]);
+      return A ? '⚠️ حاولت ٣ مرات وما قدرت أقرا الفاتورة. طرشيها مرة ثانية مع #bill (صورة واضحة أو PDF).' : "⚠️ I tried 3 times and couldn't read that invoice. Please send it again with #bill (a clear photo or the PDF).";
+    }
+    const data = { audience: args.audience, photoRef: args.mediaId ? `P${args.mediaId}` : null, photoUrl: media?.url ?? null, caption, tries, viaTag: true };
+    if (args.retryOf) await pool.query(`UPDATE sheikha_expense_drafts SET status = 'read_failed', data = data || $2::jsonb, updated_at = now() WHERE id = $1`, [args.retryOf, JSON.stringify(data)]);
+    else await pool.query(`INSERT INTO sheikha_expense_drafts (data, status, asked) VALUES ($1, 'read_failed', 'unreadable')`, [JSON.stringify(data)]);
+    return args.retryOf ? '' : A ? '⚠️ ما قدرت أقرا الفاتورة الحين، بحاول مرة ثانية بعد شوي.' : "⚠️ I couldn't read that invoice just now. I'll try again in a few minutes.";
+  }
+  if (args.retryOf) await pool.query(`UPDATE sheikha_expense_drafts SET status = 'dropped', asked = 'read again' WHERE id = $1`, [args.retryOf]);
+  // Item 14: a project name written in the caption counts even when the reader didn't pick it up («#bill Dubai TV»).
+  if (!read.project) {
+    const rest = caption.replace(NOT_PROJECT, ' ').replace(/\s+/g, ' ').trim();
+    if (rest.length >= 3 && rest.split(' ').length <= 4) { const pr = await resolveProject(rest); if (!pr.none) read.project = rest; }
+  }
   const act = { ...read, type: 'save_expense', photo: args.mediaId ? `P${args.mediaId}` : null };
-  return startDraft(act, { text: args.caption, senderLast9: args.senderLast9, audience: args.audience, viaTag: true });
+  return startDraft(act, { text: caption, senderLast9: args.senderLast9, audience: args.audience, viaTag: true, retry: Boolean(args.retryOf) });
 }
 
 /** For Sheikha's (English) or Shamma's (Arabic) prompt: the receipt rules and what is waiting for an answer. */
@@ -728,11 +871,11 @@ export async function expenseDraftsText(audience: Audience = 'marsha'): Promise<
     const d = r.data as ExpenseDraft;
     return `E${r.id} · ${r.at} · ${d.photoRef ?? ''} · ${vendorOf(d) ?? 'supplier unknown'} · ${d.totalFils ? `AED ${aed(d.totalFils)}` : 'amount unknown'} · inv ${d.invoiceNumber ?? '?'}${d.categorySuggestion ? ` · suggested «${d.categorySuggestion}»` : ''} · ${r.status === 'awaiting_bank' ? 'NOT IN THE BANK, asked how it was paid' : `asked: ${r.asked ?? '-'}`}`;
   }).join('\n');
-  const answer = '{"type":"answer_expense","draft":"E<id>","totalAED","vatAED","invoiceNumber","noInvoiceNumber":true,"supplier","recipient","date","eventId":"EV-…","project":"<name> or general","paidWith":"cash|card|other|not_paid","category":"<the category confirmed or given>"}';
+  const answer = '{"type":"answer_expense","draft":"E<id>","totalAED","vatAED","invoiceNumber","noInvoiceNumber":true,"supplier","recipient","date","eventId":"EV-…","project":"<name> or general","paidWith":"cash|card|other|company_card|not_paid","bankRow":"B<id> or X<id> when she picks one of the bank payments listed","category":"<the category confirmed or given>"}';
   if (audience === 'owner') {
     return [
       'فواتير المصاريف (شيم، ١٢ ديسمبر): الصورة أو الـPDF اللي معاها #bill النظام يقراها ويخزنها بروحه، والنتيجة تنضاف لردج. لا تكررينها.',
-      `ردها على سؤال عن فاتورة تحت: ${answer}. «إيه / صح» على الكاتيجوري المقترحة = نفسها. «كاش» أو «من حساب ثاني» = paidWith. «لا تخزنينها»: {"type":"drop_expense","draft":"E<id>"}.`,
+      `ردها على سؤال عن فاتورة تحت: ${answer}. «إيه / صح» على الكاتيجوري المقترحة = نفسها. «كاش» = cash، «بطاقة / حساب ثاني» = card، «بطاقة الشركة» = company_card، «للحين ما انصرفت» = not_paid. «لا تخزنينها»: {"type":"drop_expense","draft":"E<id>"}.`,
       list ? `فواتير تنتظر ردها:\n${list}` : 'فواتير تنتظر ردها: ولا وحدة.',
     ].join('\n');
   }
@@ -741,7 +884,7 @@ export async function expenseDraftsText(audience: Audience = 'marsha'): Promise<
     'EXPENSE RECEIPTS (owner, 11-12 Dec): a photo / PDF sent WITH #bill (#Bill, #بل, #فاتورة, #invoice) is read and saved by the system itself; its result is added to your reply: never repeat it or say "saved" yourself.',
     'WITHOUT #bill a photo is NEVER saved as an expense (it may be a design, a customer payment, a quote, a bill to check). If it clearly looks like an invoice WE paid and she asks to save it, tell her in one line to send it again with #bill (or to reply «#bill» to it); when her message has #bill and names an earlier file, add {"type":"save_expense","photo":"P<ref>"} and the system reads that file.',
     'The category, duplicates, the bank match (a receipt is only saved on its bank payment, or when she says it was paid cash / another way) and the reply lines are handled for you.',
-    `Her answer to a receipt question below: ${answer}. "yes / correct" to a suggested category = that suggested category. "cash" / "paid from another account" = paidWith. "not paid yet" = paidWith "not_paid". She says don't save it: {"type":"drop_expense","draft":"E<id>"}.`,
+    `Her answer to a receipt question below: ${answer}. "yes / correct" to a suggested category = that suggested category. "cash" = paidWith "cash"; a card / account NOT on our bank = "card"; "the company card" (it will show in the bank) = "company_card"; "not paid yet" = "not_paid". She says don't save it: {"type":"drop_expense","draft":"E<id>"}.`,
     cats.length ? `Categories in use: ${cats.join(', ')}.` : '',
     list ? `RECEIPTS WAITING FOR HER ANSWER (newest first):\n${list}` : 'RECEIPTS WAITING FOR HER ANSWER: none.',
   ].filter(Boolean).join('\n');

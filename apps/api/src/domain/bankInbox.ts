@@ -898,6 +898,14 @@ export async function approveBankTransaction(
           ORDER BY id LIMIT 1`,
         [amountFils, day]);
       if (dup.rows[0]) return { ok: false, reason: `duplicate_of_expense_${dup.rows[0].id}` };
+      // Review 12 Dec: a receipt Sheikha / Shamma already saved (paid by a card not on our bank, before its bank line
+      // came) is the same purchase when the bank line is dated up to a week after it: refused unless confirmed.
+      const saved = await db.query<{ id: string }>(
+        `SELECT id::text FROM expenses WHERE amount_fils = $1 AND recorded_by LIKE 'Sheikha%' AND COALESCE(source,'manual') <> 'bank'
+            AND spent_on BETWEEN COALESCE($2::date, (now() AT TIME ZONE 'Asia/Dubai')::date) - 7 AND COALESCE($2::date, (now() AT TIME ZONE 'Asia/Dubai')::date) + 1
+            AND NOT EXISTS (SELECT 1 FROM bank_transactions b WHERE b.expense_id = expenses.id)
+          ORDER BY id LIMIT 1`, [amountFils, day]);
+      if (saved.rows[0]) return { ok: false, reason: `duplicate_of_expense_${saved.rows[0].id}` };
     }
 
     const isSettlement = tx.source === 'tabby' || tx.source === 'tamara';

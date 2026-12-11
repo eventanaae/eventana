@@ -3,7 +3,7 @@
  * bank first (the receipt goes on its bank row), asked when unreadable / new supplier / not in the bank.
  * Includes the independent review's probes (12 Dec), turned into real checks.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { pool } from '../src/db/pool.js';
 import {
@@ -34,7 +34,17 @@ async function bankRow(merchant: string, fils: number, date: string): Promise<st
   return r.rows[0]!.id;
 }
 const past = (vendor: string, category: string) =>
-  pool.query(`INSERT INTO expenses (category, description, amount_fils, vendor, spent_on) VALUES ($1,'old',5000,$2,(now() AT TIME ZONE 'Asia/Dubai')::date - 60)`, [category, vendor]);
+  pool.query(`INSERT INTO expenses (category, description, amount_fils, vendor, spent_on) VALUES ($1,'old-exp-test',5000,$2,(now() AT TIME ZONE 'Asia/Dubai')::date - 60)`, [category, vendor]);
+
+// The test database is kept between runs: this file's own leftovers (receipts, bank lines) are cleared first, so an
+// earlier run's «Party Time …» bank line can't make a second fit.
+beforeAll(async () => {
+  await pool.query(`DELETE FROM expenses WHERE description = 'old-exp-test' OR note = 'test-exp' OR recorded_by LIKE 'Sheikha%' OR receipt_url LIKE 'https://res.cloudinary.com/test/%'
+      OR id IN (SELECT expense_id FROM bank_transactions WHERE dedupe_key LIKE 'test-exp-%' AND expense_id IS NOT NULL)`);
+  // (review probes leave bank lines in the same test database too)
+  await pool.query(`DELETE FROM bank_transactions WHERE dedupe_key LIKE ANY ('{test-exp-%,r2-%,rev2-%,rev-%}')`);
+  await pool.query(`DELETE FROM sheikha_expense_drafts`).catch(() => {});
+});
 const lastDraft = async () => (await pool.query<{ id: string }>(`SELECT id::text FROM sheikha_expense_drafts ORDER BY sheikha_expense_drafts.id DESC LIMIT 1`)).rows[0]!.id;
 const n = async (sql: string, p: unknown[]) => (await pool.query(sql, p)).rows[0].n as number;
 async function party(customer: string): Promise<string> {
@@ -77,8 +87,8 @@ describe('Sheikha expense receipts (#bill, bank first)', () => {
   it('a bank expense already APPROVED without a receipt (bank date 1 day after) gets the receipt, no second expense', async () => {
     const s = k();
     await past(`Union ${s} Coop`, 'Supplies/Purchase');
-    const ex = (await pool.query<{ id: string }>(`INSERT INTO expenses (category, description, amount_fils, vendor, spent_on, source)
-        VALUES ('Supplies/Purchase', $1, 12000, $1, $2, 'bank') RETURNING id::text`, [`UNION ${s.toUpperCase()} COOP`, day(-1)])).rows[0]!.id;
+    const ex = (await pool.query<{ id: string }>(`INSERT INTO expenses (category, description, amount_fils, vendor, spent_on, source, note)
+        VALUES ('Supplies/Purchase', $1, 12000, $1, $2, 'bank', 'test-exp') RETURNING id::text`, [`UNION ${s.toUpperCase()} COOP`, day(-1)])).rows[0]!.id;
     const line = await bill({ supplier: `Union ${s} Coop`, invoiceNumber: 'U-9', date: day(-2), totalAED: 120, vatAED: 5.71 });
     expect(line).toMatch(/^✅ Saved invoice #U-9/);
     const e = (await pool.query(`SELECT ref_no, receipt_url, tax_fils FROM expenses WHERE id = $1`, [ex])).rows[0];
@@ -95,7 +105,7 @@ describe('Sheikha expense receipts (#bill, bank first)', () => {
     expect(await expenseDraftsText()).toContain(`Zahra ${s} Decor`);
     const draft = await lastDraft();
     const nb = await expenseAction({ type: 'answer_expense', draft: `E${draft}`, category: 'Supplies/Purchase' });
-    expect(nb).toBe(`⚠️ Invoice #A-1 — Zahra ${s} Decor — AED 120 is not reflected in the bank yet. Was it paid in cash/card from another account, or not paid yet?`);
+    expect(nb).toBe(`⚠️ Invoice #A-1 — Zahra ${s} Decor — AED 120 is not reflected in the bank yet. Was it paid in cash/card from another account, or not paid yet? (If it was the company card, it will show in the bank and I'll match it then.)`);
     expect(await n(`SELECT count(*)::int n FROM expenses WHERE vendor = $1`, [`Zahra ${s} Decor`])).toBe(0);
     expect((await pool.query(`SELECT status FROM sheikha_expense_drafts WHERE id = $1`, [draft])).rows[0].status).toBe('awaiting_bank');
     expect(await expenseAction({ type: 'answer_expense', draft: `E${draft}`, paidWith: 'not_paid' })).toMatch(/keep checking the bank/);
@@ -186,7 +196,7 @@ describe('Sheikha expense receipts (#bill, bank first)', () => {
     expect(done).toBe(`✅ خزنت فاتورة رقم CK-1 — Catering ${s} Kitchen — 525 درهم (ضريبة 25) — Sandwich ×50 — الكاتيجوري Meals and Entertainment — على Channel ${s} Tv (invoice #${num})`);
     expect((await pool.query(`SELECT project FROM expenses WHERE ref_no = 'CK-1' AND vendor ILIKE $1`, [`%${s}%`])).rows[0].project).toBe(`Channel ${s} Tv (invoice #${num})`);
     const nb = await bill({ kind: 'purchase', supplier: `Catering ${s} Kitchen`, invoiceNumber: 'CK-2', date: day(-1), totalAED: 99, items: [] }, { audience: 'owner' });
-    expect(nb).toBe(`⚠️ فاتورة رقم CK-2 — Catering ${s} Kitchen — 99 درهم ما طلعت في البنك للحين. دفعتوها كاش / بطاقة من حساب ثاني، ولا للحين ما انصرفت؟`);
+    expect(nb).toBe(`⚠️ فاتورة رقم CK-2 — Catering ${s} Kitchen — 99 درهم ما طلعت في البنك للحين. دفعتوها كاش / بطاقة من حساب ثاني، ولا للحين ما انصرفت؟ (إذا بطاقة الشركة، بتطلع في البنك وأربطها أول ما تطلع.)`);
   });
 
   it('a project name with several events is asked; the answer links it. An EV that does not exist is asked, never claimed', async () => {
@@ -240,7 +250,7 @@ describe('review 12 Dec: what must never happen', () => {
 
   it('an unrelated bank row with the same amount is never closed (etisalat 30.11 vs a flower receipt)', async () => {
     const s = k();
-    const b = await bankRow(`etisalat Digital App ${s}`, 3011, day(-1));
+    const b = await bankRow('etisalat Digital App', 3011, day(-1));
     await past(`Rosy ${s}`, 'Flowers');
     const line = await bill({ supplier: `Rosy ${s}`, invoiceNumber: 'R-3', totalAED: 30.11, date: day(-1) });
     expect(line).toMatch(/not reflected in the bank yet/);
@@ -305,5 +315,106 @@ describe('review 12 Dec: what must never happen', () => {
   it('#bill tag', () => {
     for (const t of ['#bill', '#Bill Dubai TV', 'here #invoice', '#بل', '#فاتورة دبي']) expect(isBillTag(t), t).toBe(true);
     for (const t of ['bill', '#billing', 'my bill', '#بلاش']) expect(isBillTag(t), t).toBe(false);
+  });
+});
+
+describe('review 2 (12 Dec)', () => {
+  it('«card» answer: saved, then its bank line arrives → Ops approval refused as a double; the sweep closes it onto the SAME expense', async () => {
+    const { approveBankTransaction } = await import('../src/domain/bankInbox.js');
+    const s = k(); await past(`Late${s} Shop`, 'Decor');
+    expect(await bill({ supplier: `Late${s} Shop`, invoiceNumber: `L-${s}`, totalAED: 210, date: day(-3) })).toMatch(/company card, it will show in the bank/);
+    expect(await expenseAction({ type: 'answer_expense', draft: `E${await lastDraft()}`, paidWith: 'card' })).toMatch(/^✅ Saved invoice/);
+    const exp = (await pool.query<{ id: string }>(`SELECT id::text FROM expenses WHERE ref_no = $1`, [`L-${s}`])).rows[0]!.id;
+    const b = await bankRow(`POS LATE${s.toUpperCase()} SHOP DXB`, 21000, day(-1));
+    const r = await approveBankTransaction(b, {}, 'Marsha');
+    expect(r).toEqual({ ok: false, reason: `duplicate_of_expense_${exp}` });
+    const out = await sweepExpenseDrafts(async () => {}, { night: false });
+    expect(out.join('\n')).toContain(`linked it to the same expense ${exp}, no second expense`);
+    expect((await pool.query(`SELECT status, expense_id::text e FROM bank_transactions WHERE id = $1`, [b])).rows[0]).toEqual({ status: 'approved', e: exp });
+    expect(await n(`SELECT count(*)::int n FROM expenses WHERE amount_fils = 21000 AND vendor ILIKE $1`, [`%late${s}%`])).toBe(1);
+  });
+
+  it('«company card» keeps it waiting for the bank', async () => {
+    const s = k(); await past(`Wait${s} Co`, 'Decor');
+    await bill({ supplier: `Wait${s} Co`, invoiceNumber: `W-${s}`, totalAED: 33, date: day(-1) });
+    expect(await expenseAction({ type: 'answer_expense', draft: `E${await lastDraft()}`, paidWith: 'company_card' })).toMatch(/keep checking the bank/);
+    expect(await n(`SELECT count(*)::int n FROM expenses WHERE ref_no = $1`, [`W-${s}`])).toBe(0);
+  });
+
+  it('legal name vs card line (ENOC, ADNOC) match; two fitting bank lines are asked and her pick is used', async () => {
+    expect(bankNameMatch('ENOC 1040 DUBAI', 'Emirates National Oil Company (ENOC) LLC')).toBe(true);
+    expect(bankNameMatch('ADNOC 655 DUBAI AE', 'ADNOC Distribution')).toBe(true);
+    expect(bankNameMatch('NOON.COM DUBAI', 'noon.com')).toBe(true);
+    expect(bankNameMatch('EMIRATES NBD CARD', 'Emirates National Oil Company')).toBe(false);
+    const s = k(); await past(`Fuel${s} Station`, 'Shipping and Delivery');
+    const b1 = await bankRow(`FUEL${s.toUpperCase()} 1040 DUBAI`, 15708, day(-1)); await bankRow(`FUEL${s.toUpperCase()} 77 SHJ`, 15708, day(0));
+    const q = await bill({ supplier: `Fuel${s} Station`, invoiceNumber: `F-${s}`, totalAED: 157.08, date: day(-2) });
+    expect(q).toContain('More than one bank payment fits');
+    expect(q).toContain(`B${b1}`);
+    expect(await expenseAction({ type: 'answer_expense', draft: `E${await lastDraft()}`, bankRow: `B${b1}` })).toMatch(/^✅ Saved invoice/);
+    expect((await pool.query(`SELECT status FROM bank_transactions WHERE id = $1`, [b1])).rows[0].status).toBe('approved');
+  });
+
+  it('a receipt sent again after it went on its (later-dated) bank line is «already saved»; a bank line that already has a receipt gets the invoice no.', async () => {
+    const s = k(); await past(`Kiosk${s}`, 'Food');
+    await bankRow(`KIOSK${s.toUpperCase()}`, 2500, day(-1));
+    expect(await bill({ supplier: `Kiosk${s}`, noInvoiceNumber: true, totalAED: 25, date: day(-2) })).toMatch(/^✅ Saved receipt/);
+    expect(await bill({ supplier: `Kiosk${s}`, noInvoiceNumber: true, totalAED: 25, date: day(-2) })).toMatch(/Already saved/);
+    const t = k(); await past(`Shop${t}`, 'Decor');
+    const ex = (await pool.query<{ id: string }>(`INSERT INTO expenses (category, description, amount_fils, vendor, spent_on, source, receipt_url, note)
+        VALUES ('Decor','POS',7700,$1,$2,'bank','https://res.cloudinary.com/x/y.jpg','test-exp') RETURNING id::text`, [`SHOP${t.toUpperCase()}`, day(-1)])).rows[0]!.id;
+    expect(await bill({ supplier: `Shop${t}`, invoiceNumber: `SH-${t}`, totalAED: 77, date: day(-2) })).toContain(`expense ${ex}`);
+    expect((await pool.query(`SELECT ref_no FROM expenses WHERE id = $1`, [ex])).rows[0].ref_no).toBe(`SH-${t}`);
+  });
+
+  it('reader down: the file is kept and read again by the sweep', async () => {
+    const s = k(); await past(`Later${s}`, 'Decor'); await bankRow(`LATER${s.toUpperCase()}`, 4400, day(0));
+    expect(await bill(null)).toMatch(/try again in a few minutes/);
+    const d = await lastDraft();
+    expect((await pool.query(`SELECT status FROM sheikha_expense_drafts WHERE id = $1`, [d])).rows[0].status).toBe('read_failed');
+    await pool.query(`UPDATE sheikha_expense_drafts SET updated_at = now() - interval '11 minutes' WHERE id = $1`, [d]);
+    // The sweep re-reads the hosted copy (here a test address with no file): tried again later, at most 3 times, then asked.
+    const rd = async () => ({ supplier: `Later${s}`, invoiceNumber: `LA-${s}`, totalAED: 44, date: day(-1) });
+    expect(await sweepExpenseDrafts(async () => {}, { night: false, reader: rd })).toEqual([]);
+    expect((await pool.query(`SELECT status, data->>'tries' t FROM sheikha_expense_drafts WHERE id = $1`, [d])).rows[0]).toEqual({ status: 'read_failed', t: '2' });
+    await pool.query(`UPDATE sheikha_expense_drafts SET updated_at = now() - interval '11 minutes' WHERE id = $1`, [d]);
+    expect((await sweepExpenseDrafts(async () => {}, { night: false, reader: rd })).join('\n')).toMatch(/tried 3 times/);
+  });
+
+  it('own account only by exact words («Hasheem Ali» is a person); answered dates are checked; same invoice twice before the bank is one draft; audiences stay apart', async () => {
+    expect(await bill({ kind: 'transfer', recipient: `Hasheem ${k()} Ali`, totalAED: 300, date: day(-1) })).not.toMatch(/own account/);
+    const s = k();
+    await bill({ supplier: `Dt${s}`, invoiceNumber: 'D1', totalAED: null, date: null });
+    const q = await expenseAction({ type: 'answer_expense', draft: `E${await lastDraft()}`, totalAED: 30, date: '2019-01-01', category: 'Decor' });
+    expect(q).toContain("I can't read the invoice date (or it looks wrong)");
+    const t = k(); await past(`Twice${t}`, 'Decor');
+    await bill({ supplier: `Twice${t}`, invoiceNumber: `TW-${t}`, totalAED: 44, date: day(-1) });
+    expect(await bill({ supplier: `Twice${t}`, invoiceNumber: `TW-${t}`, totalAED: 44, date: day(-1) })).toMatch(/already waiting/);
+    expect(await n(`SELECT count(*)::int n FROM sheikha_expense_drafts WHERE data->>'invoiceNumber' = $1`, [`TW-${t}`])).toBe(1);
+    await bill({ supplier: `Ow${t}`, invoiceNumber: 'O1', totalAED: 30, date: day(-1) }, { audience: 'owner' });
+    const od = await lastDraft();
+    expect(await expenseAction({ type: 'drop_expense', draft: `E${od}` }, { audience: 'marsha' })).toMatch(/couldn't find that receipt/);
+    expect((await pool.query(`SELECT status FROM sheikha_expense_drafts WHERE id = $1`, [od])).rows[0].status).not.toBe('dropped');
+  });
+
+  it('at night nothing goes to the owner from the sweep', async () => {
+    const s = k(); await past(`Nite${s}`, 'Decor');
+    await bill({ supplier: `Nite${s}`, invoiceNumber: `NT-${s}`, totalAED: 61, date: day(-1) }, { audience: 'owner' });
+    await bankRow(`NITE${s.toUpperCase()}`, 6100, day(0));
+    expect((await sweepExpenseDrafts(async () => {}, { night: true })).join('\n')).not.toContain(`Nite${s}`);
+    expect((await sweepExpenseDrafts(async () => {}, { night: false })).join('\n')).toContain(`Nite${s}`);
+  });
+
+  it('«#bill» as a reply keeps the file\'s own caption; a project in the caption counts even if the reader missed it', async () => {
+    const s = k();
+    const num = `8${String(Math.floor(Math.random() * 1e8))}`;
+    await pool.query(`INSERT INTO finance_invoices (number, customer_name) VALUES ($1, $2)`, [num, `Show${s} Tv`]);
+    await past(`Grip${s} Rentals`, 'Equipment'); await bankRow(`GRIP${s.toUpperCase()} RENTALS`, 9900, day(0));
+    const id = await photo(`Show${s} Tv`);
+    let seen = '';
+    const line = await processBill({ mediaId: id, file: { mime: 'image/jpeg', data: 'x' }, caption: '#bill', audience: 'marsha', senderLast9: '564500777',
+      reader: async (_f, c) => { seen = c; return { supplier: `Grip${s} Rentals`, invoiceNumber: `G-${s}`, totalAED: 99, date: day(-1), project: null }; } });
+    expect(seen).toContain(`Show${s} Tv`);
+    expect(line).toContain(`for Show${s} Tv (invoice #${num})`);
   });
 });
