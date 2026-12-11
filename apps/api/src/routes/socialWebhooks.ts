@@ -47,6 +47,16 @@ export async function socialWebhookRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/instagram/callback', async (request, reply) => {
     const q = request.query as Record<string, string | undefined>;
     await store('instagram', 'auth_code', { code: q.code ?? null, state: q.state ?? null, error: q.error ?? null, reason: q.error_reason ?? null }).catch(() => {});
+    // Owner, 11 Dec: with the app secret already saved, exchange the code right away (it lives about an hour).
+    if (q.code) {
+      const m = await import('../domain/instagramAuth.js');
+      const { getSecret } = await import('../domain/appSecrets.js');
+      if (await getSecret('instagram_app_secret')) {
+        const r = await m.exchangeInstagramCode(q.code).catch((e: unknown) => ({ ok: false, error: String((e as Error)?.message ?? e) }));
+        request.log.info({ ok: r.ok, error: r.ok ? undefined : r.error }, '[instagram] callback exchange');
+        if (!r.ok) return reply.type('text/html').send('<meta charset="utf-8"><p style="font-family:sans-serif;font-size:20px">⚠️ وصلنا الدخول، بس الربط ما كمل. بلغي الفريق.</p>');
+      }
+    }
     return reply.type('text/html').send('<meta charset="utf-8"><p style="font-family:sans-serif;font-size:20px">✅ تم ربط انستغرام مع إيفنتانا. تقدرين تسكرين الصفحة.</p>');
   });
   // TikTok authorization redirect: keep the one-time code for the server to exchange; never shown back.

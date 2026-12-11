@@ -298,6 +298,8 @@ export async function reconcileOnce(): Promise<ReconcileReport> {
   await import('./sheikhaCustomer.js').then((m) => m.sweepPausedHuman()).catch((err) => console.error('[sheikha-customer] resume sweep failed:', err));
   // Audit 11 Dec: customer alerts held overnight reach Marsha when her hours start (10 AM).
   await import('./sheikhaCustomer.js').then((m) => m.sweepNightBriefs()).catch((err) => console.error('[sheikha-customer] night briefs sweep failed:', err));
+  // Owner, 11 Dec: Instagram token: exchange a fresh login code once the secret is saved; refresh daily.
+  await import('./instagramAuth.js').then((m) => m.sweepInstagram()).catch((err) => console.error('[instagram] sweep failed:', err));
   await import('./promiseFollowup.js').then((m) => m.sweepPromiseFollowups()).catch((err) => console.error('[promise-followup] sweep failed:', err));
   // Owner, 10 Dec: prices sent, customer went quiet → one short warm line 3 hours later.
   await import('./promiseFollowup.js').then((m) => m.sweepQuietQuotes()).catch((err) => console.error('[quiet-quote] sweep failed:', err));

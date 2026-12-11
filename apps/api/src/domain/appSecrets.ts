@@ -42,3 +42,19 @@ export async function useSetupToken(token: string, value: string): Promise<strin
   delete cache[name];
   return name;
 }
+
+/** Saves a value the server itself obtained (e.g. the Instagram token after an OAuth exchange). Never logged. */
+export async function setSecret(name: string, value: string): Promise<void> {
+  await ensure();
+  await pool.query(`INSERT INTO app_secrets (k, v, updated_at) VALUES ($1,$2, now()) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v, updated_at = now()`, [name, value]);
+  cache[name] = value;
+}
+
+/** Reads a value fresh from the table (no cache), for values that change (expiry, last refresh). */
+export async function getSecretFresh(name: string): Promise<string | null> {
+  await ensure();
+  const r = await pool.query<{ v: string }>(`SELECT v FROM app_secrets WHERE k = $1`, [name]).catch(() => ({ rows: [] as { v: string }[] }));
+  const v = r.rows[0]?.v ?? null;
+  if (v) cache[name] = v; else delete cache[name];
+  return v;
+}

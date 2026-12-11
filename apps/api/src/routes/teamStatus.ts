@@ -542,7 +542,7 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const name = String(((request.body ?? {}) as { name?: unknown }).name ?? '');
-    if (!['d360_api_key', 'azure_speech_key', 'azure_speech_region'].includes(name)) return reply.code(400).send({ error: 'unknown secret' });
+    if (!['d360_api_key', 'azure_speech_key', 'azure_speech_region', 'instagram_app_secret', 'instagram_app_id', 'tiktok_client_secret'].includes(name)) return reply.code(400).send({ error: 'unknown secret' });
     const { newSetupToken } = await import('../domain/appSecrets.js');
     return { url: `https://eventana-api.onrender.com/setup/secret?t=${await newSetupToken(name)}`, expiresInMinutes: 30 };
   });
@@ -562,7 +562,27 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (!t || v.trim().length < 4) return reply.code(400).type('text/html').send('<p>Missing value.</p>');
     const { useSetupToken } = await import('../domain/appSecrets.js');
     const name = await useSetupToken(t, v);
+    // Owner, 11 Dec: the Instagram login code lives about an hour: exchange it the moment the app secret / id is saved.
+    if (name === 'instagram_app_secret' || name === 'instagram_app_id') {
+      void import('../domain/instagramAuth.js').then(async (m) => { const c = await m.latestUnusedCode(60); if (c) { const r = await m.exchangeInstagramCode(c); request.log.info({ ok: r.ok, error: r.error }, '[instagram] exchange after setup'); } })
+        .catch((e) => request.log.error({ err: e }, '[instagram] exchange after setup failed'));
+    }
     return reply.type('text/html').send(name ? '<p style="font-family:system-ui;margin:60px auto;max-width:420px">✅ Saved. You can close this page.</p>' : '<p>This link has expired or was already used.</p>');
+  });
+
+  // Instagram login: exchange the latest stored code for the long-lived token ({force:true} retries a code already tried).
+  app.post('/api/team/instagram/exchange', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const m = await import('../domain/instagramAuth.js');
+    const code = await m.latestUnusedCode(undefined, ((request.body ?? {}) as { force?: unknown }).force === true);
+    if (!code) return reply.code(404).send({ ok: false, error: 'no unused Instagram login code stored: log in again with the Instagram login link' });
+    return m.exchangeInstagramCode(code);
+  });
+  app.get('/api/team/instagram/status', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    return (await import('../domain/instagramAuth.js')).instagramStatus();
   });
 
   // Dry-run test of Sheikha's customer replies (no message sent, nothing saved): {phone, text}.
