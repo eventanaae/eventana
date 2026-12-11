@@ -264,7 +264,7 @@ export async function waitingCustomersText(): Promise<string> {
     seen.add(ph.slice(-9));
     const answered = await pool.query(`SELECT 1 FROM ai_sheem_questions WHERE right(phone,9) = $1 AND answered_at > now() - interval '24 hours'
       UNION ALL SELECT 1 FROM whatsapp_messages w WHERE right(w.phone,9) = $1 AND w.direction = 'out' AND w.created_at > now() - interval '24 hours'
-        AND w.created_at > (SELECT max(created_at) FROM whatsapp_messages o WHERE right(o.phone,9) = right($2,9) AND o.direction = 'out' AND (o.body LIKE '%زبونة تحتاج رد%' OR o.body LIKE '%❓ سؤال #%') AND regexp_replace(o.body,'\D','','g') LIKE '%' || $3 || '%')
+        AND w.created_at > (SELECT max(created_at) FROM whatsapp_messages o WHERE right(o.phone,9) = right($2,9) AND o.direction = 'out' AND (o.body LIKE '%زبونة تحتاج رد%' OR o.body LIKE '%❓ سؤال #%') AND regexp_replace(o.body,'\\D','','g') LIKE '%' || $3 || '%')
         AND (w.body = '[photo]' OR COALESCE(w.body,'') !~* '${HOLDING_SQL}') LIMIT 1`, [ph.slice(-9), OWNER_PHONE, ph.slice(-9)]).catch(() => ({ rowCount: 0 }));
     if (answered.rowCount) continue;
     lines.push(`+${ph} (${m.at}): ${m.body.replace(/\s+/g, ' ').slice(0, 220)}`);

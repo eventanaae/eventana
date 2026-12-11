@@ -34,18 +34,29 @@ import { maskPhones } from '../maskLogs.js';
  * writes to it gets ONE short reply pointing to the main number (at most once per 12 h),
  * never the sales bot greeting.
  */
-async function autoReplyKnownCustomer(msg: { phone: string }): Promise<void> {
+/**
+ * Review 11 Dec (…8096 wrote «Hello can you send me message in English please» and got the Arabic line): she gets
+ * the line in her language; English when she writes English with no Arabic.
+ */
+export function notifyLineReply(text: string | null | undefined, phoneDisplay: string): string {
+  const t = String(text ?? '');
+  const english = /[a-z]/i.test(t) && !/[\u0600-\u06FF]/.test(t);
+  return english
+    ? `Thank you for contacting us 💛\nThis number only sends notifications. For any question or help, message or call us on ${phoneDisplay} (WhatsApp / call) and we will answer you right away 🌸`
+    : `شكراً لتواصلك معنا 💛\nهذا رقم آلي للإشعارات فقط. لأي استفسار أو مساعدة كلّمنا على ${phoneDisplay} (واتساب/اتصال) وبنردّ عليك فوراً 🌸`;
+}
+async function autoReplyKnownCustomer(msg: { phone: string; text?: string | null }): Promise<void> {
   try {
     const phone = normalizePhone(msg.phone);
     const last9 = phone.slice(-9);
     if (last9.length < 9) return;
     const recent = await pool.query(
       `SELECT 1 FROM whatsapp_messages WHERE direction = 'out' AND right(phone, 9) = $1
-          AND body LIKE '%رقم آلي للإشعارات%' AND created_at > now() - interval '12 hours' LIMIT 1`,
+          AND (body LIKE '%رقم آلي للإشعارات%' OR body LIKE '%number only sends notifications%') AND created_at > now() - interval '12 hours' LIMIT 1`,
       [last9],
     ).catch(() => ({ rows: [] as unknown[] }));
     if (recent.rows[0]) return;
-    const body = `شكراً لتواصلك معنا 💛\nهذا رقم آلي للإشعارات فقط. لأي استفسار أو مساعدة كلّمنا على ${config.contact.phoneDisplay} (واتساب/اتصال) وبنردّ عليك فوراً 🌸`;
+    const body = notifyLineReply(msg.text, config.contact.phoneDisplay);
     const r = await sendWhatsAppText({ to: phone, body, fromStaff: true }).catch(() => null);
     if (r?.ok) await recordOutboundMessage({ phone, body, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
   } catch { /* non-fatal */ }
