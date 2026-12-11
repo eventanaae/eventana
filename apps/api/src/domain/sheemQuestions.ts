@@ -97,7 +97,8 @@ export async function askSheem(phone: string, customerText: string, need: string
   const early = await alertToFoldInto(phone);
   if (early) { await foldInto(pool, early, customerText, need); return; }
   const nm = await pool.query<{ name: string | null }>(`SELECT c.name FROM customers c WHERE right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = right($1,9) ORDER BY c.created_at DESC LIMIT 1`, [phone]).catch(() => ({ rows: [] as { name: string | null }[] }));
-  const question = (await arabicForSheem(need)).slice(0, 600);
+  // Owner, 11 Dec: questions go to Marsha (English) now, so Sheikha's own words are kept, not turned into Arabic.
+  const question = String(need ?? '').trim().slice(0, 600);
   // Two of her messages can escalate at the same moment: one at a time per customer, checked again under the lock.
   const client = await pool.connect();
   let inserted = false;
@@ -162,8 +163,9 @@ export async function sweepSheemQuestions(): Promise<void> {
     const { briefMarsha } = await import('./sheikhaCustomer.js');
     for (const q of r.rows) {
       const need = await englishFor0777(q.question);
-      const said = String(q.customer_text ?? '').replace(/\s+/g, ' ').slice(0, 300);
-      const text = `❓ Customer question #${q.id}${q.name ? ` (${q.name})` : ''}\n🔸 ${tapNumber(q.phone)}\n🔸 She wrote: «${said}»\n🔸 Sheikha needs: ${need}\nPlease answer her from the phone 🤍`;
+      // Owner, 11 Dec («مارشا ماتفهم عربي؟!»): Marsha reads English only, so the customer's words are translated too.
+      const said = await englishFor0777(String(q.customer_text ?? '').replace(/\s+/g, ' ').slice(0, 300));
+      const text = `❓ Customer question #${q.id}${q.name ? ` (${q.name})` : ''}\n🔸 ${tapNumber(q.phone)}\n🔸 She wrote${/[ء-ي]/.test(String(q.customer_text ?? '')) ? ' (in Arabic)' : ''}: «${said}»\n🔸 Sheikha needs: ${need}\nPlease answer her from the phone 🤍`;
       const ok = await briefMarsha(text, 'Customer question ❓').catch(() => false);
       if (!ok) break;
       await pool.query(`UPDATE ai_sheem_questions SET sent_at = now() WHERE id = $1`, [q.id]);
@@ -377,8 +379,8 @@ export async function englishFor0777(text: string, translate?: (t: string) => Pr
     const { generateText } = await import('../integrations/anthropic.js');
     const { config } = await import('../config.js');
     return generateText({ model: config.anthropic.assistantModel, priority: 'essential', maxTokens: 1500,
-      system: 'Translate this message into short, plain English for Marsha (she reads English only). Keep every emoji, number, price, phone number and line break. Write «سؤال #N» as «Question #N». Keep customer quotes in their language inside «». Add nothing. Reply with the translation only.', prompt: x.slice(0, 1500) });
+      system: 'Translate this into short, plain English for Marsha, who reads English only (Eventana, kids parties in the UAE). Translate EVERYTHING, customer quotes too: no Arabic may remain. Gulf words: قرقيعان = Garangao, حريم = women, الأنشطة/الانشطه = the activities, نطاطية = bouncy castle, ستاند = stand, باقة = package. Keep every emoji, number, price, date, phone number and line break. Write «سؤال #N» as «Question #N». Add nothing. Reply with the translation only.', prompt: x.slice(0, 1500) });
   });
   const out = String((await run(t).catch(() => null)) ?? '').trim();
-  return out && /[A-Za-z]/.test(out) && !out.startsWith('{') ? out : t;
+  return out && /[A-Za-z]/.test(out) && !/[ء-ي]{3,}/.test(out) && !out.startsWith('{') ? out : t;
 }
