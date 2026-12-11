@@ -622,7 +622,7 @@ function ExpensesTab({ role }: { role?: string }) {
       {rows.map((e: any) => (
         <DocRow key={e.id}
           title={prettyCat(e.category)}
-          sub={`${fmtDate(e.spent_on)}${e.vendor ? ' · ' + e.vendor : ''}`}
+          sub={`${fmtDate(e.spent_on)}${e.vendor ? ' · ' + e.vendor : ''}${e.ref_no ? ' · Invoice #' + e.ref_no : ''}`}
           badge={itemsSummary(e.line_items) ? <div style={{ fontSize: 11.5, color: C.ink, fontWeight: 600, marginTop: 2 }}>🛒 {itemsSummary(e.line_items)}</div> : undefined}
           amount={money(Number(e.amount_fils))}
           action={
@@ -983,6 +983,7 @@ function ExpenseForm({ categories, onClose, onSaved }: { categories: string[]; o
   const [description, setDescription] = useState('');
   const [spentOn, setSpentOn] = useState(dubaiToday());
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
+  const [refNo, setRefNo] = useState('');
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -1018,7 +1019,7 @@ function ExpenseForm({ categories, onClose, onSaved }: { categories: string[]; o
     if (expenseNeedsItems(category) && lineItems.length === 0) { setErr('Add the items bought, one by one (name + quantity).'); return; }
     setBusy(true); setErr(null);
     try {
-      await api.addExpense({ category, description: description || prettyCat(category), amountFils: fils, vendor: supplier.trim(), spentOn, receiptUrl: receiptUrl || null, paymentMethod: payMethod, lineItems, charges: chargesPayload(charges) });
+      await api.addExpense({ category, description: description || prettyCat(category), amountFils: fils, vendor: supplier.trim(), spentOn, receiptUrl: receiptUrl || null, paymentMethod: payMethod, lineItems, charges: chargesPayload(charges), refNo: refNo.trim() || null });
       onSaved(spentOn);
     } catch (e: any) { setErr(e?.message || 'Could not save.'); } finally { setBusy(false); }
   };
@@ -1084,6 +1085,7 @@ function ExpenseForm({ categories, onClose, onSaved }: { categories: string[]; o
         )}
       </Field>
       <Field label="Date"><input type="date" value={spentOn} onChange={(e) => setSpentOn(e.target.value)} style={input} /></Field>
+      <Field label="Invoice number"><input value={refNo} onChange={(e) => setRefNo(e.target.value)} style={input} maxLength={60} placeholder="As printed on the invoice" /></Field>
       <Field label="Type of expense *">
         <select value={category} onChange={(e) => setCategory(e.target.value)} style={input}>
           {categories.map((c) => <option key={c} value={c}>{prettyCat(c)}</option>)}
@@ -1107,6 +1109,7 @@ function EditExpenseForm({ expense, categories = [], onClose, onSaved }: { expen
   const [description, setDescription] = useState<string>(expense.description || '');
   const [spentOn, setSpentOn] = useState<string>(String(expense.spent_on || '').slice(0, 10));
   const [receiptUrl, setReceiptUrl] = useState<string | null>(expense.receipt_url ?? null);
+  const [refNo, setRefNo] = useState<string>(expense.ref_no ?? '');
   const [items, setItems] = useState<ItemRow[]>(itemsFromExpense(expense.line_items));
   const [charges, setCharges] = useState<Charges>(chargesFromExpense(expense.extra_charges));
   const [uploading, setUploading] = useState(false);
@@ -1125,6 +1128,7 @@ function EditExpenseForm({ expense, categories = [], onClose, onSaved }: { expen
         description: description.trim() || undefined,
         spentOn: spentOn || undefined,
         receiptUrl, // null clears the receipt, a URL sets/replaces it
+        refNo: refNo.trim(), // '' clears it
         lineItems: itemsPayload(items),
         charges: chargesPayload(charges),
       });
@@ -1143,6 +1147,7 @@ function EditExpenseForm({ expense, categories = [], onClose, onSaved }: { expen
       </Field>
       <Field label="Supplier name"><input value={vendor} onChange={(e) => setVendor(e.target.value)} style={input} placeholder="e.g. Hot Pack Packaging" /></Field>
       <Field label="Date"><input type="date" value={spentOn} onChange={(e) => setSpentOn(e.target.value)} style={input} /></Field>
+      <Field label="Invoice number"><input value={refNo} onChange={(e) => setRefNo(e.target.value)} style={input} maxLength={60} placeholder="As printed on the invoice" /></Field>
       <Field label="Amount (AED) *"><input value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} style={input} placeholder="0.00" /></Field>
       <ItemsEditor rows={items} setRows={setItems} charges={charges} setCharges={setCharges} required={expenseNeedsItems(category)} amountFils={parseAedFils(amount)} />
       <Field label="Description / memo"><input value={description} onChange={(e) => setDescription(e.target.value)} style={input} /></Field>

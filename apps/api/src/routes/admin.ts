@@ -2680,7 +2680,7 @@ export async function adminRoutes(app: FastifyInstance) {
       const { rows } = await pool.query(
         `SELECT e.*, ev.id AS event_ref
            FROM expenses e LEFT JOIN events ev ON ev.id = e.event_id
-          WHERE (e.vendor ILIKE $1 OR e.category ILIKE $1 OR e.description ILIKE $1
+          WHERE (e.vendor ILIKE $1 OR e.category ILIKE $1 OR e.description ILIKE $1 OR e.ref_no ILIKE $1
              OR ($2::bigint IS NOT NULL AND e.amount_fils = $2))${salFilter.replace(/category/g, 'e.category')}
           ORDER BY e.spent_on DESC, e.id DESC
           LIMIT 300`,
@@ -2689,7 +2689,7 @@ export async function adminRoutes(app: FastifyInstance) {
       // Finance review: the total covers EVERY match, not only the first 300 rows shown.
       const tot = await pool.query<{ n: number; t: string }>(
         `SELECT count(*)::int AS n, COALESCE(sum(e.amount_fils),0)::bigint AS t FROM expenses e
-          WHERE (e.vendor ILIKE $1 OR e.category ILIKE $1 OR e.description ILIKE $1
+          WHERE (e.vendor ILIKE $1 OR e.category ILIKE $1 OR e.description ILIKE $1 OR e.ref_no ILIKE $1
              OR ($2::bigint IS NOT NULL AND e.amount_fils = $2))${salFilter.replace(/category/g, 'e.category')}`,
         [like, amountFils]).catch(() => ({ rows: [{ n: rows.length, t: '0' }] }));
       return {
@@ -3096,6 +3096,8 @@ const ITEMS_REQUIRED = {
       paymentMethod: z.enum(PAYMENT_METHODS).optional(),
       lineItems: lineItemSchema.optional(),
       charges: chargesSchema.optional(),
+      // Owner, 11 Dec: the supplier's invoice number (QuickBooks «Ref no.»).
+      refNo: z.string().trim().max(60).nullable().optional(),
     });
     const parsed = schema.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ error: 'invalid_request', details: parsed.error.flatten() });
@@ -3103,12 +3105,12 @@ const ITEMS_REQUIRED = {
     const items = cleanExpenseItems(d.lineItems);
     if (expenseNeedsItems(d.category) && items.length === 0) return reply.status(400).send(ITEMS_REQUIRED);
     const { rows } = await pool.query(
-      `INSERT INTO expenses (category, description, amount_fils, vendor, event_id, spent_on, receipt_url, payment_method, recorded_by, line_items, extra_charges)
-       VALUES ($1,$2,$3,$4,$5,COALESCE($6::date, (now() AT TIME ZONE 'Asia/Dubai')::date),$7,$8,$9,$10::jsonb,$11::jsonb) RETURNING *`,
+      `INSERT INTO expenses (category, description, amount_fils, vendor, event_id, spent_on, receipt_url, payment_method, recorded_by, line_items, extra_charges, ref_no)
+       VALUES ($1,$2,$3,$4,$5,COALESCE($6::date, (now() AT TIME ZONE 'Asia/Dubai')::date),$7,$8,$9,$10::jsonb,$11::jsonb,NULLIF($12,'')) RETURNING *`,
       [
         d.category, d.description, d.amountFils, d.vendor ?? null, d.eventId ?? null,
         d.spentOn ?? null, d.receiptUrl ?? null, d.paymentMethod ?? null,
-        String((request as any).staff?.name ?? 'Staff'), JSON.stringify(items), JSON.stringify(cleanExpenseCharges(d.charges)),
+        String((request as any).staff?.name ?? 'Staff'), JSON.stringify(items), JSON.stringify(cleanExpenseCharges(d.charges)), d.refNo ?? null,
       ],
     );
     return reply.status(201).send({ ...rows[0], amountDisplay: formatAed(Number(rows[0].amount_fils)) });
@@ -3132,6 +3134,8 @@ const ITEMS_REQUIRED = {
       receiptUrl: z.string().url().nullable().optional(),
       lineItems: lineItemSchema.optional(),
       charges: chargesSchema.optional(),
+      // Owner, 11 Dec: the invoice number can be corrected; '' or null clears it, absent leaves it.
+      refNo: z.string().trim().max(60).nullable().optional(),
     });
     const parsed = schema.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ error: 'invalid_request' });
@@ -3165,11 +3169,12 @@ const ITEMS_REQUIRED = {
          payment_method = COALESCE($7, payment_method),
          receipt_url = CASE WHEN $8::boolean THEN $9::text ELSE receipt_url END,
          line_items = COALESCE($10::jsonb, line_items),
-         extra_charges = COALESCE($11::jsonb, extra_charges)
+         extra_charges = COALESCE($11::jsonb, extra_charges),
+         ref_no = CASE WHEN $12::boolean THEN NULLIF($13::text, '') ELSE ref_no END
        WHERE id = $1 RETURNING *`,
       [id, d.category ?? null, d.description ?? null, d.amountFils ?? null, d.vendor ?? null, d.spentOn ?? null, d.paymentMethod ?? null,
        d.receiptUrl !== undefined, d.receiptUrl ?? null, items ? JSON.stringify(items) : null,
-       d.charges ? JSON.stringify(cleanExpenseCharges(d.charges)) : null],
+       d.charges ? JSON.stringify(cleanExpenseCharges(d.charges)) : null, d.refNo !== undefined, d.refNo ?? null],
     );
     if (!rows[0]) return reply.status(404).send({ error: 'not_found' });
     return { ...rows[0], amountDisplay: formatAed(Number(rows[0].amount_fils)) };
