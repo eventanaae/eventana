@@ -133,7 +133,8 @@ export async function handleInstagramWebhook(raw: unknown, signature: string | u
 }
 
 const HAS_LINK = (s: string) => s.includes('wa.me/971564500777');
-const isArabic = (s: string) => /[\u0600-\u06FF]/.test(s);
+// Review 12 Dec (finding 42): Arabic LETTERS only; the Arabic comma «،» in an English voice transcript is not Arabic.
+const isArabic = (s: string) => /[\u0621-\u064A]/.test(s);
 
 /** The WhatsApp hand-off, in her language. */
 export function waHandoff(arabic: boolean): string { return `${arabic ? IG_WA_LINE.ar : IG_WA_LINE.en}\n${IG_WA_LINK}`; }

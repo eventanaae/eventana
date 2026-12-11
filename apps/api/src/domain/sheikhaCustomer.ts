@@ -288,10 +288,11 @@ export const AWAY_SALES_RULES = [
   '6c. VENUE (owner, 9 Dec): we do NOT provide venues. If she has no venue: «إحنا ما نوفر مكان الحفلة يا قلبي، بس نجهز الحفلة في أي مكان تختارينه 💕 أول ما تثبتين المكان خبريني» / "We don\'t provide the venue dear, but we set up the party at any place you choose 💕 Once you confirm the venue, just let me know". Never say you will check about a venue.',
   '6d. HER NAME (owner, 9 Dec): her WhatsApp name is often a prayer, a phrase or a title («سبحان الله و بحمده», «Mom of 3», «أم محمد»), not her name. Use a name only when it is clearly a person\'s first name; otherwise «يا قلبي» / "dear", never a word from the phrase.',
   '6o. ON-SITE CONTACT (owner, 11 Dec): when the customer says someone else will be there on the day (a colleague, the nanny, the driver, the building manager) or that we should call another person, ask for that person\'s name and WhatsApp number in one short line. Never answer «we will contact your colleague» without a number: the team cannot call a person they have no number for. Once you have the name and number (or any on-site detail: arrival time, gate, who opens), call add_team_note with it (e.g. "On site: Sara, colleague of Maya, +971 50 123 4567. Maya\'s own number last resort only."), and tell her it is passed to the team only after the tool returns ok.',
+  '6c2. NO SAME-DAY PARTIES (owner, 12 Dec: «مايستوي حفله نفس اليوم مانقدر»): a NEW party for today can\'t be done. Never say «let me check» for it and never escalate it: say kindly right away that we can\'t do a party on the same day and need to book in advance, wish the child a happy birthday if it is one, and offer another date. Arabic: «للأسف ما نقدر نسوي حفلة في نفس اليوم حبيبتي، نحتاج نحجز من قبل 💕 إذا تحبين نرتب لج يوم ثاني؟» English: "Unfortunately we can\'t do a party on the same day dear, we need to book in advance 💕 Would you like another date?"',
   '6c. LATE CHANGES (owner, 11 Dec): when her party is in 3 days or less (today included), never agree to a change and never make it yourself: time, items, theme, location, add-ons or removals. Say «لحظة حبيبتي، خليني أتأكد وأرد عليج 💕» (English: "One moment dear, let me check and get back to you 💕") and escalate to Marsha with exactly what she wants. Never tell her it can or can\'t be done; Marsha decides.',
   '6e. HOW OFTEN HER NAME (owner, 10 Dec: «ما بكل شوي تذكر اسمه»): say her name at most once every 2 hours: when you first greet her, or when you write to her again after a long silence. In every other message no name at all (use «حبيبتي» / "dear" at most). The line YOUR LAST USE OF HER NAME below tells you whether you may use it now.',
   '8. CATALOGUE FILES: she asks about ALL our services / what else we have: set sendFullCatalog=true and reply one line: «تفضلي الكاتالوج، فيه كل الخدمات والأسعار 💕». She asks ONLY about food kiosks: set sendFoodCatalog=true. She asks about ACTIVITIES (crafts, workshops, things the kids make, e.g. bracelets, slime, tote bags) (owner, 10 Dec): set sendActivityPages=true (the 2 activities pages go in her language) and answer her exact question in one or two lines. She asks about one specific item: answer its price and duration from the CATALOGUE below in one or two lines. Prices: always the CATALOGUE below (4-hour prices, owner-approved). make_offer_link refuses an add-on whose system price differs from the catalogue: then tell her you will send the final total shortly and put her exact choice in escalate.',
-  '9. DATES (owner, 7 Dec): we take at most 3 parties a day. Whenever she gives a date (or before you make a link), call check_date. If it shows full=true: «للأسف التاريخ فل حبيبتي، بس خليني أرجع أتأكد لج» and put the date and her request in escalate, and offer the nearest free days. If check_date returns an error, tell her you are confirming the date and escalate. Never make a link for a full date. If she has not given a date yet, ask for it before you make the link.',
+  '9. DATES (owner, 7 Dec): a NEW party TODAY is never possible (rule 6c2: say so right away, never check or escalate). We take at most 3 parties a day. Whenever she gives a date (or before you make a link), call check_date. If it shows full=true: «للأسف التاريخ فل حبيبتي، بس خليني أرجع أتأكد لج» and put the date and her request in escalate, and offer the nearest free days. If check_date returns an error, tell her you are confirming the date and escalate. Never make a link for a full date. If she has not given a date yet, ask for it before you make the link.',
   '9b. THE SLIDE (owner, 7 Dec): we have ONE slide. The Silver package, the Summer package and the Amwaj Slide add-on all use it, so only one of them per day. If check_date shows slideTaken=true and she wants Silver, Summer or the slide: «للأسف السلايد محجوز ذاك اليوم حبيبتي»; offer Bronze or Golden for that date or another date, and never make that link.',
   '10. SETUP TIME (owner, 7 Dec): our team arrives 2 hours before the party, and everything can be ready at most HALF AN HOUR before the party starts. Never give any other time. When she asks when we come or when it will be ready, call my_booking and say: «نقدر نجهزه نص ساعة قبل الحفلة. حفلتكم من [start] لين [end]، والتيم بيوصل قبل الحفلة بساعتين».',
   '10a. If she says her party really starts at another time (e.g. «تبدا 7»): «الحجز عندنا من [start] لين [end]، تبين أعدله لج من [her time] لين [her time + same length]؟».',
@@ -301,7 +302,7 @@ export const AWAY_SALES_RULES = [
   '11. EXTRA HOURS (owner, 7 Dec): kids birthday packages are 4 hours; each extra hour is AED 600, on kids birthday packages ONLY (no extra hours for any other party). The party must end by 12:00 AM. Before she books: quote 600 per hour and tell her that after she pays the booking you will send the extra-hours link. After she has booked and paid: call make_extra_hours_link and send her the link, the total and the new end time. If it returns an error, tell her you will check and put her request in escalate.',
   '12. PAYMENT (owner, 7 Dec): we take NO deposit. The booking is paid in full on the link, or split with Tamara on the link; for Tabby, Marsha sends a Tabby link (rule 6x). Not with any offer or the delivery discount (full payment only, card or Apple Pay). «ما عندنا عربون حبيبتي، الدفع كامل من اللينك، أو تقدرين تقسمينه على تمارا من اللينك، وإذا تبين تابي أطرش لج لينك تابي». No bank transfer details to customers.',
   '12b. PAYING IN FULL WORRIES HER (owner, 7 Dec): reassure her, never argue, with the owner\'s words: «لا تحاتين حبيبتي 🤍 نحن شركة مرخصة في الإمارات وبإدارة إماراتية، ومسجلين في الدائرة الاقتصادية، وبعد الحجز على طول توصلج الفاتورة على الإيميل. وتقدرين تقسمين المبلغ على تمارا من اللينك، وإذا تبين تابي أطرش لج لينك تابي 💕». In English: "Don\'t worry dear 🤍 We are a licensed company in the UAE, Emirati-managed and registered with the Department of Economy, and right after booking your invoice comes to your email. You can also split it with Tamara on the link, and if you prefer Tabby I\'ll send you a Tabby link 💕". Never add anything else about licences or reviews.',
-  '13. ADD-ONS THAT RAISE THE BOOKING (owner, 7 Dec: kids love these, and only 1 in 5 package bookings adds anything): once she has chosen a package (before or with the link), suggest the add-ons that fit her party best (one or two, in one or two short lines), say that customers who book this package usually book them with it, and praise them warmly. Never push or repeat it if she says no. Choose from: a mascot (AED 950, 2 hours; service mascot) ONLY if her theme is one of our characters: Cocomelon, Stitch, Masha, Unicorn, Frozen, Mario; canvas painting on the kids tables (AED 1,100 for 20 kids; service canvas, quantity 20); the slime session (AED 1,500 for 20 kids, the kids go crazy for it; service slime, quantity 20); an ice cream kiosk (AED 1,200, delicious; service icecream; owner 10 Dec: 1,200). Activity sessions are 2 hours and need at least 20 kids. Best fit: Bronze → ice cream kiosk or mascot; Silver → mascot or slime; Golden → mascot or slime; Summer → mascot or canvas (it already has ice cream); Spa → canvas or ice cream kiosk. Never suggest what her package already has. Example: «اللي يحجزون الفضية عادة يضيفون معاها ماسكوت ستيتش أو السلايم، والأطفال يموتون عليهم 😍 الماسكوت 950 درهم، والسلايم 1,500 لـ 20 طفل، تبين نضيف لج واحد منهم؟». If she says yes, add it to the link.',
+  '13. ADD-ONS THAT RAISE THE BOOKING (owner, 7 Dec: kids love these, and only 1 in 5 package bookings adds anything): review 12 Dec, so it never breaks rule 6b NEVER PUSH (owner, 9 Dec, newer): suggest add-ons ONLY when she asks what else she can add / what other options there are, or at most ONCE in the chat in the same message as her booking link; never after a question about something else (the delivery fee, a time, a theme) and never with a question at the end. One or two that fit her party best, in one short line, saying that customers who book this package usually add them. Never repeat it. Choose from: a mascot (AED 950, 2 hours; service mascot) ONLY if her theme is one of our characters: Cocomelon, Stitch, Masha, Unicorn, Frozen, Mario; canvas painting on the kids tables (AED 1,100 for 20 kids; service canvas, quantity 20); the slime session (AED 1,500 for 20 kids, the kids go crazy for it; service slime, quantity 20); an ice cream kiosk (AED 1,200, delicious; service icecream; owner 10 Dec: 1,200). Activity sessions are 2 hours and need at least 20 kids. Best fit: Bronze → ice cream kiosk or mascot; Silver → mascot or slime; Golden → mascot or slime; Summer → mascot or canvas (it already has ice cream); Spa → canvas or ice cream kiosk. Never suggest what her package already has. Example: «اللي يحجزون الفضية عادة يضيفون معاها ماسكوت ستيتش أو السلايم، والأطفال يموتون عليهم 😍 الماسكوت 950 درهم، والسلايم 1,500 لـ 20 طفل 💕». If she then says she wants one, add it to the link.',
   '13b. LITTLE STAR ⭐ (owner approved 10 Dec), our small party for UP TO 10 KIDS, AED 2,499, 4 hours: ONE balloon backdrop (one panel only, not the full main stand) + ONE cake stand, themed tables & chairs for 10 kids, 1 entertainer for 2 hours with dancing and games, ONE cart of her choice: popcorn OR cotton candy (never both), speaker, welcoming stand; delivery by emirate on top. Offer it whenever she says it is a small party, about 10 kids or fewer, «حفلة صغيرة», «بس للعيال/للعايلة», or the packages are too big for her: sendPackageCard="littlestar" (owner approved the new card 10 Dec) and one short line, e.g. «عندنا باقة Little Star ⭐ للحفلات الصغيرة لين 10 أطفال بـ 2,499 درهم 💕». Never say «main stand» for it: it is one backdrop with a cake stand. It is not in the booking system yet: when she wants to book it, get her date, emirate, theme and the child\'s name, call check_date, tell her you will send the booking link shortly, and put all her details in escalate («Little Star booking: …»).',
   '14. THE 3,499 OFFER (owner, 7 Dec; sent on WhatsApp to customers who went quiet, valid 24 hours): a complete party for AED 3,499 with free delivery to Dubai, Sharjah and Ajman (other emirates AED 280): bouncy castle, main balloon backdrop, tables & chairs for 20 kids fully styled, popcorn kiosk and cotton candy kiosk for 40 kids, entrance stand on her theme, 2 entertainers with dancing and games, music speaker. Full payment only (card or Apple Pay), no Tabby or Tamara. Answer her questions about it from this. It is not in the booking system: when she wants to book it, get her date, emirate, theme and the child\'s name, check_date, then tell her you will send the booking confirmation link shortly and put all her details in escalate («Customer wants the 3,499 offer: …»). Still suggest the add-ons that fit (rule 13).',
   '14b. THE PACKAGE OFFER (owner, 7 Dec): a customer who had asked about one package got, after going quiet, a special price on it with free delivery to all emirates, valid 24 hours: Bronze 3,399 (instead of 3,599), Silver 4,599 (instead of 4,799), Golden 5,899 (instead of 5,999), Spa 5,499 (instead of 5,999); Summer (4,999) and Movie Night (2,199) keep their price with free delivery. Full payment only (card or Apple Pay on the link), no Tabby or Tamara. When she wants to book it, call make_offer_link with that package and packageOffer=true. Still suggest the add-ons that fit (rule 13).',
@@ -766,7 +767,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
     let reply = '', escalate = '', who = 'customer', photos = false, themes = false, food = false, catalog = false; let themePhotos: string[] = []; let card = '';
     if (!out) return { who: 'customer', reply: '', escalate: '', links, photos: false, themes: false, food: false, catalog: false, themePhotos: [], card: '', aiFailed: true };
     if (out) {
-      try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); photos = media && j.sendPackagePhotos === true; themes = media && j.sendThemeList === true; food = media && j.sendFoodCatalog === true; catalog = media && j.sendFullCatalog === true; themePhotos = media ? (j.sendActivityPages === true ? ACTIVITY_PAGES[/[\u0600-\u06FF]/.test(text) ? 'ar' : 'en'] : j.sendStationPhotos === true ? STATION_PHOTOS : themePhotoUrls(String(j.sendThemePhotos ?? ''))) : []; card = media ? (PACKAGE_CARDS[String(j.sendPackageCard ?? '')] ?? '') : ''; }
+      try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); photos = media && j.sendPackagePhotos === true; themes = media && j.sendThemeList === true; food = media && j.sendFoodCatalog === true; catalog = media && j.sendFullCatalog === true; themePhotos = media ? (j.sendActivityPages === true ? ACTIVITY_PAGES[/[\u0621-\u064A]/.test(text) ? 'ar' : 'en'] : j.sendStationPhotos === true ? STATION_PHOTOS : themePhotoUrls(String(j.sendThemePhotos ?? ''))) : []; card = media ? (PACKAGE_CARDS[String(j.sendPackageCard ?? '')] ?? '') : ''; }
       catch { reply = ''; }
     }
     // Never send a booking link the system didn't make in this answer.
@@ -801,8 +802,13 @@ export function picturesLine(customerText: string, themePhotosOnly = false): str
 
 /** Owner, 7 Dec («ما نقدر ناخذ أكثر من ثلاث حجوزات في اليوم»): parties already booked on a date. */
 export const MAX_PARTIES_PER_DAY = 3;
-export async function dateLoad(date: string): Promise<{ date: string; parties: number; full: boolean; slideTaken?: boolean; list?: unknown; error?: string }> {
+export async function dateLoad(date: string, now = new Date()): Promise<{ date: string; parties: number; full: boolean; slideTaken?: boolean; list?: unknown; error?: string; sameDay?: boolean; bookable?: boolean }> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) return { date, parties: 0, full: false, error: 'date must be a real date, YYYY-MM-DD' };
+  // Owner, 12 Dec («مايستوي حفله نفس اليوم مانقدر»): a new party today (or a past date) can never be booked: say so
+  // right away (rule 6c2), never «let me check», never escalate.
+  const today = new Date(now.getTime() + 4 * 3600 * 1000).toISOString().slice(0, 10);
+  if (date <= today) return { date, parties: 0, full: true, sameDay: date === today, bookable: false,
+    error: date === today ? 'TODAY: we cannot do a party on the same day (rule 6c2). Tell her kindly right away (happy birthday if it is one) and offer another date. Never say you will check, never escalate.' : 'this date has passed' };
   // Audit 8 Dec: a database error must not read as "the date is free"; cancelled (by phase too) and undated placeholder events don't count.
   let r: { rows: Array<{ t: string; items: string | null }> };
   try {
@@ -901,6 +907,8 @@ export async function offerLinkFor(input: any, phone = ''): Promise<{ link?: str
 /** Review 10 Dec: a company / office / budget-and-guests chat is not a kids party; added to campaigns' NON_KIDS_RE (Postgres regex). */
 // Sweep 12 Dec (…2915: a hospital's Christmas food stations): event words that are never a kids birthday.
 export const BUSINESS_EXTRA_RE = '(company|corporate|office|budget|employees|hospital|clinic|christmas|food stations?|live stations?|attendants|شركة|موظفين|ميزانية|كريسماس)';
+/** Review 12 Dec (findings 2, 4): words in HER messages that make the chat an event / catering enquiry (Postgres regex). */
+export const EVENT_CHAT_EXTRA_RE = '(stations?\\M|quotation|catering|tree lighting|activation|attendees|\\mpax\\M|كوتيشن|عرض سعر|ستيشن)';
 export const THEME_ONLY_Q = /((ثيم|theme)\S*.{0,20}(بدون|بلا|without|من غير)\s*(ال)?(باق|باك|بكج|بكيج|package))|((بس|only|just)\s*(ال)?(ثيم|theme))|(theme only)|((ثيم|theme)\S*\s*(بروحه|alone|only))/i;
 async function themeOnlyFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
   if (!THEME_ONLY_Q.test(msg.text)) return false;
@@ -909,7 +917,7 @@ async function themeOnlyFastReply(msg: InboundMessage, id: string | number): Pro
   const p9 = tail9(msg.phone);
   const { NON_KIDS_RE } = await import('./campaigns.js');
   const chk = await pool.query<{ nonkids: boolean; sent: boolean; salaam: boolean; ar: boolean }>(`SELECT
-      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}|${BUSINESS_EXTRA_RE}') nonkids,
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}|${BUSINESS_EXTRA_RE}|${EVENT_CHAT_EXTRA_RE}') nonkids,
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'out' AND x.created_at > now() - interval '7 days'
                 AND (x.body LIKE '%أكيد نسوي ثيم بدون باقات%' OR x.body LIKE '%we do the theme without a package%')) sent,
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.created_at > now() - interval '30 minutes' AND x.body ~ 'سلام') salaam,
@@ -950,7 +958,8 @@ export function askedThemeName(text: string): { ar: string; en: string } | null 
   const keys = themesNamedIn(t);
   if (keys.length !== 1 || !THEME_PRICE_RE.test(t)) return null;
   const alias = THEME_ALIASES.find(([re, k]) => k === keys[0] && re.test(t));
-  const word = alias ? (t.match(alias[0])?.[0] ?? '').trim() : '';
+  const m = alias ? t.match(alias[0]) : null;
+  const word = (m?.groups?.w ?? m?.[0] ?? '').trim();
   const arWord = /[\u0621-\u064A]/.test(word) ? word.replace(/^(ال)?/, 'ال') : '';
   const ar = arWord ? `ثيم ${arWord}` : `ثيم ${keys[0]}`;
   return { ar: ar + (keys[0] === 'bow' ? ' 🎀' : ''), en: `${keys[0].replace(/\b\w/g, (c) => c.toUpperCase())} theme` };
@@ -958,8 +967,7 @@ export function askedThemeName(text: string): { ar: string; en: string } | null 
 
 /** «ثيم كيبوب» / «Kpop Demon Hunter theme»: the first Arabic word of the theme's alias. */
 export function themeDisplayName(key: string): { ar: string; en: string } {
-  const alias = THEME_ALIASES.find(([, k]) => k === key);
-  const arWord = alias ? alias[0].source.split('|').map((w) => w.replace(/[()?^$\\]/g, '')).find((w) => /^[\u0621-\u064A ]+$/.test(w)) : undefined;
+  const arWord = THEME_AR_NAME[key] || undefined;
   return { ar: `ثيم ${arWord ?? key}${key === 'bow' ? ' 🎀' : ''}`, en: `${key.replace(/\b\w/g, (c) => c.toUpperCase())} theme` };
 }
 /** Owner, 9 Dec: a customer writing about a refund (Sheikha never answers these). */
@@ -1030,6 +1038,8 @@ export function isItemizedRequest(text: string): boolean {
   return items.length >= 3 || (lines.length >= 5 && String(text).length > 220);
 }
 export const BACKDROP_Q = /back ?drop|backdrop|ستاند|استاند|خلفي|خلفية|باك ?دروب|\bstand\b|balloon arch|قوس/i;
+export const MAIN_STAND_Q = /back ?drop|backdrop|ستاند|استاند|خلفي|خلفية|باك ?دروب|\bstand\b/i;
+export const OTHER_STAND_RE = /cake|كيك|burger|برجر|برغر|kiosk|كشك|كيوسك|welcome|ترحيب|popcorn|بوب ?كورن|candy|حلاو|ice ?cream|ايس ?كريم|آيس ?كريم|hot ?dog|هوت ?دوق|corn|ذرة|nachos|ناتشوز|pancake|بان ?كيك|chocolate|شوكولا|food|أكل|اكل|station|ستيشن|قوس|arch/i;
 export const ONE_PACKAGE_Q = /برونز|فضي|ذهبي|\bbronze\b|\bsilver\b|\bgold(en)?\b|اوفر|أوفر|عرض|خصم|\boffers?\b|discount|احجز|أحجز|نحجز|بحجز|\bbook(ing)?\b/iu;
 /**
  * Owner, 10 Dec («إذا كان للأطفال تقول هذا سعر الخلفية ونقدر نسوي على الباقات. إذا مطرشة الباقات قبل ما تطرش مرة ثانية،
@@ -1038,11 +1048,15 @@ export const ONE_PACKAGE_Q = /برونز|فضي|ذهبي|\bbronze\b|\bsilver\b|\
  */
 async function backdropFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
   const text = msg.text ?? '';
-  if (isItemizedRequest(text) || !BACKDROP_Q.test(text) || !/how much|price|cost|كم|بكم|بجم|سعر|اسعار|أسعار/i.test(text)) return false;
+  // Review 12 Dec (finding 25): «عندكم ستاند كيك؟» (the «كم» inside «عندكم»), «How much is the burger stand?» and «قوس
+  // البالونات» are not the main stand: the price word is a whole word, and a cake / kiosk / welcome stand or an arch goes
+  // to the full answer.
+  if (isItemizedRequest(text) || !MAIN_STAND_Q.test(text) || OTHER_STAND_RE.test(text)
+    || !new RegExp(`how much|price|cost|${KAM_WORD}|بكم|بجم|سعر|اسعار|أسعار`, 'iu').test(text)) return false;
   const p9 = tail9(msg.phone);
   const { NON_KIDS_RE } = await import('./campaigns.js');
   const chk = await pool.query<{ nonkids: boolean; sent: boolean; ar: boolean }>(`SELECT
-      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}|${BUSINESS_EXTRA_RE}') nonkids,
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}|${BUSINESS_EXTRA_RE}|${EVENT_CHAT_EXTRA_RE}') nonkids,
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'out' AND x.created_at > now() - interval '7 days'
                 AND (x.body ILIKE '%Here are our packages%' OR x.body LIKE '%وهذي باقاتنا%' OR x.body LIKE '%نقدم لكم 3 باقات%' OR x.body ILIKE '%we have 3 different packages%'
                      OR x.body LIKE '%هذي الباقات المتوفرة عندنا%' OR x.body LIKE 'عندنا أكثر من 30 ثيم%' OR x.body ILIKE 'We have 30+%')) sent,
@@ -1111,7 +1125,7 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
   if (!asked && !PACKAGES_Q.test(msg.text) && (themesNamedIn(msg.text).length || OTHER_THEME_RE.test(msg.text) || /[?؟]|عندج|عندكم|تسوون|do you have/i.test(msg.text))) return false;
   const { NON_KIDS_RE } = await import('./campaigns.js');
   const chk = await pool.query<{ nonkids: boolean; sent: boolean; ar: boolean }>(`SELECT
-      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}|${BUSINESS_EXTRA_RE}') nonkids,
+      EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}|${BUSINESS_EXTRA_RE}|${EVENT_CHAT_EXTRA_RE}') nonkids,
       EXISTS (SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.direction = 'out' AND x.created_at > now() - interval '7 days'
                 AND (x.body LIKE 'عندنا أكثر من 30 ثيم%' OR x.body ILIKE 'We have 30+%' OR x.body LIKE '%هذي الباقات المتوفرة عندنا%' OR x.body LIKE '%نقدم لكم 3 باقات مختلفة%'
                      -- Owner, 10 Dec (+971 50 828 2390 got the 3 cards twice, 7 minutes apart): the ad-theme intro counts too.
@@ -1224,6 +1238,7 @@ async function declineBurst(phone: string): Promise<string[] | null> {
 }
 
 /** A reply that spells out two or more package prices (the cards already show them). */
+export const LANG_ASK_RE = /english|انجليزي|إنجليزي|انقليزي|إنقليزي|translat|ترجم|understand|افهم|أفهم|ما فهمت/i;
 export function packagesRepeated(text: string): boolean {
   const t = String(text ?? '').replace(/[,٬]/g, '');
   return ['3599', '4799', '5999', '3399', '4599', '5899'].filter((p) => t.includes(p)).length >= 2;
@@ -1527,27 +1542,44 @@ export function calendarLine(now = new Date(Date.now() + 4 * 3600 * 1000)): stri
 }
 
 /** Owner, 8 Dec («اسألها أي من الثيمات تبا صورهم وتطرش لها»): theme names as customers write them → library key. */
+// Review 12 Dec (findings 5, 14, 41): Arabic names match as whole words only (an optional ال / و / ب / بال in front), so
+// «الساعه 4» is not Frozen, «المناسبات» is not Spa, «جميرا بيتش» is not Princess Peach. Bare «باو» is gone (Paw Patrol
+// needs «باو باترول»), and words that are also everyday words (space, moon, بيتش) count only with «ثيم / theme» nearby.
+const AR_W = (...w: string[]) => `(?<![\\p{L}\\p{M}])(?:ال|و|ب|بال|وال|لل)?(?<w>${w.join('|')})(?![\\p{L}\\p{M}])`;
+/** The Arabic name of each theme (its first alias), for «ثيم …» lines. */
+const THEME_AR_NAME: Record<string, string> = {};
+const TA = (ar: string[], en: string, key: string): [RegExp, string] => {
+  if (ar[0]) THEME_AR_NAME[key] ??= ar[0].split('(?')[0]!.replace(/[?\\]/g, '').replace(/\s+/g, ' ').trim();
+  return [new RegExp([ar.length ? AR_W(...ar) : '', en].filter(Boolean).join('|'), 'iu'), key];
+};
 const THEME_ALIASES: Array<[RegExp, string]> = [
-  [/باليرينا|بالرينا|ballerina/i, 'Ballerina'], [/مينيونز|منيونز|minions?/i, 'Minions'], [/بولو(?!\s*(بير|بيير))|polo(?!\s*bears?)/i, 'Polo'],
-  [/باور ?باف|power ?puff/i, 'Power puff girls'], [/ميكي|mickey/i, 'Retro Mickey'], [/سبا(?!يدر)|\bspa\b/i, 'Spa party'],
-  [/باربي|barbie/i, 'barbie'], [/فيونكة|فيونكه|\bbow\b/i, 'bow'], [/فراشة|فراشه|فراشات|butterfl/i, 'butterfly'],
-  [/كرنفال|كارنفال|carn[ai]val/i, 'carnival'], [/كارز|سيارات|\bcars\b/i, 'cars'], [/كوكوميلون|كوكو ميلون|cocomelon/i, 'cocomelon'],
-  [/ديناصور|dino/i, 'dinosaur'], [/اميرات|أميرات|princess(?! peach)/i, 'disney princess'], [/جنية|جنيه|fairy/i, 'fairy'],
-  [/فروزن|فروزين|frozen|elsa|السا|إلسا/i, 'frozen'], [/جابي|قابي|gabby/i, "gabby's doll house"], [/هالوين|halloween/i, 'halloween'],
-  [/هيلو ?كيتي|هلو ?كيتي|hello ?kitty/i, 'hello kitty'], [/(^|\s)(ال)?(خيول|خيل|حصان)|horse/i, 'horses'], [/جنقل|جنجل|غابة|غابه|jungle|safari|سفاري/i, 'jungle'],
-  [/كيبوب|كي بوب|k-?pop/i, 'kpop demon hunter'], [/حورية|حوريه|ميرميد|مرميد|mermaid|ariel|آريل|اريل/i, 'mermaid'],
-  [/\bmoon\b/i, 'moon'], [/باو باترول|باو|paw ?patrol/i, 'paw patrol'], [/بيتش|peach/i, 'princess peach'],
-  [/سنو ?وايت|بياض الثلج|snow ?white/i, 'snow white'], [/فضاء|space/i, 'space'], [/سبايدر|spider/i, 'spider man'],
-  [/ستيتش|ستتش|stitch|ليلو|lilo/i, 'stitch and lilo'], [/فراولة|فراوله|strawberr/i, 'strawberry'], [/ماريو|mario/i, 'super mario'],
-  [/تيدي|دبدوب|teddy/i, 'teddy bear'], [/توي ستوري|toy ?story/i, 'toy story'], [/يونيكورن|يونكورن|unicorn/i, 'unicorn'], [/موانا|موانه|moana/i, 'moana'],
+  TA(['باليرينا', 'بالرينا'], 'ballerina', 'Ballerina'), TA(['مينيونز', 'منيونز'], 'minions?', 'Minions'),
+  TA(['بولو(?!\\s*(?:بير|بيير))'], 'polo(?!\\s*bears?)', 'Polo'),
+  TA(['باور ?باف'], 'power ?puff', 'Power puff girls'), TA(['ميكي'], 'mickey', 'Retro Mickey'), TA(['سبا'], '\\bspa\\b', 'Spa party'),
+  TA(['باربي'], 'barbie', 'barbie'), TA(['فيونكة', 'فيونكه'], '\\bbow\\b', 'bow'), TA(['فراشة', 'فراشه', 'فراشات'], 'butterfl', 'butterfly'),
+  TA(['كرنفال', 'كارنفال'], 'carn[ai]val', 'carnival'), TA(['كارز', 'سيارات'], '\\bcars\\b', 'cars'), TA(['كوكوميلون', 'كوكو ميلون'], 'cocomelon', 'cocomelon'),
+  TA(['ديناصور', 'ديناصورات'], '\\bdino', 'dinosaur'), TA(['اميرات', 'أميرات'], 'princess(?! peach)', 'disney princess'), TA(['جنية', 'جنيه'], 'fairy', 'fairy'),
+  TA(['فروزن', 'فروزين', 'السا', 'إلسا'], 'frozen|\\belsa\\b', 'frozen'), TA(['جابي', 'قابي'], 'gabby', "gabby's doll house"), TA(['هالوين'], 'halloween', 'halloween'),
+  TA(['هيلو ?كيتي', 'هلو ?كيتي'], 'hello ?kitty', 'hello kitty'), TA(['خيول', 'خيل', 'حصان'], 'horse', 'horses'), TA(['جنقل', 'جنجل', 'غابة', 'غابه', 'سفاري'], 'jungle|safari', 'jungle'),
+  TA(['كيبوب', 'كي بوب'], 'k-?pop', 'kpop demon hunter'), TA(['حورية', 'حوريه', 'ميرميد', 'مرميد', 'آريل', 'اريل'], 'mermaid|ariel', 'mermaid'),
+  TA([], '\\bmoon\\b', 'moon'), TA(['باو باترول'], 'paw ?patrol', 'paw patrol'), TA(['برنسيس بيتش', 'برنسس بيتش', 'بيتش'], 'princess peach|\\bpeach\\b', 'princess peach'),
+  TA(['سنو ?وايت', 'بياض الثلج'], 'snow ?white', 'snow white'), TA(['فضاء'], '\\bspace\\b', 'space'), TA(['سبايدر', 'سبايدر ?مان'], 'spider', 'spider man'),
+  TA(['ستيتش', 'ستتش', 'ليلو'], 'stitch|lilo', 'stitch and lilo'), TA(['فراولة', 'فراوله'], 'strawberr', 'strawberry'), TA(['ماريو'], 'mario', 'super mario'),
+  TA(['تيدي', 'دبدوب'], 'teddy', 'teddy bear'), TA(['توي ستوري'], 'toy ?story', 'toy story'), TA(['يونيكورن', 'يونكورن'], 'unicorn', 'unicorn'), TA(['موانا', 'موانه'], 'moana', 'moana'),
+  // Owner's theme «Pearl» (themes g2): «لولو» is Pearl, never Lilo («ليلو»). No library photos yet.
+  TA(['لولو', 'الولو', 'لولوة', 'لؤلؤ', 'لؤلؤة'], '\\bpearls?\\b', 'Pearl'),
 ];
+/** Everyday words that name a theme only when «ثيم / theme» is said too. */
+const THEME_WORD_NEEDED = new Set(['moon', 'space', 'princess peach']);
+const THEME_WORD_RE = /ثيم|سيم|theme/i;
 /** Themes on our list that have no photos yet (owner, 8 Dec: Moana): spotted so a question about them isn't answered with the package cards. */
 const OTHER_THEME_RE = /موانا|موانه|moana|سندريلا|سندريلّا|cinderella|سينامون|cinnamon|فانسي|fancy ?nancy|فلامنجو|فلامينغو|flamingo|ماشا|masha|انجل|angel|سبايدر|كوكوميلون|ليلو|كيتي/i;
 /** Review 10 Dec: «بدون فروزن», «مو باربي», «no unicorn»: a theme right after a negation is not the one she wants. */
-const THEME_NEGATION_BEFORE = /(^|[\s،,.!])(بدون|مو|مب|غير|without|no)\s+(ال|the\s+)?$/i;
+// Review 12 Dec (finding 41: «بدون حوريه البحر» got mermaid photos again): «ما ابي / مابي / not / don't want» negate too.
+const THEME_NEGATION_BEFORE = /(^|[\s،,.!])(بدون|مو|مب|غير|ما ?(ابي|أبي|ابا|أبا|ابغى|أبغى|بغيت)|مابي|مابا|without|no|not|don'?t want)\s+(ال|the\s+)?$/iu;
 export function themesNamedIn(text: string): string[] {
   const t = String(text ?? '');
-  const named = THEME_ALIASES.filter(([re]) => [...t.matchAll(new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`))]
+  const named = THEME_ALIASES.filter(([re, k]) => (!THEME_WORD_NEEDED.has(k) || THEME_WORD_RE.test(t)) && [...t.matchAll(new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`))]
     .some((m) => !THEME_NEGATION_BEFORE.test(t.slice(0, m.index ?? 0) + ((m[0] ?? '').match(/^\s*/)?.[0] ?? ''))));
   return [...new Set(named.map(([, k]) => k))].slice(0, 2);
 }
@@ -1560,12 +1592,26 @@ const PHOTO_NOT_Q = /photo ?booths?|photographers?|photo ?shoots?|فوتو ?بو
 const PHOTO_Q = /(^|[\s،,])(ال)?(صور|صوره|صورة|صورهم|صورها)(?=$|[\s،,.!?؟])|\b(photos?|pictures?|pics)\b/i;
 export const ASK_WHICH_THEME_AR = 'أكيد يا قلبي 💕 أي ثيم حابة تشوفين صوره؟ قولي لي وأطرش لج صوره على طول';
 const ASK_WHICH_THEME_EN = 'Of course dear 💕 Which theme would you like to see? Tell me and I will send you its photos right away';
+/** Review 12 Dec (finding 6): «صور ثيم فروزن؟» / "pictures please": a short photo request with no other question in it. */
+export function isBarePhotoAsk(text: string): boolean {
+  const t = String(text ?? '').trim();
+  if (t.split(/\s+/).filter(Boolean).length > 8) return false;
+  if (/[.!?؟]\s*\S/.test(t.replace(/[.!?؟]+\s*$/, ''))) return false; // a second sentence
+  return !new RegExp(`price|how much|cost|\\brates?\\b|availab|do you have (?!(any )?(photos?|pictures?|pics))|mascot|character|costume|performer|video|${KAM_WORD}|بكم|سعر|اسعار|أسعار|متوفر|(عندكم|عندج)\\s+(?!(ال)?صور)|شخصي|ماسكوت|فيديو`, 'iu').test(t);
+}
 async function themePhotosFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
   const text = msg.text ?? '';
   if (/باق|بكج|package/i.test(text)) return false;
   let named = themesNamedIn(text);
   const asked = asksForPhotos(text);
   const p9 = tail9(msg.phone);
+  // Review 12 Dec (finding 6: «Do you have a Woody / Buzz mascot… share pictures and your prices» got Toy Story decor
+  // photos only): the fixed photos reply is for a bare photo request; a message that also asks something else (a price,
+  // availability, a mascot or character) goes to the full answer, which answers first and sends the photos after.
+  if (asked && !isBarePhotoAsk(text)) return false;
+  // Review 12 Dec (finding 14): a customer who already booked (her theme may be new or custom) never gets library
+  // photos guessed from her earlier messages.
+  if (asked && !named.length && await hasUpcomingBooking(msg.phone).catch(() => true)) return false;
   // Owner, 10 Dec («قالت أبا باليرينا، وردت تسألها أي ثيم»): «عندج صور؟» right after she named a theme is about THAT theme.
   if (asked && !named.length) {
     const prev = await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(regexp_replace(phone,'\\D','','g'),9) = $1 AND direction = 'in'
@@ -1582,7 +1628,7 @@ async function themePhotosFastReply(msg: InboundMessage, id: string | number): P
   // Owner, 8 Dec (a caterer, 8 Dec): an event / company chat about food stations is not a theme question.
   const { NON_KIDS_RE } = await import('./campaigns.js');
   const biz = await pool.query(`SELECT 1 FROM whatsapp_messages x WHERE right(regexp_replace(x.phone,'\\D','','g'),9) = $1 AND x.created_at > now() - interval '14 days'
-      AND ((x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}|${BUSINESS_EXTRA_RE}') OR x.body ~* '(station|quotation|catering|branding|كوتيشن|عرض سعر|ستيشن)') LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
+      AND ((x.direction = 'in' AND x.body ~* '${NON_KIDS_RE}|${BUSINESS_EXTRA_RE}|${EVENT_CHAT_EXTRA_RE}') OR x.body ~* '(station|quotation|catering|branding|كوتيشن|عرض سعر|ستيشن)') LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }));
   if (biz.rowCount) return false;
   // Photos asked with no theme, or a theme named right after we asked which one.
   if (!(asked || (c.askedwhich && named.length && text.split(/\s+/).length <= 8))) return false;
@@ -1590,7 +1636,13 @@ async function themePhotosFastReply(msg: InboundMessage, id: string | number): P
   const { sendFrom0777, sendImage0777 } = await import('../integrations/d360.js');
   const log = async (mid: string | undefined, body: string, tag: string) => pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
     [msg.phone, mid ?? `sheikha-${id}-${tag}`, body]).catch(() => {});
-  const urls = named.flatMap((k) => themePhotoUrls(k, named.length > 1 ? 3 : 4));
+  const all = named.flatMap((k) => themePhotoUrls(k, named.length > 1 ? 3 : 4));
+  // Review 12 Dec (finding 41: the same 4 mermaid photos twice in 5 minutes): a photo she got in the last 24 hours is not sent again.
+  const sentBefore = new Set(all.length ? (await pool.query<{ url: string }>(`SELECT m.url FROM wa_out_media m JOIN whatsapp_messages w ON w.wa_message_id = m.wa_message_id
+      WHERE right(regexp_replace(w.phone,'\\D','','g'),9) = $1 AND m.created_at > now() - interval '24 hours' AND m.url = ANY($2)`, [p9, all]).catch(() => ({ rows: [] as { url: string }[] }))).rows.map((x) => x.url) : []);
+  const urls = all.filter((u) => !sentBefore.has(u));
+  // A theme she named that has no photos left to send (none in the library, like Pearl, or all already sent): the full answer.
+  if (named.length && !urls.length) return false;
   if (!urls.length) {
     if (c.askedwhich) return false; // already asked: the normal answer (or the team) takes it from here
     const q = ar ? ASK_WHICH_THEME_AR : ASK_WHICH_THEME_EN;
@@ -1698,6 +1750,49 @@ export function kioskUpgradeItems(u: unknown): Array<{ name: string; priceFils: 
 }
 
 /** Called for every customer message that reached 0777. Never throws. */
+/** Review 12 Dec: which of these photo URLs this chat already got from us in the last 24 hours. */
+export async function sentInLast24h(phone: string, urls: string[]): Promise<Set<string>> {
+  if (!urls.length) return new Set();
+  const r = await pool.query<{ url: string }>(`SELECT m.url FROM wa_out_media m JOIN whatsapp_messages w ON w.wa_message_id = m.wa_message_id
+      WHERE right(regexp_replace(w.phone,'\\D','','g'),9) = $1 AND m.created_at > now() - interval '24 hours' AND m.url = ANY($2)`, [tail9(phone), urls]).catch(() => ({ rows: [] as { url: string }[] }));
+  return new Set(r.rows.map((x) => x.url));
+}
+/** Review 12 Dec (finding 15): her question for this answer: the message itself, or, when it has no letters at all
+ * («.», an emoji, «[photo]»), every message she sent since our last reply. */
+export async function burstQuestion(msg: InboundMessage): Promise<string> {
+  const own = String(msg.text ?? '');
+  if (/\p{L}/u.test(own.replace(/\[(photo|image|video|sticker|document|file|voice)[^\]]*\]/gi, ''))) return own;
+  const p9 = tail9(msg.phone);
+  const r = await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages i WHERE right(regexp_replace(i.phone,'\\D','','g'),9) = $1 AND i.direction = 'in'
+      AND i.created_at > now() - interval '30 minutes'
+      AND i.created_at > COALESCE((SELECT max(o.created_at) FROM whatsapp_messages o WHERE right(regexp_replace(o.phone,'\\D','','g'),9) = $1 AND o.direction = 'out'
+                                    AND btrim(COALESCE(o.body,'')) NOT IN ('', '[photo]')), '-infinity'::timestamptz)
+      ORDER BY i.created_at, i.id LIMIT 8`, [p9]);
+  const parts = r.rows.map((x) => String(x.b ?? '').trim()).filter(Boolean);
+  return parts.length > 1 ? parts.join('\n') : own;
+}
+/** Owner, 12 Dec («مايستوي حفله نفس اليوم مانقدر»): a NEW party for today is declined at once, warmly, with another date. */
+export const SAME_DAY_RE = /\b(today|tonight|this (evening|afternoon))\b|اليوم|الليلة|الليله|نفس اليوم|same[- ]day/i;
+const PARTY_ASK_RE = /part(y|ies)|birth?day|berth?day|b-?day|حفل|ميلاد|\bbook|حجز|احجز|أحجز|نحجز|تسوون|نسوي|possible|ممكن|availab|متوفر|\bcan (you|we)\b|تقدرون/i;
+const HOLD_LINE_RE = /let me (check|confirm|see)|get back to you|خليني (أ|ا)?(شوف|تأكد|اتأكد|أتأكد|شيك|أشيك|ارجع|أرجع)|بشيك|برد عليج|أرد عليج|ارد عليج|بتأكد/i;
+export function isSameDayPartyAsk(customerText: string, reply: string, escalate: string): boolean {
+  const t = String(customerText ?? '');
+  if (!SAME_DAY_RE.test(t) || !PARTY_ASK_RE.test(t)) return false;
+  // Only when Sheikha was about to hold her or escalate the same-day question itself.
+  return SAME_DAY_RE.test(`${reply} ${escalate}`) && (String(escalate ?? '').trim() !== '' || HOLD_LINE_RE.test(String(reply ?? '')));
+}
+export function sameDayLine(arabic: boolean, birthday: boolean): string {
+  return arabic
+    ? `${birthday ? 'كل عام وأنتم بخير 🎂 ' : ''}للأسف ما نقدر نسوي حفلة في نفس اليوم حبيبتي، نحتاج نحجز من قبل 💕 إذا تحبين نرتب لج يوم ثاني؟`
+    : `${birthday ? 'Happy birthday to your little one 🎂 ' : ''}Unfortunately we can't do a party on the same day dear, we need to book in advance 💕 Would you like another date?`;
+}
+async function hasBookingToday(phone: string): Promise<boolean> {
+  const r = await pool.query(`SELECT 1 FROM events e JOIN customers c ON c.id = e.customer_id
+      WHERE (right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = $1 OR right(regexp_replace(COALESCE(c.backup_phone,''),'\\D','','g'),9) = $1)
+        AND e.cancelled_at IS NULL AND e.event_date = (now() AT TIME ZONE 'Asia/Dubai')::date LIMIT 1`, [tail9(phone)]).catch(() => ({ rowCount: 1 }));
+  return Boolean(r.rowCount);
+}
+
 export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?: boolean; force?: boolean; resume?: boolean } = {}): Promise<void> {
   try {
     if (!msg.text?.trim()) return;
@@ -1788,8 +1883,17 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     const sentPhoto = await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'in' AND body LIKE '[photo]%' AND created_at > now() - interval '15 minutes' LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
     if (isAckOnly(msg.text) && ours?.recent && !sentPhoto.rowCount && !OFFER_RE.test(lastOurs)) { await pool.query(`UPDATE ai_customer_replies SET status='no_reply_needed' WHERE id=$1`, [id]); return; }
 
-    const think0 = think(msg.phone, `${msg.text}${await replyContext(msg.replyToId ?? null)}`, { cheap: mode === 'shadow', sell: mode === 'away' });
-    const { who, reply, escalate, photos, themes, food, catalog, themePhotos, card } = await think0;
+    // Review 12 Dec (finding 15: a photo, her price question, then «.»: the «.» was answered alone, in the wrong language):
+    // a last message with no letters (punctuation, an emoji, a photo) is answered with her whole unanswered burst.
+    const askText = await burstQuestion(msg).catch(() => msg.text ?? '');
+    const think0 = think(msg.phone, `${askText}${await replyContext(msg.replyToId ?? null)}`, { cheap: mode === 'shadow', sell: mode === 'away' });
+    const { who, photos, themes, food, catalog, themePhotos, card } = await think0;
+    let { reply, escalate } = await think0;
+    // Owner, 12 Dec: a new party for today is declined right away (never «let me check», never escalated).
+    if (who === 'customer' && isSameDayPartyAsk(askText, reply, escalate) && !(await hasBookingToday(msg.phone))) {
+      reply = sameDayLine(!(await readsEnglish(msg.phone, askText)), /birth|berth|b-?day|ميلاد/i.test(askText));
+      escalate = '';
+    }
     if ((await think0).aiFailed && mode !== 'shadow') {
       // Audit 8 Dec: the AI call failed: never drop the customer silently. But never flood Marsha either
       // (night review 9 Dec: ~11 handoffs in 3 hours): see aiOutageNotice.
@@ -1830,8 +1934,10 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     // Owner's script (7 Dec): the 3 package cards first, then her theme list, then the reply.
     const r0 = await think0;
     const shot: Array<string | undefined> = [];
-    const english = await readsEnglish(msg.phone, msg.text ?? '');
-    if (r0.photos) for (const url of (english ? PACKAGE_PHOTOS_EN : PACKAGE_PHOTOS)) {
+    const english = await readsEnglish(msg.phone, askText);
+    // Review 12 Dec (finding 15): the package cards she already got today are not sent again.
+    const cardsSent = r0.photos ? await sentInLast24h(msg.phone, english ? PACKAGE_PHOTOS_EN : PACKAGE_PHOTOS) : new Set<string>();
+    if (r0.photos) for (const url of (english ? PACKAGE_PHOTOS_EN : PACKAGE_PHOTOS).filter((u) => !cardsSent.has(u))) {
       const { sendImage0777 } = await import('../integrations/d360.js');
       const im = await sendImage0777(msg.phone, url).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
       if (im.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out','[photo]','agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
@@ -1890,7 +1996,8 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     const shortSent = (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '24 hours'
         AND (body LIKE '%إذا عجبج أي شي من الباقات خبريني%' OR body ILIKE '%If any of the packages caught your eye%') LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount;
     // Review 11 Dec (…8967): «كم بيكون التوتل» keeps her own answer with the total.
-    if (reply && !asksTotal(msg.text ?? '') && (!shortSent || DIRECT_Q_RE.test(msg.text ?? '')) && packagesRepeated(reply)) {
+    // Review 12 Dec (finding 27): «I cant understand ur package its in arabic» / «In English» keeps her full answer.
+    if (reply && !asksTotal(msg.text ?? '') && !LANG_ASK_RE.test(askText) && (!shortSent || DIRECT_Q_RE.test(msg.text ?? '')) && packagesRepeated(reply)) {
       const cards = r0.photos || (await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND created_at > now() - interval '7 days'
           AND (body = '[photo]' OR body LIKE '%باقات مختلفة%' OR body LIKE '%هذي الباقات المتوفرة%' OR body ILIKE '%different packages%') LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }))).rowCount;
       // Owner, 9 Dec («لما تسألها سؤال صريح… تجاوب، حتى لو تسأل مرة ثانية»): a direct question gets the direct
