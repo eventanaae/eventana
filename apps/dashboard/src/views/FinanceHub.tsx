@@ -622,7 +622,7 @@ function ExpensesTab({ role }: { role?: string }) {
       {rows.map((e: any) => (
         <DocRow key={e.id}
           title={prettyCat(e.category)}
-          sub={`${fmtDate(e.spent_on)}${e.vendor ? ' · ' + e.vendor : ''}${e.ref_no ? ' · Invoice #' + e.ref_no : ''}`}
+          sub={`${fmtDate(e.spent_on)}${e.vendor ? ' · ' + e.vendor : ''}${e.ref_no ? ' · Invoice #' + e.ref_no : ''}${e.event_id ? ' · ' + e.event_id : ''}${e.project ? ' · Project: ' + e.project : ''}`}
           badge={itemsSummary(e.line_items) ? <div style={{ fontSize: 11.5, color: C.ink, fontWeight: 600, marginTop: 2 }}>🛒 {itemsSummary(e.line_items)}</div> : undefined}
           amount={money(Number(e.amount_fils))}
           action={
@@ -1110,6 +1110,8 @@ function EditExpenseForm({ expense, categories = [], onClose, onSaved }: { expen
   const [spentOn, setSpentOn] = useState<string>(String(expense.spent_on || '').slice(0, 10));
   const [receiptUrl, setReceiptUrl] = useState<string | null>(expense.receipt_url ?? null);
   const [refNo, setRefNo] = useState<string>(expense.ref_no ?? '');
+  const [eventId, setEventId] = useState<string>(expense.event_id ?? '');
+  const [project, setProject] = useState<string>(expense.project ?? '');
   const [items, setItems] = useState<ItemRow[]>(itemsFromExpense(expense.line_items));
   const [charges, setCharges] = useState<Charges>(chargesFromExpense(expense.extra_charges));
   const [uploading, setUploading] = useState(false);
@@ -1129,6 +1131,8 @@ function EditExpenseForm({ expense, categories = [], onClose, onSaved }: { expen
         spentOn: spentOn || undefined,
         receiptUrl, // null clears the receipt, a URL sets/replaces it
         refNo: refNo.trim(), // '' clears it
+        eventId: eventId.trim(), // '' clears it
+        project: project.trim(),
         lineItems: itemsPayload(items),
         charges: chargesPayload(charges),
       });
@@ -1151,6 +1155,8 @@ function EditExpenseForm({ expense, categories = [], onClose, onSaved }: { expen
       <Field label="Amount (AED) *"><input value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} style={input} placeholder="0.00" /></Field>
       <ItemsEditor rows={items} setRows={setItems} charges={charges} setCharges={setCharges} required={expenseNeedsItems(category)} amountFils={parseAedFils(amount)} />
       <Field label="Description / memo"><input value={description} onChange={(e) => setDescription(e.target.value)} style={input} /></Field>
+      <Field label="Party (EV-…)"><input value={eventId} onChange={(e) => setEventId(e.target.value)} style={input} maxLength={40} placeholder="e.g. EV-2026-0332 (empty = general)" /></Field>
+      <Field label="Project"><input value={project} onChange={(e) => setProject(e.target.value)} style={input} maxLength={120} placeholder="e.g. Dubai TV (invoice #1642)" /></Field>
       <Field label="Receipt">
         <label style={{ ...input, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, color: receiptUrl ? C.green : C.muted, fontWeight: 700 }}>
           {uploading ? 'Uploading…' : receiptUrl ? '✓ Attached — tap to replace' : '📎 Upload / take photo'}

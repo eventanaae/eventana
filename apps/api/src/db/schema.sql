@@ -2274,3 +2274,5 @@ CREATE TABLE IF NOT EXISTS sheikha_expense_drafts (
 );
 -- Owner, 12 Dec: a big project named on a receipt («Dubai TV») that has no event of its own.
 ALTER TABLE expenses ADD COLUMN IF NOT EXISTS project TEXT;
+-- Review 3: the invoice date of a receipt read by Sheikha (a receipt on a bank row is booked on the bank date).
+ALTER TABLE receipt_ocr ADD COLUMN IF NOT EXISTS invoice_date DATE;
