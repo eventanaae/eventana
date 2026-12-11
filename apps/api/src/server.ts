@@ -6,6 +6,7 @@ import { pool } from './db/pool.js';
 import { publicRoutes } from './routes/public.js';
 import { eventRoutes } from './routes/events.js';
 import { webhookRoutes } from './routes/webhooks.js';
+import { socialWebhookRoutes } from './routes/socialWebhooks.js';
 import { adminRoutes } from './routes/admin.js';
 import { staffAuthRoutes } from './routes/staffAuth.js';
 import { marketingReportRoutes } from './routes/marketingReport.js';
@@ -123,6 +124,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   await app.register(staffAuthRoutes);
   await app.register(eventRoutes);
   await app.register(webhookRoutes);
+  await app.register(socialWebhookRoutes);
   await app.register(adminRoutes);
   await app.register(marketingReportRoutes);
   await app.register(voiceRecRoutes);
