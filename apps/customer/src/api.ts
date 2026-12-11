@@ -44,11 +44,6 @@ function qaQs(): string {
 }
 
 /**
- * Anonymous visit ping for the website funnel. Sends a random per-browser id
- * (kept in localStorage, hashed server-side) once per session. Never throws —
- * analytics must not affect the page. No personal data, no cookies.
- */
-/**
  * True in a browser driven by automation (Playwright, Puppeteer, Selenium all
  * set `navigator.webdriver`). Our own CI E2E suite walks the whole booking
  * flow against the live site on every push; its mobile user agent looks like a
@@ -75,18 +70,50 @@ export function visitorId(): string | null {
   } catch { return null; }
 }
 
+/** Owner, 11 Dec: a visitor counts only after keeping the page open this long
+ *  (tab visible). Someone who opens a link and closes it within a second, or a
+ *  link-preview fetch, is not a visitor. Matches REAL_VISIT_SECONDS in the API. */
+const REAL_VISIT_MS = 3000;
+
+/**
+ * Anonymous visit ping for the website funnel: a random per-browser id (kept
+ * in localStorage, hashed server-side), once per session, sent only after
+ * REAL_VISIT_MS of visible time. Never throws. No personal data, no cookies.
+ */
 export function trackVisit(): void {
   try {
     const vid = visitorId();
     if (!vid) return;
     if (sessionStorage.getItem('ev_tracked')) return; // one ping per session
-    sessionStorage.setItem('ev_tracked', '1');
-    void fetch(`${BASE}/api/track`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ vid }),
-      keepalive: true,
-    }).catch(() => {});
+    let visibleMs = 0;
+    let since: number | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const ping = () => {
+      try {
+        document.removeEventListener('visibilitychange', onVis);
+        if (sessionStorage.getItem('ev_tracked')) return;
+        sessionStorage.setItem('ev_tracked', '1');
+        void fetch(`${BASE}/api/track`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ vid, engaged: true }),
+          keepalive: true,
+        }).catch(() => {});
+      } catch { /* ignore */ }
+    };
+    const start = () => {
+      since = Date.now();
+      timer = setTimeout(ping, Math.max(0, REAL_VISIT_MS - visibleMs));
+    };
+    const pause = () => {
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (since != null) { visibleMs += Date.now() - since; since = null; }
+    };
+    // Only time with the tab on screen counts (a tab opened in the background
+    // and never looked at is not a visit).
+    const onVis = () => { if (document.visibilityState === 'hidden') pause(); else if (since == null) start(); };
+    document.addEventListener('visibilitychange', onVis);
+    if (document.visibilityState !== 'hidden') start();
   } catch { /* private mode / storage blocked — ignore */ }
 }
 

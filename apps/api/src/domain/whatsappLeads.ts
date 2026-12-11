@@ -656,9 +656,15 @@ export async function replyWindow(
  * Owner, 11 Dec: a chat that opens with the ready message of our TikTok / Instagram wa.me link
  * («شفتكم على تيك توك» / «شفتكم على انستغرام») is tagged with where she saw us.
  */
-export function socialSourceTag(text: string | null | undefined): 'TikTok' | 'Instagram' | null {
+export function socialSourceTag(text: string | null | undefined): 'TikTok' | 'Instagram' | 'Website quote' | 'Website' | null {
   const t = String(text ?? '');
   if (/تيك\s*توك|tik\s*tok/i.test(t)) return 'TikTok';
   if (/انستغرام|انستقرام|إنستغرام|إنستقرام|انستجرام|إنستجرام|insta\s*gram/i.test(t)) return 'Instagram';
+  // Owner, 11 Dec: the website's WhatsApp links end their ready message with
+  // «(من الموقع)» / "(from the website)". The «طرشولي السعر على الواتساب»
+  // button on a package page asks for the price, so it gets its own tag.
+  if (/\((من الموقع|from the website)\)/i.test(t)) {
+    return /طرشولي\s+سعر|send me the price/i.test(t) ? 'Website quote' : 'Website';
+  }
   return null;
 }

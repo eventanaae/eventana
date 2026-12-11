@@ -20,21 +20,38 @@ export function whatsAppAskUrl(lang: Lang, packageName: string | null): string {
 }
 
 /**
+ * Owner, 11 Dec: «طرشولي السعر على الواتساب». The ready message names the
+ * package and ends with «(من الموقع)», so the API tags the lead
+ * 'Website quote' (socialSourceTag in apps/api/src/domain/whatsappLeads.ts)
+ * and the team knows which package the price is for.
+ */
+export function whatsAppQuoteUrl(lang: Lang, packageName: string): string {
+  const text = lang === 'ar'
+    ? `مرحبا! طرشولي سعر ${packageName} على الواتساب لو سمحتو (من الموقع)`
+    : `Hi! Please send me the price of the ${packageName} on WhatsApp (from the website)`;
+  return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(text)}`;
+}
+
+/**
  * "Ask on WhatsApp about this package". WhatsApp is where most parties are
  * actually booked, so a visitor with a question gets a direct line with the
  * context already filled in, rather than leaving the site to find the number.
  */
-export function WhatsAppAsk({ lang, packageName }: { lang: Lang; packageName: string | null }) {
+export function WhatsAppAsk({ lang, packageName, quote = false }: { lang: Lang; packageName: string | null; quote?: boolean }) {
   const ar = lang === 'ar';
-  const label = packageName
-    ? ar ? 'اسألينا على واتساب عن هالباقة' : 'Ask on WhatsApp about this package'
-    : ar ? 'عندج سؤال؟ اسألينا على واتساب' : 'Questions? Ask us on WhatsApp';
+  // `quote`: the «send me the price on WhatsApp» button (package pages).
+  const asQuote = quote && Boolean(packageName);
+  const label = asQuote
+    ? ar ? 'طرشولي السعر على الواتساب' : 'Send me the price on WhatsApp'
+    : packageName
+      ? ar ? 'اسألينا على واتساب عن هالباقة' : 'Ask on WhatsApp about this package'
+      : ar ? 'عندج سؤال؟ اسألينا على واتساب' : 'Questions? Ask us on WhatsApp';
   return (
     <a
-      href={whatsAppAskUrl(lang, packageName)}
+      href={asQuote ? whatsAppQuoteUrl(lang, packageName!) : whatsAppAskUrl(lang, packageName)}
       target="_blank"
       rel="noopener noreferrer"
-      data-testid="whatsapp-ask"
+      data-testid={asQuote ? 'whatsapp-quote' : 'whatsapp-ask'}
       style={{
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
         width: '100%', boxSizing: 'border-box', border: '1.5px solid #25D366', background: '#fff',
