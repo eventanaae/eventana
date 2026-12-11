@@ -652,6 +652,17 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
       ...(r.rows[0] ? { oldActive: r.rows[0].old_active, active: r.rows[0].active } : {}) };
   });
 
+  // Owner, 11 Dec: the Google reviews connect link (same as Ops «Reconnect Google»), so the owner can reconnect
+  // without signing in to Ops, and we can see which Google Cloud project the OAuth client belongs to.
+  app.get('/api/team/google/connect-url', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const gr = await import('../domain/googleReviews.js');
+    if (!gr.googleConfigured()) return reply.code(409).send({ error: 'not_configured' });
+    const url = gr.authorizeUrl(gr.makeState());
+    const clientId = new URL(url).searchParams.get('client_id') ?? '';
+    return { url, clientId, projectNumber: clientId.split('-')[0] ?? '' };
+  });
   // Owner, 11 Dec: pick the Eventana Google listing on the connected account (reviews start flowing).
   app.post('/api/team/google/pick-location', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
