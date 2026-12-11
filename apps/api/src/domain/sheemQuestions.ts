@@ -207,6 +207,9 @@ export async function ownerAnswersText(): Promise<string> {
 export async function handleOwnerAnswer(q: { id: string; phone: string; answer: string }): Promise<string> {
   await pool.query(`UPDATE ai_sheem_questions SET answer = $2, answered_at = now() WHERE id = $1`, [q.id, q.answer.slice(0, 1500)]);
   await addAnswerNote(q.phone, q.answer, 0).catch(() => {});
+  // Owner, 11 Dec («Done, I responded to her 5799»): she already answered the customer herself, so nothing is
+  // sent to the customer again; she only gets «noted».
+  if (/\b(done|i\s+(already\s+)?(responded|replied|answered|told))\b|رديت|ردّيت|جاوبت|قلت لها|خبرتها/i.test(q.answer)) return '✅ Noted، حفظت المعلومة';
   const { replyOnRequest } = await import('./sheikhaCustomer.js');
   const r = await replyOnRequest(q.phone, `Sheem (the owner) answered your question. Her answer: «${q.answer}». Answer the customer from it, warmly and correctly, in the customer's language. Don't copy it word for word if it doesn't read well; never add facts she didn't give.`).catch((e) => ({ ok: false, error: (e as Error).message } as { ok: boolean; sent?: string; error?: string }));
   if (r.ok) {
