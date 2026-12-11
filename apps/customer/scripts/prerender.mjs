@@ -148,6 +148,7 @@ const organisation = {
     '@type': 'PostalAddress',
     streetAddress: business.streetAddress,
     addressLocality: business.addressLocality,
+    addressRegion: business.addressLocality,
     addressCountry: business.addressCountry,
   },
   openingHoursSpecification: openingHoursSpec,
@@ -247,7 +248,7 @@ const faqBlock = (faq, heading) =>
   faq.map((f) => `<h3>${esc(f.q)}</h3><p>${esc(f.a)}</p>`).join('');
 
 const priceTable = (lang) => {
-  const head = lang === 'ar' ? 'الباقات والأسعار' : 'Packages and prices';
+  const head = lang === 'ar' ? 'باقات حفلات الأطفال وأسعارها' : 'Kids party packages and prices';
   const rows = packages
     .map((p) => {
       const name = lang === 'ar' ? p.ar : p.name;
@@ -379,6 +380,25 @@ const themeGallery = (lang = 'en') => {
   return `<h2>${heading}</h2>${note}<ul class="theme-grid">${cards}</ul>`;
 };
 
+/** Topic sections (seo.json `sections`): an H2 and a paragraph each, written
+ *  for the search a page is meant to answer. */
+const topicSections = (c) =>
+  (c.sections ?? []).map((s) => `<h2>${esc(s.h)}</h2><p>${esc(s.p)}</p>`).join('');
+
+/** Hand-picked related pages (seo.json `related`), linked with their own
+ *  headline as the anchor text, so each page passes weight to its neighbours
+ *  in words that match what they rank for. */
+const bySlug = new Map(pages.map((p) => [p.slug, p]));
+const relatedLinks = (page, lang) => {
+  const rel = (page.related ?? []).map((s) => bySlug.get(s)).filter(Boolean);
+  if (!rel.length) return '';
+  return (
+    `<h2>${lang === 'ar' ? 'صفحات ذات صلة' : 'Related pages'}</h2><ul>` +
+    rel.map((p) => `<li><a href="${pageUrl(p.slug, lang)}">${esc(p[lang].headline)}</a></li>`).join('') +
+    `</ul>`
+  );
+};
+
 function sectionFor(page, lang) {
   const c = lang === 'ar' ? page.ar : page.en;
   const inc = lang === 'ar' ? 'ما يشمله التجهيز' : "What's included";
@@ -388,6 +408,8 @@ function sectionFor(page, lang) {
     `<p>${esc(c.subhead)}</p>`,
     `<p>${esc(c.intro)}</p>`,
     `<h2>${esc(inc)}</h2>${list(c.includes)}`,
+    topicSections(c),
+    relatedLinks(page, lang),
     priceTable(lang),
     addOnList(lang),
     themeLine(lang, page),
@@ -583,20 +605,25 @@ for (const lang of LANGS) {
 /* sitemap, robots, llms.txt                                          */
 /* ------------------------------------------------------------------ */
 
+/* lastmod is the date a page's content last changed (seo.json `updated`), not
+   the build date: a sitemap whose every lastmod is "today" on every deploy
+   tells Google nothing, and Google stops trusting the field. Bump `updated` on
+   a page when its copy changes. */
 const today = new Date().toISOString().slice(0, 10);
+const lastmodOf = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d ?? '') ? d : today);
 /* Every page in both languages; each entry lists its alternates, which is the
    sitemap form of hreflang. */
-const smEntry = (slug, lang, changefreq, priority) =>
+const smEntry = (slug, lang, changefreq, priority, updated) =>
   `  <url><loc>${pageUrl(slug, lang)}</loc>` +
   LANGS.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${pageUrl(slug, l)}"/>`).join('') +
   `<xhtml:link rel="alternate" hreflang="x-default" href="${pageUrl(slug, 'en')}"/>` +
-  `<lastmod>${today}</lastmod><changefreq>${changefreq}</changefreq><priority>${priority}</priority></url>`;
+  `<lastmod>${lastmodOf(updated)}</lastmod><changefreq>${changefreq}</changefreq><priority>${priority}</priority></url>`;
 const sitemap =
   `<?xml version="1.0" encoding="UTF-8"?>\n` +
   `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n` +
   [
-    ...LANGS.map((l) => smEntry('', l, 'weekly', '1.0')),
-    ...pages.flatMap((p) => LANGS.map((l) => smEntry(p.slug, l, 'monthly', p.priority))),
+    ...LANGS.map((l) => smEntry('', l, 'weekly', '1.0', HOME.updated)),
+    ...pages.flatMap((p) => LANGS.map((l) => smEntry(p.slug, l, 'monthly', p.priority, p.updated))),
   ].join('\n') +
   `\n</urlset>\n`;
 writeFileSync(join(DIST, 'sitemap.xml'), sitemap, 'utf8');

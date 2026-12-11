@@ -14,7 +14,7 @@ const GRAPH = 'https://graph.instagram.com';
 const API_VERSION = 'v21.0';
 
 /** The tagged WhatsApp link: its ready message is «هلا، شفتكم على انستغرام 🎈» (tagged 'Instagram' in whatsapp_leads). */
-export const IG_WA_LINK = 'https://wa.me/971564500777?text=%D9%87%D9%84%D8%A7%D8%8C%20%D8%B4%D9%81%D8%AA%D9%83%D9%85%20%D8%B9%D9%84%D9%89%20%D8%A7%D9%86%D8%B3%D8%AA%D8%BA%D8%B1%D8%A7%D9%85%20%F0%9F%8E%88';
+export const IG_WA_LINK = 'https://wa.me/971564500777?text=Instagram'; // owner, 12 Dec: the long link looked like a scam
 export const IG_WA_LINE = { ar: 'تواصلي معنا على الواتساب وإن شاء الله ما نقصر وياكم 💕', en: 'Message us on WhatsApp and we will take good care of you 💕' };
 export const IG_DEBOUNCE_MS = 20_000;
 
