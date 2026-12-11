@@ -64,10 +64,37 @@ async function findNearbyReminder(at: string, text: string): Promise<string | nu
   return r.rows.find((x) => sameReminder(x.text, text))?.id ?? null;
 }
 
+/** Review 12 Dec (finding 37): a to-do list / checklist kept as one reminder. */
+export function isListReminder(text: string): boolean {
+  return /to-?do|checklist|قائمة/i.test(text) || (String(text).match(/\n\s*(?:[-•*▫️🔸✅☐]|\d+[.)])/gu) ?? []).length >= 2;
+}
+/**
+ * Review 12 Dec (finding 36): a reminder the TEAM sets (not Marsha herself) follows the staff hours: never before
+ * 10:00 or after 23:00 Dubai, never on her day off; it moves to her next working morning at 10:00.
+ */
+export async function staffHoursSlot(at: string): Promise<string> {
+  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})$/.exec(at);
+  if (!m) return at;
+  let day = m[1]!, hh = Number(m[2]), mm = m[3]!;
+  const next = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+  if (hh < 10) { hh = 10; mm = '00'; } else if (hh >= 23) { day = next(day); hh = 10; mm = '00'; }
+  const { marshaOff } = await import('./staffDays.js');
+  for (let i = 0; i < 7 && (await marshaOff(day).catch(() => ({ off: false }))).off; i++) { day = next(day); hh = 10; mm = '00'; }
+  return `${day} ${String(hh).padStart(2, '0')}:${mm}`;
+}
+
 /** Store a reminder for Marsha. `at` is Dubai local time "YYYY-MM-DD HH:MM". */
-export async function addReminder(at: string, text: string): Promise<boolean> {
-  const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})$/.exec(String(at ?? '').trim());
+export async function addReminder(at: string, text: string, opts: { staffHours?: boolean } = {}): Promise<boolean> {
+  let m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})$/.exec(String(at ?? '').trim());
   if (!m || !String(text ?? '').trim()) return false;
+  if (opts.staffHours) m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})$/.exec(await staffHoursSlot(`${m[1]} ${m[2]}:${m[3]}`)) ?? m;
+  // Review 12 Dec (finding 37: the same to-do list three times at 9 AM): a list replaces the unsent list due at the same time.
+  if (isListReminder(String(text))) {
+    const old = await pool.query<{ id: string; text: string }>(`SELECT id, text FROM ai_reminders WHERE sent_at IS NULL
+        AND abs(extract(epoch FROM due_at - ($1::timestamp AT TIME ZONE 'Asia/Dubai'))) < 30 * 60`, [`${m[1]} ${m[2]}:${m[3]}`]).catch(() => ({ rows: [] as { id: string; text: string }[] }));
+    const ids = old.rows.filter((x) => isListReminder(x.text)).map((x) => x.id);
+    if (ids.length) await pool.query(`DELETE FROM ai_reminders WHERE id = ANY($1::bigint[]) AND sent_at IS NULL`, [ids]).catch(() => {});
+  }
   // Audit 30 Nov: "Buy strawberries" was stored twice for the same morning (10:30 and 11:00) and
   // Marsha got both. The same reminder within 3 hours is moved to the newest time, not added again.
   const dup = await findNearbyReminder(`${m[1]} ${m[2]}:${m[3]}`, String(text)).catch(() => null);
@@ -1141,6 +1168,17 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
           }
           if (act?.type === 'update_service_price' && act?.service && Number(act?.priceAED) > 0) {
             const fils = Math.round(Number(act.priceAED) * 100);
+            // Review 12 Dec (finding 21): a price that is also in Sheikha's customer catalogue (what she quotes, and what every
+            // booking link is checked against) is never changed here alone: Ops and her catalogue would disagree and every
+            // link for it would be refused. It goes to Sheem; the catalogue text changes with the Ops price, together.
+            const sid = (await pool.query<{ id: string }>(`SELECT id FROM services WHERE lower(trim(name)) = lower(trim($1)) ORDER BY active DESC, id LIMIT 1`, [String(act.service)]).catch(() => ({ rows: [] as { id: string }[] }))).rows[0]?.id;
+            const { CATALOG_FILS } = await import('./sheikhaCustomer.js');
+            if (sid && CATALOG_FILS[sid] != null && CATALOG_FILS[sid] !== fils) {
+              team = `${team ? team + ' | ' : ''}Catalogue price change asked: ${act.service} (${sid}) AED ${CATALOG_FILS[sid]! / 100} → AED ${Number(act.priceAED)}: needs the Ops price AND Sheikha's customer catalogue changed together`;
+              reply = `${reply}\n\n⚠️ I didn't change the price of *${act.service}*: it is also in the customer catalogue I quote from, so it must change in both places together. I've passed it to Shamma for Sheem 🙏`.trim();
+              await tellOwner(`مارشا تبا تغير سعر ${act.service} من ${CATALOG_FILS[sid]! / 100} إلى ${Number(act.priceAED)} درهم. السعر موجود في كاتالوج شيخة للزباين، لازم يتغير في المكانين مع بعض.`).catch(() => false);
+              return;
+            }
             const r = await pool.query<{ name: string; old: string }>(
               // Audit 11 Dec: the live (active) row first; an inactive duplicate with the same name is never the one changed.
               `UPDATE services s SET price_fils = $2 FROM (SELECT id, price_fils AS old FROM services WHERE lower(trim(name)) = lower(trim($1)) ORDER BY active DESC, id LIMIT 1) o
@@ -1446,7 +1484,7 @@ export async function sheikhaFromShamma(request: string): Promise<{ ok: boolean;
   if (!out) return { ok: false, answer: 'شيخة ما ردت الحين، ما انحط شي. عيدي الطلب بعد شوي.' };
   let failed = 0;
   for (const r of Array.isArray(out.reminders) ? (out.reminders as Array<{ at: string; text: string }>).slice(0, 3) : []) {
-    if (!(await addReminder(String(r.at), `${String(r.text).slice(0, 300)} (Sheem asked)`))) failed++;
+    if (!(await addReminder(String(r.at), `${String(r.text).slice(0, 300)} (Sheem asked)`, { staffHours: true }))) failed++;
   }
   const msg = String(out.messageToMarsha ?? '').trim();
   if (msg && !(await sendBrief(`${msg.slice(0, 800)} (Sheem asked me to tell you)`, 'Message from Sheem 💌', { now: true }).catch(() => false))) failed++;

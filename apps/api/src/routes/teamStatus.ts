@@ -152,13 +152,15 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/team/remind', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const b = (request.body ?? {}) as { at?: unknown; text?: unknown; replace?: unknown };
+    const b = (request.body ?? {}) as { at?: unknown; text?: unknown; replace?: unknown; ownerSaysNow?: unknown };
     // replace: drop unsent reminders whose text contains this word first (to move a reminder).
     let removed = 0;
     const word = String(b.replace ?? '').trim();
     if (word.length >= 3) removed = (await pool.query(`DELETE FROM ai_reminders WHERE sent_at IS NULL AND text ILIKE $1`, [`%${word}%`])).rowCount ?? 0;
     const { addReminder } = await import('../domain/sheikha.js');
-    return { ok: await addReminder(String(b.at ?? ''), String(b.text ?? '')), removed };
+    // Review 12 Dec (finding 36): a reminder from the team follows Marsha's hours (10:00–23:00, not on her day off),
+    // unless the owner said it must go at that exact time (ownerSaysNow).
+    return { ok: await addReminder(String(b.at ?? ''), String(b.text ?? ''), { staffHours: b.ownerSaysNow !== true }), removed };
   });
 
   /**
@@ -516,9 +518,15 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/team/sheikha-customer/retry', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
-    const id = String(((request.body ?? {}) as { inboundId?: unknown }).inboundId ?? '');
-    const m = await pool.query<{ phone: string; body: string }>(`SELECT phone, body FROM whatsapp_messages WHERE wa_message_id = $1 AND direction = 'in'`, [id]);
+    let id = String(((request.body ?? {}) as { inboundId?: unknown }).inboundId ?? '');
+    let m = await pool.query<{ phone: string; body: string }>(`SELECT phone, body FROM whatsapp_messages WHERE wa_message_id = $1 AND direction = 'in'`, [id]);
     if (!m.rows[0]) return reply.code(404).send({ error: 'message not found' });
+    // Review 12 Dec (finding 43): she wrote again since: her LATEST message is answered (it sees the whole chat), never
+    // an older one alongside the live answer.
+    const latest = await pool.query<{ id: string; phone: string; body: string }>(`SELECT n.wa_message_id id, n.phone, n.body FROM whatsapp_messages n, (SELECT created_at, phone FROM whatsapp_messages WHERE wa_message_id = $1) o
+        WHERE right(regexp_replace(n.phone,'\\D','','g'),9) = right(regexp_replace(o.phone,'\\D','','g'),9) AND n.direction = 'in' AND n.created_at > o.created_at AND COALESCE(n.body,'') <> ''
+        ORDER BY n.created_at DESC LIMIT 1`, [id]).catch(() => ({ rows: [] as { id: string; phone: string; body: string }[] }));
+    if (latest.rows[0]) { id = latest.rows[0].id; m = { ...m, rows: [latest.rows[0]] } as typeof m; }
     await pool.query(`DELETE FROM ai_customer_replies WHERE inbound_id = $1`, [id]);
     const { sheikhaCustomerInbound } = await import('../domain/sheikhaCustomer.js');
     await sheikhaCustomerInbound({ phone: m.rows[0].phone, name: null, messageId: id, text: m.rows[0].body, timestamp: new Date() } as any, { late: true, force: true });

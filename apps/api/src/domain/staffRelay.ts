@@ -199,6 +199,8 @@ export async function staffRelayInbound(msg: InboundMessage, kinds?: string[], o
     await pool.query(`UPDATE ai_suppliers SET brief = concat_ws(E'\n', NULLIF(brief, ''), $2::text) WHERE right(phone, 9) = right($1, 9) AND closed_at IS NULL`,
       [x.ref, `Jane (our team) answered your question: «${msg.text.slice(0, 600)}». Use it in your next message to the supplier.`]);
     await done(msg.text);
+    // Review 12 Dec (finding 16): her answer closes every open question about this supplier, so an older one can't eat her next message.
+    await pool.query(`UPDATE ai_staff_relays SET answered_at = now(), answer = COALESCE(answer, '(answered with a later question)') WHERE kind = 'supplier_q' AND ref = $1 AND answered_at IS NULL`, [x.ref]).catch(() => {});
     await reply('Thank you! I\'ll answer the supplier now ✅');
     const sup = await pool.query<{ name: string }>(`SELECT name FROM ai_suppliers WHERE right(phone, 9) = right($1, 9) LIMIT 1`, [x.ref]).catch(() => ({ rows: [] as { name: string }[] }));
     const { replySupplierNow } = await import('./supplierAgent.js');

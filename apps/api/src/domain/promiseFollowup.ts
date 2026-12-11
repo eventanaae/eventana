@@ -168,6 +168,7 @@ export async function sweepQuietQuotes(): Promise<number> {
   const mins = h.getUTCHours() * 60 + h.getUTCMinutes();
   if (mins < 9 * 60 + 30 || mins >= 22 * 60) return 0;
   await pool.query(`CREATE TABLE IF NOT EXISTS ai_quiet_quote (msg_id TEXT PRIMARY KEY, phone TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_silent_offers (phone9 TEXT PRIMARY KEY, phone TEXT NOT NULL, lang TEXT, ok BOOLEAN, error TEXT, sent_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
   const rows = await pool.query<{ id: string; phone: string; at: Date }>(`
     SELECT DISTINCT ON (right(w.phone,9)) w.wa_message_id id, w.phone, w.created_at at FROM whatsapp_messages w
      WHERE COALESCE(w.line,'0777') = '0777' AND w.direction = 'out' AND w.wa_message_id IS NOT NULL
@@ -182,6 +183,15 @@ export async function sweepQuietQuotes(): Promise<number> {
        AND NOT EXISTS (SELECT 1 FROM team_members t WHERE right(regexp_replace(t.phone,'\\D','','g'),9) = right(w.phone,9))
        AND NOT EXISTS (SELECT 1 FROM customers c JOIN orders o ON o.customer_id = c.id
              WHERE right(regexp_replace(c.phone,'\\D','','g'),9) = right(w.phone,9) AND o.status IN ('paid','partially_refunded') AND o.updated_at > now() - interval '7 days')
+       -- Review 12 Dec (finding 31): only a price we sent IN REPLY to her (she wrote in the 30 minutes before it), never
+       -- our own silent / package offer; never on top of an offer she got after her last message; and only while her
+       -- 24 hours are open, so it is never turned into a template.
+       AND EXISTS (SELECT 1 FROM whatsapp_messages i WHERE right(i.phone,9) = right(w.phone,9) AND i.direction = 'in'
+             AND i.created_at BETWEEN w.created_at - interval '30 minutes' AND w.created_at)
+       AND EXISTS (SELECT 1 FROM whatsapp_messages i WHERE right(i.phone,9) = right(w.phone,9) AND i.direction = 'in' AND i.line = '0777' AND i.created_at > now() - interval '23 hours')
+       AND COALESCE(w.body,'') !~* '(3,?499|عرض|offer|valid for 24|لمدة 24)'
+       AND NOT EXISTS (SELECT 1 FROM ai_silent_offers so WHERE so.phone9 = right(w.phone,9)
+             AND so.sent_at > COALESCE((SELECT max(i.created_at) FROM whatsapp_messages i WHERE right(i.phone,9) = right(w.phone,9) AND i.direction = 'in'), '-infinity'::timestamptz))
      ORDER BY right(w.phone,9), w.created_at DESC LIMIT 5`).catch(() => ({ rows: [] as { id: string; phone: string; at: Date }[] }));
   const { isInternal } = await import('./sheikhaCustomer.js');
   const { queueCustomer } = await import('./customerQueue.js');
@@ -190,9 +200,16 @@ export async function sweepQuietQuotes(): Promise<number> {
     if (await isInternal(r.phone).catch(() => true)) continue;
     const claim = await pool.query(`INSERT INTO ai_quiet_quote (msg_id, phone) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING msg_id`, [r.id, r.phone]).catch(() => ({ rowCount: 0 }));
     if (!claim.rowCount) continue;
-    const last = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE right(phone,9) = right($1,9) AND direction = 'in' AND COALESCE(body,'') <> '' ORDER BY created_at DESC LIMIT 1`, [r.phone]).catch(() => ({ rows: [] as { body: string }[] }));
-    const ar = /[؀-ۿ]/.test(last.rows[0]?.body ?? '');
-    await queueCustomer(r.phone, '', ar ? QUIET_QUOTE_AR : QUIET_QUOTE_EN, new Date());
+    // Review 12 Dec (finding 30): her language from all her recent words (placeholders like «[photo]» or a voice-note
+    // line say nothing) and, failing that, the language we already talk to her in.
+    const ins = await pool.query<{ body: string; dir: string }>(`SELECT body, direction dir FROM whatsapp_messages WHERE right(phone,9) = right($1,9) AND COALESCE(body,'') <> ''
+        AND created_at > now() - interval '3 days' ORDER BY created_at DESC LIMIT 40`, [r.phone]).catch(() => ({ rows: [] as { body: string; dir: string }[] }));
+    const herBodies = ins.rows.filter((x) => x.dir === 'in').map((x) => x.body);
+    const wroteArabic = herBodies.some((b) => /[\u0621-\u064A]/.test(String(b).replace(/\[[^\]]*\]|🎤\s*Voice note:/gi, ' ')));
+    const ourLast = ins.rows.find((x) => x.dir === 'out' && x.body !== '[photo]');
+    const { offerLang } = await import('./silentOffer.js');
+    const ar = offerLang(wroteArabic, herBodies, '', ourLast ? /[\u0621-\u064A]/.test(ourLast.body) : null) === 'ar';
+    await queueCustomer(r.phone, '', ar ? QUIET_QUOTE_AR : QUIET_QUOTE_EN, new Date()).catch(() => {});
     n++;
   }
   return n;

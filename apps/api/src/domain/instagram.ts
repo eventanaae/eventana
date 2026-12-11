@@ -39,7 +39,9 @@ export function parseInstagramEvents(payload: unknown, ownIds: string[] = []): I
     for (const m of (Array.isArray(e?.messaging) ? e.messaging : []) as Array<Record<string, any>>) {
       const msg = m?.message as Record<string, any> | undefined;
       if (!msg || typeof msg.mid !== 'string' || !msg.mid) continue;
-      if (msg.is_deleted || msg.is_unsupported) continue;
+      if (msg.is_deleted) continue;
+      // Review 12 Dec (finding 52): a message Instagram can't show us is kept as a marker, never dropped without a trace.
+      if (msg.is_unsupported) msg.text = '[a message Instagram could not show us]';
       const sender = String(m?.sender?.id ?? ''), recipient = String(m?.recipient?.id ?? '');
       if (seen.has(msg.mid)) continue;
       seen.add(msg.mid);
@@ -68,6 +70,9 @@ export function messageText(msg: Record<string, any>): string | null {
     if (type === 'image') parts.push('[photo]');
     else if (type === 'video') parts.push('[video]');
     else if (type === 'audio') parts.push('[voice note]');
+    // Review 12 Dec (finding 52): a file or a story mention is kept as words, so the team sees it was sent.
+    else if (type === 'file') parts.push('[file]');
+    else if (type === 'story_mention') parts.push('(she mentioned us in her Instagram story)');
     else if (SHARE_TYPES.has(type)) {
       shared = true;
       if (/eventana/i.test(JSON.stringify(a?.payload ?? {}))) ours = true;
