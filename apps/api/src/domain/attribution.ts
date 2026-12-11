@@ -69,6 +69,21 @@ export async function reportPurchaseToMeta(orderId: string): Promise<void> {
     // an invoice instalment belongs to a booking already reported once.
     if (NOT_A_BOOKING.includes(String(order.kind))) return;
 
+    // Sweep 12 Dec (EVT-ORD-000202 / 000203: one sale, two staff receipts 95 minutes apart, both reported as a
+    // Purchase): a second booking order of the same customer, the same total and the same party date within 7 days
+    // is the same sale; it is not reported again.
+    const twin = await pool.query<{ id: string }>(
+      `SELECT o2.id FROM orders o JOIN orders o2 ON o2.customer_id = o.customer_id AND o2.id <> o.id AND o2.kind = o.kind
+          AND o2.total_fils = o.total_fils AND o2.created_at < o.created_at AND o2.created_at > o.created_at - interval '7 days'
+          AND COALESCE(o2.cart->>'eventDate','') = COALESCE(o.cart->>'eventDate','')
+          AND o2.status IN ('paid','completed','partially_refunded')
+        WHERE o.id = $1 AND o.total_fils > 0 LIMIT 1`, [order.id]).catch(() => ({ rows: [] as { id: string }[] }));
+    if (twin.rows[0]) {
+      await recordPaymentEvent(pool, { orderId: order.id, provider: 'meta_capi', newStatus: 'report_skipped', source: 'system',
+        note: `Purchase not reported to Meta: same sale as ${twin.rows[0].id} (same customer, total and party date)` }).catch(() => {});
+      return;
+    }
+
     const result = await reportBookingPurchase({
       bookingKey: order.id,
       orderId: order.id,

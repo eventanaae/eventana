@@ -28,6 +28,8 @@ export async function inWindow24h(phone: string): Promise<boolean> {
 }
 
 export async function sendFrom0777(to: string, body: string): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  // Sweep 12 Dec: an empty text is never sent (and never counted as sent).
+  if (!String(body ?? '').trim()) return { ok: false, error: 'empty_body' };
   const k = await key();
   if (!k) return { ok: false, error: 'd360_key_missing' };
   // Owner, 29 Nov: 2 of 3 offer messages failed with 429 "Too many requests for one number"

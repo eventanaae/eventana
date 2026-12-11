@@ -128,6 +128,10 @@ export async function staffUpdateEvent(eventId: string, patch: EventPatch): Prom
     // ── Location ────────────────────────────────────────────────────────────
     if (patch.emirate !== undefined && patch.emirate) {
       await db.query(`UPDATE events SET emirate = $2 WHERE id = $1`, [eventId, patch.emirate]);
+      // Sweep 12 Dec (EVT-ORD-000194 kept «Abu Dhabi» after its party moved to Dubai): a staff booking's order carries
+      // the same emirate as its party.
+      await db.query(`UPDATE orders SET cart = jsonb_set(COALESCE(cart,'{}'::jsonb), '{emirate}', to_jsonb($2::text))
+          WHERE id = (SELECT order_id FROM events WHERE id = $1) AND source = 'converted'`, [eventId, patch.emirate]);
     }
     // Free-text address / Google Maps link the team can set (esp. converted
     // bookings with no captured pin), plus the exact pin parsed from that link.
