@@ -284,15 +284,15 @@ export async function webhookRoutes(app: FastifyInstance) {
                 await cq.queueCustomer(r0.phone, nm ?? '', JSON.stringify({ kind: 'follow_up', lang, name: firstOk, message: words.replace(/\s+/g, ' ').slice(0, 900) }),
                   cq.quietHours() ? cq.nextMorning() : new Date(), true).catch(() => {});
               } else if (!internal && away !== 'day_off') {
-                const { tapNumber, COMPANY } = await import('../domain/sheikha.js');
+                const { tapNumber } = await import('../domain/sheikha.js');
                 const why = st.errorCode === 131047 ? "she hasn't written to us in 24 hours, so WhatsApp held it"
                   : st.errorCode === 131026 ? "this number isn't on WhatsApp"
                   : st.errorCode === 130472 ? 'WhatsApp is testing her number and blocked business messages'
                   : (st.errorTitle ?? 'WhatsApp refused it');
                 const what = String(r0.body ?? '').replace(/\s+/g, ' ').trim().slice(0, 90);
-                const { sendWhatsAppText } = await import('../integrations/whatsapp.js');
-                await sendWhatsAppText({ to: COMPANY, fromStaff: true, allowCompanyPhone: true,
-                  body: [`⚠️ A customer didn't get our message`, `🔸 ${nm ? `${nm}, ` : ''}${tapNumber(r0.phone)}`, what ? `🔸 Our message: «${what}${what.length >= 90 ? '…' : ''}»` : '', `🔸 Why: ${why}`, `🔸 Please message her yourself from the phone`].filter(Boolean).join('\n') }).catch(() => {});
+                // Review 12 Dec (finding 39): through briefMarsha, so a night failure waits for her hours (and the
+                // template fallback and the record apply), never a raw text at 1 AM that WhatsApp may drop too.
+                await sc.briefMarsha([`⚠️ A customer didn't get our message`, `🔸 ${nm ? `${nm}, ` : ''}${tapNumber(r0.phone)}`, what ? `🔸 Our message: «${what}${what.length >= 90 ? '…' : ''}»` : '', `🔸 Why: ${why}`, `🔸 Please message her yourself from the phone`].filter(Boolean).join('\n'), "A customer didn't get our message ⚠️").catch(() => {});
               }
             }
           }

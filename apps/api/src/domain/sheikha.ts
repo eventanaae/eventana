@@ -8,6 +8,7 @@
  * Owner, 29 Nov: Sheikha has FULL read-only access to every record (query_db tool),
  * the same as Shamma. Only secret columns (passwords, tokens, keys) are withheld.
  */
+import { createHash } from 'node:crypto';
 import { config } from '../config.js';
 import { pool } from '../db/pool.js';
 import { generateText, anthropicEnabled } from '../integrations/anthropic.js';
@@ -232,6 +233,8 @@ export async function flushHeldBriefs(): Promise<number> {
     if (!claim.rowCount) continue;
     const res = await sendWhatsAppText({ to: COMPANY, body: b.text, fromStaff: true, allowCompanyPhone: true });
     if (res.ok) { n++; await recordOutboundMessage({ phone: COMPANY, body: b.text, messageId: res.messageId ?? null, sentBy: 'agent' }).catch(() => {}); }
+    // Review 12 Dec (finding 40): a failed send stays held for the next try, never lost.
+    else await pool.query(`UPDATE ai_held_briefs SET sent_at = NULL WHERE id = $1`, [b.id]).catch(() => {});
   }
   return n;
 }
@@ -278,7 +281,9 @@ export async function sweepDesignsBrief(): Promise<void> {
     const b = await designsBrief();
     const x = await expensesBrief();
     const text = [b.count ? b.text : '', x.count ? x.text : ''].filter(Boolean).join('\n\n');
-    if (text) await sendBrief(`${text}\n\n(Sheem: mandatory, every day)`, b.count ? 'Designs and expenses ✏️🧾' : 'Expenses to approve 🧾');
+    // Review 12 Dec (finding 40): a failed send frees the day's claim, so the next sweep in the hour tries again.
+    if (text && !(await sendBrief(`${text}\n\n(Sheem: mandatory, every day)`, b.count ? 'Designs and expenses ✏️🧾' : 'Expenses to approve 🧾').catch(() => false)))
+      await pool.query(`DELETE FROM app_kv WHERE k = $1`, [`designs_brief_${now.toISOString().slice(0, 10)}`]).catch(() => {});
   } catch (err) {
     console.error('[sheikha] designs brief failed:', (err as Error).message);
   }
@@ -307,11 +312,28 @@ export async function sweepTomorrowBrief(): Promise<void> {
  * ONE editable text (ai_prompts), read on every message, so an update reaches them the same
  * minute with no deploy. The code copy is only the first version / fallback.
  */
+/** A short fingerprint of a code prompt: a live copy counts only when it was written on top of THIS code version. */
+export function promptHash(text: string): string {
+  return createHash('sha1').update(String(text ?? '')).digest('hex').slice(0, 16);
+}
+export async function ensurePrompts(): Promise<void> {
+  await pool.query(`CREATE TABLE IF NOT EXISTS ai_prompts (who TEXT PRIMARY KEY, text TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
+  await pool.query(`ALTER TABLE ai_prompts ADD COLUMN IF NOT EXISTS base_hash TEXT`).catch(() => {});
+}
+/**
+ * Review 12 Dec (finding 18): the live 'sheikha' copy was an 8 Dec snapshot, so every owner rule added in code after
+ * it (never the age or the kids count, the info sheet, no second receipt, no «payment received» from a screenshot…)
+ * never reached her. Now the CODE prompt is the source of truth for Sheikha: a live copy is used only when it was
+ * saved on top of the current code text (same base_hash); once the code changes, the code wins again. (The 8 Dec copy
+ * held no rule the code lacks: each of its lines is an older wording of a code line.) Newer owner decisions belong in
+ * ai_team_rules, which always go last and win. Shamma keeps the old behaviour (her live copy wins).
+ */
 export async function livePrompt(who: 'sheikha' | 'shamma', fallback: string, override?: string): Promise<string> {
   if (override) return fillPrompt(override);
-  await pool.query(`CREATE TABLE IF NOT EXISTS ai_prompts (who TEXT PRIMARY KEY, text TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
-  const r = await pool.query<{ text: string }>(`SELECT text FROM ai_prompts WHERE who = $1`, [who]).catch(() => ({ rows: [] as { text: string }[] }));
+  await ensurePrompts();
+  const r = await pool.query<{ text: string; base_hash: string | null }>(`SELECT text, base_hash FROM ai_prompts WHERE who = $1`, [who]).catch(() => ({ rows: [] as { text: string; base_hash: string | null }[] }));
   const t = String(r.rows[0]?.text ?? '').trim();
+  if (who === 'sheikha' && t && r.rows[0]?.base_hash !== promptHash(fallback)) return fillPrompt(fallback);
   return fillPrompt(t || fallback);
 }
 
@@ -386,12 +408,7 @@ export function rebuildAfterSends(reply: string, aiText: string, sendLines: stri
 }
 
 /** Owner rule (audit 11 Dec): no question about the child's age or the kids count in a message to a customer. */
-export function noAgeAsk(text: string): string {
-  const t = String(text ?? '')
-    .replace(/\s*و\s*عمر(ه|ها)(?=[\s،,؟?.!]|$)/gu, '')
-    .replace(/,?\s*(and\s+)?(the\s+|your\s+|their\s+)?(child's\s+|kid's\s+)?age(?=[\s,?.!]|$)/giu, '');
-  return t.replace(/[ \t]{2,}/g, ' ').trim() || String(text ?? '');
-}
+export { noAgeAsk } from './sheikhaCustomer.js';
 
 /** A clock time in a watch task («At 2:00 PM Dubai today…») → «YYYY-MM-DD HH:MM» today in Dubai, or '' when none/past. */
 export function watchClockTime(task: string, now = new Date()): string {
@@ -540,11 +557,24 @@ export async function updateBooking(a: any): Promise<{ ok: boolean; summary: str
     // Owner, 9 Dec (Heba EV-2146 paid for 13 Dec by mistake, wanted 9 Jan): the date moves on the receipt, and the
     // event and its reserved items move with it.
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(a?.date ?? '')) ? String(a.date) : null;
+    // Review 12 Dec (finding 35): a new time moves the party the same way Ops does (its reserved items, the availability
+    // check at the new time, the driver's update). If the items are not free then, nothing is saved and Marsha is told.
+    if (time && r.event_id) {
+      const ev0 = (await pool.query<{ start_time: string; base_end_time: string }>(`SELECT start_time, base_end_time FROM events WHERE id = $1`, [r.event_id])).rows[0];
+      if (ev0 && ev0.start_time !== time) {
+        const { parseHour, parseEndHour, formatHour24 } = await import('@eventana/shared');
+        const len = parseEndHour(ev0.base_end_time) - parseHour(ev0.start_time);
+        const end = Math.min(24, parseHour(time) + (Number.isFinite(len) && len > 0 ? len : 4));
+        try { await (await import('./eventEdit.js')).staffUpdateEvent(r.event_id, { startTime: time, endTime: formatHour24(end) }); }
+        catch (e) { return { ok: false, summary: `I couldn't move ${r.event_id} to ${time}: ${(e as Error).message}` }; }
+      }
+    }
     await finance.updateReceipt(Number(r.id), {
       ...(date ? { date } : {}),
       customerId: r.customer_id, customerName: r.customer_name, items: r.line_items ?? [],
       discountFils: Number(r.discount_fils ?? 0), shippingFils: Number(r.shipping_fils ?? 0), paidWith: r.paid_with,
-      message: note ? [r.message, note].filter(Boolean).join(' · ').slice(0, 500) : r.message,
+      // Review 12 Dec (finding 12): Sheikha's note is for the team (events.team_note), never printed on the customer's receipt.
+      message: r.message,
       eventFor: a?.childName ? String(a.childName).slice(0, 80) : r.event_for,
       theme: theme ?? r.theme, age: a?.age ? String(a.age).slice(0, 20) : r.age,
       eventTime: time ?? r.event_time, addressNote: address ?? r.location_note,
@@ -579,8 +609,21 @@ export async function updateBooking(a: any): Promise<{ ok: boolean; summary: str
           done.push(`theme ${themeRow.name}`);
         }
       }
-      if (address) { await pool.query(`UPDATE events SET location_note = $2 WHERE id = $1`, [eventId, address]); done.push('address'); }
-      if (a?.mapLink && await setEventLocation(eventId, String(a.mapLink))) done.push('map pin');
+      // Review 12 Dec (finding 49): a new address keeps the saved «· Map: <link>» part (it can be the crew's only location).
+      if (address) {
+        await pool.query(`UPDATE events SET location_note = CASE WHEN COALESCE(location_note,'') ~ 'Map: \\S+' AND $2 !~ 'Map: '
+            THEN $2 || ' · ' || substring(location_note from 'Map: \\S+') ELSE $2 END WHERE id = $1`, [eventId, address]);
+        done.push('address');
+        // Review 12 Dec (finding 33): an address that names another emirate moves the party there (and its order), and
+        // Marsha is told to check the delivery fee.
+        const newEm = finance.addressEmirate(address);
+        const curEm = (await pool.query<{ emirate: string | null }>(`SELECT emirate FROM events WHERE id = $1`, [eventId])).rows[0]?.emirate ?? null;
+        if (newEm && finance.normalizeEmirate(curEm) !== newEm) {
+          try { await (await import('./eventEdit.js')).staffUpdateEvent(eventId, { emirate: newEm }); done.push(`emirate ${curEm ?? '?'} → ${newEm} (please check the delivery fee on the receipt)`); }
+          catch (e) { done.push(`⚠️ the address reads ${newEm} but the party is still ${curEm ?? '?'}: ${(e as Error).message}`); }
+        }
+      }
+      if (a?.mapLink && await setEventLocation(eventId, String(a.mapLink))) done.push(await pinHasPoint(eventId) ? 'map pin' : `map link only. ${NO_POINT_LINE}`);
       const phone = String(a?.phone ?? '').replace(/\D/g, ''); const email = String(a?.email ?? '').trim();
       if (phone.length >= 9 || /@/.test(email)) {
         await pool.query(`UPDATE customers c SET phone = CASE WHEN $2 <> '' THEN $2 ELSE c.phone END, email = CASE WHEN $3 <> '' THEN $3 ELSE c.email END
@@ -589,10 +632,11 @@ export async function updateBooking(a: any): Promise<{ ok: boolean; summary: str
         done.push('contact');
       }
     }
+    if (note && eventId) await (await import('./teamNote.js')).mergeTeamNote(eventId, note).catch(() => '');
     if (a?.childName) done.push(`name ${a.childName}`);
     if (date) done.push(`date ${date}`);
     if (time) done.push(`time ${time}`);
-    if (note) done.push('note');
+    if (note) done.push(eventId ? 'team note' : 'note not saved (no party linked)');
     console.log(`[sheikha] booking ${r.number} updated: ${done.join(', ')}`);
     return { ok: true, summary: `✏️ Updated receipt ${r.number}${eventId ? ` (${eventId})` : ''}: ${done.join(', ') || 'saved'}` };
   } catch (err) {
@@ -643,13 +687,21 @@ export async function setEventLocation(eventId: string, mapLink: string): Promis
   const link = String(mapLink ?? '').trim().slice(0, 300);
   if (!eventId || !/^https?:\/\//.test(link)) return false;
   const c = coordsFromLink(link) ?? await resolvePin(link);
+  // Review 12 Dec (finding 13): the new link replaces the old one, and its point too: when the new link has no readable
+  // point the old point is cleared (0 = unknown), never kept as if it were the new place.
   const r = await pool.query(`UPDATE events SET
-      map_lat = COALESCE($2, map_lat), map_lng = COALESCE($3, map_lng),
+      map_lat = COALESCE($2, 0), map_lng = COALESCE($3, 0),
       location_note = CASE WHEN COALESCE(location_note,'') LIKE '%' || $4 || '%' THEN location_note
-                           ELSE trim(both ' ·' FROM COALESCE(location_note,'') || ' · Map: ' || $4) END
+                           ELSE trim(both ' ·' FROM regexp_replace(COALESCE(location_note,''), '\\s*·?\\s*Map: \\S+', '', 'g') || ' · Map: ' || $4) END
     WHERE id = $1`, [eventId, c?.lat ?? null, c?.lng ?? null, link]).catch(() => ({ rowCount: 0 }));
   return (r.rowCount ?? 0) > 0;
 }
+/** Review 12 Dec: whether a party's saved pin has a real point on the map (0 = only a link). */
+export async function pinHasPoint(eventId: string): Promise<boolean> {
+  const r = await pool.query<{ lat: number }>(`SELECT map_lat lat FROM events WHERE id = $1`, [eventId]).catch(() => ({ rows: [] as { lat: number }[] }));
+  return Number(r.rows[0]?.lat ?? 0) !== 0;
+}
+const NO_POINT_LINE = "⚠️ I saved the link but couldn't read the exact point from it. Please send the pin again (Share → Location in WhatsApp).";
 
 /**
  * Owner rule (28 Nov): Sheikha has full Ops access for Marsha's work. She creates a manual
@@ -702,7 +754,13 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
     const discountFils = a?.discountAed != null ? Math.min(subtotal, Math.max(0, Math.round(Number(a.discountAed) * 100))) : Math.round(subtotal * pct / 100);
 
     // Delivery fee from the live zones (same table the website uses).
-    const emirate = finance.normalizeEmirate(String(a?.emirate ?? '') + ' ' + String(a?.address ?? ''));
+    // Review 12 Dec (finding 34): the emirate Marsha gives wins; the address only fills in when she gave none («Baniyas
+    // Road, Deira» or «Al Ain Road» is still Dubai). When the two disagree she is asked.
+    const typedEmirate = finance.normalizeEmirate(String(a?.emirate ?? ''));
+    const addrEmirate = finance.addressEmirate(String(a?.address ?? ''));
+    const emirate = typedEmirate ?? addrEmirate ?? finance.normalizeEmirate(String(a?.address ?? ''));
+    const emirateQuestion = typedEmirate && addrEmirate && typedEmirate !== addrEmirate
+      ? `which emirate is the party in: ${typedEmirate} (as you said) or ${addrEmirate} (as the address reads)? I used ${typedEmirate}` : '';
     let zoneFee: number | null = null;
     if (emirate) {
       const cfg = await loadConfig();
@@ -723,12 +781,16 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
       date, eventTime: /^\d{2}:\d{2}$/.test(String(a?.time ?? '')) ? String(a.time) : null,
       eventFor: a?.childName ? String(a.childName).slice(0, 80) : null, theme: a?.theme ? String(a.theme).slice(0, 80) : null,
       age: a?.age ? String(a.age).slice(0, 20) : null, addressNote: a?.address ? String(a.address).slice(0, 300) : null,
-      message: [a?.note, discountFils ? `Discount by Sheikha for Marsha (${pct || Math.round(discountFils / subtotal * 100)}%)` : '', freeDelivery && zoneFee ? 'Free delivery' : ''].filter(Boolean).join(' · ').slice(0, 500) || undefined,
+      // Review 12 Dec (finding 12): the receipt message is what the customer reads (email + PDF): only «Free delivery» goes
+      // there. Sheikha's note and the discount approval are for the team (events.team_note, below).
+      message: freeDelivery && zoneFee ? 'Free delivery' : undefined,
       paidWith: paidWith,
       celebrationType: a?.celebrationType ? String(a.celebrationType).slice(0, 40) : 'kids',
     } as any);
     console.log(`[sheikha] receipt ${rec?.number} for ${name} (${date})`);
     const done = await finishBooking(Number(rec?.id), { phone: String(a?.phone ?? ''), email: String(a?.email ?? '') });
+    const teamNote = [a?.note ? String(a.note).slice(0, 300) : '', discountFils ? `Discount by Sheikha for Marsha (${pct || Math.round(discountFils / subtotal * 100)}%)` : ''].filter(Boolean).join(' · ');
+    if (teamNote && done.eventId) await (await import('./teamNote.js')).mergeTeamNote(done.eventId, teamNote).catch(() => '');
     // Review 3 Dec: the pin counts as saved only when its point on the map is known.
     const pinSaved = done.eventId && a?.mapLink && await setEventLocation(done.eventId, String(a.mapLink))
       ? Number((await pool.query<{ lat: number }>(`SELECT map_lat lat FROM events WHERE id = $1`, [done.eventId])).rows[0]?.lat) !== 0 : false;
@@ -751,6 +813,7 @@ export async function createBookingReceipt(a: any): Promise<{ ok: boolean; numbe
     if (notFound.length) missing.push(`these are not in the add-on list (I did not create anything): ${notFound.join(', ')}`);
     if (guessed.length) missing.push(`please confirm I picked the right add-on: ${guessed.join(', ')}`);
     if (emirate && zoneFee == null && !freeDelivery) missing.push('the delivery fee');
+    if (emirateQuestion) missing.push(emirateQuestion);
 
     // Owner, 10 Dec («تطرش لها هي خذت هالحجز وسويت الفاتورة، بليز عدلي الاسم والليبل، ما أقدر أعدله»): the chat name and
     // label live only on the 0777 phone, so Marsha gets them ready to copy.
@@ -993,10 +1056,15 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
           }
           if (act?.type === 'message_customer' && act?.phone && act?.text) {
             // Audit 8 Dec: customer wording rules apply here too (12-hour times, English digits, «لينك تأكيد الحجز», no «ردي علينا هني»).
-            { const { to12h } = await import('./staffDays.js'); const { linkWords, noKidsCount } = await import('./sheikhaCustomer.js');
+            { const { to12h } = await import('./staffDays.js'); const { linkWords, noKidsCount, noAgeAsk } = await import('./sheikhaCustomer.js');
               act.text = linkWords(to12h(String(act.text))).replace(/[،,]?\s*(ردي|ردوا) علينا هني[^\n.!؟?]*[.!؟?]?/g, '').trim();
               // Owner rule (audit 11 Dec): never ask a customer the child's age or the kids count.
               act.text = noKidsCount(noAgeAsk(String(act.text))); }
+            // Review 12 Dec: a message that was only the age / kids-count question is never sent; Marsha is told why.
+            if (!String(act.text).trim()) {
+              reply = `${reply}\n\n⚠️ I didn't send it: the owner's rule is never to ask a customer the child's age or the number of kids.`.trim();
+              return;
+            }
             // Owner, 29 Nov: information only the customer can give is asked from the CUSTOMER, on 0777.
             const { sendFrom0777, d360Ready } = await import('../integrations/d360.js');
             const q = await import('./customerQueue.js');
@@ -1216,6 +1284,7 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
             const ev = await pool.query<{ event_id: string | null }>(`SELECT event_id FROM finance_receipts WHERE number::text = $1`, [String(act?.receipt ?? '').replace(/\D/g, '')]).catch(() => ({ rows: [] as { event_id: string | null }[] }));
             const evId = ev.rows[0]?.event_id ?? (/^EV-/.test(String(act?.eventId ?? '')) ? String(act.eventId) : '');
             if (!(evId && await setEventLocation(evId, String(act?.mapLink ?? '')))) { team = `${team ? team + ' | ' : ''}Could not save map pin for ${act?.receipt ?? act?.eventId ?? '?'}`; reply = `${reply}\n\n⚠️ I couldn't save that pin on the booking. Which receipt is it?`.trim(); }
+            else if (!(await pinHasPoint(evId))) reply = `${reply}\n\n${NO_POINT_LINE}`.trim();
           } else if (act?.type === 'contact_supplier') {
             // Owner, 7 Dec: photos go once the supplier replies (WhatsApp rule); `at` / quiet hours /
             // the daily limit schedule it. The confirmation to Marsha is written below from the real results.

@@ -15,6 +15,8 @@ export async function ensureQuestions(): Promise<void> {
     created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
   // A question folded into an earlier alert (see askSheem) counts as open again from this moment.
   await pool.query(`ALTER TABLE ai_sheem_questions ADD COLUMN IF NOT EXISTS reopened_at TIMESTAMPTZ`);
+  // Review 12 Dec (finding 9): one «still waiting» reminder to Marsha for a question nobody answered.
+  await pool.query(`ALTER TABLE ai_sheem_questions ADD COLUMN IF NOT EXISTS reminded_at TIMESTAMPTZ`);
   questionsReady = true;
 }
 
@@ -69,20 +71,21 @@ export async function arabicForSheem(need: string, translate?: (t: string) => Pr
 export const SHEEM_ALERT_WINDOW_HOURS = 6;
 type Db = Pick<typeof pool, 'query'>;
 export async function alertToFoldInto(phone: string, db: Db = pool): Promise<string | null> {
-  const r = await db.query<{ id: string; answered: boolean; wrote_after: boolean }>(`SELECT q.id, q.answer IS NOT NULL AS answered,
-      EXISTS (SELECT 1 FROM whatsapp_messages w WHERE right(w.phone,9) = right(q.phone,9) AND w.direction = 'in' AND w.created_at > q.answered_at) AS wrote_after
+  const r = await db.query<{ id: string; closed: boolean }>(`SELECT q.id, q.answered_at IS NOT NULL AS closed
     FROM ai_sheem_questions q
     WHERE right(q.phone,9) = right($1,9) AND q.question <> '(asked via Shamma)'
       AND q.created_at > now() - make_interval(hours => $2)
     ORDER BY q.id DESC LIMIT 1`, [phone, SHEEM_ALERT_WINDOW_HOURS]);
   const last = r.rows[0];
-  if (!last) return null;
-  return last.answered && last.wrote_after ? null : String(last.id);
+  // Review 12 Dec (finding 7): a question that is closed (answered by the owner, or by the team in the chat) is never
+  // folded into or reopened: her new question is a new one for Marsha.
+  if (!last || last.closed) return null;
+  return String(last.id);
 }
 
 async function foldInto(db: Db, id: string, customerText: string, need: string): Promise<void> {
-  // Sheem reads Arabic only: an English need stays out of her question (the customer's own words are kept).
-  const extra = /[ء-ي]/.test(need) ? need.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+  // Owner, 11 Dec: questions go to Marsha (English) now, so Sheikha's need is kept in her own words.
+  const extra = need.replace(/\s+/g, ' ').trim().slice(0, 300);
   await db.query(`UPDATE ai_sheem_questions SET customer_text = left(concat_ws(' / ', customer_text, $2::text), 600),
       question = CASE WHEN $3::text = '' OR position($3::text IN question) > 0 THEN question ELSE left(question || ' / ' || $3::text, 600) END,
       answered_at = CASE WHEN answer IS NULL THEN NULL ELSE answered_at END,
@@ -95,18 +98,18 @@ async function foldInto(db: Db, id: string, customerText: string, need: string):
 export async function askSheem(phone: string, customerText: string, need: string): Promise<void> {
   await ensureQuestions();
   const early = await alertToFoldInto(phone);
-  if (early) { await foldInto(pool, early, customerText, need); return; }
+  if (early) { await foldInto(pool, early, customerText, need); await tellMarshaMore(early, phone, need); return; }
   const nm = await pool.query<{ name: string | null }>(`SELECT c.name FROM customers c WHERE right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = right($1,9) ORDER BY c.created_at DESC LIMIT 1`, [phone]).catch(() => ({ rows: [] as { name: string | null }[] }));
   // Owner, 11 Dec: questions go to Marsha (English) now, so Sheikha's own words are kept, not turned into Arabic.
   const question = String(need ?? '').trim().slice(0, 600);
   // Two of her messages can escalate at the same moment: one at a time per customer, checked again under the lock.
   const client = await pool.connect();
-  let inserted = false;
+  let inserted = false, folded: string | null = null;
   try {
     await client.query('BEGIN');
     await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`sheem_question:${String(phone).replace(/\D/g, '').slice(-9)}`]);
     const fold = await alertToFoldInto(phone, client);
-    if (fold) await foldInto(client, fold, customerText, need);
+    if (fold) { await foldInto(client, fold, customerText, need); folded = fold; }
     else {
       await client.query(`INSERT INTO ai_sheem_questions (phone, name, question, customer_text) VALUES ($1,$2,$3,$4)`, [phone, nm.rows[0]?.name ?? null, question, customerText.slice(0, 600)]);
       inserted = true;
@@ -116,7 +119,20 @@ export async function askSheem(phone: string, customerText: string, need: string
     await client.query('ROLLBACK').catch(() => {});
     throw e;
   } finally { client.release(); }
+  if (folded) await tellMarshaMore(folded, phone, need);
   if (inserted) await sweepSheemQuestions();
+}
+
+/**
+ * Review 12 Dec (finding 7): a question Marsha already has (sent) gets the new need as one short English line, so she
+ * is never left with the old text only. A question not sent yet carries it in its own text.
+ */
+async function tellMarshaMore(id: string, phone: string, need: string): Promise<void> {
+  const q = (await pool.query<{ sent: boolean }>(`SELECT sent_at IS NOT NULL AS sent FROM ai_sheem_questions WHERE id = $1`, [id]).catch(() => ({ rows: [] as { sent: boolean }[] }))).rows[0];
+  if (!q?.sent || !need.trim()) return;
+  const en = await englishFor0777(need.replace(/\s+/g, ' ').trim().slice(0, 300));
+  const { briefMarsha } = await import('./sheikhaCustomer.js');
+  await briefMarsha(`➕ More on question #${id} (…${String(phone).replace(/\D/g, '').slice(-4)}): ${en}`, 'Customer question ❓').catch(() => false);
 }
 
 /** Owner, 8 Dec: what this customer is still waiting for from Sheem, so Sheikha doesn't keep promising or asking. */
@@ -171,6 +187,28 @@ export async function sweepSheemQuestions(): Promise<void> {
       await pool.query(`UPDATE ai_sheem_questions SET sent_at = now() WHERE id = $1`, [q.id]);
     }
   } finally { busy = false; }
+  await remindOpenQuestions().catch(() => 0);
+}
+
+/**
+ * Review 12 Dec (finding 9): a question sent to Marsha that nobody answered (no team message in the chat since) gets
+ * ONE short reminder after 45 minutes, in her hours only, so the customer is never left on «let me check» unseen.
+ */
+export async function remindOpenQuestions(now = new Date()): Promise<number> {
+  const { staffQuiet, briefMarsha } = await import('./sheikhaCustomer.js');
+  if (staffQuiet(now)) return 0;
+  await ensureQuestions();
+  const r = await pool.query<{ id: string; phone: string; name: string | null }>(`SELECT q.id::text, q.phone, q.name FROM ai_sheem_questions q
+      WHERE q.sent_at IS NOT NULL AND q.answered_at IS NULL AND q.reminded_at IS NULL
+        AND GREATEST(q.sent_at, COALESCE(q.reopened_at, q.sent_at)) < now() - interval '45 minutes' AND q.created_at > now() - interval '2 days'
+        AND NOT EXISTS (SELECT 1 FROM whatsapp_messages w WHERE right(w.phone,9) = right(q.phone,9) AND w.direction = 'out' AND w.sent_by = 'staff' AND w.created_at > q.sent_at)
+      ORDER BY q.id LIMIT 5`);
+  if (!r.rows.length) return 0;
+  const claim = await pool.query(`UPDATE ai_sheem_questions SET reminded_at = now() WHERE id = ANY($1::bigint[]) AND reminded_at IS NULL`, [r.rows.map((x) => x.id)]);
+  if (!claim.rowCount) return 0;
+  const lines = r.rows.map((q) => `🔸 #${q.id}${q.name ? ` ${q.name}` : ''} (…${String(q.phone).replace(/\D/g, '').slice(-4)})`);
+  await briefMarsha([`⏰ Still waiting for an answer (${r.rows.length})`, ...lines, 'Please answer her from the phone 🤍'].join('\n'), 'Customer questions waiting ⏰').catch(() => false);
+  return r.rows.length;
 }
 
 /** Which open question an owner message answers: a reply to it, or «#12 …» / «12: …». */
@@ -196,7 +234,11 @@ export async function questionFor(text: string, replyToId: string | null): Promi
 export async function ownerAnswersText(): Promise<string> {
   await ensureQuestions().catch(() => {});
   const r = await pool.query<{ question: string; customer_text: string | null; answer: string }>(
-    `SELECT question, customer_text, answer FROM ai_sheem_questions WHERE answer IS NOT NULL ORDER BY answered_at DESC LIMIT 40`).catch(() => ({ rows: [] as never[] }));
+    // Review 12 Dec (finding 28): a message addressed to someone («To Marsha …») or carrying a phone number is not a fact
+    // for every customer.
+    `SELECT question, customer_text, answer FROM ai_sheem_questions WHERE answer IS NOT NULL
+        AND answer !~* '^\\s*(to|for|لـ|ل)\\s*(marsha|مارشا|jane|جين|gloria|diana)' AND answer !~ '(\\+?971|\\m0?5[0-9])[ 0-9]{7,}'
+      ORDER BY answered_at DESC LIMIT 40`).catch(() => ({ rows: [] as never[] }));
   if (!r.rows.length) return '';
   return 'OWNER\'S ANSWERS TO QUESTIONS YOU COULD NOT ANSWER (Sheem, newest first). These are facts and policy: use them with every customer; they beat older examples:\n'
     + r.rows.map((x) => `- Customer asked: «${(x.customer_text ?? '').slice(0, 160)}» (${x.question.slice(0, 120)}) → Sheem: «${x.answer.slice(0, 300)}»`).join('\n');
@@ -353,12 +395,10 @@ export async function ownerAnswerOn0777(msg: { phone: string; text: string; repl
   const o9 = OWNER_PHONE.slice(-9);
   if (String(msg.phone ?? '').replace(/\D/g, '').slice(-9) !== o9 || !String(msg.text ?? '').trim()) return false;
   await ensureQuestions();
-  const row = msg.replyToId
-    ? await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE wa_message_id = $1 AND direction = 'out' AND sent_by = 'agent' LIMIT 1`, [msg.replyToId])
-    : await pool.query<{ body: string }>(`SELECT q.body FROM whatsapp_messages q WHERE right(q.phone,9) = $1 AND q.direction = 'out' AND q.sent_by = 'agent' AND q.line = '0777'
-        AND (q.body LIKE '%❓ سؤال #%' OR q.body LIKE '%❓ Question #%') AND q.created_at > now() - interval '30 minutes'
-        AND NOT EXISTS (SELECT 1 FROM whatsapp_messages s WHERE right(s.phone,9) = $1 AND s.direction = 'out' AND s.line = '0777' AND COALESCE(s.sent_by,'') <> 'agent' AND s.created_at > q.created_at)
-        ORDER BY q.created_at DESC LIMIT 1`, [o9]);
+  // Review 12 Dec (finding 28: an instruction she wrote to Marsha was saved as the answer to #40): only an explicit
+  // reply to the question message counts. Her other messages on 0777 are her chat with Marsha.
+  if (!msg.replyToId) return false;
+  const row = await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE wa_message_id = $1 AND direction = 'out' AND sent_by = 'agent' LIMIT 1`, [msg.replyToId]);
   const id = /(?:سؤال|Question) #(\d+)/.exec(String(row.rows[0]?.body ?? ''))?.[1];
   if (!id) return false;
   const q = (await pool.query<{ id: string; phone: string }>(`SELECT id, phone FROM ai_sheem_questions WHERE id = $1::bigint AND answered_at IS NULL`, [id])).rows[0];
@@ -379,8 +419,18 @@ export async function englishFor0777(text: string, translate?: (t: string) => Pr
     const { generateText } = await import('../integrations/anthropic.js');
     const { config } = await import('../config.js');
     return generateText({ model: config.anthropic.assistantModel, priority: 'essential', maxTokens: 1500,
-      system: 'Translate this into short, plain English for Marsha, who reads English only (Eventana, kids parties in the UAE). Translate EVERYTHING, customer quotes too: no Arabic may remain. Gulf words: قرقيعان = Garangao, حريم = women, الأنشطة/الانشطه = the activities, نطاطية = bouncy castle, ستاند = stand, باقة = package. Keep every emoji, number, price, date, phone number and line break. Write «سؤال #N» as «Question #N». Add nothing. Reply with the translation only.', prompt: x.slice(0, 1500) });
+      system: 'Translate this into short, plain English for Marsha, who reads English only (Eventana, kids parties in the UAE). Translate EVERYTHING, customer quotes too: no Arabic may remain. Gulf words: قرقيعان = Garangao, حريم = women, الأنشطة/الانشطه = the activities, نطاطية = bouncy castle, ستاند = stand, باقة = package, ثيم / سيم / السيم = theme (never «SIM»). Keep every emoji, number, price, date, phone number and line break. Write «سؤال #N» as «Question #N». Add nothing. Reply with the translation only.', prompt: x.slice(0, 1500) });
   });
-  const out = String((await run(t).catch(() => null)) ?? '').trim();
-  return out && /[A-Za-z]/.test(out) && !/[ء-ي]{3,}/.test(out) && !out.startsWith('{') ? out : t;
+  // Review 12 Dec (findings 47, 50): one retry, and never Arabic for Marsha: a name or a short quoted word in Arabic may
+  // stay (under 30% of the letters); otherwise a fixed English line points her to the chat.
+  for (let i = 0; i < 2; i++) {
+    const out = String((await run(t).catch(() => null)) ?? '').trim();
+    if (out && /[A-Za-z]/.test(out) && !out.startsWith('{') && arabicShare(out) < 0.3) return out;
+  }
+  return ARABIC_FALLBACK_EN;
+}
+export const ARABIC_FALLBACK_EN = '(she wrote in Arabic: please open her chat on 0777)';
+function arabicShare(t: string): number {
+  const ar = (t.match(/[ء-ي]/g) ?? []).length, all = (t.match(/\p{L}/gu) ?? []).length;
+  return all ? ar / all : 0;
 }

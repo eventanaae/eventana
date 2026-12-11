@@ -118,7 +118,9 @@ export async function askAboutSupplier(phone: string, name: string, need: string
   if (PRIVATE_NEED_RE.test(`${need} ${name}`)) {
     const { sendToSheem } = await import('./sheikhaCustomer.js');
     const { tapNumber } = await import('./sheikha.js');
-    await sendToSheem(`📩 ${name} ${tapNumber(phone)} ردوا على طلبج\n🔸 طلبنا: ${need.slice(0, 200)}\n🔸 قالوا:\n${question.slice(0, 600)}\n↩️ شو أرد عليهم؟`).catch(() => false);
+    const t = `📩 ${name} ${tapNumber(phone)} ردوا على طلبج\n🔸 طلبنا: ${need.slice(0, 200)}\n🔸 قالوا:\n${question.slice(0, 600)}\n↩️ شو أرد عليهم؟`;
+    // Review 12 Dec: to the owner through Shamma; at night it waits in her digest, never lost and never to Marsha.
+    if (!(await sendToSheem(t).catch(() => false))) await (await import('./ownerTasks.js')).queueOwnerDigest('📩 رد على طلبج', t).catch(() => {});
     return;
   }
   await (await import('./staffRelay.js')).askJaneAboutSupplier(phone, name, need, question, photos).catch((e) => console.error('[supplier-agent] ask Jane failed:', (e as Error).message));

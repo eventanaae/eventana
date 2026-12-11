@@ -1083,7 +1083,12 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
       const lang = b.followUp.lang === 'ar' ? 'ar' : 'en';
       const message = String(b.followUp.message ?? '').replace(/\s+/g, ' ').trim().slice(0, 900);
       if (!message) return reply.code(400).send({ error: 'empty follow-up message' });
-      await q.queueCustomer(String(b.phone), String(b.name ?? ''), JSON.stringify({ kind: 'follow_up', lang, name: String(b.followUp.name ?? '').slice(0, 60), message }), at, true);
+      // Review 12 Dec: the owner's own words go as she dictated them; only the age / kids-count question is taken out.
+      const { customerSafeText } = await import('../domain/sheikhaCustomer.js');
+      const safe = customerSafeText(message);
+      if (!safe) return reply.code(409).send({ error: 'filtered_empty', detail: "the message was only a question about the child's age or the kids count (owner rule)" });
+      try { await q.queueCustomer(String(b.phone), String(b.name ?? ''), JSON.stringify({ kind: 'follow_up', lang, name: String(b.followUp.name ?? '').slice(0, 60), message: safe }), at, true); }
+      catch (e) { return reply.code(409).send({ error: (e as Error).message }); }
       return { ok: true, at: at.toISOString(), template: 'eventana_follow_up' };
     }
     const payload = Array.isArray(b.photos) ? JSON.stringify({ photos: b.photos.map(String).slice(0, 10), text: String(b.text ?? '') }) : String(b.text ?? '');
@@ -1091,7 +1096,10 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     // Owner, 8 Dec: a weekday that doesn't match her booking in the system never goes out.
     const wrongDay = await (await import('../domain/weekdayGuard.js')).weekdayMismatch(String(b.phone), String(b.text ?? ''));
     if (wrongDay && !(request.query as { confirmDay?: string })?.confirmDay) return reply.code(409).send({ error: 'weekday_mismatch', detail: wrongDay });
-    await q.queueCustomer(String(b.phone), String(b.name ?? ''), payload, at);
+    // Review 12 Dec (findings 3, 11): queueCustomer refuses the owner's / 0777's own number and takes out an age or
+    // kids-count question (the owner's dictated words are otherwise sent as they are).
+    try { await q.queueCustomer(String(b.phone), String(b.name ?? ''), payload, at); }
+    catch (e) { return reply.code(409).send({ error: (e as Error).message, detail: (e as Error).message === 'filtered_empty' ? "the message was only a question about the child's age or the kids count (owner rule)" : 'never the owner, 0777 or the system number' }); }
     return { ok: true, at: at.toISOString() };
   });
   app.post('/api/team/offer-template', async (request, reply) => {
@@ -1303,11 +1311,14 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
     const who = String((request.query as { who?: string }).who ?? '');
     if (who !== 'sheikha' && who !== 'shamma') return reply.code(400).send({ error: 'who = sheikha | shamma' });
-    await pool.query(`CREATE TABLE IF NOT EXISTS ai_prompts (who TEXT PRIMARY KEY, text TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
-    const r = await pool.query<{ text: string; updated_at: string }>(`SELECT text, updated_at FROM ai_prompts WHERE who = $1`, [who]);
-    if (r.rows[0]) return { who, source: 'live', updatedAt: r.rows[0].updated_at, text: r.rows[0].text };
-    const base = who === 'sheikha' ? (await import('../domain/sheikha.js')).SHEIKHA_BASE : (await import('../domain/owner.js')).SHAMMA_BASE;
-    return { who, source: 'code', text: base };
+    const sk = await import('../domain/sheikha.js');
+    await sk.ensurePrompts();
+    const r = await pool.query<{ text: string; updated_at: string; base_hash: string | null }>(`SELECT text, updated_at, base_hash FROM ai_prompts WHERE who = $1`, [who]);
+    const base = who === 'sheikha' ? sk.SHEIKHA_BASE : (await import('../domain/owner.js')).SHAMMA_BASE;
+    // Review 12 Dec: for Sheikha a live copy written on an older code version is not used (the code text is).
+    const stale = who === 'sheikha' && Boolean(r.rows[0]) && r.rows[0]!.base_hash !== sk.promptHash(base);
+    if (r.rows[0] && !stale) return { who, source: 'live', updatedAt: r.rows[0].updated_at, text: r.rows[0].text };
+    return { who, source: 'code', text: base, ...(stale ? { staleLiveCopy: { updatedAt: r.rows[0]!.updated_at, note: 'older than the code prompt, not used' } } : {}) };
   });
   app.post('/api/team/prompt', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
@@ -1315,8 +1326,11 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
     const b = (request.body ?? {}) as { who?: unknown; text?: unknown };
     const who = String(b.who ?? ''), text = String(b.text ?? '').trim();
     if ((who !== 'sheikha' && who !== 'shamma') || text.length < 200) return reply.code(400).send({ error: 'who + full text required' });
-    await pool.query(`CREATE TABLE IF NOT EXISTS ai_prompts (who TEXT PRIMARY KEY, text TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`).catch(() => {});
-    await pool.query(`INSERT INTO ai_prompts (who, text) VALUES ($1,$2) ON CONFLICT (who) DO UPDATE SET text = EXCLUDED.text, updated_at = now()`, [who, text.slice(0, 60000)]);
+    const sk = await import('../domain/sheikha.js');
+    await sk.ensurePrompts();
+    // The live copy remembers which code version it was written on (Sheikha uses it only while that code is current).
+    const base = who === 'sheikha' ? sk.SHEIKHA_BASE : (await import('../domain/owner.js')).SHAMMA_BASE;
+    await pool.query(`INSERT INTO ai_prompts (who, text, base_hash) VALUES ($1,$2,$3) ON CONFLICT (who) DO UPDATE SET text = EXCLUDED.text, base_hash = EXCLUDED.base_hash, updated_at = now()`, [who, text.slice(0, 60000), sk.promptHash(base)]);
     return { ok: true, who, chars: text.length };
   });
   app.get('/api/team/waiting-customers', async (request, reply) => {
