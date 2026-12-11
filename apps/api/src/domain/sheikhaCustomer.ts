@@ -1579,8 +1579,10 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     // Audit 11 Dec: the paused-chat sweep (resume) skips only this pause; the checks right before sending still run.
     if (human.rowCount && mode !== 'shadow' && !opts.force && !opts.resume && !owned) { await pool.query(`UPDATE ai_customer_replies SET status='paused_human' WHERE id=$1`, [id]); return; }
     // Audit 8 Dec: a newer real message (not a reaction or an empty media row, and on this line) takes over.
+    // Owner, 11 Dec (…4976): an unreadable row (often just an edit) is skipped later, so it never takes over: her cancel went unanswered.
     const newerSql = `SELECT 1 FROM whatsapp_messages n, (SELECT created_at, id FROM whatsapp_messages WHERE wa_message_id = $1 LIMIT 1) m
           WHERE right(n.phone,9) = $2 AND n.direction = 'in' AND COALESCE(n.line,'0777') = '0777' AND btrim(COALESCE(n.body,'')) <> ''
+            AND n.body <> '[message WhatsApp could not show us: open it on the phone]'
             AND (n.created_at, n.id) > (m.created_at, m.id) LIMIT 1`;
     if ((mode === 'away' || declining) && !opts.late) {
       // Messages in a burst: wait a little and answer only the last one, seeing them all.
