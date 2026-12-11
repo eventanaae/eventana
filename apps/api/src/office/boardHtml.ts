@@ -45,8 +45,9 @@ h1 .sub{font-family:Nunito,sans-serif;font-size:2.4vh;color:var(--dim);font-weig
 .hero .pk{font-size:2.6vh;margin-bottom:.4vh}.hero .ex{font-size:2.1vh;margin-bottom:1vh}
 .item .th,.item .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.item>div{min-width:0}
 /* Owner, 11 Dec (TV photo: lines on top of each other): rows never shrink into each other; only the note gives way. */
-.item>div{flex-shrink:0}.item .nt1{flex-shrink:1;min-height:0;-webkit-line-clamp:1}
-.hero .card{justify-content:safe center}.hero .card>div{flex-shrink:0}.hero .nt{flex-shrink:1;min-height:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.item>div{flex-shrink:0}.item .nt1{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset}
+.item .row{flex-wrap:nowrap;min-width:0}.item .row .chip{font-size:1.7vh;padding:.4vh .8vw}.item .row .chip:first-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;display:block}.item .row .chip:last-child{flex:none}
+.hero .card{justify-content:safe center}.hero .card>div{flex-shrink:0}.hero .nt{flex-shrink:1;min-height:0;max-height:calc(2.7em + 1.6vh);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .pk2{font-size:2.1vh;font-weight:800;color:var(--pink);margin-left:.6vw}
 /* */.morep{position:absolute;right:0;bottom:-3.4vh;font-size:2vh;color:var(--dim);font-weight:800;text-align:center}
 .nt{font-size:2.1vh;font-weight:700;color:var(--amber);background:var(--amberSoft);border-radius:1.4vh;padding:.8vh 1vw;margin:0 0 1vh;line-height:1.35}
@@ -156,9 +157,9 @@ function parties() {
       (x.length ? '<div class="ex3">➕ ' + esc(x.join(' · ')) + '</div>' : '') +
       (e.note ? '<div class="nt1">📝 ' + esc(String(e.note).replace(/\\s*\\n\\s*/g, ' · ')) + '</div>' : '') +
       '<div class="row" style="margin-top:auto">' + crewChip(e) + designChip(e) + '</div></div>'; };
-  return '<h1>🎉 Parties this week<span class="sub">' + p.length + ' in the next 7 days</span></h1><div class="pw"><div class="hero">' +
+  return '<h1>🎉 Parties this week<span class="sub">' + p.length + ' in the next 7 days' + (restAll.length > 6 ? ' · ' + (restAll.length - 6) + ' more not shown' : '') + '</span></h1><div class="pw"><div class="hero">' +
     (hot.length ? hot.map(heroCard).join('') : '<div class="card"><div class="when">TODAY</div><div class="th">No party today</div><div class="meta">Perfect day to get ahead on prep 💪</div></div>') +
-    '</div><div class="list">' + (rest.length ? rest.map(item).join('') + (restAll.length > 6 ? '<div class="morep">+ ' + (restAll.length - 6) + ' more this week</div>' : '') : '<div class="empty">Nothing else this week.</div>') + '</div></div>';
+    '</div><div class="list">' + (rest.length ? rest.map(item).join('') + '' : '<div class="empty">Nothing else this week.</div>') + '</div></div>';
 }
 function team() {
   const people = D.people || [];
