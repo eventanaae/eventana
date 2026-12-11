@@ -33,9 +33,31 @@ async function track(memberId: string, kind: string, ref: string | null, itemIds
   await pool.query(`INSERT INTO ai_staff_relays (member_id, phone9, kind, ref, item_ids) VALUES ($1,$2,$3,$4,$5::bigint[])`,
     [memberId, last9(m.phone), kind, ref, itemIds]);
 }
-async function say(phone: string, body: string): Promise<void> {
+async function say(phone: string, body: string, on0777 = false): Promise<void> {
+  // Sweep 12 Dec (…6479: five «Thank you! I'll answer the supplier now» acks lost with 131047): she wrote to us on 0777,
+  // so the ack goes back on 0777 inside its 24-hour window. The staff number is used only when 0777's window is closed,
+  // and a failed send is never recorded as sent.
+  const d360 = await import('../integrations/d360.js');
+  if (on0777 && await d360.inWindow24h(phone).catch(() => false)) {
+    const a = await d360.sendFrom0777(phone, body).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
+    if (a.ok) {
+      await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+        [phone.replace(/\D/g, ''), a.messageId ?? `relay-${last9(phone)}-${Date.now()}`, body]).catch(() => {});
+      return;
+    }
+  }
   const r = await sendWhatsAppText({ to: phone, body, fromStaff: true });
   if (r.ok) await recordOutboundMessage({ phone, body, messageId: r.messageId ?? null, sentBy: 'agent' }).catch(() => {});
+}
+
+/** Sweep 12 Dec: «Of*», «Thanks mash», «Ya ya np»: chat with Marsha, never an answer to a supplier question. */
+export function looksLikeSupplierAnswer(text: string, opts: { repliedToQuestion: boolean; staffTalking: boolean }): boolean {
+  if (opts.repliedToQuestion) return true;
+  const t = String(text ?? '').trim();
+  if (opts.staffTalking) return false;
+  if (t.split(/\s+/).filter(Boolean).length < 3) return false;
+  if (/(^|\W)(mash|marsha|مارشا)(\W|$)/i.test(t)) return false;
+  return true;
 }
 
 /**
@@ -95,6 +117,13 @@ export async function askJaneAboutSupplier(supplierPhone: string, supplierName: 
   const jane = (await pool.query<{ id: string; name: string }>(BUYER_SQL)).rows[0];
   if (!jane) return false;
   const nick = /^jane$/i.test(jane.name.split(/\s+/)[0] ?? '') ? 'Jenjen' : jane.name.split(/\s+/)[0];
+  // Sweep 12 Dec (the same question went to Jane 4 times in 4 minutes): while a question about this supplier is still
+  // open (30 minutes), or was asked in the last 2 minutes, it is not asked again.
+  await ensure().catch(() => {});
+  const open = await pool.query(`SELECT 1 FROM ai_staff_relays WHERE kind = 'supplier_q' AND ref = $1
+      AND ((answered_at IS NULL AND sent_at > now() - interval '30 minutes') OR sent_at > now() - interval '2 minutes') LIMIT 1`,
+    [String(supplierPhone).replace(/\D/g, '')]).catch(() => ({ rowCount: 0 }));
+  if (open.rowCount) return true;
   const body = `Hi ${nick} 👋 I'm Sheikha, Marsha's virtual assistant. I need your help to answer a supplier.\n\n🔸 Supplier: ${supplierName}\n🔸 We asked for: ${need.slice(0, 200)}\n🔸 They said / asked:\n${question.slice(0, 600)}\n\nWhat should I tell them? Reply here and I'll answer the supplier. — Sheikha`;
   await teamOn0777(jane.id, '🛒 Supplier question for you', body);
   await track(jane.id, 'supplier_q', String(supplierPhone).replace(/\D/g, ''), null);
@@ -135,7 +164,7 @@ async function findMember(text: string, exceptId: string): Promise<{ id: string;
 }
 
 /** A team member replying to one of Sheikha's asks above. True when handled here. */
-export async function staffRelayInbound(msg: InboundMessage, kinds?: string[]): Promise<boolean> {
+export async function staffRelayInbound(msg: InboundMessage, kinds?: string[], opts: { line?: '0777' } = {}): Promise<boolean> {
   const p9 = last9(msg.phone);
   if (p9.length !== 9 || !msg.text.trim()) return false;
   await ensure().catch(() => {});
@@ -147,6 +176,7 @@ export async function staffRelayInbound(msg: InboundMessage, kinds?: string[]): 
   if (!x) return false;
   const me = await member(x.member_id);
   const first = String(me?.name ?? '').split(/\s+/)[0] || 'Team';
+  const reply = (b: string) => say(msg.phone, b, opts.line === '0777');
   const done = (answer: string) => pool.query(`UPDATE ai_staff_relays SET answered_at = now(), answer = $2 WHERE id = $1`, [x.id, answer.slice(0, 500)]).catch(() => {});
 
   if (x.kind === 'customer_msg' && x.ref) {
@@ -154,15 +184,22 @@ export async function staffRelayInbound(msg: InboundMessage, kinds?: string[]): 
     const ev = await pool.query<{ customer_id: string }>(`SELECT customer_id FROM events WHERE id = $1`, [x.ref]);
     if (ev.rows[0]) { const { pushToOwner } = await import('../integrations/push.js'); void pushToOwner('customer', ev.rows[0].customer_id, 'Eventana', msg.text.slice(0, 90), { eventId: x.ref }); }
     await done(msg.text);
-    await say(msg.phone, 'Sent ✅ The customer can see your reply in the app.');
+    await reply('Sent ✅ The customer can see your reply in the app.');
     return true;
   }
 
   if (x.kind === 'supplier_q' && x.ref) {
+    // Sweep 12 Dec: her chat with Marsha on 0777 is not an answer: only a swipe-reply to our question, or a real
+    // sentence while nobody on the team is talking with her.
+    const repliedToQuestion = msg.replyToId ? Boolean((await pool.query(`SELECT 1 FROM whatsapp_messages WHERE wa_message_id = $1 AND direction = 'out' AND body LIKE '%answer a supplier%'`, [msg.replyToId])
+      .catch(() => ({ rowCount: 0 }))).rowCount) : false;
+    const staffTalking = Boolean((await pool.query(`SELECT 1 FROM whatsapp_messages WHERE right(regexp_replace(phone,'\\D','','g'),9) = $1 AND direction = 'out' AND sent_by = 'staff'
+        AND created_at > now() - interval '15 minutes' LIMIT 1`, [p9]).catch(() => ({ rowCount: 0 }))).rowCount);
+    if (!looksLikeSupplierAnswer(msg.text, { repliedToQuestion, staffTalking })) return false;
     await pool.query(`UPDATE ai_suppliers SET brief = concat_ws(E'\n', NULLIF(brief, ''), $2::text) WHERE right(phone, 9) = right($1, 9) AND closed_at IS NULL`,
       [x.ref, `Jane (our team) answered your question: «${msg.text.slice(0, 600)}». Use it in your next message to the supplier.`]);
     await done(msg.text);
-    await say(msg.phone, 'Thank you! I\'ll answer the supplier now ✅');
+    await reply('Thank you! I\'ll answer the supplier now ✅');
     const sup = await pool.query<{ name: string }>(`SELECT name FROM ai_suppliers WHERE right(phone, 9) = right($1, 9) LIMIT 1`, [x.ref]).catch(() => ({ rows: [] as { name: string }[] }));
     const { replySupplierNow } = await import('./supplierAgent.js');
     void replySupplierNow(x.ref, sup.rows[0]?.name ?? 'Supplier');
@@ -171,20 +208,20 @@ export async function staffRelayInbound(msg: InboundMessage, kinds?: string[]): 
 
   if (x.kind === 'missing_assign' && x.item_ids?.length) {
     if (/^(ok|okay|yes|yeah|sure|me|mine|i will|will do|done|تمام|اوك|انا|أنا)\b/i.test(msg.text.trim())) {
-      await done(msg.text); await say(msg.phone, 'Great, it stays with you 👍'); return true;
+      await done(msg.text); await reply('Great, it stays with you 👍'); return true;
     }
     const to = await findMember(msg.text, x.member_id);
-    if (!to) { await say(msg.phone, "Sorry, I didn't catch the name 🙏 Who is buying it? (e.g. Gloria)"); return true; }
+    if (!to) { await reply("Sorry, I didn't catch the name 🙏 Who is buying it? (e.g. Gloria)"); return true; }
     await pool.query(`UPDATE missing_items SET assigned_to = $2, assigned_name = $3 WHERE id = ANY($1::bigint[])`, [x.item_ids, to.id, to.name]);
     await done(msg.text);
-    await say(msg.phone, `Updated ✅ It's now on ${to.name.split(/\s+/)[0]}, and I've let them know.`);
+    await reply(`Updated ✅ It's now on ${to.name.split(/\s+/)[0]}, and I've let them know.`);
     await notifyMissingAssigned(to.id, x.item_ids);
     return true;
   }
 
   if (x.kind === 'shopping') {
     if (/^(nothing|none|no|nope|لا شي|لاشي|ولا شي|ماشي|لا)\b/i.test(msg.text.trim())) {
-      await done(msg.text); await say(msg.phone, 'Noted 👍 Nothing added.'); return true;
+      await done(msg.text); await reply('Noted 👍 Nothing added.'); return true;
     }
     const { generateStructured } = await import('../integrations/anthropic.js');
     const out = await generateStructured({
@@ -194,7 +231,7 @@ export async function staffRelayInbound(msg: InboundMessage, kinds?: string[]): 
       maxTokens: 500,
     });
     const items = Array.isArray(out?.items) ? (out!.items as Array<{ item: string; quantity?: number }>).filter((i) => String(i.item ?? '').trim()).slice(0, 25) : [];
-    if (!items.length) { await say(msg.phone, `Sorry ${first}, I didn't catch the items 🙏 Please write them like: balloons gold ×20, water ×10`); return true; }
+    if (!items.length) { await reply(`Sorry ${first}, I didn't catch the items 🙏 Please write them like: balloons gold ×20, water ×10`); return true; }
     const { BUYER_SQL } = await import('./buyer.js');
     const b = (await pool.query<{ id: string; name: string }>(BUYER_SQL)).rows[0];
     const added: string[] = []; const ids: string[] = [];
@@ -209,7 +246,7 @@ export async function staffRelayInbound(msg: InboundMessage, kinds?: string[]): 
       added.push(`• ${name}${qty > 1 ? ` ×${qty}` : ''}`); ids.push(ins.rows[0]!.id);
     }
     // Keep the ask open so they can send more today.
-    await say(msg.phone, added.length ? `Added under your name ✅\n${added.join('\n')}\n\nAnything else, just send it.` : 'Those are already on the list 👍');
+    await reply(added.length ? `Added under your name ✅\n${added.join('\n')}\n\nAnything else, just send it.` : 'Those are already on the list 👍');
     if (ids.length && b?.id && b.id !== x.member_id) await notifyMissingAssigned(b.id, ids);
     return true;
   }

@@ -63,6 +63,23 @@ export function normalizeEmirate(raw: string | null | undefined): string | null 
 }
 
 /**
+ * Sweep 12 Dec: the emirate written in an address («…, Sweihan, Abu Dhabi», «Arabian Ranches, Dubai») when it is a
+ * different emirate from the one booked, else null. Used to warn the team before the wrong delivery zone goes out.
+ */
+export function emirateClash(emirate: string | null | undefined, address: string | null | undefined): string | null {
+  const booked = normalizeEmirate(emirate);
+  const said = addressEmirate(address);
+  return booked && said && booked !== said ? said : null;
+}
+/** The emirate an address ends with («Villa 28, Polo Homes, Arabian Ranches, Dubai» → Dubai), ignoring any map link. */
+export function addressEmirate(address: string | null | undefined): string | null {
+  const text = String(address ?? '').split(/https?:\/\//)[0]!.replace(/[·•|]\s*(map|location|pin)?\s*:?\s*$/i, '');
+  const parts = text.split(/[,،\n]/).map((x) => x.trim()).filter(Boolean);
+  const last = parts[parts.length - 1];
+  return last ? normalizeEmirate(last) : null;
+}
+
+/**
  * One-time data hygiene: rewrite every recognisable emirate value to its
  * canonical zone across the customer book, live customers and events. The
  * receipt "city" reads from historical_customers.emirate, so cleaning that
@@ -927,7 +944,12 @@ export async function ensureEventForReceipt(
       const th = await db.query(`SELECT id FROM themes WHERE lower(name) = lower($1) LIMIT 1`, [String(r.theme)]);
       themeId = th.rows[0]?.id ?? null;
     }
-    const emirate = String(r.city ?? r.hc_emirate ?? 'Dubai').trim() || 'Dubai';
+    // Sweep 12 Dec (EV-2026-0324: «Sweihan, Abu Dhabi» booked as Dubai, the customer book's emirate): the party's own
+    // address on the receipt decides first, then the customer's emirate, and «Dubai» only when nothing says.
+    const typed = String(r.city ?? r.hc_emirate ?? '').trim();
+    const fromNote = addressEmirate(r.location_note ?? null);
+    const emirate = fromNote ?? normalizeEmirate(typed) ?? (typed || 'Dubai');
+    if (fromNote && typed && emirateClash(typed, r.location_note ?? null)) console.warn(`[convert] receipt ${receiptId}: customer emirate ${typed}, party address reads ${fromNote}: using ${fromNote}`);
     const total = Number(r.total_fils) || 0;
 
     const orderId = await nextOrderId(db);

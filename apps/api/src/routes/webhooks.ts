@@ -317,7 +317,7 @@ export async function webhookRoutes(app: FastifyInstance) {
             // with the owner on 0777 must never be read as an answer to an old missing-item message («Sorry, I didn't catch the name»).
             // Owner, 11 Dec: her answer on 0777 to a Sheikha question that was re-sent from 0777.
             if (result && await (await import('../domain/sheemQuestions.js')).ownerAnswerOn0777(msg).catch(() => false)) continue;
-            if (result) { const { staffRelayInbound } = await import('../domain/staffRelay.js'); if (await staffRelayInbound(msg, ['supplier_q']).catch(() => false)) continue; }
+            if (result) { const { staffRelayInbound } = await import('../domain/staffRelay.js'); if (await staffRelayInbound(msg, ['supplier_q'], { line: '0777' }).catch(() => false)) continue; }
             // Not awaited: when covering for Marsha it waits ~20 s for the customer to finish a burst.
             if (result) { const { sheikhaCustomerInbound } = await import('../domain/sheikhaCustomer.js'); void sheikhaCustomerInbound(msg); }
             } catch (err) {

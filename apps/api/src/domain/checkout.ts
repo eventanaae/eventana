@@ -1590,9 +1590,14 @@ async function createGuestCustomer(
       )
     : { rows: [] as Array<{ id: string; password_hash: string | null }> };
   if (!existing.rows[0] && phoneDigits.length >= 7) {
+    // Sweep 12 Dec (…3999 / …3333: «050…» and «+97150…» were two customers): the same number in any format is one
+    // customer, so a 9+ digit number matches on its last 9 digits (as the staff-receipt path already does).
     existing = await pool.query<{ id: string; password_hash: string | null }>(
       `SELECT id, password_hash FROM customers
-        WHERE regexp_replace(coalesce(phone,''),'\\D','','g') = $1 AND password_hash IS NULL
+        WHERE password_hash IS NULL
+          AND (CASE WHEN length($1) >= 9 THEN right(regexp_replace(coalesce(phone,''),'\\D','','g'),9) = right($1,9)
+                    ELSE regexp_replace(coalesce(phone,''),'\\D','','g') = $1 END)
+        ORDER BY registered_at
         LIMIT 1`,
       [phoneDigits],
     );

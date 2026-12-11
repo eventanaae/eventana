@@ -39,7 +39,7 @@ export const JOBS: JobDef[] = [
   { key: 'nouf_monthly', employee: 'نوف', title: 'أفكار الخدمات الشهرية', schedule: { type: 'monthly', dom: 3, time: '12:37' }, graceMin: 180 },
   { key: 'sultan_meta', employee: 'سلطان', title: 'فحص توثيق ميتا', schedule: { type: 'daily', times: ['10:47'] }, graceMin: 120 },
   { key: 'sultan_gap_audit', employee: 'سلطان', title: 'فحص الثغرات الأسبوعي', schedule: { type: 'weekly', dow: 3, time: '11:37' }, graceMin: 180 },
-  { key: 'sheikha_hourly', employee: 'شيخة', title: 'طلبات سلطان لمارشا', schedule: { type: 'hourly', from: 10, to: 22, minute: 13 }, graceMin: 75, timeoutMin: 60 },
+  { key: 'sheikha_hourly', employee: 'شيخة', title: 'طلبات سلطان لمارشا', schedule: { type: 'daily', times: ['10:13', '14:13', '18:13'] }, graceMin: 75, timeoutMin: 60 }, // sweep 12 Dec: it runs 3 times a day since 8 Dec (8 «missed» rows a day)
   { key: 'shamma_1712', employee: 'شمّا', title: 'تذكير الاجتماع ومزامنة المكتب', schedule: { type: 'daily', times: ['17:12'] }, graceMin: 60 },
   { key: 'shamma_1725', employee: 'شمّا', title: 'اجتماع ٥:٣٠', schedule: { type: 'daily', times: ['17:25'] }, graceMin: 60 },
   { key: 'rashid_daily', employee: 'راشد', title: 'متابعة المدير العام اليومية', schedule: { type: 'daily', times: ['16:47'] }, graceMin: 120 }, // audit 11 Dec: it runs at 16:48, not 19:37
@@ -56,7 +56,7 @@ export const JOBS: JobDef[] = [
  *   - shamma_2107:    the 21:07 task was disabled.
  */
 export const RETIRED_JOBS = ['hessa_daily', 'rashid_monthly', 'shamma_2107'] as const;
-/** Audit 11 Dec: sheikha_hourly runs 3 times a day, not hourly; it stays off escalation until its schedule is fixed. */
+/** Audit 11 Dec: sheikha_hourly was kept off escalation while its schedule said hourly (sweep 12 Dec: now its 3 real times). */
 export const NO_ESCALATE = ['sheikha_hourly'] as const;
 
 let ready: Promise<void> | null = null;

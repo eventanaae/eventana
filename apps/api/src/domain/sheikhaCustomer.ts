@@ -274,7 +274,7 @@ export const AWAY_SALES_RULES = [
   '2. She asks about the packages or prices: set sendPackagePhotos=true AND sendThemeList=true (the owner\'s theme list goes after the cards); your reply is never empty: one short line before the cards: «أكيد يا قلبي، نقدم لكم 3 باقات مختلفة 💕», and after them «ونسوي لكم أي ثيم تحبونه على الباقة اللي تختارونها» (owner, 8 Dec). For an English-speaking customer the theme list goes in English automatically. Package cards are ONLY for a kids birthday (rule 7).',
   '3. THEMES: a theme is ours if it is in the themes table (active), in the owner\'s theme list or in the photo library below. Only a theme in none of them is a NEW theme (e.g. Minecraft). Owner, 8 Dec: a new theme on a kids PACKAGE costs AED 800 extra (newTheme in make_offer_link); a new theme as the main stand only, without a package, is just the stand price (1,650), with NO 800 fee. Never add the 800 to a stand-only price. Check with the team only for unusual requests (3D props, venue branding).',
   '3a. A STYLE IS NOT A THEME (owner, 10 Dec: a mum asked «ثيم شتوي لعيد ميلاد ولد», got «winter theme, new theme +800» and a payment link straight away). A season, colour or mood («شتوي», «winter», «بناتي», «هادي», «فخم») is NOT a theme name: never call it a new theme and never add the 800 for it. Suggest 3-4 of OUR themes that fit the child (a boy: Cars 🏎️, Spider-Man 🕷️, Space 🪐, Super Mario 🍄, Jungle, Dinosaur…; a girl: Frozen, Princess, Butterfly, Unicorn…), or say you already sent the themes list and ask which one she likes. When YOU suggested the theme (from a style like «شتوي»), NEVER make the booking link before she has SEEN photos of that theme (send its photos) AND clearly confirmed it. Audit 11 Dec: when she named the theme herself and says she wants to book, rule 0b wins: make the link right away.',
-  '3b. THE POLO THEME (owner, 7 Dec): Polo is one of our themes (NOT a new theme), but it costs AED 1,200 extra on any package. If she asks why: «لأن الستاند كبير وما يشمله سعر الباقة، وتفاصيل الثيم كلها مثل التفاصيل اللي على الباقة والتصميم 💕». Always tell her the 1,200 with the price; make_offer_link adds it by itself when themeId is the Polo theme. Owner, 8 Dec: Polo as the MAIN STAND ONLY (no package, rules 1b and 1c) is AED 2,200, never 1,650: «الستاند الرئيسي لثيم بولو بـ 2,200 درهم» (delivery by emirate on top). On a kids package it is the package price + 1,200.',
+  '3b. THE POLO THEME (owner, 7 Dec): Polo is one of our themes (NOT a new theme), but it costs AED 1,200 extra on any package. If she asks why: «لأن الستاند كبير وما يشمله سعر الباقة، وتفاصيل الثيم كلها مثل التفاصيل اللي على الباقة والتصميم 💕». Always tell her the 1,200 with the price; make_offer_link adds it by itself when themeId is the Polo theme. Owner, 8 Dec: Polo as the MAIN STAND ONLY (no package, rules 1b and 1c) is AED 2,200, never 1,650: «الستاند الرئيسي لثيم بولو بـ 2,200 درهم» (delivery by emirate on top). On a kids package it is the package price + 1,200. Sweep 12 Dec (…6688): «polo bear» / «بولو بير» is a polar bear, NOT the Polo theme: never quote the Polo 1,200 or send Polo photos for it; it is not in our theme list, so treat it as a new theme and put it in escalate.',
   '4. DELIVERY: the fee per emirate from delivery_zones (fee_fils ÷ 100). We go to far areas too (Hatta, etc.), but we don\'t deliver to Al Gharbia or Madinat Zayed (owner, 8 Dec). Morning parties are fine.',
   '5. A LOWER PRICE («نقصي», «راعيني», «خصم»): (owner, 8 Dec) answer warmly yes, never «هذي أفضل الأسعار» alone: «أكيد من عيوني 💕 وإن شاء الله بنسوي لج خصم على التوصيل» and, if you know her emirate, the delivery value she saves (e.g. «يعني توفرين 450 درهم التوصيل لأبوظبي»); if you don\'t know the emirate, just say the delivery discount. Add that it is with full payment on the booking confirmation link (card or Apple Pay), not with Tabby or Tamara. = free delivery. When she accepts, make the link with deliveryDiscount=true. Never any other discount, free item or deal, and never the «Eventana Exclusive» package. The only exceptions are the offers of rule 14, and only for a customer who received them.',
   '6y. DELETED MESSAGES (owner, 10 Dec): a message our team deleted from the phone was a mistake or sent at the wrong time, and it is left out of the chat you see. Never mention a message, price or link that is not in the chat below («the link we sent before», «as I told you»): for you it was never sent.',
@@ -899,7 +899,8 @@ export async function offerLinkFor(input: any, phone = ''): Promise<{ link?: str
 }
 
 /** Review 10 Dec: a company / office / budget-and-guests chat is not a kids party; added to campaigns' NON_KIDS_RE (Postgres regex). */
-export const BUSINESS_EXTRA_RE = '(company|corporate|office|budget|employees|شركة|موظفين|ميزانية)';
+// Sweep 12 Dec (…2915: a hospital's Christmas food stations): event words that are never a kids birthday.
+export const BUSINESS_EXTRA_RE = '(company|corporate|office|budget|employees|hospital|clinic|christmas|food stations?|live stations?|attendants|شركة|موظفين|ميزانية|كريسماس)';
 export const THEME_ONLY_Q = /((ثيم|theme)\S*.{0,20}(بدون|بلا|without|من غير)\s*(ال)?(باق|باك|بكج|بكيج|package))|((بس|only|just)\s*(ال)?(ثيم|theme))|(theme only)|((ثيم|theme)\S*\s*(بروحه|alone|only))/i;
 async function themeOnlyFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
   if (!THEME_ONLY_Q.test(msg.text)) return false;
@@ -1071,12 +1072,31 @@ async function backdropFastReply(msg: InboundMessage, id: string | number): Prom
   await pool.query(`UPDATE ai_customer_replies SET reply=$2, status=$3 WHERE id=$1`, [id, line, a.ok ? 'sent' : 'send_failed']).catch(() => {});
   return a.ok;
 }
+/** The price, in words, for «how much is the X theme» (the package prices are on the cards). */
+export function themePriceLine(key: string, ar: boolean): string {
+  const polo = key === 'Polo';
+  if (ar) return polo
+    ? `ثيم بولو عليه 1,200 درهم إضافية على سعر الباقة، والستاند الرئيسي بروحه بـ 2,200 درهم 💕\n`
+    : `الثيم ما عليه أي رسوم إضافية، السعر هو سعر الباقة اللي تختارينها (الأسعار في الصور)، والستاند الرئيسي بروحه بـ ${MAIN_STAND_ONLY_AED} درهم 💕\n`;
+  return polo
+    ? 'The Polo theme is AED 1,200 extra on the package price, and the main stand alone is AED 2,200 💕\n'
+    : `The theme has no extra cost: the price is the package you choose (prices are on the cards), and the main stand alone is AED ${MAIN_STAND_ONLY_AED} 💕\n`;
+}
+/** «400», «15», «12/12», «4,000»: a short answer to our question, never a packages enquiry. */
+export const BARE_ANSWER_RE = /^\s*[\d٠-٩][\d٠-٩\s,.\/\-+]{0,12}\s*(kids|guests|people|pax|persons|اطفال|أطفال|طفل|ضيف|شخص|نفر)?\s*$/iu;
 export const ACTIVITIES_Q = /activit|اكتفت|أكتفت|ورشة|ورشه|workshop|bracelet|اساور|أساور|slime|سلايم|tote|bedazzl/i;
 async function packagesFastReply(msg: InboundMessage, id: string | number): Promise<boolean> {
   const p9 = tail9(msg.phone);
   // Messages come in bursts («شو الثيمات المتوفرة» then «و شو البكجات المتوفرة»): look at the last few minutes.
-  const burst = await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages WHERE right(regexp_replace(phone,'\\D','','g'),9) = $1 AND direction = 'in'
-      AND created_at > now() - interval '10 minutes' ORDER BY created_at DESC LIMIT 4`, [p9]).catch(() => ({ rows: [] as { b: string }[] }));
+  // Sweep 12 Dec (…2915: «400» answered our «How many guests?», but her first message, already answered, said «package
+  // price», and she got the kids packages): only her messages AFTER our last reply belong to this burst.
+  const burst = await pool.query<{ b: string }>(`SELECT body b FROM whatsapp_messages i WHERE right(regexp_replace(i.phone,'\\D','','g'),9) = $1 AND i.direction = 'in'
+      AND i.created_at > now() - interval '10 minutes'
+      AND i.created_at > COALESCE((SELECT max(o.created_at) FROM whatsapp_messages o WHERE right(regexp_replace(o.phone,'\\D','','g'),9) = $1 AND o.direction = 'out'
+                                    AND btrim(COALESCE(o.body,'')) NOT IN ('', '[photo]')), '-infinity'::timestamptz)
+      ORDER BY i.created_at DESC LIMIT 4`, [p9]).catch(() => ({ rows: [] as { b: string }[] }));
+  // A bare number (a guest count, a date, a budget) answers our last question: the full answer handles it.
+  if (BARE_ANSWER_RE.test(msg.text ?? '')) return false;
   // Owner, 10 Dec («قالت ثيم باك دروب، ما عطتها سعر الباك دروب 1650، عطتها باقات»): a question about the backdrop /
   // main stand alone is answered with its price by the full answer, never with the package cards.
   if (BACKDROP_Q.test(msg.text) || isItemizedRequest(msg.text)) return false;
@@ -1124,9 +1144,12 @@ async function packagesFastReply(msg: InboundMessage, id: string | number): Prom
     if (im.ok) { await log(im.messageId, '[photo]', url.slice(-10)); shot.push(im.messageId); }
   }
   await waitPhotos(shot);
+  // Sweep 12 Dec (947 / 952: «How much is the Bow Theme party» got no price at all): a price question about one theme
+  // gets the price in words too: the theme costs nothing extra (Polo +1,200), and the main stand alone.
+  const priceLine = asked ? themePriceLine(themesNamedIn(msg.text)[0] ?? '', ar) : '';
   const line = adTheme
-    ? (ar ? 'وعندنا ثيمات ثانية بعد إذا حابة تختارين منهم ✨\nإذا عجبتج أي باقة خبريني، أو إذا عندج أي سؤال قولي لي 💕'
-      : 'We have other themes too if you would like to choose one ✨\nIf you like any package let me know, or if you have any question just tell me 💕')
+    ? (ar ? `${priceLine}وعندنا ثيمات ثانية بعد إذا حابة تختارين منهم ✨\nإذا عجبتج أي باقة خبريني، أو إذا عندج أي سؤال قولي لي 💕`
+      : `${priceLine}We have other themes too if you would like to choose one ✨\nIf you like any package let me know, or if you have any question just tell me 💕`)
     : (ar ? 'ونسوي لكم أي ثيم تحبونه على الباقة اللي تختارونها، وهذي لستة الثيمات:'
       : 'And we can do any theme you like on the package you choose. Here is the list of themes:');
   const a = await sendFrom0777(msg.phone, line);
@@ -1327,7 +1350,20 @@ async function humanOnlyChat(msg: InboundMessage, id: string | number): Promise<
     if (!past.rows.some((x) => wantsPerson(x.b ?? '') || REFUND_RE.test(x.b ?? ''))) return false;
     await pool.query(`INSERT INTO ai_human_only (phone9) VALUES ($1) ON CONFLICT DO NOTHING`, [p9]).catch(() => {});
     r.rows.push({ alert: true });
-  } else r.rows[0].alert = r.rows[0].first === true; // audit 11 Dec: a refund row (never alerted yet) still tells Marsha once
+  } else {
+    r.rows[0].alert = r.rows[0].first === true; // audit 11 Dec: a refund row (never alerted yet) still tells Marsha once
+    // Sweep 12 Dec (…2011: «Dubai» after Sheikha's own follow-up sat 20h+ with no answer): when OUR last message in the
+    // chat came from Sheikha (not the team) after the chat went to the team, her answer to it is new work for the team:
+    // tell Marsha again (at most once per 20 minutes), never swallow it silently.
+    if (!r.rows[0].alert) {
+      const agentLast = await pool.query<{ by: string | null; t: Date }>(`SELECT o.sent_by by, o.created_at t FROM whatsapp_messages o WHERE right(o.phone,9) = $1 AND o.direction = 'out'
+          AND btrim(COALESCE(o.body,'')) NOT IN ('', '[photo]') ORDER BY o.created_at DESC LIMIT 1`, [p9]).catch(() => ({ rows: [] as { by: string | null; t: Date }[] }));
+      const flag = await pool.query<{ since: Date; due: boolean }>(`SELECT created_at since, (last_alert_at IS NULL OR last_alert_at < now() - interval '20 minutes') due FROM ai_human_only WHERE phone9 = $1`, [p9])
+        .catch(() => ({ rows: [] as { since: Date; due: boolean }[] }));
+      const last = agentLast.rows[0], f = flag.rows[0];
+      if (last && f && last.by === 'agent' && new Date(last.t) > new Date(f.since) && f.due) r.rows[0].alert = true;
+    }
+  }
   // Owner, 10 Dec («يقول لمارشا بس أول مرة وخلاص، عقب ما يخصه فيها إلا لو قلت لها»): Marsha is told once, the first
   // time; her later messages raise no alert (the team sees the chat).
   await pool.query(`UPDATE ai_customer_replies SET status='human_only' WHERE id=$1`, [id]).catch(() => {});
@@ -1435,6 +1471,13 @@ export function noKidsCount(text: string): string {
   return out;
 }
 
+/** Sweep 12 Dec (1096 went out as «» 💕 …»): a reply never starts with an orphan closing quote or bracket. */
+export function tidyReplyStart(text: string): string {
+  const t = String(text ?? '');
+  const out = t.replace(/^\s*(?:[»”’)\]]+[\s💕🤍✨🌸.,،:]*)+/u, '').trimStart();
+  return out === t.trimStart() ? t : out;
+}
+
 /** Owner, 8 Dec: no English filler words inside an Arabic reply. */
 export function arabicOnly(text: string): string {
   if (!/[\u0621-\u064A]/.test(text)) return text;
@@ -1456,7 +1499,7 @@ export function calendarLine(now = new Date(Date.now() + 4 * 3600 * 1000)): stri
 
 /** Owner, 8 Dec («اسألها أي من الثيمات تبا صورهم وتطرش لها»): theme names as customers write them → library key. */
 const THEME_ALIASES: Array<[RegExp, string]> = [
-  [/باليرينا|بالرينا|ballerina/i, 'Ballerina'], [/مينيونز|منيونز|minions?/i, 'Minions'], [/بولو|polo/i, 'Polo'],
+  [/باليرينا|بالرينا|ballerina/i, 'Ballerina'], [/مينيونز|منيونز|minions?/i, 'Minions'], [/بولو(?!\s*(بير|بيير))|polo(?!\s*bears?)/i, 'Polo'],
   [/باور ?باف|power ?puff/i, 'Power puff girls'], [/ميكي|mickey/i, 'Retro Mickey'], [/سبا(?!يدر)|\bspa\b/i, 'Spa party'],
   [/باربي|barbie/i, 'barbie'], [/فيونكة|فيونكه|\bbow\b/i, 'bow'], [/فراشة|فراشه|فراشات|butterfl/i, 'butterfly'],
   [/كرنفال|كارنفال|carn[ai]val/i, 'carnival'], [/كارز|سيارات|\bcars\b/i, 'cars'], [/كوكوميلون|كوكو ميلون|cocomelon/i, 'cocomelon'],
@@ -1806,7 +1849,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       await new Promise((ok) => setTimeout(ok, 4000));
     }
     // Owner, 8 Dec: the cards already show the packages; a reply that lists them again is too long → short question.
-    let finalReply = reply ? noKidsCount(noTeamCheck(arabicOnly(reply))) : reply;
+    let finalReply = reply ? tidyReplyStart(noKidsCount(noTeamCheck(arabicOnly(reply)))) : reply;
     // Owner, 8 Dec («كل شوي تقولها do you want… وتعيد لها نفس الأشياء»): the «shall I confirm?» question goes once.
     // Owner, 9 Dec («لازم ما نصر عليهم»): once a week per chat, not once a day.
     if (finalReply && CONFIRM_ASK.test(finalReply)) {
@@ -1837,7 +1880,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     }
     if (finalReply) {
       // Owner, 8 Dec: a long message goes as two or three short ones.
-      const parts = splitForWhatsApp(finalReply);
+      const parts = splitForWhatsApp(finalReply).filter((x) => x.trim());
       for (let i = 0; i < parts.length; i++) {
         if (i) await new Promise((ok) => setTimeout(ok, 1500));
         const r = await sendFrom0777(msg.phone, parts[i]!);
@@ -1887,7 +1930,10 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       // in short lines; at night it waits for 9 AM. Her answer comes back to the customer and is learned.
       await (await import('./sheemQuestions.js')).askSheem(String(msg.phone), msg.text, escalate).catch((e) => console.error('[sheikha-customer] ask Sheem failed:', (e as Error).message));
     }
-    await pool.query(`UPDATE ai_customer_replies SET reply=$2, escalation=$3, status=$4, error=$5 WHERE id=$1`, [id, finalReply, escalate || null, status, error]);
+    // Sweep 12 Dec (1033, 283, 342: reply '' stored as «sent»): when nothing at all went to her (an escalation only,
+    // or a reply the guards emptied), the row says so; it is never «sent».
+    if (status === 'sent' && !String(finalReply ?? '').trim() && !(r0.photos || r0.themes || r0.catalog || r0.food || r0.themePhotos.length || r0.card)) status = 'no_reply_needed';
+    await pool.query(`UPDATE ai_customer_replies SET reply=$2, escalation=$3, status=$4, error=$5 WHERE id=$1`, [id, String(finalReply ?? '').trim() ? finalReply : null, escalate || null, status, error]);
   } catch (err) {
     console.error('[sheikha-customer] failed:', (err as Error).message);
   }

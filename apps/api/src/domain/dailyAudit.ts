@@ -559,6 +559,24 @@ export const AUDIT_CHECKS: AuditCheck[] = [
     recommendation: 'Get the address / Google Maps pin from the customer and add it to the event before the driver leaves.',
     recommendationAr: 'خذي العنوان أو لوكيشن قوقل ماب من العميل وضيفيه للفعالية قبل ما يطلع السايق.',
   },
+  {
+    // Sweep 12 Dec (EV-2026-0324 Dubai with a «Sweihan, Abu Dhabi» address; EVT-ORD-000194 Abu Dhabi on a Dubai party).
+    key: 'events.emirate_mismatch',
+    area: 'events',
+    severity: 'warning',
+    title: 'Upcoming event whose emirate disagrees with its address or its order',
+    titleAr: 'فعالية جاية الإمارة فيها غير العنوان أو الطلب',
+    sql: `SELECT e.id AS event_id, ${day('e.event_date')} AS event_date, e.emirate, o.id AS order_id, o.cart->>'emirate' AS order_emirate,
+                 left(split_part(COALESCE(e.location_note,''), 'http', 1), 120) AS address
+            FROM events e LEFT JOIN orders o ON o.id = e.order_id
+           WHERE e.cancelled_at IS NULL AND e.event_date >= ${TODAY}
+             AND (   (o.cart ? 'emirate' AND replace(lower(o.cart->>'emirate'),' ','') <> replace(lower(e.emirate),' ',''))
+                  OR (    regexp_replace(lower(split_part(COALESCE(e.location_note,''), 'http', 1)), '\\s', '', 'g') ~ '(abudhabi|alain|dubai|sharjah|ajman|fujairah|rasalkhaimah|ummalquwain)'
+                      AND regexp_replace(lower(split_part(COALESCE(e.location_note,''), 'http', 1)), '\\s', '', 'g') NOT LIKE '%' || replace(lower(e.emirate),' ','') || '%'))
+           ORDER BY e.event_date`,
+    recommendation: 'Check the real emirate with the customer, then fix the event (and the delivery fee) so the driver and the zone price are right.',
+    recommendationAr: 'تأكدي من الإمارة الصح مع العميل، وعدلي الفعالية (ورسوم التوصيل) عشان السايق وسعر المنطقة يكونون صح.',
+  },
 
   // ═══════════════════════════ INVENTORY ═══════════════════════════
   {
