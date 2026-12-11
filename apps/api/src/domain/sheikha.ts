@@ -843,7 +843,7 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
     if ((today.rows[0]?.n ?? 0) >= 150) { console.error('[sheikha] daily cap reached, not replying'); return; }
     const system = [
       await livePrompt('sheikha', SHEIKHA_BASE, dry?.prompt),
-      '', 'EVENTANA OPS GUIDE (know this system completely; teach Marsha from it):', OPS_GUIDE, '<<SCHEMA>>', '<<DYNAMIC>>', await facts(), '', await (await import('./readiness.js')).readinessText(7), '', await lookups(msg.text), '', await (await import('../integrations/waMedia.js')).recentPhotosText(), '', 'RECENT CHAT:', dry?.history ? dry.history.map((m) => `${m.at ? `[${m.at}] ` : ''}${/^m/i.test(m.who) ? 'Marsha' : 'Sheikha'}: ${m.text}`).join('\n') : await thread(),
+      '', 'EVENTANA OPS GUIDE (know this system completely; teach Marsha from it):', OPS_GUIDE, '<<SCHEMA>>', '<<DYNAMIC>>', await facts(), '', await (await import('./readiness.js')).readinessText(7), '', await lookups(msg.text), '', await (await import('../integrations/waMedia.js')).recentPhotosText(), '', await (await import('./sheikhaExpenses.js')).expenseDraftsText().catch(() => ''), '', 'RECENT CHAT:', dry?.history ? dry.history.map((m) => `${m.at ? `[${m.at}] ` : ''}${/^m/i.test(m.who) ? 'Marsha' : 'Sheikha'}: ${m.text}`).join('\n') : await thread(),
       // The owner's newest rules go LAST so they always win (owner, 29 Nov).
       '', await teamRules(),
     ].join('\n');
@@ -853,6 +853,12 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
     const { imagesFor, photoRef, attachPhotoAction } = await import('../integrations/waMedia.js');
     const images = imagesFor(saved);
     const savedRef = msg.media ? await photoRef(msg.messageId) : '';
+    // Owner, 11 Dec (expense receipts): several photos sent in a row are all shown, not only the last one.
+    let burstRefs = '';
+    if (isLive && burstText !== msg.text) {
+      const more = await (await import('../integrations/waMedia.js')).burstImages('564500777', msg.messageId, 4 - images.length).catch(() => ({ images: [], refs: [] as string[] }));
+      if (more.images.length) { images.unshift(...more.images); burstRefs = [...more.refs, ...(images.length > more.images.length && savedRef ? [savedRef] : [])].join(', '); }
+    }
     const schemaText = "\n\nYou ALSO have the query_db tool: read ANY data in Eventana Ops (all bookings since day one, customers, payments, invoices, expenses, team, stock, messages, ads…). If the answer is not in the facts above, query it BEFORE you reply; never say you'll check. Amounts are in fils (divide by 100). Times are Dubai time. Your final message must still be the JSON described above.\nDATABASE TABLES:\n" + await dbSchema().catch(() => '');
     const fullSystem = system.replace('<<SCHEMA>>', () => schemaText);
     const out = await generateWithTools({
@@ -861,7 +867,7 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
         reply: { type: 'string' }, team: { type: 'string' }, actions: { type: 'array', items: { type: 'object' } },
       }, required: ['reply'] } },
       system: fullSystem,
-      prompt: `Marsha just wrote${burstText !== msg.text ? ' (several messages in a row, answer them together in ONE reply)' : ''}: ${burstText.slice(0, 3000)}${msg.media ? `\n(She sent a ${msg.media.kind}${images.length ? ', shown above' : ''}${savedRef ? `; it is ${savedRef}` : ''}.)` : ''}`,
+      prompt: `Marsha just wrote${burstText !== msg.text ? ' (several messages in a row, answer them together in ONE reply)' : ''}: ${burstText.slice(0, 3000)}${msg.media ? `\n(She sent a ${msg.media.kind}${images.length ? ', shown above' : ''}${savedRef ? `; it is ${savedRef}` : ''}.)` : ''}${burstRefs ? `\n(The photos shown above, in order: ${burstRefs}.)` : ''}`,
       images,
       maxTokens: 8000, // Opus thinks before answering (owner, 7 Dec: top model); 7 Dec: 3000 cut off a long answer (e.g. 14 supplier actions); a cut-off is retried with more room
       maxSteps: 8, // big asks (review all chats) need more look-ups
@@ -1169,6 +1175,10 @@ async function sheikhaReplyNow(msg: InboundMessage, saved?: { url: string | null
           } else if (['invoice_paid', 'invoice_unpaid', 'update_invoice', 'delete_invoice', 'create_invoice'].includes(String(act?.type))) {
             // Owner, 10 Dec: Sheikha does company invoices herself.
             const line = await (await import('./sheikhaInvoices.js')).invoiceAction(act);
+            if (line) reply = `${reply}\n\n${line}`.trim();
+          } else if (['save_expense', 'answer_expense', 'drop_expense'].includes(String(act?.type))) {
+            // Owner, 11 Dec: expense receipts Marsha / the team send are read and saved (or the missing bit asked).
+            const line = await (await import('./sheikhaExpenses.js')).expenseAction(act, { text: msg.text, senderLast9: '564500777' });
             if (line) reply = `${reply}\n\n${line}`.trim();
           } else if (act?.type === 'ask_sultan') {
             // Owner, 29 Nov: Sheikha reads 0777 herself; an old-style ask is only logged for the team.
