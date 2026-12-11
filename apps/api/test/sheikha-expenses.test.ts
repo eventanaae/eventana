@@ -26,7 +26,7 @@ async function photo(caption: string | null = null, phone = '971564500777', ext 
 async function bill(read: Record<string, unknown> | null, opts: { caption?: string; audience?: 'marsha' | 'owner'; phone?: string; mediaId?: string } = {}): Promise<string> {
   const caption = opts.caption ?? '#bill';
   const mediaId = opts.mediaId ?? await photo(caption, opts.phone ?? (opts.audience === 'owner' ? '971566069616' : '971564500777'));
-  return processBill({ mediaId, file: { mime: 'image/jpeg', data: 'x' }, caption, audience: opts.audience ?? 'marsha', senderLast9: opts.audience === 'owner' ? '566069616' : '564500777', reader: async () => read });
+  return processBill({ mediaId, file: { mime: 'image/jpeg', data: 'x' }, caption, audience: opts.audience ?? 'marsha', senderLast9: opts.audience === 'owner' ? '566069616' : '564500777', reader: async () => (read ? { vatAED: 0, ...read } : read) }); // the reader always answers the VAT (0 = none printed)
 }
 async function bankRow(merchant: string, fils: number, date: string): Promise<string> {
   const r = await pool.query<{ id: string }>(`INSERT INTO bank_transactions (posted_on, amount_fils, direction, merchant, source, dedupe_key, status)
@@ -413,7 +413,7 @@ describe('review 2 (12 Dec)', () => {
     const id = await photo(`Show${s} Tv`);
     let seen = '';
     const line = await processBill({ mediaId: id, file: { mime: 'image/jpeg', data: 'x' }, caption: '#bill', audience: 'marsha', senderLast9: '564500777',
-      reader: async (_f, c) => { seen = c; return { supplier: `Grip${s} Rentals`, invoiceNumber: `G-${s}`, totalAED: 99, date: day(-1), project: null }; } });
+      reader: async (_f, c) => { seen = c; return { supplier: `Grip${s} Rentals`, invoiceNumber: `G-${s}`, totalAED: 99, vatAED: 0, date: day(-1), project: null }; } });
     expect(seen).toContain(`Show${s} Tv`);
     expect(line).toContain(`for Show${s} Tv (invoice #${num})`);
   });

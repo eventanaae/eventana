@@ -121,7 +121,7 @@ describe('receipts end to end (review 2)', () => {
 
   it('PDF with no caption, then «#bill» as a reply: the file is fetched again (signed download after the 401) and read', async () => {
     const s = k();
-    readerOut = { kind: 'purchase', supplier: `Later${s}`, invoiceNumber: `LT-${s}`, date: day(-1), totalAED: 77, items: [], categorySuggestion: 'Decor' };
+    readerOut = { kind: 'purchase', supplier: `Later${s}`, invoiceNumber: `LT-${s}`, date: day(-1), totalAED: 77, vatAED: 0, items: [], categorySuggestion: 'Decor' };
     current = { bytes: PDF, mime: 'application/pdf' };
     chatAnswer = JSON.stringify({ reply: 'Ok', actions: [] });
     const m1 = await deliver('971564500777', 'document', null);
@@ -155,7 +155,7 @@ describe('receipts end to end (review 2)', () => {
   it('the owner sends a photo with #فاتورة to Shamma: the answer is in Gulf Arabic', async () => {
     const s = k();
     current = { bytes: JPG, mime: 'image/jpeg' };
-    readerOut = { kind: 'purchase', supplier: `Owner${s} Shop`, invoiceNumber: `OW-${s}`, date: day(-1), totalAED: 55, items: [], categorySuggestion: 'Decor' };
+    readerOut = { kind: 'purchase', supplier: `Owner${s} Shop`, invoiceNumber: `OW-${s}`, date: day(-1), totalAED: 55, vatAED: 0, items: [], categorySuggestion: 'Decor' };
     chatAnswer = JSON.stringify({ reply: '', team: '', actions: [] });
     readerBodies.length = 0; sent.length = 0;
     await deliver('971566069616', 'image', '#فاتورة', 'owner');
