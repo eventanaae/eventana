@@ -277,7 +277,9 @@ export async function recordInboundMessage(msg: InboundMessage): Promise<RecordR
       next,
       msg.ctwaClid,
       msg.sourceAdId,
-      msg.sourceHeadline,
+      // Owner, 11 Dec: TikTok DM replies carry a wa.me link whose ready message says «شفتكم على تيك توك»,
+      // so a chat that starts with it is tagged as coming from TikTok (no ad id there).
+      msg.sourceHeadline ?? (/تيك\s*توك|tik\s*tok/i.test(String(msg.text ?? '')) ? 'TikTok' : null),
       msg.timestamp,
       confirming ? msg.timestamp : null,
     ],
