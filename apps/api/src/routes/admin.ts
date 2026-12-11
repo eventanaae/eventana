@@ -5042,26 +5042,36 @@ const ITEMS_REQUIRED = {
   app.get('/api/admin/web-funnel', async (request, reply) => {
     const role = (request as any).staff?.role;
     if (role !== 'owner' && role !== 'manager') return reply.status(403).send({ error: 'forbidden', message: 'Owner or manager only.' });
-    const [visitAll, visit30, reg, booked, trend] = await Promise.all([
-      pool.query(`SELECT COUNT(DISTINCT visitor_hash)::int n, COALESCE(SUM(hits),0)::int hits FROM site_visits`),
-      pool.query(`SELECT COUNT(DISTINCT visitor_hash)::int n FROM site_visits WHERE day >= current_date - 29`),
+    // Owner, 11 Dec: only real visitors count (stayed a few seconds; bots and
+    // 1-second bounces left out, see /api/track). Rows from before that fix
+    // cannot be told apart, so the funnel starts from the first real visit.
+    const { ensureSiteAnalyticsTables } = await import('../domain/siteAnalytics.js');
+    await ensureSiteAnalyticsTables().catch(() => {});
+    const SINCE = `(SELECT MIN(day) FROM site_visits WHERE engaged)`;
+    const [visitAll, visit30, reg, booked, trend, legacy] = await Promise.all([
+      pool.query(`SELECT COUNT(DISTINCT visitor_hash)::int n, COALESCE(SUM(hits),0)::int hits,
+                         to_char(MIN(day),'YYYY-MM-DD') since
+                    FROM site_visits WHERE engaged`),
+      pool.query(`SELECT COUNT(DISTINCT visitor_hash)::int n FROM site_visits WHERE engaged AND day >= current_date - 29`),
       // Align 'registered'/'booked' to the SAME window as 'visitors' (since
-      // tracking went live). Counting all-time accounts against since-tracking
-      // visitors let the conversion % exceed 100%.
+      // real-visitor counting went live). Counting all-time accounts against
+      // since-tracking visitors let the conversion % exceed 100%.
       pool.query(`SELECT COUNT(*)::int n FROM customers
                    WHERE password_hash IS NOT NULL
-                     AND registered_at >= (SELECT MIN(day) FROM site_visits)`),
+                     AND registered_at >= ${SINCE}`),
       pool.query(
         `SELECT COUNT(*)::int n FROM customers c
           WHERE c.password_hash IS NOT NULL
-            AND c.registered_at >= (SELECT MIN(day) FROM site_visits)
+            AND c.registered_at >= ${SINCE}
             AND (EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id AND o.status = 'paid')
                  OR EXISTS (SELECT 1 FROM events e WHERE e.customer_id = c.id AND e.phase <> 'Cancelled'))`,
       ),
       pool.query(
         `SELECT to_char(day,'YYYY-MM-DD') d, COUNT(DISTINCT visitor_hash)::int n
-           FROM site_visits WHERE day >= current_date - 13 GROUP BY day ORDER BY day`,
+           FROM site_visits WHERE engaged AND day >= current_date - 13 GROUP BY day ORDER BY day`,
       ),
+      // The old raw count (every page open, bots and bounces included), kept for reference only.
+      pool.query(`SELECT COUNT(*)::int n FROM site_visits WHERE NOT engaged`),
     ]);
     const visitors = Number(visitAll.rows[0].n);
     const registered = Number(reg.rows[0].n);
@@ -5077,6 +5087,8 @@ const ITEMS_REQUIRED = {
       bookedPct: pct(bookedN, registered),         // registered → booked
       overallPct: pct(bookedN, visitors),          // visitors → booked
       trend: trend.rows.map((r) => ({ day: r.d, visitors: Number(r.n) })),
+      realVisitorsSince: visitAll.rows[0].since ?? null,
+      uncountedOpens: Number(legacy.rows[0].n),
       tracking: visitors > 0,
     };
   });

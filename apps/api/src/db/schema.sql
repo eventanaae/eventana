@@ -261,6 +261,9 @@ CREATE TABLE IF NOT EXISTS site_visits (
   PRIMARY KEY (visitor_hash, day)
 );
 CREATE INDEX IF NOT EXISTS site_visits_day_idx ON site_visits (day);
+-- Owner, 11 Dec: TRUE once the visitor kept the page open a few seconds (the
+-- site pings with engaged:true after that); bots and 1-second bounces stay FALSE.
+ALTER TABLE site_visits ADD COLUMN IF NOT EXISTS engaged BOOLEAN NOT NULL DEFAULT false;
 
 -- Monthly reconciliation + audit report: one row per month once it's emailed,
 -- so the sweep sends it exactly once (like finance_reports).

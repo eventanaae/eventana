@@ -79,6 +79,27 @@ describe('POST /api/track page events', () => {
     expect(r.rows[1]).toMatchObject({ id: p2, step: 'checkout_3_date', seconds: 3600, is_exit: true });
   });
 
+  it('counts a real visitor only with engaged:true, and never a bot (owner, 11 Dec)', async () => {
+    const quick = `qa-${id()}`;
+    const real = `qa-${id()}`;
+    const bot = `qa-${id()}`;
+    expect((await track({ vid: quick })).statusCode).toBe(204);
+    expect((await track({ vid: real, engaged: true })).statusCode).toBe(204);
+    expect((await track({ vid: bot, engaged: true }, 'facebookexternalhit/1.1')).statusCode).toBe(204);
+    const rows = await pool.query(
+      `SELECT visitor_hash, engaged FROM site_visits WHERE visitor_hash = ANY($1)`,
+      [[visitorHash(quick), visitorHash(real), visitorHash(bot)]],
+    );
+    const by = new Map(rows.rows.map((r) => [r.visitor_hash, r.engaged]));
+    expect(by.get(visitorHash(quick))).toBe(false);
+    expect(by.get(visitorHash(real))).toBe(true);
+    expect(by.has(visitorHash(bot)!)).toBe(false);
+    // A later quick ping the same day never un-counts a real visit.
+    await track({ vid: real });
+    const again = await pool.query(`SELECT engaged, hits FROM site_visits WHERE visitor_hash = $1`, [visitorHash(real)]);
+    expect(again.rows[0]).toEqual({ engaged: true, hits: 2 });
+  });
+
   it('ignores bots and garbage but still answers 204', async () => {
     const sid = id();
     expect((await track({ vid: 'v', sid, events: [{ type: 'view', pvid: id(), path: '/' }] }, 'Googlebot/2.1')).statusCode).toBe(204);

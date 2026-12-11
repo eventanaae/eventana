@@ -590,6 +590,7 @@ export const api = {
     registered: number; booked: number;
     registeredPct: number; bookedPct: number; overallPct: number;
     trend: Array<{ day: string; visitors: number }>; tracking: boolean;
+    realVisitorsSince?: string | null; uncountedOpens?: number;
   }>('/api/admin/web-funnel'),
 
   tasks: () => request<any[]>('/api/admin/tasks'),

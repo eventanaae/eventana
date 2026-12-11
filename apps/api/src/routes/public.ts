@@ -18,7 +18,7 @@ import {
   type CartInput,
 } from '@eventana/shared';
 import { pool } from '../db/pool.js';
-import { recordPageEvents, recordQuote } from '../domain/siteAnalytics.js';
+import { ensureSiteAnalyticsTables, isBot, recordPageEvents, recordQuote } from '../domain/siteAnalytics.js';
 import { clientIp } from '../util/clientIp.js';
 import { config } from '../config.js';
 import { checkCalendarConnection } from '../integrations/googleCalendar.js';
@@ -1012,13 +1012,21 @@ export async function publicRoutes(app: FastifyInstance) {
         await recordPageEvents(b, request.headers['user-agent']);
         return reply.status(204).send();
       }
+      // Owner, 11 Dec: count real visitors only. Bots and link-preview fetchers
+      // are skipped here; the site sends `engaged: true` only once the visitor
+      // has kept the page open (tab visible) for a few seconds, so someone who
+      // closes it within a second is not counted as a visitor.
+      if (isBot(request.headers['user-agent'])) return reply.status(204).send();
       const vid = String(b.vid ?? '').trim();
       if (vid && vid.length <= 200) {
         const hash = createHash('sha256').update(vid).digest('hex').slice(0, 32);
+        const engaged = (b as { engaged?: unknown }).engaged === true;
+        await ensureSiteAnalyticsTables();
         await pool.query(
-          `INSERT INTO site_visits (visitor_hash, day) VALUES ($1, $2::date)
-           ON CONFLICT (visitor_hash, day) DO UPDATE SET hits = site_visits.hits + 1`,
-          [hash, dubaiYMD()],
+          `INSERT INTO site_visits (visitor_hash, day, engaged) VALUES ($1, $2::date, $3)
+           ON CONFLICT (visitor_hash, day) DO UPDATE
+             SET hits = site_visits.hits + 1, engaged = site_visits.engaged OR EXCLUDED.engaged`,
+          [hash, dubaiYMD(), engaged],
         );
       }
     } catch { /* analytics must never break the page */ }

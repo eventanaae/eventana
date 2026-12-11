@@ -309,7 +309,7 @@ function MorningBrief({ data }: { data: any }) {
 /** Website funnel: visitors → registered → booked, with conversion at each step. */
 function WebFunnel({ f }: { f: any }) {
   const steps = [
-    { label: 'Visited the site', value: f.visitors, icon: '👀', accent: C.mint, sub: f.tracking ? `${f.visitorsLast30} in the last 30 days` : 'Collecting from now on' },
+    { label: 'Real visitors (stayed 3s+)', value: f.visitors, icon: '👀', accent: C.mint, sub: f.tracking ? `${f.visitorsLast30} in the last 30 days · since ${f.realVisitorsSince ?? ''}` : 'Counting real visitors from now on (bots and 1-second opens left out)' },
     { label: 'Registered an account', value: f.registered, icon: '📝', accent: C.pink, sub: `${f.registeredPct}% of visitors` },
     { label: 'Registered & booked', value: f.booked, icon: '🎉', accent: C.green, sub: `${f.bookedPct}% of registered` },
   ];

@@ -95,5 +95,10 @@ describe('lead source from the ready WhatsApp message', () => {
     expect(socialSourceTag('هلا، شفتكم على تيك توك')).toBe('TikTok');
     expect(socialSourceTag('كم سعر الباقة')).toBeNull();
     expect(socialSourceTag(null)).toBeNull();
+    // Website WhatsApp links (owner, 11 Dec): the price button gets its own tag.
+    expect(socialSourceTag('مرحبا! طرشولي سعر باقة عيد الميلاد البرونزية على الواتساب لو سمحتو (من الموقع)')).toBe('Website quote');
+    expect(socialSourceTag('Hi! Please send me the price of the Bronze Birthday Package on WhatsApp (from the website)')).toBe('Website quote');
+    expect(socialSourceTag('مرحبا! أبي أستفسر عن باقة سبا للأطفال (من الموقع)')).toBe('Website');
+    expect(socialSourceTag('شفت السعر من الموقع')).toBeNull();
   });
 });

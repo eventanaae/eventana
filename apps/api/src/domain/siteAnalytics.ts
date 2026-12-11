@@ -16,6 +16,8 @@ import { pool } from '../db/pool.js';
 const dubaiYMD = (ms: number = Date.now()) => new Date(ms + 4 * 3_600_000).toISOString().slice(0, 10);
 
 export const MAX_PAGE_SECONDS = 3600;
+/** Owner, 11 Dec: a visit counts as a real visitor once the page stayed open this long (the site's visit ping waits for it). */
+export const REAL_VISIT_SECONDS = 3;
 const MAX_PATH = 200;
 
 /** Booking-flow steps in funnel order. The customer app sends these names. */
@@ -112,6 +114,10 @@ export function ensureSiteAnalyticsTables(): Promise<void> {
       )`);
       await pool.query(`CREATE INDEX IF NOT EXISTS site_quotes_day_idx ON site_quotes (day)`);
       await pool.query(`CREATE INDEX IF NOT EXISTS site_quotes_dedupe_idx ON site_quotes (visitor_hash, cart_key, created_at)`);
+      // Owner, 11 Dec: a visit counts as a real visitor only when the site says
+      // the page stayed open a few seconds (see /api/track). Rows from before
+      // this column existed stay false: they include bots and 1-second bounces.
+      await pool.query(`ALTER TABLE site_visits ADD COLUMN IF NOT EXISTS engaged BOOLEAN NOT NULL DEFAULT false`).catch(() => {}); // table comes from schema.sql
     })().catch((e) => { ready = null; throw e; });
   }
   return ready;
@@ -239,7 +245,9 @@ export async function siteFunnelReport(daysRaw: unknown) {
        SELECT count(DISTINCT vh)::int visitors, count(*)::int sessions,
               coalesce(avg(secs), 0) avg_session_seconds, coalesce(avg(views), 0) pages_per_session,
               coalesce(sum(views), 0)::int pageviews,
-              count(*) FILTER (WHERE views = 1)::int single_page_sessions
+              count(*) FILTER (WHERE views = 1)::int single_page_sessions,
+              count(*) FILTER (WHERE secs >= ${REAL_VISIT_SECONDS})::int real_sessions,
+              count(DISTINCT vh) FILTER (WHERE secs >= ${REAL_VISIT_SECONDS})::int real_visitors
          FROM s`),
     q(`SELECT path, count(*)::int views, round(avg(seconds)::numeric, 1) avg_seconds,
               count(*) FILTER (WHERE is_exit)::int exits
@@ -317,6 +325,10 @@ export async function siteFunnelReport(daysRaw: unknown) {
     avgSessionSeconds: round1(s.avg_session_seconds),
     pagesPerSession: round1(s.pages_per_session),
     singlePageSessions: num(s.single_page_sessions),
+    // Owner, 11 Dec: real visitors = stayed at least REAL_VISIT_SECONDS (bots already skipped).
+    realVisitors: num(s.real_visitors),
+    realSessions: num(s.real_sessions),
+    realVisitSeconds: REAL_VISIT_SECONDS,
     topPages: pages.map((p) => ({
       path: p.path, views: p.views, avgSeconds: Number(p.avg_seconds), exits: p.exits,
       exitRatePct: p.views ? round1((p.exits * 100) / p.views) : 0,

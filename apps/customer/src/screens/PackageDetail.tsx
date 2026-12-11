@@ -179,7 +179,7 @@ export function PackageDetail({ catalogue, draft, update, go, t, social, lang }:
         </div>
 
         <div style={{ marginTop: 4 }}>
-          <WhatsAppAsk lang={lang} packageName={pkgName(pkg.id, pkg.name, lang === 'ar')} />
+          <WhatsAppAsk lang={lang} packageName={pkgName(pkg.id, pkg.name, lang === 'ar')} quote />
         </div>
 
         {/* How the day runs + honest notes + fixed-items disclaimer — all at the bottom. */}
