@@ -339,3 +339,32 @@ export async function addAnswerNote(phone: string, answer: string, photos: numbe
   await (await import('./teamNote.js')).mergeTeamNote(e.rows[0]!.id, note);
   return true;
 }
+
+/**
+ * Owner, 11 Dec («شيخة استخدمت الواتساب مال مارشا… رديت عليها والحين ما قاعدة تشوف»): a question that failed on
+ * Shamma's line is sent again from 0777 (rescueOwnerAlerts). Her answer then comes in on 0777, where it was never read.
+ * It counts as her answer when she replies to that question, or writes within 30 minutes of it with nobody on the
+ * team writing to her on 0777 in between (her 0777 chat is also her chat with Marsha). Returns true when handled.
+ */
+export async function ownerAnswerOn0777(msg: { phone: string; text: string; replyToId?: string | null }): Promise<boolean> {
+  const { OWNER_PHONE } = await import('./owner.js');
+  const o9 = OWNER_PHONE.slice(-9);
+  if (String(msg.phone ?? '').replace(/\D/g, '').slice(-9) !== o9 || !String(msg.text ?? '').trim()) return false;
+  await ensureQuestions();
+  const row = msg.replyToId
+    ? await pool.query<{ body: string }>(`SELECT body FROM whatsapp_messages WHERE wa_message_id = $1 AND direction = 'out' AND sent_by = 'agent' LIMIT 1`, [msg.replyToId])
+    : await pool.query<{ body: string }>(`SELECT q.body FROM whatsapp_messages q WHERE right(q.phone,9) = $1 AND q.direction = 'out' AND q.sent_by = 'agent' AND q.line = '0777'
+        AND q.body LIKE '❓ سؤال #%' AND q.created_at > now() - interval '30 minutes'
+        AND NOT EXISTS (SELECT 1 FROM whatsapp_messages s WHERE right(s.phone,9) = $1 AND s.direction = 'out' AND s.line = '0777' AND COALESCE(s.sent_by,'') <> 'agent' AND s.created_at > q.created_at)
+        ORDER BY q.created_at DESC LIMIT 1`, [o9]);
+  const id = /سؤال #(\d+)/.exec(String(row.rows[0]?.body ?? ''))?.[1];
+  if (!id) return false;
+  const q = (await pool.query<{ id: string; phone: string }>(`SELECT id, phone FROM ai_sheem_questions WHERE id = $1::bigint AND answered_at IS NULL`, [id])).rows[0];
+  if (!q) return false;
+  const line = await handleOwnerAnswer({ id: q.id, phone: q.phone, answer: String(msg.text).trim() });
+  const { sendFrom0777 } = await import('../integrations/d360.js');
+  const s = await sendFrom0777(OWNER_PHONE, line).catch(() => ({ ok: false } as { ok: boolean; messageId?: string }));
+  if (s.ok) await pool.query(`INSERT INTO whatsapp_messages (phone, wa_message_id, direction, body, sent_by, line) VALUES ($1,$2,'out',$3,'agent','0777') ON CONFLICT (wa_message_id) DO NOTHING`,
+    [OWNER_PHONE, s.messageId ?? `owner-answer-${q.id}`, line]).catch(() => {});
+  return true;
+}
