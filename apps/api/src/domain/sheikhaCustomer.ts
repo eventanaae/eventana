@@ -643,9 +643,19 @@ export async function customerImages(phone: string): Promise<Array<{ mime: strin
   return out;
 }
 
-export async function think(phone: string, text: string, opts: { cheap?: boolean; sell?: boolean } = {}): Promise<{ who: string; reply: string; escalate: string; links: string[]; photos: boolean; themes: boolean; food: boolean; catalog: boolean; themePhotos: string[]; card: string; aiFailed?: boolean }> {
+/**
+ * Owner, 11 Dec: Sheikha also answers Instagram DMs. `channel: 'instagram'` means `phone` is NOT a phone (an IG id):
+ * nothing is looked up by number (another customer's chat, bookings or notes could match its last digits), the chat
+ * comes from `history`, and `instructions` (the Instagram rules) are added last so they win.
+ */
+export type ThinkChannel = { channel?: 'instagram'; history?: string; instructions?: string };
+export async function think(phone: string, text: string, opts: { cheap?: boolean; sell?: boolean } & ThinkChannel = {}): Promise<{ who: string; reply: string; escalate: string; links: string[]; photos: boolean; themes: boolean; food: boolean; catalog: boolean; themePhotos: string[]; card: string; aiFailed?: boolean }> {
     const { teamRules } = await import('./sheikha.js');
     const { dbSchema, runReadOnlySql } = await import('./dbTool.js');
+    const ig = opts.channel === 'instagram';
+    // Instagram: no tools that act on a booking, but she may still pick cards / theme photos to send.
+    const media = opts.sell === true || ig;
+    if (ig) opts = { ...opts, sell: false };
     const system = [
       SHEIKHA_CUSTOMER_PROMPT, '',
       'HOW TO ANSWER HERE: decide who is writing, then answer by calling the answer tool. Many 0777 chats are suppliers, part-timers (clowns, face painters, drivers) or staff: for them set who accordingly and leave reply empty (Marsha handles them). For customers write the full reply; if you must escalate, the reply says «خليني أشوف وبرد عليج» (English: «Let me check and get back to you»); owner, 8 Dec: never say the team is checking or will see. Use the query_db tool only for catalogue facts not below (themes, packages, services, delivery zones). Amounts in the database are fils (÷100). Dubai time.',
@@ -658,19 +668,19 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       'WHAT YOU LEARNED FROM REAL RESULTS (your weekly self-review of what customers booked, liked and answered; owner rules, prices and the catalogue always win over this):',
       (await (await import('./sheikhaLearning.js')).currentLessons().catch(() => '')) || '(first weekly review not done yet)', '',
       'HOW OUR TEAM (MARSHA) REALLY ANSWERED THIS KIND OF QUESTION (chats that ended in a booking first, then the most recent; ⏎ = her next message, [photo] = she sent a photo). Copy her warmth and phrasing only. Never copy from these examples: prices, deposits, discounts, «ردي علينا هني», «لينك الدفع», Arabic digits, 24-hour times, or sending a link before she says she wants to book. The owner\'s rules later in this prompt win.',
-      await marshaExamples(text, phone), '',
+      await marshaExamples(text, ig ? '' : phone), '',
       // Audit 8 Dec: no other customer's data in a customer's answer (lookups() was built for Marsha): only this customer's own bookings.
-      (await ownerNoteFor(phone)).note ? `THE OWNER'S INSTRUCTIONS FOR THIS CUSTOMER (owner rules for this chat, they win over everything else):\n${(await ownerNoteFor(phone)).note}\n` : '',
-      'EVENTANA OPS GUIDE:', OPS_GUIDE, '', await ownBookings(phone), '',
+      !ig && (await ownerNoteFor(phone)).note ? `THE OWNER'S INSTRUCTIONS FOR THIS CUSTOMER (owner rules for this chat, they win over everything else):\n${(await ownerNoteFor(phone)).note}\n` : '',
+      'EVENTANA OPS GUIDE:', OPS_GUIDE, '', ig ? 'THIS CUSTOMER\'S BOOKINGS: unknown (Instagram chat, no phone number yet).' : await ownBookings(phone), '',
       'DATABASE TABLES:', await dbSchema().catch(() => ''), '',
-      await nameHint(phone),
+      ig ? '' : await nameHint(phone),
       await marshaHoursHint(),
-      'THIS CUSTOMER\'S CHAT (oldest first):', await chatHistory(phone), '',
+      ig ? 'THIS CUSTOMER\'S INSTAGRAM DM CHAT (oldest first):' : 'THIS CUSTOMER\'S CHAT (oldest first):', ig ? (opts.history || '(no earlier messages)') : await chatHistory(phone), '',
       // Owner, 8 Dec: know which ad she came from; a theme ad means «yes, that theme on any package», the packages, and «we have other themes too».
-      await (async () => { const h = (await pool.query<{ h: string | null }>(`SELECT source_headline h FROM whatsapp_leads WHERE right(phone,9) = right($1,9) AND source_headline IS NOT NULL ORDER BY updated_at DESC NULLS LAST LIMIT 1`, [phone]).catch(() => ({ rows: [] as { h: string | null }[] }))).rows[0]?.h;
+      ig ? '' : await (async () => { const h = (await pool.query<{ h: string | null }>(`SELECT source_headline h FROM whatsapp_leads WHERE right(phone,9) = right($1,9) AND source_headline IS NOT NULL ORDER BY updated_at DESC NULLS LAST LIMIT 1`, [phone]).catch(() => ({ rows: [] as { h: string | null }[] }))).rows[0]?.h;
         return h ? `SHE CAME FROM OUR AD: «${h}». If it is a theme ad, that theme can go on any package she chooses; tell her we have other themes too if she would like to choose.\n` : ''; })(),
       // Owner, 29 Nov: Marsha's own words about this customer (prices, decisions) win over anything else.
-      'MARSHA\'S INSTRUCTIONS TO YOU ABOUT THIS CUSTOMER (last 3 days, newest last; her latest word wins for decisions about this customer, but customer prices are always the catalogue):', await marshaAbout(phone), '',
+      'MARSHA\'S INSTRUCTIONS TO YOU ABOUT THIS CUSTOMER (last 3 days, newest last; her latest word wins for decisions about this customer, but customer prices are always the catalogue):', ig ? '(none)' : await marshaAbout(phone), '',
       'BEFORE YOU ANSWER (owner, 7 Dec): read the WHOLE chat above first (what she asked, what we already told her, prices already quoted, what is still open) and answer in line with it; then use the PLAYBOOK (how we answered past customers) and the data. Prices: ONLY the CATALOGUE in this prompt. If a price already sent in this chat, a database price or a past team message differs from the catalogue, do not quote either: tell her you are confirming the final total and escalate the difference.', '',
       'WORDS (owner, 7 Dec): the link is «لينك تأكيد الحجز» ("booking confirmation link"), never «لينك الدفع» / "payment link". Never write «ردي علينا هني» / "reply here": of course she replies here.',
       'TONE (owner, 7 Dec: «نحاول يكون ردنا حلو»): always warm and sweet, a full friendly sentence, never a bare one-word answer. Not «ذهبيه» but «هذي الذهبية يا قلبي 💕»; not «تفضلي» alone but «تفضلي حبيبتي، هذي باقاتنا 💕». Use the owner\'s words naturally: من عيوني، أمري، تدللي، فالج طيب، تم، لا توصين حريص، أفا عليج، إنتي تطلبين ونحن ننفذ لا تحاتين. A short reply: one emoji at most.',
@@ -678,15 +688,16 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
       'GREETING (owner, 7 Dec): your FIRST reply of the day to her, if before 12:00 PM Dubai, starts with «صباح الخير»; later replies the same morning don\'t greet again. WhatsApp already sends the welcome, so never repeat «أهلاً وسهلاً بكم في إيفنتانا». If she has not written to us in the last 24 hours, call her by her name when you know it (from her booking, receipt or what she told us); if you don\'t know her name, «يا قلبي».',
       'HOW LONG: 1-2 short lines, except: the booking summary with the link (rule 6), an offer, or a price list she asked for. Don\'t repeat prices already sent unless she asks or it is the booking summary. Never invent, scale or "correct" a price.',
       calendarLine(), '', await (await import('./sheemQuestions.js')).ownerAnswersText().catch(() => ''), '',
-      await (await import('./sheemQuestions.js')).waitingOnSheemText(phone).catch(() => ''),
-      await lateChangeText(phone).catch(() => ''),
+      ig ? '' : await (await import('./sheemQuestions.js')).waitingOnSheemText(phone).catch(() => ''),
+      ig ? '' : await lateChangeText(phone).catch(() => ''),
       'CUSTOMER BASICS (owner): We never phone customers: if she asks for a call, «حبيبتي ما نقدر نرد على الاتصالات، بس أنا معاج هني وأجاوبج على كل شي 💕». Never say something is done, noted, changed or booked unless the tool you called returned ok in this answer. No offers or discounts to companies. Never send photos or files without a warm line with them.', '',
       // Audit 8 Dec: the owner\'s sales rules apply to every customer answer, not only when Marsha is away.
       AWAY_SALES_RULES,
+      ...(ig && opts.instructions ? ['', opts.instructions] : []),
     ].join('\n');
     const links: string[] = [];
     // Owner, 9 Dec («لازم تشوف صور الكاستمر»): the photos she sent in the last 30 minutes are shown to Sheikha.
-    const images = await customerImages(phone).catch(() => [] as Array<{ mime: string; data: string }>);
+    const images = ig ? [] : await customerImages(phone).catch(() => [] as Array<{ mime: string; data: string }>);
     const out = await generateWithTools({
       priority: 'essential',
       system, prompt: `The latest message in this chat: ${text.slice(0, 1500)}${images.length ? `\n(She sent ${images.length} photo(s), shown above. Look at them: if it is a party design, name its theme. If the theme is one of ours (the themes table, the theme list or the photo library), it is a theme question: we can do it on the package she chooses (send the package cards, and our photos of that theme). If it is not ours, say we can design it as a new theme.)` : ''}`,
@@ -738,7 +749,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
           who: { type: 'string', enum: ['customer', 'supplier', 'part_timer', 'staff', 'other'], description: 'Who is writing: a customer (or someone asking about a party), a supplier/vendor, a part-timer/freelancer (clown, face painter, driver), Eventana staff, or other (spam, personal).' },
           reply: { type: 'string', description: 'The WhatsApp message to send if who=customer: ONLY the answer to their new question, 1-2 short lines; empty if no reply is needed (ok/thanks).' },
           escalate: { type: 'string', description: 'If you need Sheem (the owner), ONE short question in Gulf Arabic, at most 20 words, only what you need from her (e.g. «كم سعر 15 كرسي للكبار مع ثيم بدون باقة؟»). No background story, no English. Else empty.' },
-          ...(opts.sell ? {
+          ...(media ? {
             sendPackagePhotos: { type: 'boolean', description: 'Send the 3 package cards before your text (script steps 1 and 2).' },
             sendThemeList: { type: 'boolean', description: "Send the owner's theme list after the cards (script step 2)." },
             sendFoodCatalog: { type: 'boolean', description: 'Send the food-kiosk catalogue PDF (script step 8).' },
@@ -753,7 +764,7 @@ export async function think(phone: string, text: string, opts: { cheap?: boolean
     let reply = '', escalate = '', who = 'customer', photos = false, themes = false, food = false, catalog = false; let themePhotos: string[] = []; let card = '';
     if (!out) return { who: 'customer', reply: '', escalate: '', links, photos: false, themes: false, food: false, catalog: false, themePhotos: [], card: '', aiFailed: true };
     if (out) {
-      try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); photos = opts.sell === true && j.sendPackagePhotos === true; themes = opts.sell === true && j.sendThemeList === true; food = opts.sell === true && j.sendFoodCatalog === true; catalog = opts.sell === true && j.sendFullCatalog === true; themePhotos = opts.sell === true ? (j.sendActivityPages === true ? ACTIVITY_PAGES[/[\u0600-\u06FF]/.test(text) ? 'ar' : 'en'] : j.sendStationPhotos === true ? STATION_PHOTOS : themePhotoUrls(String(j.sendThemePhotos ?? ''))) : []; card = opts.sell === true ? (PACKAGE_CARDS[String(j.sendPackageCard ?? '')] ?? '') : ''; }
+      try { const j = JSON.parse(out); reply = String(j.reply ?? '').trim(); escalate = String(j.escalate ?? '').trim(); who = String(j.who ?? 'customer'); photos = media && j.sendPackagePhotos === true; themes = media && j.sendThemeList === true; food = media && j.sendFoodCatalog === true; catalog = media && j.sendFullCatalog === true; themePhotos = media ? (j.sendActivityPages === true ? ACTIVITY_PAGES[/[\u0600-\u06FF]/.test(text) ? 'ar' : 'en'] : j.sendStationPhotos === true ? STATION_PHOTOS : themePhotoUrls(String(j.sendThemePhotos ?? ''))) : []; card = media ? (PACKAGE_CARDS[String(j.sendPackageCard ?? '')] ?? '') : ''; }
       catch { reply = ''; }
     }
     // Never send a booking link the system didn't make in this answer.
