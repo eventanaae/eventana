@@ -89,7 +89,7 @@ export function applyOfferToQuote(quote: Quote, adj: OfferAdjustments): Quote {
   return quote;
 }
 
-function baseCart(sel: { celebrationType: string; packageId?: string | null; services?: any[]; themeId?: string | null }): CartInput {
+function baseCart(sel: { celebrationType: string; packageId?: string | null; services?: any[]; themeId?: string | null; childrenCount?: number }): CartInput {
   return {
     celebrationType: sel.celebrationType,
     packageId: sel.packageId ?? null,
@@ -97,7 +97,7 @@ function baseCart(sel: { celebrationType: string; packageId?: string | null; ser
     themeId: sel.themeId ?? null,
     customTheme: false,
     startTime: '17:00',
-    childrenCount: 15,
+    childrenCount: sel.childrenCount ?? 15,
   } as unknown as CartInput;
 }
 
@@ -115,11 +115,15 @@ function priceOffer(
     custom_theme_fils?: number; customThemeFils?: number;
   },
 ) {
+  // Review 12 Dec (finding 22: slime for 30 kids was quoted for 20, then checkout charged 30): a per-child activity is
+  // priced for the number of children on the offer line (the most given on any per-child line), never a fixed 15/20.
+  const perChild = (o.services ?? []).filter((x: any) => cfg.services.get(String(x?.serviceId ?? ''))?.pricing.kind === 'per_child').map((x: any) => Number(x?.quantity) || 0);
   const q = computeQuote(baseCart({
     celebrationType: o.celebration_type ?? o.celebrationType ?? 'kids',
     packageId: o.package_id ?? o.packageId ?? null,
     services: o.services,
     themeId: o.theme_id ?? o.themeId ?? null,
+    childrenCount: Math.max(15, ...perChild),
   }), { ...toPricingContext(cfg), nowMs: Date.now() });
 
   const adj: OfferAdjustments = {

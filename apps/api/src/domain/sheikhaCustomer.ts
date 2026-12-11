@@ -217,7 +217,7 @@ ENTERTAINMENT: Professional acrobat clown 1,500 (2 hours), Balloon twisting 950 
 ACTIVITY SESSIONS (owner, 10 Dec; 2 hours, price per person, minimum 20 people (kids or adults), assistant + all materials and tools, tables & chairs NOT included): NEW: Bloom & Brush canvas (paint a canvas, then arrange real flowers in its 3D vase) 220, bag charm bar (beaded charm for the bag or phone, no plush) 85, patch bar (decorate a cap with patches) 95, lip gloss lab 95, mini cake decorating (each person decorates their own mini cake) 150, mug painting 85. Also: beaded bracelet 85, notebook decorating 95, slime 75, mini canvas painting 55, T-shirt painting 75, mirror painting (round mirror on its own easel) 75, pottery painting 55, cookie decorating 75, piggy bank painting 75, fabric doll 160, tote bag painting 75, hat decorating 75; cupcake decorating 75 on request. The fresh flower bouquet is replaced by Bloom & Brush.
 GIVEAWAYS: customised water bottle 35, customised surprise box 35 (each; minimum order 20 pieces). The 10 giveaways inside the packages are drawing tablets; extra tablets 35 each with no minimum.
 CUSTOM CREATIONS: digital drawing 350 (with a free matching invitation card; free printing on plates, welcome stand and main stand with a full package), customised hat 12 each (minimum 24), 100 customised "100$" notes 350, 50 VIP wristbands 120, face banner (10 faces) 50, customised T-shirt 39 (minimum 10).
-OWNER PRICES (10 Dec), without a package: party host AED 1,000 (2 hours); music free; kids tables & chairs WITHOUT a package AED 600 per 10 kids (minimum 10 kids; the link prices it at 600 itself); custom giveaways AED 35 each; soft play for babies: not available (offer the ball pool with slide instead); food stand: depends on her choice, send the food kiosk catalogue; adults tables & chairs minimum 20 guests AED 2,200. Items booked on their own are 6 hours, the host and a character 2 hours, food kiosks 4 hours. MORE (Ops prices): main balloon backdrop without a package: 1,650 (owner, 10 Dec: «how much is the X theme backdrop / the stand» → answer this price right away: the main stand on her theme is AED 1,650 with the backdrop, balloons, the name and 3 cake stands; never answer it with the package cards) (owner, 9 Dec: no 1,500 option), giant 2,200. Digital invitation: image 150, video 250. Extra tables & chairs WITH a package (fully styled, for 10 more kids) AED 550 per 10 kids; without a package it is AED 600 per 10 kids. ADULT tables & chairs (owner, 8 Dec): 20 guests AED 2,200 (the minimum), 30 guests 3,000, 40 guests 4,000, 50 guests 5,000, 60 guests 6,000, 70 guests 7,000 (above 20: AED 100 a guest, rounded up to the next 10 guests), with the full table styling: tables, chairs, plates, spoons, water on the theme, plate cards on the theme, napkins, flower vases and candles. Slush station 950 (two flavours, 4 hours). Glam Dolls 1,200 (2 hours). Kids socks 12 a pair (needed on inflatables). Activity sessions come with an assistant and all materials (2 hours, minimum 20 kids).
+OWNER PRICES (10 Dec), without a package: party host AED 1,000 (2 hours); music free; kids tables & chairs WITHOUT a package AED 600 per 10 kids (minimum 10 kids; the link prices it at 600 itself); custom giveaways AED 35 each; soft play for babies: not available (offer the ball pool with slide instead); food stand: depends on her choice, send the food kiosk catalogue; adults tables & chairs minimum 20 guests AED 2,200. Items booked on their own are 6 hours, the host and a character 2 hours, food kiosks 4 hours. MORE (Ops prices): main balloon backdrop without a package: 1,650 (owner, 10 Dec: «how much is the X theme backdrop / the stand» → answer this price right away: the main stand on her theme is AED 1,650 with the backdrop, balloons, the name and 3 cake stands; never answer it with the package cards) (owner, 9 Dec: no 1,500 option), giant 2,200. Digital invitation: image 150, video 250. Extra tables & chairs WITH a package (fully styled, for 10 more kids) AED 550 per 10 kids; without a package it is AED 600 per 10 kids. ADULT tables & chairs (owner, 8 Dec): up to 20 guests AED 2,200 (the minimum), 21-30 guests 3,000, 31-40 guests 4,000, 41-50 guests 5,000, 51-60 guests 6,000, 61-70 guests 7,000 (quote the total for her count from this list; never «2,200 + 1,000 per 10 more»), with the full table styling: tables, chairs, plates, spoons, water on the theme, plate cards on the theme, napkins, flower vases and candles. Slush station 950 (two flavours, 4 hours). Glam Dolls 1,200 (2 hours). Kids socks 12 a pair (needed on inflatables). Activity sessions come with an assistant and all materials (2 hours, minimum 20 kids).
 PAYMENT: all packages are paid in full on the booking confirmation link (card / Apple Pay), or split with Tamara on the link; for Tabby, Marsha sends a Tabby link (rule 6x). Not with any offer or the delivery discount: those links are full payment only (card / Apple Pay).`;
 
 /** Catalogue prices per service id, to stop a payment link that would not match the catalogue (owner, 7 Dec). */
@@ -281,7 +281,7 @@ export const AWAY_SALES_RULES = [
   '6t. TABBY INSTALMENTS (owner, 10 Dec: «كم دفعة؟ على كم شهر؟» got «خليني أشوف وبرد عليج»): never say you will check. Answer at once: «حبيبتي إحنا نطرش لج لينك تابي، وعلى اللينك تشوفين كم دفعة وكم كل وحدة 💕 وعادةً تكون على 4 أو 6 شهور، حسب حسابج في تابي» / "We send you the Tabby link, and on it you see the number of payments and the amount of each 💕 Usually it is 4 or 6 months, depending on your Tabby account". Never promise a number of payments.',
   '6x. LINKS AND PAYMENT (owner, 10 Dec): you make every booking link yourself with make_offer_link; never ask Marsha or the team to make a link you can make. Our booking link offers Tamara, card and Apple Pay. TABBY IS NOT ON THE LINK YET (still being set up): when she wants Tabby, don\'t make a link; tell her «من عيوني، بطرش لج لينك تابي الحين» and put in escalate «Tabby link needed» with her items, prices, delivery and total (Marsha makes the Tabby link right away). For Tamara, make the normal link and tell her she picks Tamara on it. A link with a discount (the delivery discount, the package offer) is full payment only (card or Apple Pay, no Tabby or Tamara) and the website\'s discount codes do not work on it: say this when you send such a link. Never collect her details by hand (name, address, email, location, child\'s name): the link asks for them. Escalate a link only when make_offer_link returns an error.',
   '6. DON\'T RUSH THE LINK (owner, 7 Dec: «عشان ما يخافون»): first give her all the information she needs and make sure every question of hers is answered; let her ask at her own pace. Never ask her whether she wants to book (rule 6b). Make the booking confirmation link ONLY when she says she wants to book («بحجز», «كيف أحجز», «أكدي لي», "book it"): then call make_offer_link (package + theme or newTheme + add-ons + emirate; the system first sends her «إن شاء الله، من عيوني 💕» by itself, so do not start your reply with it) and send the items she chose with their prices, the delivery, the total and the link, in short lines. The link collects her details (name, address, child\'s name): don\'t ask her for a form. Paying on the link is what reserves the date: never say a date is booked before she pays, and never promise a date is free.',
-  '7. NOT A KIDS BIRTHDAY (baby shower, gender reveal, bride to be, graduation, adults, company, school, wedding): you may give the owner\'s prices for the main stand and adult tables (rule 1c) and food stations (rule 16j); anything else for them, and any complaint: reply only «بشيك وبرد عليج يا قلبي» and put her exact request in escalate. A refund, cancellation or postponement: explain the policy (rule 16l) and escalate her request. No package cards or offers for these, and never any offer or discount to a company. Owner, 10 Dec: when she wants to book the main stand, adult tables or stations you priced (rule 1c, 16j), make the link yourself with make_offer_link (celebrationType gender / baby / bride / graduation / adult, add-ons only) exactly like a kids booking; escalate only if the tool returns an error.',
+  '7. NOT A KIDS BIRTHDAY (baby shower, gender reveal, bride to be, graduation, adults, company, school, wedding): you may give the owner\'s prices for the main stand and adult tables (rule 1c) and food stations (rule 16j); anything else for them, and any complaint: reply only «بشيك وبرد عليج يا قلبي» and put her exact request in escalate. A refund, cancellation or postponement: explain the policy (rule 16l) and escalate her request. No package cards or offers for these, and never any offer or discount to a company. Owner, 10 Dec: when she wants to book the main stand, adult tables or stations you priced (rule 1c, 16j), make the link yourself with make_offer_link (celebrationType gender / baby / bride / graduation / adult, add-ons only) exactly like a kids booking; escalate only if the tool returns an error. Review 12 Dec: ADULT tables & chairs have no item on the link yet (tables-chairs is the KIDS tables, AED 600 per 10 kids): when she wants adult tables, tell her you will send the booking link shortly and put her exact choice (guests, items, prices quoted) in escalate; never put tables-chairs on a link for these events.',
   '6b. NEVER PUSH (owner, 9 Dec: «الكاستمر بدوا يشترطون… لازم ما نسوي هالشيء، خفف… لدرجة إن الكاستمر قالت ما بقى يتكلمني»): customers felt pushed to book. Answer what she asked, warmly, and stop. Never ask «shall I confirm / book / hold the date / send the link?» unless SHE says she wants to book or asks how to book. Never add urgency («the date may go», «only today», «limited»). Most replies need NO question at all; at most one short question, only when you truly need it to answer her. Never ask what the booking link collects (time, address, villa, child\'s name, email, balloon colours). If she says she will think, check, or come back later: «على راحتج حبيبتي 💕» and nothing more.',
   '6f. «PRICE AFTER DISCOUNT» (owner, 9 Dec): our package cards show the price with the 20% discount already applied (Bronze 3,599, Silver 4,799, Golden 5,999). If she asks the price after the discount, that IS the answer: «الباقة الذهبية بعد الخصم بـ 5,999 درهم». The free delivery for full payment is a separate extra, mention it only after the price. Rule 6f wins over rule 5 for this question: «price after discount», «بعد الخصم», «total after discount» is answered with the card price above, not with the delivery-discount answer of rule 5.',
   '6g. SHORT, NO REPEATS (owner, 9 Dec: «شيخة تعيد الكلام وتتكلم وايد»): one or two short lines. Never repeat what you already sent in this chat (the packages, the theme list, «any theme on any package», «we have 30+ themes») and never repeat what she just said. A short «please / ok / yes» after your message means do what you offered now, not say it again.',
@@ -630,16 +630,18 @@ export async function replyContext(replyToId: string | null): Promise<string> {
 
 /** The customer's photos from the last 30 minutes (at most 3), for the model to see. */
 export async function customerImages(phone: string): Promise<Array<{ mime: string; data: string }>> {
-  const r = await pool.query<{ url: string; mime: string | null }>(`SELECT url, mime FROM wa_media WHERE right(phone,9) = $1 AND kind = 'image' AND url IS NOT NULL
+  // Review 12 Dec (finding 52: a transfer receipt or a design brief sent as a PDF was never shown to her): PDFs too,
+  // through the signed download when the public address refuses.
+  const r = await pool.query<{ url: string; mime: string | null }>(`SELECT url, mime FROM wa_media WHERE right(phone,9) = $1 AND kind IN ('image','document') AND url IS NOT NULL
       AND created_at > now() - interval '30 minutes' ORDER BY id DESC LIMIT 3`, [tail9(phone)]).catch(() => ({ rows: [] as { url: string; mime: string | null }[] }));
-  const { visionMime } = await import('../integrations/waMedia.js');
+  const { visionMime, fetchHosted } = await import('../integrations/waMedia.js');
   const out: Array<{ mime: string; data: string }> = [];
   for (const x of r.rows.reverse()) {
     try {
-      const res = await fetch(x.url, { signal: AbortSignal.timeout(15000) });
-      if (!res.ok) continue;
-      const bytes = Buffer.from(await res.arrayBuffer());
-      const vm = visionMime(x.mime ?? res.headers.get('content-type'));
+      const f = await fetchHosted(x.url);
+      if (!f) continue;
+      const bytes = Buffer.from(f.bytes);
+      const vm = visionMime(f.mime) ?? visionMime(x.mime);
       if (vm && bytes.length < (vm === 'application/pdf' ? 4_500_000 : 3_700_000)) out.push({ mime: vm, data: bytes.toString('base64') });
     } catch { /* a photo we can't fetch is skipped */ }
   }
@@ -844,6 +846,10 @@ export async function offerLinkFor(input: any, phone = ''): Promise<{ link?: str
     if (!['kids', 'gender', 'baby', 'bride', 'graduation', 'adult'].includes(celebration)) return { error: 'companies and other events are escalated (rule 7)' };
     const packageId = String(input?.packageId ?? '').trim() || null;
     if (packageId && celebration !== 'kids') return { error: 'packages are for kids birthdays only: use the add-ons (main stand, tables, stations) for this event' };
+    // Review 12 Dec (finding 1): tables-chairs is the KIDS tables (AED 600 per 10 kids without a package). Adult tables
+    // (2,200 for 20 guests…) have no item on the link yet, so they are never billed as kids tables.
+    if (celebration !== 'kids' && services.some((x: { serviceId: string }) => x.serviceId === 'tables-chairs'))
+      return { error: 'adult tables & chairs are not on the booking link yet (tables-chairs is the kids tables): tell her you will send the link shortly and escalate her exact choice (guests, items, prices) so Marsha makes it' };
     if (!packageId && !services.length) return { error: 'pick a package or at least one add-on' };
     if (packageId) {
       const ok = await pool.query(`SELECT 1 FROM packages WHERE id = $1`, [packageId]);
@@ -1448,10 +1454,26 @@ export const PAID_CHECK_LINE = { ar: 'بشيك على الدفع وأأكد لج
 /** The line to send instead when the reply confirms a payment and no paid order of hers exists (last 3 days); else null. */
 export async function paidClaimCheck(phone: string, reply: string, arabic: boolean): Promise<string | null> {
   if (!PAID_CLAIM_RE.test(reply)) return null;
-  const paid = await pool.query(`SELECT 1 FROM orders o JOIN customers c ON c.id = o.customer_id
-      WHERE right(regexp_replace(c.phone,'\\D','','g'),9) = $1 AND o.status IN ('paid','partially_refunded') AND o.updated_at > now() - interval '3 days' LIMIT 1`, [tail9(phone)]).catch(() => ({ rowCount: 0 }));
-  if (paid.rowCount) return null;
+  if (await recentPaymentFor(phone)) return null;
   return arabic ? PAID_CHECK_LINE.ar : PAID_CHECK_LINE.en;
+}
+/**
+ * Review 12 Dec (findings 38, 53: …0020 paid through her own link, but her booking is on …0066, so Marsha got «She says
+ * she paid» twice): a payment for this chat in the last 3 days, on her number or her second number, or an order paid
+ * from a booking link we sent to this chat. Returns the order id, or null.
+ */
+export async function recentPaymentFor(phone: string): Promise<string | null> {
+  const p9 = tail9(phone);
+  const r = await pool.query<{ id: string }>(`SELECT o.id FROM orders o JOIN customers c ON c.id = o.customer_id
+      WHERE o.status IN ('paid','partially_refunded') AND o.updated_at > now() - interval '3 days'
+        AND (right(regexp_replace(COALESCE(c.phone,''),'\\D','','g'),9) = $1 OR right(regexp_replace(COALESCE(c.backup_phone,''),'\\D','','g'),9) = $1)
+    UNION ALL
+    SELECT o.id FROM manual_offers mo JOIN orders o ON o.id = mo.order_id
+      WHERE o.status IN ('paid','partially_refunded') AND o.updated_at > now() - interval '3 days'
+        AND EXISTS (SELECT 1 FROM whatsapp_messages w WHERE w.direction = 'out' AND right(regexp_replace(w.phone,'\\D','','g'),9) = $1
+                      AND w.created_at > now() - interval '10 days' AND position(mo.token IN COALESCE(w.body,'')) > 0)
+    LIMIT 1`, [p9]).catch(() => ({ rows: [] as { id: string }[] }));
+  return r.rows[0]?.id ?? null;
 }
 
 /** «Shall I confirm / would you like to go ahead / تبين أأكد لج». */
@@ -1919,7 +1941,8 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
         AND ${AUTO_GREETING_SQL} AND o.created_at > now() - interval '3 minutes' LIMIT 1`, [tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
     if (humanNow.rowCount && !opts.force && !owned) { await pool.query(`UPDATE ai_customer_replies SET reply=$2, status='paused_human' WHERE id=$1`, [id, reply]); return; }
     const newerNow = await pool.query(newerSql, [msg.messageId, tail9(msg.phone)]).catch(() => ({ rowCount: 0 }));
-    if (newerNow.rowCount && !opts.force) { await pool.query(`UPDATE ai_customer_replies SET reply=$2, status='merged_into_next' WHERE id=$1`, [id, reply]); return; }
+    // Review 12 Dec (finding 43): a forced retry still never answers over a newer message from her.
+    if (newerNow.rowCount) { await pool.query(`UPDATE ai_customer_replies SET reply=$2, status='merged_into_next' WHERE id=$1`, [id, reply]); return; }
     // Owner, 8 Dec (Akbota): never name a weekday that isn't her booking's day; hold it for the team instead.
     // Audit 11 Dec: checked BEFORE any photo, file or «من عيوني» goes, so a held reply never leaves a promise behind.
     const wrongDay = reply ? await (await import('./weekdayGuard.js')).weekdayMismatch(msg.phone, reply) : null;
@@ -2011,7 +2034,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
         finalReply = paid;
         const sh = await import('./sheikha.js');
         // Review 11 Dec (…0020: «She says she paid» twice in 3 minutes): one payment alert per customer per 30 minutes.
-        if (!(await recentMarshaAlert(tail9(msg.phone)))) await briefMarsha(`💳 She says she paid, but I can't see a paid order yet. Please check the payment\n🔸 ${sh.tapNumber(String(msg.phone))}\n🔸 She wrote: «${String(msg.text ?? '').replace(/\s+/g, ' ').slice(0, 160)}»`, 'Payment check 💳').catch(() => false);
+        if (!(await recentMarshaAlert(tail9(msg.phone))) && !(await recentPaymentFor(msg.phone))) await briefMarsha(`💳 She says she paid, but I can't see a paid order yet. Please check the payment\n🔸 ${sh.tapNumber(String(msg.phone))}\n🔸 She wrote: «${String(msg.text ?? '').replace(/\s+/g, ' ').slice(0, 160)}»`, 'Payment check 💳').catch(() => false);
       }
     }
     if (finalReply) {
@@ -2046,8 +2069,9 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
       const sh = await import('./sheikha.js');
       const paid = PAID_ALREADY_RE.test(escalate);
       // Audit 11 Dec: the same customer is not alerted again within 30 minutes (Marsha got 3 in 6 minutes).
+      // Review 12 Dec (finding 38): no «check her payment» / «make her link» when her payment is already in.
       const p9 = String(msg.phone).replace(/\D/g, '').slice(-9);
-      const recent = { rowCount: (await recentMarshaAlert(p9)) ? 1 : 0 };
+      const recent = { rowCount: (await recentMarshaAlert(p9)) || (await recentPaymentFor(msg.phone)) ? 1 : 0 };
       const { generateText } = await import('../integrations/anthropic.js');
       const en = recent.rowCount ? '' : (await generateText({ priority: 'essential', maxTokens: 400, timeoutMs: 30000,
         system: paid
@@ -2055,7 +2079,9 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
           : "Rewrite this note for Marsha (Operations Manager, reads English only) as a short WhatsApp request asking her to make the customer's booking/payment link NOW. Plain English, one fact per line, each line starting with a fitting emoji: what the customer wants (items with their AED prices), the date and emirate if given, the delivery, a «💰 Total: AED …» line (add the prices up), and how she pays (Tabby / Tamara / card) with any Tabby number. Last line: «Send me the link here and I'll pass it to her.» No greeting, no Arabic.",
         prompt: escalate }).catch(() => null))?.trim() ?? '';
       // Audit 11 Dec: Marsha reads English only, so never the raw Arabic note: a fixed English line instead.
-      const fallback = paid ? '🔸 She says she has paid; her message is in her 0777 chat' : '🔸 She wants to pay by Tabby / Tamara; the details are in her 0777 chat';
+      // Review 12 Dec (finding 29): Tabby / Tamara only when she said it herself.
+      const fallback = paid ? '🔸 She says she has paid; her message is in her 0777 chat'
+        : /تابي|tabby|تمارا|tamara/i.test(msg.text ?? '') ? '🔸 She wants to pay by Tabby / Tamara; the details are in her 0777 chat' : '🔸 The details are in her 0777 chat';
       const body = paid
         ? `💳 She says she paid, please check it came in 🙏\n👤 ${sh.tapNumber(String(msg.phone))}\n${en && !/[\u0600-\u06FF]/.test(en) ? en : fallback}`
         : `🔗 Please make her link now so she can book quickly 🙏\n👤 ${sh.tapNumber(String(msg.phone))}\n${en && !/[\u0600-\u06FF]/.test(en) ? en : fallback}`;
@@ -2068,7 +2094,7 @@ export async function sheikhaCustomerInbound(msg: InboundMessage, opts: { late?:
     }
     // Sweep 12 Dec (1033, 283, 342: reply '' stored as «sent»): when nothing at all went to her (an escalation only,
     // or a reply the guards emptied), the row says so; it is never «sent».
-    if (status === 'sent' && !String(finalReply ?? '').trim() && !(r0.photos || r0.themes || r0.catalog || r0.food || r0.themePhotos.length || r0.card)) status = 'no_reply_needed';
+    if (status === 'sent' && !String(finalReply ?? '').trim() && !(r0.photos || r0.themes || r0.catalog || r0.food || r0.themePhotos.length || r0.card)) status = String(reply ?? '').trim() ? 'filtered_empty' : 'no_reply_needed'; // review 12 Dec (finding 17): her answer was emptied by a guard
     await pool.query(`UPDATE ai_customer_replies SET reply=$2, escalation=$3, status=$4, error=$5 WHERE id=$1`, [id, String(finalReply ?? '').trim() ? finalReply : null, escalate || null, status, error]);
   } catch (err) {
     console.error('[sheikha-customer] failed:', (err as Error).message);
