@@ -43,6 +43,12 @@ export async function socialWebhookRoutes(app: FastifyInstance): Promise<void> {
     await store('tiktok', 'event', request.body).catch((e) => request.log.error({ err: e }, '[tiktok] store failed'));
     return reply.send({ ok: true });
   });
+  // Instagram business login redirect (owner, 11 Dec): keep the one-time code; the server exchanges it for a token.
+  app.get('/api/instagram/callback', async (request, reply) => {
+    const q = request.query as Record<string, string | undefined>;
+    await store('instagram', 'auth_code', { code: q.code ?? null, state: q.state ?? null, error: q.error ?? null, reason: q.error_reason ?? null }).catch(() => {});
+    return reply.type('text/html').send('<meta charset="utf-8"><p style="font-family:sans-serif;font-size:20px">✅ تم ربط انستغرام مع إيفنتانا. تقدرين تسكرين الصفحة.</p>');
+  });
   // TikTok authorization redirect: keep the one-time code for the server to exchange; never shown back.
   app.get('/api/tiktok/callback', async (request, reply) => {
     const q = request.query as Record<string, string | undefined>;
