@@ -175,3 +175,23 @@ export async function photoUrls(photos: unknown): Promise<{ urls: string[]; miss
     return { urls: [], missing: [] };
   }
 }
+
+/**
+ * Owner, 11 Dec (expense receipts): the other photos of a burst (sent since the last answer, within 30 minutes),
+ * downloaded again from their hosted copy so the AI sees every receipt, not only the last one.
+ */
+export async function burstImages(phone9: string, exceptMessageId: string, max: number): Promise<{ images: Array<{ mime: string; data: string }>; refs: string[] }> {
+  if (max <= 0) return { images: [], refs: [] };
+  const r = await pool.query<{ id: string; url: string }>(
+    `SELECT id::text, url FROM wa_media WHERE right(phone,9) = $1 AND kind = 'image' AND line = 'meta' AND url IS NOT NULL
+        AND wa_message_id <> $2 AND created_at > now() - interval '30 minutes'
+        AND created_at > COALESCE((SELECT max(created_at) FROM whatsapp_messages WHERE right(phone,9) = $1 AND direction = 'out' AND sent_by = 'agent'), now() - interval '1 day')
+      ORDER BY created_at DESC LIMIT $3`, [phone9, exceptMessageId, max]);
+  const images: Array<{ mime: string; data: string }> = [], refs: string[] = [];
+  for (const p of r.rows.reverse()) {
+    const f = await getBytes(p.url, {}).catch(() => null);
+    const vm = f ? visionMime(f.mime) : null;
+    if (f && vm && f.bytes.length < 4_500_000) { images.push({ mime: vm, data: Buffer.from(f.bytes).toString('base64') }); refs.push(`P${p.id}`); }
+  }
+  return { images, refs };
+}
