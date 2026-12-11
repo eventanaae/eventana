@@ -35,4 +35,23 @@ describe('expense invoice number (ref_no)', () => {
     const cl = await call('PATCH', `/api/admin/expenses/${id}`, { refNo: '' });
     expect(cl.json().ref_no).toBeNull();
   });
+
+  it('review 3 (47, 56): the party / project can be set, checked and searched; a category fix updates the supplier default', async () => {
+    const k = randomBytes(4).toString('hex');
+    const ev = (await pool.query<{ id: string }>(`SELECT id FROM events ORDER BY id DESC LIMIT 1`)).rows[0]?.id;
+    await pool.query(`INSERT INTO suppliers (name, default_category, created_by) VALUES ($1, 'Supplies/Purchase', 'Sheikha')`, [`Craft ${k}`]);
+    const c = await call('POST', '/api/admin/expenses', { category: 'Supplies/Purchase', description: 'glue', amountFils: 4321, vendor: `Craft ${k}`, spentOn: '2001-06-07',
+      lineItems: [{ name: 'glue', qty: 1, unitFils: 4321 }] });
+    expect(c.statusCode).toBe(201);
+    const id = c.json().id;
+    expect((await call('PATCH', `/api/admin/expenses/${id}`, { eventId: 'EV-1999-99999' })).statusCode).toBe(400);
+    const u = await call('PATCH', `/api/admin/expenses/${id}`, { project: `Dubai TV ${k}`, ...(ev ? { eventId: ev } : {}) });
+    expect(u.json().project).toBe(`Dubai TV ${k}`);
+    if (ev) expect(u.json().event_id).toBe(ev);
+    const found = await call('GET', `/api/admin/expenses?search=${encodeURIComponent(`Dubai TV ${k}`)}`);
+    expect(found.json().expenses.map((r: any) => String(r.id))).toContain(String(id));
+    expect((await call('PATCH', `/api/admin/expenses/${id}`, { eventId: '', project: '' })).json().project).toBeNull();
+    await call('PATCH', `/api/admin/expenses/${id}`, { category: 'Stationery and Printing' });
+    expect((await pool.query(`SELECT default_category FROM suppliers WHERE name = $1`, [`Craft ${k}`])).rows[0].default_category).toBe('Stationery and Printing');
+  });
 });

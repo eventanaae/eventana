@@ -2681,6 +2681,7 @@ export async function adminRoutes(app: FastifyInstance) {
         `SELECT e.*, ev.id AS event_ref
            FROM expenses e LEFT JOIN events ev ON ev.id = e.event_id
           WHERE (e.vendor ILIKE $1 OR e.category ILIKE $1 OR e.description ILIKE $1 OR e.ref_no ILIKE $1
+             OR e.project ILIKE $1 OR e.note ILIKE $1 OR e.event_id ILIKE $1
              OR ($2::bigint IS NOT NULL AND e.amount_fils = $2))${salFilter.replace(/category/g, 'e.category')}
           ORDER BY e.spent_on DESC, e.id DESC
           LIMIT 300`,
@@ -2690,6 +2691,7 @@ export async function adminRoutes(app: FastifyInstance) {
       const tot = await pool.query<{ n: number; t: string }>(
         `SELECT count(*)::int AS n, COALESCE(sum(e.amount_fils),0)::bigint AS t FROM expenses e
           WHERE (e.vendor ILIKE $1 OR e.category ILIKE $1 OR e.description ILIKE $1 OR e.ref_no ILIKE $1
+             OR e.project ILIKE $1 OR e.note ILIKE $1 OR e.event_id ILIKE $1
              OR ($2::bigint IS NOT NULL AND e.amount_fils = $2))${salFilter.replace(/category/g, 'e.category')}`,
         [like, amountFils]).catch(() => ({ rows: [{ n: rows.length, t: '0' }] }));
       return {
@@ -3136,9 +3138,16 @@ const ITEMS_REQUIRED = {
       charges: chargesSchema.optional(),
       // Owner, 11 Dec: the invoice number can be corrected; '' or null clears it, absent leaves it.
       refNo: z.string().trim().max(60).nullable().optional(),
+      // Review 3: the party (EV-…) / project Sheikha linked can be checked and fixed here; '' or null clears it.
+      eventId: z.string().trim().max(40).nullable().optional(),
+      project: z.string().trim().max(120).nullable().optional(),
     });
     const parsed = schema.safeParse(request.body);
     if (!parsed.success) return reply.status(400).send({ error: 'invalid_request' });
+    if (parsed.data.eventId) {
+      const ev = await pool.query(`SELECT 1 FROM events WHERE id = $1`, [parsed.data.eventId.toUpperCase()]);
+      if (!ev.rowCount) return reply.status(400).send({ error: 'event_not_found', message: `No party ${parsed.data.eventId} in Ops.` });
+    }
     const d = parsed.data;
     const items = d.lineItems !== undefined ? cleanExpenseItems(d.lineItems) : null;
     // New-rule expenses (created from ITEMS_RULE_START) can't be saved without items;
@@ -3159,6 +3168,7 @@ const ITEMS_REQUIRED = {
         if (expenseNeedsItems(cat) && finalItems.length === 0) return reply.status(400).send(ITEMS_REQUIRED);
       }
     }
+    const before = (await pool.query<{ category: string | null; vendor: string | null }>(`SELECT category, vendor FROM expenses WHERE id = $1`, [id])).rows[0];
     const { rows } = await pool.query(
       `UPDATE expenses SET
          category = COALESCE($2, category),
@@ -3170,13 +3180,22 @@ const ITEMS_REQUIRED = {
          receipt_url = CASE WHEN $8::boolean THEN $9::text ELSE receipt_url END,
          line_items = COALESCE($10::jsonb, line_items),
          extra_charges = COALESCE($11::jsonb, extra_charges),
-         ref_no = CASE WHEN $12::boolean THEN NULLIF($13::text, '') ELSE ref_no END
+         ref_no = CASE WHEN $12::boolean THEN NULLIF($13::text, '') ELSE ref_no END,
+         event_id = CASE WHEN $14::boolean THEN NULLIF(upper($15::text), '') ELSE event_id END,
+         project = CASE WHEN $16::boolean THEN NULLIF($17::text, '') ELSE project END
        WHERE id = $1 RETURNING *`,
       [id, d.category ?? null, d.description ?? null, d.amountFils ?? null, d.vendor ?? null, d.spentOn ?? null, d.paymentMethod ?? null,
        d.receiptUrl !== undefined, d.receiptUrl ?? null, items ? JSON.stringify(items) : null,
-       d.charges ? JSON.stringify(cleanExpenseCharges(d.charges)) : null, d.refNo !== undefined, d.refNo ?? null],
+       d.charges ? JSON.stringify(cleanExpenseCharges(d.charges)) : null, d.refNo !== undefined, d.refNo ?? null,
+       d.eventId !== undefined, d.eventId ?? null, d.project !== undefined, d.project ?? null],
     );
     if (!rows[0]) return reply.status(404).send({ error: 'not_found' });
+    // Review 3: a category fixed here also fixes the supplier's default that Sheikha set, so the next receipt from
+    // that supplier gets the right one (it used to come back wrong every time).
+    if (d.category && before && d.category.trim().toLowerCase() !== String(before.category ?? '').trim().toLowerCase()) {
+      await pool.query(`UPDATE suppliers SET default_category = $2 WHERE default_category IS NOT NULL AND lower(btrim(name)) = lower(btrim($1))`,
+        [rows[0].vendor ?? before.vendor ?? '', d.category.trim()]).catch(() => {});
+    }
     return { ...rows[0], amountDisplay: formatAed(Number(rows[0].amount_fils)) };
   });
 
