@@ -118,6 +118,18 @@ export function verifyWebhookSignature(signatureHeader: string | undefined, rawB
 /* Inbound                                                             */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Review 3: our own numbers are compared whole (a foreign number ending in the same 9 digits, e.g. +44 7564 500777,
+ * is somebody else). UAE forms (05X…, 5X…, 00971…) are made 971….
+ */
+export function wholePhone(p: unknown): string {
+  let d = String(p ?? '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (/^05\d{8}$/.test(d)) d = `971${d.slice(1)}`;
+  if (/^5\d{8}$/.test(d)) d = `971${d}`;
+  return d;
+}
+
 export interface InboundMessage {
   /** Sender's number, digits only with country code. */
   phone: string;

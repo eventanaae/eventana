@@ -639,7 +639,7 @@ export async function customerImages(phone: string): Promise<Array<{ mime: strin
       if (!res.ok) continue;
       const bytes = Buffer.from(await res.arrayBuffer());
       const vm = visionMime(x.mime ?? res.headers.get('content-type'));
-      if (vm && bytes.length < 4_500_000) out.push({ mime: vm, data: bytes.toString('base64') });
+      if (vm && bytes.length < (vm === 'application/pdf' ? 4_500_000 : 3_700_000)) out.push({ mime: vm, data: bytes.toString('base64') });
     } catch { /* a photo we can't fetch is skipped */ }
   }
   return out;

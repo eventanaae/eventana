@@ -22,6 +22,7 @@
 import { pool } from '../db/pool.js';
 import { config } from '../config.js';
 import { cleanExpenseItems, cleanExpenseCharges } from '@eventana/shared';
+import { wholePhone } from '../integrations/whatsapp.js';
 
 export type Audience = 'marsha' | 'owner';
 export type ExpenseItemIn = { name?: unknown; qty?: unknown; unitAED?: unknown; unit_price?: unknown; priceAED?: unknown };
@@ -794,13 +795,7 @@ async function proceed(draftId: string, d: ExpenseDraft): Promise<string> {
 /** Our own numbers: Marsha's company phone and the owner. Only their photos / PDFs can become expenses (review 12 Dec). */
 const SENDER_PHONE: Record<Audience, string> = { marsha: '971564500777', owner: '971566069616' };
 /** Review 3: the whole number (a foreign number ending in the same 9 digits is somebody else). */
-export function fullPhone(p: unknown): string {
-  let d = String(p ?? '').replace(/\D/g, '');
-  if (d.startsWith('00')) d = d.slice(2);
-  if (/^05\d{8}$/.test(d)) d = `971${d.slice(1)}`;
-  if (/^5\d{8}$/.test(d)) d = `971${d}`;
-  return d;
-}
+export const fullPhone = wholePhone;
 /**
  * Money moved to our own accounts is not an expense. Owner, 12 Dec: a transfer to the owner herself (Shaima Ibrahim /
  * Sheem) is her own money: never booked as an expense (she ignores those bank rows).
