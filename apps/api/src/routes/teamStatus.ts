@@ -714,6 +714,26 @@ export async function teamStatusRoutes(app: FastifyInstance): Promise<void> {
 
   // The team fixes a booking's details (same as Sheikha's update_booking action).
   // Owner, 7 Dec (booking review): add to the team note, save the customer's second number, rename a receipt line.
+  // Owner, 12 Dec: internal notes printed on a customer's receipt (email/PDF) move to the
+  // event's team note, and the receipt's customer-facing message is cleared.
+  app.post('/api/team/receipt/clean-message', async (request, reply) => {
+    const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
+    if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
+    const num = String(((request.body ?? {}) as { number?: unknown }).number ?? '').replace(/\D/g, '');
+    if (!num) return reply.code(400).send({ error: 'number required' });
+    const r = await pool.query<{ id: number; message: string | null; event_id: string | null }>(`SELECT id, message, event_id FROM finance_receipts WHERE number = $1 ORDER BY id DESC LIMIT 1`, [num]);
+    const row = r.rows[0];
+    if (!row) return reply.code(404).send({ error: 'receipt not found' });
+    const old = String(row.message ?? '').trim();
+    if (!old) return { ok: true, number: num, cleared: false };
+    let movedTo: string | null = null;
+    if (row.event_id) {
+      await (await import('../domain/teamNote.js')).mergeTeamNote(row.event_id, old.slice(0, 300));
+      movedTo = row.event_id;
+    }
+    await pool.query(`UPDATE finance_receipts SET message = NULL WHERE id = $1`, [row.id]);
+    return { ok: true, number: num, cleared: true, movedToEvent: movedTo, old };
+  });
   app.post('/api/team/booking/fix', async (request, reply) => {
     const hdr = (request.headers['x-office-key'] ?? request.headers['x-report-key']);
     if (!keyOk(Array.isArray(hdr) ? hdr[0] : hdr)) return reply.code(401).send({ error: 'unauthorized' });
