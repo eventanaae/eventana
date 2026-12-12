@@ -46,11 +46,33 @@ export function vehicleLabel(v: string | null | undefined): string {
 const DELIVERY_PRICE: Record<DeliveryVehicle, Record<string, number>> = {
   small: { dubai: 25000, sharjah: 30000, ajman: 30000, 'abu dhabi': 40000, 'ras al khaimah': 40000, rak: 40000, fujairah: 50000, khorfakkan: 50000, 'al ain': 40000 },
   big: { dubai: 45000, sharjah: 50000, ajman: 50000, 'abu dhabi': 60000, 'ras al khaimah': 60000, rak: 60000, fujairah: 70000, khorfakkan: 70000, 'al ain': 60000 },
-  // Our van (owner, 12 Dec): no owner prices yet, so every van trip shows
-  // "price not set" and the team types the price by hand. When the owner gives
-  // per-emirate van prices, add them here (same keys as above, e.g. dubai: 20000).
+  // Our van (owner, 12 Dec): NOT priced per trip or per emirate. A driver on
+  // our van is paid VAN_DAY_FILS for the whole day, however many trips he does
+  // (applied in buildStaffPayReport / buildUpcomingStaff). Left empty on purpose;
+  // a per-emirate van trip price would go here if the owner ever sets one.
   van: {},
 };
+/** Owner, 12 Dec: our van = AED 250 TOTAL per driver per day (any number of trips, any emirate). */
+export const VAN_DAY_FILS = 25000;
+
+/**
+ * Apply the van day rate to delivery rows sorted by date: for each driver+day,
+ * the first auto-priced 'van' row carries VAN_DAY_FILS and the rest are 0
+ * ("included"). Rows with a manual price keep it. Returns the role per row.
+ */
+export function vanDayRoles<T extends { truck: string | null; priceManual: boolean }>(
+  rows: T[], keyOf: (r: T) => string, dateOf: (r: T) => string,
+): Map<T, 'first' | 'included'> {
+  const seen = new Set<string>();
+  const out = new Map<T, 'first' | 'included'>();
+  for (const r of rows) {
+    if (r.truck !== 'van' || r.priceManual) continue;
+    const k = `${keyOf(r)}|${dateOf(r)}`;
+    out.set(r, seen.has(k) ? 'included' : 'first');
+    seen.add(k);
+  }
+  return out;
+}
 export function deliveryPriceFils(truck: string | null, emirate: string | null): number | null {
   if (!isDeliveryVehicle(truck)) return null;
   const key = (emirate ?? '').trim().toLowerCase();
@@ -155,7 +177,7 @@ export async function buildStaffPayReport(monthISO?: string): Promise<StaffPayRe
     if (r.phone || !drPhone.get(k)) drPhone.set(k, r.phone);
     drKind.set(k, r.kind);
   }
-  const PART_TIME_DAY_FILS = 25000; // AED 250 / day for van (part-time) drivers
+  const PART_TIME_DAY_FILS = VAN_DAY_FILS; // AED 250 / day for van (part-time) drivers
   // Sum by normalised key, so legacy rows stored under a differently-spaced or
   // -cased name still count towards the same person.
   const paidMap = new Map<string, number>();
@@ -255,6 +277,16 @@ export async function buildStaffPayReport(monthISO?: string): Promise<StaffPayRe
         priceFils: price, priceDisplay: priceText(price), priceManual: !!r.price_manual };
     }),
   ].sort((a, b) => a.date.localeCompare(b.date));
+
+  // Our van (owner, 12 Dec): AED 250 per driver per DAY in total, so one row of
+  // the day carries the 250 and the driver's other van trips that day are
+  // "included". Paid through vanDays below, so the payout is 250 × van days.
+  for (const [d, role] of vanDayRoles(drivers, (x) => x.key, (x) => x.date)) {
+    d.payKind = 'van';
+    d.priceFils = role === 'first' ? VAN_DAY_FILS : 0;
+    d.priceDisplay = role === 'first' ? `${formatAed(VAN_DAY_FILS)} · van day` : `AED 0 · included in the day's ${formatAed(VAN_DAY_FILS)}`;
+    if (role === 'first') deliveryTotal += VAN_DAY_FILS;
+  }
 
   // Group deliveries by driver for the monthly payout (owner enters the amount
   // she pays; the computed amount is a suggestion).
@@ -417,18 +449,22 @@ export async function buildUpcomingStaff(): Promise<UpcomingStaff> {
   const priceOf = (truck: string | null, emirate: string | null, override: string | null, manual: boolean | null): number | null =>
     (manual && override != null) ? Number(override) : deliveryPriceFils(truck, emirate);
 
-  const drivers = [
+  const rows = [
     ...evd.rows.map((r) => ({
       driverName: cleanName(r.name), phone: drPhone.get(personKey(r.name)) ?? null, emirate: r.emirate || '—', truck: r.truck,
       priceFils: priceOf(r.truck, r.emirate, r.price_fils, r.price_manual), eventDate: r.date,
       eventRef: r.receipt_number ? `EV-${r.receipt_number}` : r.event_id, eventName: (r.event_name ?? '').trim() || null,
+      priceManual: !!(r.price_manual && r.price_fils != null),
     })),
     ...man.rows.map((r) => ({
       driverName: cleanName(r.driver_name) || 'External driver', phone: drPhone.get(personKey(r.driver_name)) ?? null, emirate: r.emirate || '—', truck: r.truck,
       priceFils: priceOf(r.truck, r.emirate, r.price_fils, r.price_manual), eventDate: r.date, eventRef: null, eventName: null,
+      priceManual: !!(r.price_manual && r.price_fils != null),
     })),
   ].sort((a, b) => a.eventDate.localeCompare(b.eventDate));
-
+  // Our van: AED 250 per driver per day in total (see buildStaffPayReport).
+  for (const [d, role] of vanDayRoles(rows, (x) => personKey(x.driverName), (x) => x.eventDate)) d.priceFils = role === 'first' ? VAN_DAY_FILS : 0;
+  const drivers = rows.map(({ priceManual: _m, ...d }) => d);
   return { partTimers, drivers };
 }
 
