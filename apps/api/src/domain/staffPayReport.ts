@@ -29,17 +29,33 @@ function jobOf(role: string): { job: string; fils: number } {
   return { job: role.replace(/_/g, ' '), fils: 0 };
 }
 
-// Customer delivery price schedule (AED, ×100 = fils), by truck size × emirate.
+// Delivery vehicles the team can pick (deliveries.truck is text). Owner, 12 Dec:
+// "Our van" added next to the small and big truck.
+export const DELIVERY_VEHICLES = ['small', 'big', 'van'] as const;
+export type DeliveryVehicle = typeof DELIVERY_VEHICLES[number];
+export function isDeliveryVehicle(v: unknown): v is DeliveryVehicle {
+  return typeof v === 'string' && (DELIVERY_VEHICLES as readonly string[]).includes(v);
+}
+/** "small truck" / "big truck" / "our van", for report and WhatsApp lines. */
+export function vehicleLabel(v: string | null | undefined): string {
+  return v === 'van' ? 'our van' : v === 'big' ? 'big truck' : v === 'small' ? 'small truck' : `${v ?? ''} truck`.trim();
+}
+
+// Customer delivery price schedule (AED, ×100 = fils), by vehicle × emirate.
 // Owner-set 2026-09-08; kept here so the report and any override use one source.
-const DELIVERY_PRICE: Record<'small' | 'big', Record<string, number>> = {
+const DELIVERY_PRICE: Record<DeliveryVehicle, Record<string, number>> = {
   small: { dubai: 25000, sharjah: 30000, ajman: 30000, 'abu dhabi': 40000, 'ras al khaimah': 40000, rak: 40000, fujairah: 50000, khorfakkan: 50000, 'al ain': 40000 },
   big: { dubai: 45000, sharjah: 50000, ajman: 50000, 'abu dhabi': 60000, 'ras al khaimah': 60000, rak: 60000, fujairah: 70000, khorfakkan: 70000, 'al ain': 60000 },
+  // Our van (owner, 12 Dec): no owner prices yet, so every van trip shows
+  // "price not set" and the team types the price by hand. When the owner gives
+  // per-emirate van prices, add them here (same keys as above, e.g. dubai: 20000).
+  van: {},
 };
 export function deliveryPriceFils(truck: string | null, emirate: string | null): number | null {
-  if (truck !== 'small' && truck !== 'big') return null;
+  if (!isDeliveryVehicle(truck)) return null;
   const key = (emirate ?? '').trim().toLowerCase();
   const p = DELIVERY_PRICE[truck][key];
-  return p ?? null; // unknown emirate (e.g. Umm Al Quwain) → owner sets the price manually
+  return p ?? null; // unknown emirate (e.g. Umm Al Quwain) or no van price → owner sets the price manually
 }
 
 /**
@@ -455,7 +471,7 @@ export async function markStaffPaid(opts: {
     const p = rep.driverPayouts.find((x) => x.key === key);
     if (p) { phone = p.phone; cumulative = p.paidFils; }
     lines = rep.drivers.filter((d) => d.key === key)
-      .map((d) => `• ${d.date} — ${d.emirate}${d.truck ? ` (${d.truck} truck)` : ''} ${d.priceDisplay}`);
+      .map((d) => `• ${d.date} — ${d.emirate}${d.truck ? ` (${vehicleLabel(d.truck)})` : ''} ${d.priceDisplay}`);
   }
   const total = cumulative > amountFils
     ? `${formatAed(amountFils)} (total paid for ${label}: ${formatAed(cumulative)})`
@@ -496,7 +512,7 @@ function buildEmailHtml(r: StaffPayReport): string {
       </td></tr>`).join('');
   const drRows = r.drivers.length === 0
     ? `<tr><td style="padding:10px;color:${MUTED}">No deliveries this month.</td></tr>`
-    : r.drivers.map((d) => `<tr><td style="padding:8px 12px;border-top:1px solid ${HAIR};color:${INK}">${fmtDate(d.date)} · <b>${d.name}</b> · ${d.emirate}${d.truck ? ` · ${d.truck} truck` : ''} · <b style="color:${BRAND}">${d.priceDisplay}</b> <span style="color:${MUTED}">(${d.type})</span></td></tr>`).join('');
+    : r.drivers.map((d) => `<tr><td style="padding:8px 12px;border-top:1px solid ${HAIR};color:${INK}">${fmtDate(d.date)} · <b>${d.name}</b> · ${d.emirate}${d.truck ? ` · ${vehicleLabel(d.truck)}` : ''} · <b style="color:${BRAND}">${d.priceDisplay}</b> <span style="color:${MUTED}">(${d.type})</span></td></tr>`).join('');
   return `<div style="font-family:'Segoe UI',Arial,sans-serif;background:#FBEAF2;padding:22px">
     <div style="max-width:600px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid ${HAIR}">
       <div style="height:6px;background:linear-gradient(90deg,#7FD8C4,#BFE29A,#F7D06B,#F7A98C,#F080A8,#B79BE0)"></div>

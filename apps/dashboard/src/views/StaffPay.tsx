@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from '../api';
+import { api, DELIVERY_VEHICLES, vehicleLabel, type DeliveryVehicle } from '../api';
 import { C, fredoka, Panel, Spinner, Badge, Button } from '../ui';
 import { Empty } from './Today';
 import { dubaiToday, parseNumber, toAsciiDigits } from '../locale';
@@ -183,7 +183,7 @@ export function StaffPay() {
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 800, color: C.ink }}>{d.driverName}</div>
                         <div style={{ fontSize: 10.5, fontWeight: 600, color: C.muted2, marginTop: 2 }}>
-                          {d.truck ? `${d.truck === 'small' ? '🚐 Small' : '🚛 Big'} truck · ` : ''}📍 {d.emirate} · {fmtDate(d.eventDate)}{d.eventName || d.eventRef ? ` · ${d.eventName || d.eventRef}` : ''}
+                          {d.truck ? `${vehicleLabel(d.truck)} · ` : ''}📍 {d.emirate} · {fmtDate(d.eventDate)}{d.eventName || d.eventRef ? ` · ${d.eventName || d.eventRef}` : ''}
                         </div>
                       </div>
                       {d.phone
@@ -240,7 +240,7 @@ export function StaffPay() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 6 }}>
                     {d.entries.map((e: any, i: number) => (
                       <div key={i} style={{ fontSize: 12, fontWeight: 600, color: C.muted }}>
-                        {fmtDate(e.date)} · {e.truck ? `${e.truck === 'small' ? '🚐 Small' : '🚛 Big'} truck · ` : ''}📍 {e.emirate} · <span style={{ color: C.ink, fontWeight: 700 }}>{e.priceDisplay}</span>
+                        {fmtDate(e.date)} · {e.truck ? `${vehicleLabel(e.truck)} · ` : ''}📍 {e.emirate} · <span style={{ color: C.ink, fontWeight: 700 }}>{e.priceDisplay}</span>
                       </div>
                     ))}
                   </div>
@@ -281,7 +281,7 @@ export function StaffPay() {
       </Panel>
 
       <div style={{ fontSize: 11.5, fontWeight: 600, color: C.muted2, padding: '0 4px' }}>
-        Clown = AED 200 · Face painting = AED 350. Delivery price = truck size × emirate (you can edit any price). ⚠️ = no phone on file yet. Paying sends them their monthly summary on WhatsApp (once the template is approved) — meanwhile you can copy it.
+        Clown = AED 200 · Face painting = AED 350. Delivery price = vehicle × emirate (you can edit any price; our van has no set price yet, so type it). ⚠️ = no phone on file yet. Paying sends them their monthly summary on WhatsApp (once the template is approved) — meanwhile you can copy it.
       </div>
     </div>
   );
@@ -299,7 +299,7 @@ function DeliveryRow({ d, onChange }: { d: any; onChange: () => void }) {
   const realId = String(d.id).split(':')[1];
   const [pOpen, setPOpen] = useState(false);
   const [p, setP] = useState(d.priceFils != null ? String(d.priceFils / 100) : '');
-  const setTruck = async (truck: 'small' | 'big') => {
+  const setTruck = async (truck: DeliveryVehicle) => {
     if (isEvent) await api.setEventDelivery(realId, { truck }); else await api.updateDelivery(realId, { truck });
     onChange();
   };
@@ -319,11 +319,11 @@ function DeliveryRow({ d, onChange }: { d: any; onChange: () => void }) {
         {!isEvent && <button onClick={async () => { if (confirm('Remove this delivery?')) { await api.deleteDelivery(realId); onChange(); } }} style={{ border: 'none', background: 'transparent', color: C.muted2, cursor: 'pointer', fontSize: 13 }}>✕</button>}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-        {(['small', 'big'] as const).map((t) => (
+        {DELIVERY_VEHICLES.map((t) => (
           <button key={t} onClick={() => setTruck(t)} style={{
             border: `1px solid ${d.truck === t ? C.pink : C.line}`, background: d.truck === t ? C.pink : '#fff', color: d.truck === t ? '#fff' : C.muted2,
             borderRadius: 9, padding: '5px 12px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer',
-          }}>{t === 'small' ? '🚐 Small' : '🚛 Big'} truck</button>
+          }}>{vehicleLabel(t)}</button>
         ))}
         {pOpen ? (
           <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6, alignItems: 'center' }}>
@@ -345,7 +345,7 @@ function DeliveryRow({ d, onChange }: { d: any; onChange: () => void }) {
 // Add a manual delivery (external driver, no event).
 function DeliveryForm({ onAdded }: { onAdded: () => void }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ date: dubaiToday(), driverName: '', driverType: 'external', emirate: '', truck: '' as '' | 'small' | 'big', price: '' });
+  const [f, setF] = useState({ date: dubaiToday(), driverName: '', driverType: 'external', emirate: '', truck: '' as '' | DeliveryVehicle, price: '' });
   const [busy, setBusy] = useState(false);
   if (!open) return <div><Button onClick={() => setOpen(true)}>➕ Add a delivery</Button></div>;
   const submit = async () => {
@@ -373,8 +373,8 @@ function DeliveryForm({ onAdded }: { onAdded: () => void }) {
           <option value="">Emirate…</option>
           {EMIRATES.map((e) => <option key={e} value={e}>{e}</option>)}
         </select>
-        {(['small', 'big'] as const).map((t) => (
-          <button key={t} onClick={() => setF({ ...f, truck: f.truck === t ? '' : t })} style={{ border: `1px solid ${f.truck === t ? C.pink : C.line}`, background: f.truck === t ? C.pink : '#fff', color: f.truck === t ? '#fff' : C.muted2, borderRadius: 9, padding: '7px 11px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>{t}</button>
+        {DELIVERY_VEHICLES.map((t) => (
+          <button key={t} onClick={() => setF({ ...f, truck: f.truck === t ? '' : t })} style={{ border: `1px solid ${f.truck === t ? C.pink : C.line}`, background: f.truck === t ? C.pink : '#fff', color: f.truck === t ? '#fff' : C.muted2, borderRadius: 9, padding: '7px 11px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>{t === 'van' ? '🚐 Our van' : t}</button>
         ))}
         <input placeholder="Price AED (optional)" value={f.price} onChange={(e) => setF({ ...f, price: toAsciiDigits(e.target.value).replace(/[^\d.]/g, '') })} style={{ ...inp, width: 130 }} />
       </div>
