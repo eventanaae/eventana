@@ -281,7 +281,7 @@ export function StaffPay() {
       </Panel>
 
       <div style={{ fontSize: 11.5, fontWeight: 600, color: C.muted2, padding: '0 4px' }}>
-        Clown = AED 200 · Face painting = AED 350. Delivery price = vehicle × emirate (you can edit any price; our van has no set price yet, so type it). ⚠️ = no phone on file yet. Paying sends them their monthly summary on WhatsApp (once the template is approved) — meanwhile you can copy it.
+        Clown = AED 200 · Face painting = AED 350. Delivery price = truck size × emirate (you can edit any price). 🚐 Our van = AED 250 per driver per day in total, however many trips that day (the other trips show as included). ⚠️ = no phone on file yet. Paying sends them their monthly summary on WhatsApp (once the template is approved) — meanwhile you can copy it.
       </div>
     </div>
   );
