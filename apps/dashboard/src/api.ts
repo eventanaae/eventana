@@ -3,6 +3,13 @@ import {
   isQueueable, markOffline, markOnline, type OutboxItem,
 } from './offline';
 
+/** Delivery vehicles (owner, 12 Dec: "Our van" added). Same list as the API's DELIVERY_VEHICLES. */
+export const DELIVERY_VEHICLES = ['small', 'big', 'van'] as const;
+export type DeliveryVehicle = typeof DELIVERY_VEHICLES[number];
+export function vehicleLabel(v: string | null | undefined): string {
+  return v === 'van' ? '🚐 Our van' : v === 'big' ? '🚛 Big truck' : v === 'small' ? '🚚 Small truck' : `${v ?? ''} truck`.trim();
+}
+
 /**
  * Dashboard API client. Every call carries the staff token; the API
  * rejects the whole /api/admin surface without it.
@@ -624,11 +631,11 @@ export const api = {
   staffPayOutstanding: (before?: string) => request<any[]>(`/api/admin/staff-pay-outstanding${before ? `?before=${before}` : ''}`),
   staffUpcoming: () => request<any>('/api/admin/staff-upcoming'),
   partTimerNames: () => request<{ names: string[] }>('/api/admin/part-timer-names'),
-  setEventDelivery: (eventId: string, patch: { truck?: 'small' | 'big'; priceFils?: number | null }) =>
+  setEventDelivery: (eventId: string, patch: { truck?: DeliveryVehicle; priceFils?: number | null }) =>
     request<any>(`/api/admin/deliveries/event/${eventId}`, { method: 'PATCH', body: JSON.stringify(patch) }),
-  addManualDelivery: (body: { date: string; driverName?: string; driverType?: string; emirate?: string; truck?: 'small' | 'big'; priceFils?: number; note?: string }) =>
+  addManualDelivery: (body: { date: string; driverName?: string; driverType?: string; emirate?: string; truck?: DeliveryVehicle; priceFils?: number; note?: string }) =>
     request<any>('/api/admin/deliveries', { method: 'POST', body: JSON.stringify(body) }),
-  updateDelivery: (id: string, patch: { truck?: 'small' | 'big'; priceFils?: number | null }) =>
+  updateDelivery: (id: string, patch: { truck?: DeliveryVehicle; priceFils?: number | null }) =>
     request<any>(`/api/admin/deliveries/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   deleteDelivery: (id: string) => request<any>(`/api/admin/deliveries/${id}`, { method: 'DELETE' }),
   markStaffPaid: (body: { kind: 'part_timer' | 'driver'; name: string; amountFils: number; receiptUrl?: string; month?: string }) =>

@@ -47,6 +47,7 @@ import { registerDevice, pushToOwner } from '../integrations/push.js';
 import { listLeads, leadFunnel, importLeads, leadMessages, replyWindow, recordOutboundMessage } from '../domain/whatsappLeads.js';
 import { agentMode, setAgentMode, whatsappEnabled, sendWhatsAppText, type AgentMode } from '../integrations/whatsapp.js';
 import { previewReply } from '../domain/whatsappAgent.js';
+import { isDeliveryVehicle, type DeliveryVehicle } from '../domain/staffPayReport.js';
 
 /**
  * Moves an event to the terminal Cancelled phase and stands its
@@ -2225,14 +2226,14 @@ export async function adminRoutes(app: FastifyInstance) {
     return markStaffPaid({ kind: b.kind, name: b.name, amountFils: Number(b.amountFils) || 0, receiptUrl: b.receiptUrl ?? null, month: b.month, actor: staff?.name ?? 'owner' });
   });
 
-  // Set the truck size / price for an EVENT's delivery (owner/manager).
+  // Set the vehicle (small/big truck or our van) / price for an EVENT's delivery (owner/manager).
   app.patch('/api/admin/deliveries/event/:eventId', async (request, reply) => {
     const staff = (request as any).staff as { role?: string; name?: string };
     if (staff?.role !== 'owner' && staff?.role !== 'manager') return reply.status(403).send({ error: 'forbidden' });
     const { eventId } = request.params as { eventId: string };
-    const b = (request.body ?? {}) as { truck?: 'small' | 'big'; priceFils?: number | null };
+    const b = (request.body ?? {}) as { truck?: DeliveryVehicle; priceFils?: number | null };
     await pool.query(`INSERT INTO deliveries (event_id, created_by) VALUES ($1,$2) ON CONFLICT (event_id) DO NOTHING`, [eventId, staff?.name ?? 'staff']);
-    if (b.truck === 'small' || b.truck === 'big') await pool.query(`UPDATE deliveries SET truck=$2 WHERE event_id=$1`, [eventId, b.truck]);
+    if (isDeliveryVehicle(b.truck)) await pool.query(`UPDATE deliveries SET truck=$2 WHERE event_id=$1`, [eventId, b.truck]);
     if (b.priceFils !== undefined) {
       const manual = b.priceFils != null;
       await pool.query(`UPDATE deliveries SET price_fils=$2, price_manual=$3 WHERE event_id=$1`, [eventId, b.priceFils ?? null, manual]);
@@ -2244,13 +2245,13 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post('/api/admin/deliveries', async (request, reply) => {
     const staff = (request as any).staff as { role?: string; name?: string };
     if (staff?.role !== 'owner' && staff?.role !== 'manager') return reply.status(403).send({ error: 'forbidden' });
-    const b = (request.body ?? {}) as { date?: string; driverName?: string; driverType?: string; emirate?: string; truck?: 'small' | 'big'; priceFils?: number; note?: string };
+    const b = (request.body ?? {}) as { date?: string; driverName?: string; driverType?: string; emirate?: string; truck?: DeliveryVehicle; priceFils?: number; note?: string };
     if (!b.date || !/^\d{4}-\d{2}-\d{2}$/.test(b.date)) return reply.status(400).send({ error: 'invalid_date' });
     const { rows } = await pool.query(
       `INSERT INTO deliveries (event_id, del_date, driver_name, driver_type, emirate, truck, price_fils, price_manual, note, created_by)
        VALUES (NULL,$1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
       [b.date, (b.driverName ?? '').trim() || 'External driver', b.driverType ?? 'external', b.emirate ?? null,
-       b.truck === 'small' || b.truck === 'big' ? b.truck : null, b.priceFils ?? null, b.priceFils != null, (b.note ?? '').trim() || null, staff?.name ?? 'staff'],
+       isDeliveryVehicle(b.truck) ? b.truck : null, b.priceFils ?? null, b.priceFils != null, (b.note ?? '').trim() || null, staff?.name ?? 'staff'],
     );
     return { ok: true, id: rows[0].id };
   });
@@ -2260,8 +2261,8 @@ export async function adminRoutes(app: FastifyInstance) {
     const staff = (request as any).staff as { role?: string };
     if (staff?.role !== 'owner' && staff?.role !== 'manager') return reply.status(403).send({ error: 'forbidden' });
     const { id } = request.params as { id: string };
-    const b = (request.body ?? {}) as { truck?: 'small' | 'big'; priceFils?: number | null };
-    if (b.truck === 'small' || b.truck === 'big') await pool.query(`UPDATE deliveries SET truck=$2 WHERE id=$1 AND event_id IS NULL`, [Number(id), b.truck]);
+    const b = (request.body ?? {}) as { truck?: DeliveryVehicle; priceFils?: number | null };
+    if (isDeliveryVehicle(b.truck)) await pool.query(`UPDATE deliveries SET truck=$2 WHERE id=$1 AND event_id IS NULL`, [Number(id), b.truck]);
     if (b.priceFils !== undefined) await pool.query(`UPDATE deliveries SET price_fils=$2, price_manual=$3 WHERE id=$1 AND event_id IS NULL`, [Number(id), b.priceFils ?? null, b.priceFils != null]);
     return { ok: true };
   });
